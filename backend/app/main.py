@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from sqlalchemy import create_engine
 import os
 from fastapi import Depends
-from app.auth import get_current_user
+from app.api.auth import get_current_user
 
 
 app = FastAPI()
