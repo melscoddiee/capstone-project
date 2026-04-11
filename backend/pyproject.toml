@@ -1,0 +1,18 @@
+[project]
+name = "logistic-system-backend"
+version = "0.1.0"
+description = "Backend service for logistic system"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi",
+  "uvicorn",
+  "psycopg2-binary",
+  "sqlalchemy",
+  "python-dotenv",
+  "pyjwt",
+  "supabase",
+  "email-validator",
+]
+
+[tool.uv]
+package = false

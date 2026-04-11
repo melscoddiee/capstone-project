@@ -1,9 +1,10 @@
-FROM python:3.11
+FROM ghcr.io/astral-sh/uv:python3.11-bookworm-slim
 
 WORKDIR /app
 
-COPY requirements.txt .
-RUN pip install -r requirements.txt
+COPY pyproject.toml requirements.txt ./
+
+RUN uv pip install --system -r requirements.txt
 
 COPY . .
 
