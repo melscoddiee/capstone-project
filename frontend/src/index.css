@@ -1,3 +1,19 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer components {
+  .route-date-input::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    opacity: 0.9;
+    transform: scale(1.35);
+    padding: 0.15rem;
+    border-radius: 9999px;
+    background-color: rgba(13, 148, 136, 0.12);
+  }
+
+  .route-date-input::-webkit-datetime-edit,
+  .route-date-input::-webkit-date-and-time-value {
+    min-height: 1.5rem;
+  }
+}

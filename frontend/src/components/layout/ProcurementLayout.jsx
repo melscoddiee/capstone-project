@@ -2,11 +2,43 @@ import { useLocation, useNavigate } from "react-router-dom"
 import logo from "../../assets/images/logo.jpg"
 
 const MENU = [
-  { title: "Dashboard", path: "/procurement/dashboard" },
-  { title: "Vendor Access", path: "/procurement/vendors" },
-  { title: "Document Review" },
-  { title: "Analytics" },
-  { title: "Profile" },
+  {
+    title: "Dashboard",
+    path: "/procurement/dashboard",
+    isActive: (pathname) => pathname === "/procurement/dashboard",
+  },
+  { section: "Vendor Management" },
+  {
+    title: "Vendor Registry",
+    path: "/procurement/vendors",
+    isActive: (pathname) => pathname.startsWith("/procurement/vendors"),
+  },
+  {
+    title: "Evaluation Criteria",
+    path: "/procurement/evaluation-criteria",
+    isActive: (pathname) => pathname.startsWith("/procurement/evaluation-criteria"),
+  },
+  {
+    title: "Vendor Evaluation",
+    path: "/procurement/evaluations",
+    isActive: (pathname) => pathname.startsWith("/procurement/evaluations"),
+  },
+  {
+    title: "Recommendations",
+    path: "/procurement/recommendations",
+    isActive: (pathname) => pathname.startsWith("/procurement/recommendations"),
+  },
+  {
+    title: "Performance History",
+    path: "/procurement/history",
+    isActive: (pathname) => pathname.startsWith("/procurement/history"),
+  },
+  { section: "Settings" },
+  {
+    title: "Profile",
+    path: "/procurement/profile",
+    isActive: (pathname) => pathname.startsWith("/procurement/profile"),
+  },
 ]
 
 export default function ProcurementLayout({ children }) {
@@ -21,25 +53,29 @@ export default function ProcurementLayout({ children }) {
         </div>
 
         <div className="flex-1 space-y-1">
-          <p className="mb-2 text-xs uppercase tracking-wider text-white/60">
-            Procurement
-          </p>
-
           {MENU.map((item) => {
-            const active = item.path && location.pathname === item.path
+            if (item.section) {
+              return (
+                <p
+                  key={item.section}
+                  className="mb-2 mt-5 px-2 text-[11px] uppercase tracking-[0.2em] text-white/55 first:mt-0"
+                >
+                  {item.section}
+                </p>
+              )
+            }
+
+            const active = item.isActive(location.pathname)
 
             return (
               <button
                 key={item.title}
                 type="button"
-                disabled={!item.path}
-                onClick={() => item.path && navigate(item.path)}
-                className={`flex w-full items-center rounded-xl px-3 py-2 text-left text-[15px] font-medium transition ${
+                onClick={() => navigate(item.path)}
+                className={`flex w-full items-center rounded-2xl px-3 py-2.5 text-left text-[15px] font-medium transition ${
                   active
                     ? "bg-white text-[#2A7C88] shadow-md"
-                    : item.path
-                    ? "text-white/90 hover:bg-white/10 hover:translate-x-1"
-                    : "cursor-not-allowed text-white/40"
+                    : "text-white/90 hover:bg-white/10 hover:translate-x-1"
                 }`}
               >
                 {item.title}
@@ -63,20 +99,19 @@ export default function ProcurementLayout({ children }) {
 
           <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
             {MENU.map((item) => {
-              const active = item.path && location.pathname === item.path
+              if (item.section) return null
+
+              const active = item.isActive(location.pathname)
 
               return (
                 <button
                   key={item.title}
                   type="button"
-                  disabled={!item.path}
-                  onClick={() => item.path && navigate(item.path)}
+                  onClick={() => navigate(item.path)}
                   className={`whitespace-nowrap rounded-2xl px-4 py-2 text-sm font-medium ${
                     active
                       ? "bg-teal-600 text-white"
-                      : item.path
-                      ? "bg-teal-50 text-teal-700"
-                      : "bg-slate-100 text-slate-400"
+                      : "bg-teal-50 text-teal-700"
                   }`}
                 >
                   {item.title}

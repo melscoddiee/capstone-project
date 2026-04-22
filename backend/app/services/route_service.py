@@ -1,0 +1,556 @@
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+from fastapi import HTTPException
+
+from app.core.supabase_client import supabase_admin
+from app.services import optimization_service
+from app.services.resource_service import sync_driver_master_records
+
+
+ACTIVE_ROUTE_STATUSES = {"pending_driver_confirmation", "confirmed", "in_progress"}
+
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _fetch_single(table_name: str, filters: list[tuple[str, str, object]], select_query: str = "*"):
+    query = supabase_admin.table(table_name).select(select_query)
+
+    for operator, column, value in filters:
+        if operator == "eq":
+            query = query.eq(column, value)
+        elif operator == "neq":
+            query = query.neq(column, value)
+        elif operator == "in":
+            query = query.in_(column, value)
+
+    response = query.limit(1).execute()
+    return (response.data or [None])[0]
+
+
+def _fetch_rows(table_name: str, filters: list[tuple[str, str, object]] | None = None, select_query: str = "*", order_by: str | None = None, desc: bool = False):
+    query = supabase_admin.table(table_name).select(select_query)
+
+    for operator, column, value in filters or []:
+        if operator == "eq":
+            query = query.eq(column, value)
+        elif operator == "neq":
+            query = query.neq(column, value)
+        elif operator == "in":
+            query = query.in_(column, value)
+
+    if order_by:
+        query = query.order(order_by, desc=desc)
+
+    response = query.execute()
+    return response.data or []
+
+
+def _update_route_cache(route_id: str, *, driver_code: str | None = None, route_status: str | None = None, stop_status_updates: dict[str, str] | None = None):
+    cached_route = optimization_service._ROUTES.get(route_id)
+    if cached_route:
+        if driver_code is not None:
+            cached_route["driver_code"] = driver_code
+        if route_status is not None:
+            cached_route["route_status"] = route_status
+        if stop_status_updates:
+            for stop in cached_route.get("stops", []):
+                if stop.get("stop_id") in stop_status_updates:
+                    stop["stop_status"] = stop_status_updates[stop["stop_id"]]
+
+    for run in optimization_service._RUNS.values():
+        for route in run.get("routes", []):
+            if route.get("route_id") == route_id:
+                if driver_code is not None:
+                    route["driver_code"] = driver_code
+                if route_status is not None:
+                    route["route_status"] = route_status
+
+
+def _get_driver_record_by_id(driver_id: str):
+    sync_driver_master_records()
+    driver = _fetch_single("drivers", [("eq", "id", driver_id)])
+    if not driver:
+        raise HTTPException(status_code=404, detail="Driver not found")
+    return driver
+
+
+def _get_driver_record_by_profile(profile_id: str):
+    sync_driver_master_records()
+    driver = _fetch_single("drivers", [("eq", "profile_id", profile_id)])
+    if not driver:
+        raise HTTPException(status_code=404, detail="Driver profile is not linked to driver master data yet")
+    return driver
+
+
+def _get_route_record(route_id: str):
+    route = _fetch_single("routes", [("eq", "id", route_id)])
+    if route:
+        return route
+
+    route = _fetch_single("routes", [("eq", "route_code", route_id)])
+    if route:
+        return route
+
+    raise HTTPException(status_code=404, detail="Route not found")
+
+
+def _ensure_driver_has_no_other_active_route(driver_id: str, excluded_route_id: str):
+    rows = _fetch_rows(
+        "routes",
+        filters=[
+            ("eq", "driver_id", driver_id),
+            ("in", "route_status", list(ACTIVE_ROUTE_STATUSES)),
+            ("neq", "id", excluded_route_id),
+        ],
+        select_query="id,route_code,route_status",
+    )
+    if rows:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Driver already has an active route ({rows[0].get('route_code')}). Finish or reassign it first.",
+        )
+
+
+def _upsert_driver_confirmation(route_id: str, driver_id: str, status: str, *, rejection_reason: str | None = None, confirmed_at: str | None = None):
+    existing = _fetch_single(
+        "driver_confirmations",
+        [("eq", "route_id", route_id), ("eq", "driver_id", driver_id)],
+    )
+    payload = {
+        "confirmation_status": status,
+        "rejection_reason": rejection_reason,
+    }
+    if confirmed_at is not None:
+        payload["confirmed_at"] = confirmed_at
+
+    if existing:
+        (
+            supabase_admin.table("driver_confirmations")
+            .update(payload)
+            .eq("id", existing["id"])
+            .execute()
+        )
+        return
+
+    (
+        supabase_admin.table("driver_confirmations")
+        .insert(
+            {
+                "route_id": route_id,
+                "driver_id": driver_id,
+                "confirmation_status": status,
+                "rejection_reason": rejection_reason,
+                "confirmed_at": confirmed_at,
+            }
+        )
+        .execute()
+    )
+
+
+def _upsert_route_execution(route_id: str, execution_status: str, *, started_at: str | None = None, finished_at: str | None = None):
+    existing = _fetch_single("route_executions", [("eq", "route_id", route_id)])
+    payload = {"execution_status": execution_status, "updated_at": _now_iso()}
+    if started_at is not None:
+        payload["started_at"] = started_at
+    if finished_at is not None:
+        payload["finished_at"] = finished_at
+
+    if existing:
+        (
+            supabase_admin.table("route_executions")
+            .update(payload)
+            .eq("id", existing["id"])
+            .execute()
+        )
+        return
+
+    (
+        supabase_admin.table("route_executions")
+        .insert(
+            {
+                "route_id": route_id,
+                "execution_status": execution_status,
+                "started_at": started_at,
+                "finished_at": finished_at,
+            }
+        )
+        .execute()
+    )
+
+
+def _upsert_stop_execution(route_stop_id: str, *, actual_bag_count: int | None = None, issue_note: str | None = None):
+    completed_at = _now_iso()
+    existing = _fetch_single("stop_executions", [("eq", "route_stop_id", route_stop_id)])
+    payload = {
+        "pickup_completed_at": completed_at,
+        "execution_status": "completed",
+        "actual_bag_count": actual_bag_count,
+        "issue_note": issue_note,
+        "updated_at": _now_iso(),
+    }
+
+    if existing:
+        (
+            supabase_admin.table("stop_executions")
+            .update(payload)
+            .eq("id", existing["id"])
+            .execute()
+        )
+        return
+
+    (
+        supabase_admin.table("stop_executions")
+        .insert(
+            {
+                "route_stop_id": route_stop_id,
+                "pickup_completed_at": completed_at,
+                "execution_status": "completed",
+                "actual_bag_count": actual_bag_count,
+                "issue_note": issue_note,
+            }
+        )
+        .execute()
+    )
+
+
+def assign_route_to_driver(route_id: str, driver_id: str):
+    route = _get_route_record(route_id)
+    driver = _get_driver_record_by_id(driver_id)
+
+    if driver.get("status") != "active":
+        raise HTTPException(status_code=400, detail="Only active drivers can receive route assignments")
+
+    if route.get("route_status") in {"completed", "cancelled"}:
+        raise HTTPException(status_code=400, detail="Completed or cancelled routes cannot be reassigned")
+
+    _ensure_driver_has_no_other_active_route(driver["id"], route["id"])
+
+    assigned_at = _now_iso()
+    (
+        supabase_admin.table("routes")
+        .update(
+            {
+                "driver_id": driver["id"],
+                "route_status": "pending_driver_confirmation",
+                "updated_at": assigned_at,
+            }
+        )
+        .eq("id", route["id"])
+        .execute()
+    )
+    _upsert_driver_confirmation(route["id"], driver["id"], "pending")
+    _upsert_route_execution(route["id"], "pending")
+    _update_route_cache(
+        route["id"],
+        driver_code=driver.get("driver_code"),
+        route_status="pending_driver_confirmation",
+    )
+
+    return {
+        "route_id": route["id"],
+        "route_code": route.get("route_code"),
+        "driver_id": driver["id"],
+        "driver_code": driver.get("driver_code"),
+        "message": "Route assigned to driver",
+    }
+
+
+def _build_driver_dashboard_payload(driver: dict):
+    route_rows = _fetch_rows(
+        "routes",
+        filters=[("eq", "driver_id", driver["id"])],
+        select_query="id,route_code,route_status,total_distance_km,estimated_duration_min,estimated_fuel_l,updated_at",
+        order_by="updated_at",
+        desc=True,
+    )
+    active_route_row = next(
+        (row for row in route_rows if row.get("route_status") in ACTIVE_ROUTE_STATUSES),
+        None,
+    )
+    active_route = optimization_service.get_route_detail(active_route_row["id"]) if active_route_row else None
+    next_stop = None
+
+    if active_route:
+        pending_stops = [
+            stop
+            for stop in active_route.get("stops", [])
+            if stop.get("stop_status") not in {"completed", "cancelled"}
+        ]
+        next_stop = pending_stops[0] if pending_stops else None
+
+    route_history = [
+        {
+            "route_id": row["id"],
+            "route_code": optimization_service._display_code(row.get("route_code")),
+            "route_status": row.get("route_status") or "optimized",
+            "total_distance_km": float(row.get("total_distance_km") or 0),
+            "estimated_duration_min": int(row.get("estimated_duration_min") or 0),
+            "updated_at": row.get("updated_at"),
+        }
+        for row in route_rows
+    ]
+
+    notifications = []
+    if active_route:
+        notifications.append(
+            {
+                "id": f"route-{active_route['route_id']}",
+                "tone": "emerald",
+                "title": f"Route {active_route['route_code']} is active",
+                "message": f"Status sekarang {active_route['route_status'].replace('_', ' ')} dengan {len(active_route.get('stops', []))} stop.",
+            }
+        )
+    if next_stop:
+        notifications.append(
+            {
+                "id": f"stop-{next_stop['stop_id']}",
+                "tone": "sky",
+                "title": f"Next stop: {next_stop['node_code']}",
+                "message": f"Menuju {next_stop['node_name']} dengan ETA berikutnya yang sudah dihitung sistem.",
+            }
+        )
+    completed_count = sum(1 for row in route_rows if row.get("route_status") == "completed")
+    if completed_count:
+        notifications.append(
+            {
+                "id": "history-summary",
+                "tone": "slate",
+                "title": "Route history updated",
+                "message": f"Kamu sudah menyelesaikan {completed_count} route dan histori siap direview.",
+            }
+        )
+
+    return {
+        "driver": {
+            "id": driver["id"],
+            "driver_code": driver.get("driver_code"),
+            "full_name": driver.get("full_name"),
+            "status": driver.get("status"),
+        },
+        "active_route": active_route,
+        "next_stop": next_stop,
+        "recent_routes": route_history[:5],
+        "route_history": route_history,
+        "notifications": notifications,
+    }
+
+
+def get_driver_dashboard(profile_id: str):
+    driver = _get_driver_record_by_profile(profile_id)
+    return _build_driver_dashboard_payload(driver)
+
+
+def start_driver_route(profile_id: str, route_id: str):
+    driver = _get_driver_record_by_profile(profile_id)
+    route = _get_route_record(route_id)
+
+    if route.get("driver_id") != driver["id"]:
+        raise HTTPException(status_code=403, detail="This route is not assigned to the current driver")
+
+    now_iso = _now_iso()
+    (
+        supabase_admin.table("routes")
+        .update(
+            {
+                "route_status": "in_progress",
+                "confirmed_at": now_iso,
+                "dispatched_at": route.get("dispatched_at") or now_iso,
+                "updated_at": now_iso,
+            }
+        )
+        .eq("id", route["id"])
+        .execute()
+    )
+    _upsert_driver_confirmation(route["id"], driver["id"], "confirmed", confirmed_at=now_iso)
+    _upsert_route_execution(route["id"], "in_progress", started_at=now_iso)
+    _update_route_cache(route["id"], driver_code=driver.get("driver_code"), route_status="in_progress")
+
+    return _build_driver_dashboard_payload(driver)
+
+
+def complete_driver_stop(profile_id: str, route_id: str, stop_id: str, *, actual_bag_count: int | None = None, issue_note: str | None = None):
+    driver = _get_driver_record_by_profile(profile_id)
+    route = _get_route_record(route_id)
+
+    if route.get("driver_id") != driver["id"]:
+        raise HTTPException(status_code=403, detail="This route is not assigned to the current driver")
+
+    if route.get("route_status") in {"pending_driver_confirmation", "confirmed"}:
+        start_driver_route(profile_id, route["id"])
+
+    stop = _fetch_single(
+        "route_stops",
+        [("eq", "id", stop_id), ("eq", "route_id", route["id"])],
+    )
+    if not stop:
+        raise HTTPException(status_code=404, detail="Route stop not found")
+
+    if stop.get("stop_status") == "completed":
+        return _build_driver_dashboard_payload(driver)
+
+    now_iso = _now_iso()
+    (
+        supabase_admin.table("route_stops")
+        .update({"stop_status": "completed", "updated_at": now_iso})
+        .eq("id", stop["id"])
+        .execute()
+    )
+    _upsert_stop_execution(stop["id"], actual_bag_count=actual_bag_count, issue_note=issue_note)
+
+    remaining_stops = _fetch_rows(
+        "route_stops",
+        filters=[("eq", "route_id", route["id"])],
+        select_query="id,stop_status",
+        order_by="stop_order",
+    )
+    pending_remaining = [row for row in remaining_stops if row.get("stop_status") not in {"completed", "cancelled"}]
+    new_route_status = "completed" if not pending_remaining else "in_progress"
+
+    route_update_payload = {"route_status": new_route_status, "updated_at": now_iso}
+    (
+        supabase_admin.table("routes")
+        .update(route_update_payload)
+        .eq("id", route["id"])
+        .execute()
+    )
+
+    if new_route_status == "completed":
+        _upsert_route_execution(route["id"], "completed", finished_at=now_iso)
+    else:
+        _upsert_route_execution(route["id"], "in_progress")
+
+    _update_route_cache(
+        route["id"],
+        driver_code=driver.get("driver_code"),
+        route_status=new_route_status,
+        stop_status_updates={stop["id"]: "completed"},
+    )
+
+    return _build_driver_dashboard_payload(driver)
+
+
+def get_route_monitoring(service_date: str | None = None):
+    route_rows = _fetch_rows(
+        "routes",
+        select_query="id,route_code,optimization_run_id,cluster_id,vehicle_id,driver_id,route_status,total_distance_km,estimated_duration_min,estimated_fuel_l,dispatched_at,confirmed_at,updated_at",
+        order_by="updated_at",
+        desc=True,
+    )
+
+    if not route_rows:
+        return {
+            "summary": {
+                "total_routes": 0,
+                "in_progress": 0,
+                "pending_driver_confirmation": 0,
+                "completed": 0,
+            },
+            "routes": [],
+        }
+
+    run_ids = list({row["optimization_run_id"] for row in route_rows if row.get("optimization_run_id")})
+    cluster_ids = list({row["cluster_id"] for row in route_rows if row.get("cluster_id")})
+    vehicle_ids = list({row["vehicle_id"] for row in route_rows if row.get("vehicle_id")})
+    driver_ids = list({row["driver_id"] for row in route_rows if row.get("driver_id")})
+    route_ids = [row["id"] for row in route_rows]
+
+    run_rows = _fetch_rows(
+        "optimization_runs",
+        filters=[("in", "id", run_ids)] if run_ids else None,
+        select_query="id,service_date,run_code",
+    )
+    if service_date:
+        allowed_run_ids = {row["id"] for row in run_rows if str(row.get("service_date")) == service_date}
+        route_rows = [row for row in route_rows if row.get("optimization_run_id") in allowed_run_ids]
+        route_ids = [row["id"] for row in route_rows]
+    run_map = {row["id"]: row for row in run_rows}
+
+    cluster_rows = _fetch_rows(
+        "clusters",
+        filters=[("in", "id", cluster_ids)] if cluster_ids else None,
+        select_query="id,cluster_code,area_label",
+    )
+    cluster_map = {row["id"]: row for row in cluster_rows}
+
+    vehicle_rows = _fetch_rows(
+        "vehicles",
+        filters=[("in", "id", vehicle_ids)] if vehicle_ids else None,
+        select_query="id,vehicle_code",
+    )
+    vehicle_map = {row["id"]: row for row in vehicle_rows}
+
+    driver_rows = _fetch_rows(
+        "drivers",
+        filters=[("in", "id", driver_ids)] if driver_ids else None,
+        select_query="id,driver_code,full_name",
+    )
+    driver_map = {row["id"]: row for row in driver_rows}
+
+    route_stop_rows = _fetch_rows(
+        "route_stops",
+        filters=[("in", "route_id", route_ids)] if route_ids else None,
+        select_query="id,route_id,pickup_job_id,stop_order,arrival_eta,stop_status",
+        order_by="stop_order",
+    )
+    route_stops_map: dict[str, list[dict]] = {}
+    pickup_job_ids = []
+    for row in route_stop_rows:
+        route_stops_map.setdefault(row["route_id"], []).append(row)
+        pickup_job_ids.append(row["pickup_job_id"])
+
+    jobs_by_id = optimization_service._fetch_enriched_jobs_by_ids(pickup_job_ids) if pickup_job_ids else {}
+
+    serialized_routes = []
+    for row in route_rows:
+        stops = route_stops_map.get(row["id"], [])
+        total_stops = len(stops)
+        completed_stops = sum(1 for stop in stops if stop.get("stop_status") == "completed")
+        next_stop_row = next(
+            (stop for stop in stops if stop.get("stop_status") not in {"completed", "cancelled"}),
+            None,
+        )
+        next_stop_job = jobs_by_id.get(next_stop_row["pickup_job_id"], {}) if next_stop_row else {}
+        run = run_map.get(row.get("optimization_run_id"), {})
+        cluster = cluster_map.get(row.get("cluster_id"), {})
+        vehicle = vehicle_map.get(row.get("vehicle_id"), {})
+        driver = driver_map.get(row.get("driver_id"), {})
+
+        serialized_routes.append(
+            {
+                "route_id": row["id"],
+                "route_code": optimization_service._display_code(row.get("route_code")),
+                "service_date": str(run.get("service_date") or "-"),
+                "run_code": run.get("run_code"),
+                "cluster_code": optimization_service._display_code(cluster.get("cluster_code")) if cluster else "-",
+                "area_label": cluster.get("area_label") or "-",
+                "vehicle_code": vehicle.get("vehicle_code") or "-",
+                "driver_code": driver.get("driver_code") or "-",
+                "driver_name": driver.get("full_name") or "-",
+                "route_status": row.get("route_status") or "optimized",
+                "total_distance_km": float(row.get("total_distance_km") or 0),
+                "estimated_duration_min": int(row.get("estimated_duration_min") or 0),
+                "total_stops": total_stops,
+                "completed_stops": completed_stops,
+                "remaining_stops": max(total_stops - completed_stops, 0),
+                "progress_ratio": round((completed_stops / total_stops), 2) if total_stops else 0,
+                "next_stop_code": next_stop_job.get("node_code") or "-",
+                "next_stop_name": next_stop_job.get("node_name") or "-",
+                "next_stop_eta": next_stop_row.get("arrival_eta") if next_stop_row else None,
+                "confirmed_at": row.get("confirmed_at"),
+                "updated_at": row.get("updated_at"),
+            }
+        )
+
+    return {
+        "summary": {
+            "total_routes": len(serialized_routes),
+            "in_progress": sum(1 for row in serialized_routes if row["route_status"] == "in_progress"),
+            "pending_driver_confirmation": sum(1 for row in serialized_routes if row["route_status"] == "pending_driver_confirmation"),
+            "completed": sum(1 for row in serialized_routes if row["route_status"] == "completed"),
+        },
+        "routes": serialized_routes,
+    }

@@ -1,0 +1,87 @@
+import ResourceDataPage from "../../components/admin/ResourceDataPage"
+import {
+  createVehicle,
+  getDepotOptions,
+  getVehicles,
+  toggleVehicleActive,
+  updateVehicle,
+} from "../../lib/resourceApi"
+
+const vehicleStatusOptions = [
+  { value: "available", label: "available" },
+  { value: "in_use", label: "in_use" },
+  { value: "maintenance", label: "maintenance" },
+  { value: "inactive", label: "inactive" },
+]
+
+const vehicleTypeOptions = [
+  { value: "pickup", label: "pickup" },
+  { value: "motor", label: "motor" },
+  { value: "truck", label: "truck" },
+  { value: "van", label: "van" },
+]
+
+export default function VehicleManagementPage() {
+  return (
+    <ResourceDataPage
+      title="Vehicle Management"
+      description="Vehicle master data including capacity, vehicle status, and home depot used as the main reference for route optimization."
+      fetcher={getVehicles}
+      loadContext={async () => ({
+        depotOptions: await getDepotOptions(),
+      })}
+      createAction={createVehicle}
+      updateAction={updateVehicle}
+      toggleActiveAction={toggleVehicleActive}
+      createLabel="Add Vehicle"
+      formDescription="Vehicles are stored as operational fleet master data. If a vehicle is no longer used, setting it inactive is safer than deleting it."
+      searchPlaceholder="Search vehicle code, plate number, depot, type, or status"
+      stats={[
+        { label: "Total Vehicles", getValue: (rows) => rows.length },
+        { label: "Available", getValue: (rows) => rows.filter((item) => item.status === "available").length },
+        { label: "Active", getValue: (rows) => rows.filter((item) => item.active).length },
+        {
+          label: "Avg Capacity",
+          getValue: (rows) =>
+            rows.length
+              ? Math.round(rows.reduce((sum, item) => sum + (item.capacity_bag || 0), 0) / rows.length)
+              : 0,
+        },
+      ]}
+      columns={[
+        { label: "ID", accessor: "id", muted: true },
+        { label: "Vehicle Code", accessor: "vehicle_code" },
+        { label: "Legacy ID", accessor: "legacy_vehicle_id", muted: true },
+        { label: "Type", accessor: "vehicle_type" },
+        { label: "Capacity Bag", accessor: (row) => row.capacity_bag ?? "-" },
+        { label: "Plate Number", accessor: "plate_number" },
+        { label: "Depot ID", accessor: "depot_id", muted: true },
+        { label: "Depot", accessor: "depot_name" },
+        { label: "Status", accessor: "status", type: "status" },
+        { label: "Fuel Type", accessor: "fuel_type" },
+        { label: "Fuel Efficiency", accessor: (row) => row.fuel_efficiency_kmpl ?? "-" },
+        { label: "Active", accessor: "active", type: "status" },
+        {
+          label: "Created At",
+          accessor: (row) => (row.created_at ? new Date(row.created_at).toLocaleString("id-ID") : "-"),
+        },
+        {
+          label: "Updated At",
+          accessor: (row) => (row.updated_at ? new Date(row.updated_at).toLocaleString("id-ID") : "-"),
+        },
+      ]}
+      formFields={[
+        { name: "vehicle_code", label: "Vehicle Code", required: true, placeholder: "TRK-01" },
+        { name: "legacy_vehicle_id", label: "Legacy Vehicle ID", placeholder: "1" },
+        { name: "vehicle_type", label: "Vehicle Type", type: "select", required: true, options: vehicleTypeOptions },
+        { name: "capacity_bag", label: "Capacity Bag", type: "number", required: true, placeholder: "190" },
+        { name: "plate_number", label: "Plate Number", placeholder: "B-1000" },
+        { name: "depot_id", label: "Depot", type: "select", required: true, optionsKey: "depotOptions" },
+        { name: "status", label: "Status", type: "select", required: true, options: vehicleStatusOptions, defaultValue: "available" },
+        { name: "fuel_type", label: "Fuel Type", placeholder: "diesel" },
+        { name: "fuel_efficiency_kmpl", label: "Fuel Efficiency KM/L", type: "number", placeholder: "8" },
+        { name: "active", label: "Active", type: "checkbox", defaultValue: true, checkboxLabel: "Vehicle is active" },
+      ]}
+    />
+  )
+}

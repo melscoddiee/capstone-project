@@ -1,0 +1,93 @@
+from fastapi import APIRouter, Depends, HTTPException
+from typing import Optional
+
+from app.api.auth import get_current_user
+from app.schemas.route import AdjustClusterRequest, AssignDriverRequest, OptimizationRunRequest
+from app.services.optimization_service import (
+    adjust_cluster,
+    create_optimization_run,
+    generate_clusters_for_run,
+    get_optimization_run,
+    get_optimization_status,
+    get_route_detail,
+    optimize_run,
+)
+from app.services.route_service import assign_route_to_driver
+from app.services.route_service import get_route_monitoring
+
+
+router = APIRouter()
+
+
+def operations_only(user=Depends(get_current_user)):
+    if user.get("role") not in {"admin", "procurement"}:
+        raise HTTPException(status_code=403, detail="Forbidden")
+    return user
+
+
+@router.get("/optimization/status")
+def optimization_status(user=Depends(operations_only)):
+    return {"data": get_optimization_status()}
+
+
+@router.post("/optimization/run")
+def run_optimization(
+    payload: OptimizationRunRequest,
+    user=Depends(operations_only),
+):
+    return {
+        "data": create_optimization_run(
+            service_date=payload.service_date,
+            trigger_type=payload.trigger_type,
+            job_codes=payload.job_codes,
+            force_run=payload.force_run,
+        )
+    }
+
+
+@router.get("/optimization/runs/{run_id}")
+def get_run_detail(run_id: str, user=Depends(operations_only)):
+    return {"data": get_optimization_run(run_id)}
+
+
+@router.post("/optimization/runs/{run_id}/clusters/generate")
+def generate_clusters(run_id: str, user=Depends(operations_only)):
+    return {"data": generate_clusters_for_run(run_id)}
+
+
+@router.post("/optimization/runs/{run_id}/optimize")
+def execute_optimization(run_id: str, user=Depends(operations_only)):
+    return {"data": optimize_run(run_id)}
+
+
+@router.post("/clusters/{cluster_id}/adjust")
+def update_cluster(
+    cluster_id: str,
+    payload: AdjustClusterRequest,
+    user=Depends(operations_only),
+):
+    return {
+        "data": adjust_cluster(
+            cluster_id=cluster_id,
+            action=payload.action,
+            vehicle_code=payload.vehicle_code,
+            split_label_a=payload.split_label_a,
+            split_label_b=payload.split_label_b,
+            reason=payload.reason,
+        )
+    }
+
+
+@router.get("/routes/{route_id}")
+def get_route(route_id: str, user=Depends(operations_only)):
+    return {"data": get_route_detail(route_id)}
+
+
+@router.post("/routes/{route_id}/assign-driver")
+def assign_driver(route_id: str, payload: AssignDriverRequest, user=Depends(operations_only)):
+    return {"data": assign_route_to_driver(route_id, payload.driver_id)}
+
+
+@router.get("/monitoring")
+def route_monitoring(service_date: Optional[str] = None, user=Depends(operations_only)):
+    return {"data": get_route_monitoring(service_date)}

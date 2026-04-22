@@ -54,7 +54,10 @@ function getDocumentCandidates(filePath, folder) {
   ])].filter(Boolean)
 }
 
-export default function AccountDetail() {
+export default function AccountDetail({
+  LayoutComponent = AdminLayout,
+  backPathBase = "/admin/account",
+}) {
   const navigate = useNavigate()
   const { role, id } = useParams()
   const [profile, setProfile] = useState(null)
@@ -246,13 +249,13 @@ export default function AccountDetail() {
   ]
 
   return (
-    <AdminLayout>
+    <LayoutComponent>
       <div>
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
             <button
               type="button"
-              onClick={() => navigate(`/admin/account/${role}`)}
+              onClick={() => navigate(`${backPathBase}/${role}`)}
               className="text-sm text-teal-600 hover:underline"
             >
               ← Back to {role} accounts
@@ -532,6 +535,6 @@ export default function AccountDetail() {
           </div>
         )}
       </div>
-    </AdminLayout>
+    </LayoutComponent>
   )
 }

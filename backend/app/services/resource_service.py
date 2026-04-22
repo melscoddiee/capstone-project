@@ -1,0 +1,326 @@
+from __future__ import annotations
+
+import time
+from datetime import datetime, timezone
+
+import httpx
+from fastapi import HTTPException
+
+from app.core.supabase_client import supabase_admin
+
+
+PAGE_SIZE = 1000
+QUERY_RETRY_ATTEMPTS = 3
+QUERY_RETRY_DELAY_SECONDS = 0.35
+
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _execute_with_retry(query, action_label: str):
+    last_error = None
+
+    for attempt in range(1, QUERY_RETRY_ATTEMPTS + 1):
+        try:
+            return query.execute()
+        except (httpx.HTTPError, TimeoutError) as error:
+            last_error = error
+            if attempt == QUERY_RETRY_ATTEMPTS:
+                break
+            time.sleep(QUERY_RETRY_DELAY_SECONDS * attempt)
+
+    raise HTTPException(
+        status_code=503,
+        detail=f"Temporary data service issue while {action_label}. Please try again.",
+    ) from last_error
+
+
+def _fetch_all_rows(table_name: str, select_query: str = "*", order_by: str | None = None, ascending: bool = True):
+    rows = []
+    start = 0
+
+    while True:
+        query = supabase_admin.table(table_name).select(select_query).range(start, start + PAGE_SIZE - 1)
+
+        if order_by:
+            query = query.order(order_by, desc=not ascending)
+
+        response = _execute_with_retry(query, f"fetching rows from {table_name}")
+        batch = response.data or []
+        rows.extend(batch)
+
+        if len(batch) < PAGE_SIZE:
+            break
+
+        start += PAGE_SIZE
+
+    return rows
+
+
+def _get_single_row(table_name: str, row_id: str):
+    query = (
+        supabase_admin.table(table_name)
+        .select("*")
+        .eq("id", row_id)
+        .single()
+    )
+    response = _execute_with_retry(query, f"fetching a row from {table_name}")
+
+    if not response.data:
+        raise HTTPException(status_code=404, detail=f"{table_name} row not found")
+
+    return response.data
+
+
+def _clean_payload(payload: dict):
+    cleaned = {}
+
+    for key, value in payload.items():
+        if value is None:
+            cleaned[key] = None
+            continue
+
+        if isinstance(value, str):
+            trimmed = value.strip()
+            cleaned[key] = trimmed if trimmed != "" else None
+            continue
+
+        cleaned[key] = value
+
+    return cleaned
+
+
+def _extract_driver_code_number(driver_code: str | None) -> int:
+    if not driver_code:
+        return 0
+
+    digits = "".join(char for char in str(driver_code) if char.isdigit())
+    return int(digits) if digits else 0
+
+
+def _insert_row(table_name: str, payload: dict):
+    query = (
+        supabase_admin.table(table_name)
+        .insert(_clean_payload(payload))
+    )
+    response = _execute_with_retry(query, f"inserting into {table_name}")
+
+    if not response.data:
+        raise HTTPException(status_code=500, detail=f"Failed to insert into {table_name}")
+
+    return response.data[0]
+
+
+def _update_row(table_name: str, row_id: str, payload: dict):
+    query = (
+        supabase_admin.table(table_name)
+        .update(_clean_payload({**payload, "updated_at": _now_iso()}))
+        .eq("id", row_id)
+    )
+    response = _execute_with_retry(query, f"updating {table_name}")
+
+    if not response.data:
+        raise HTTPException(status_code=500, detail=f"Failed to update {table_name}")
+
+    return response.data[0]
+
+
+def sync_driver_master_records():
+    profiles = _fetch_all_rows(
+        "profiles",
+        "id,full_name,phone,role,requested_role,status",
+        order_by="full_name",
+    )
+    driver_profiles = [
+        profile
+        for profile in profiles
+        if profile.get("requested_role") == "driver" and profile.get("status") == "approved"
+    ]
+    existing_drivers = _fetch_all_rows("drivers", "id,profile_id,driver_code,full_name,phone,status,default_vehicle_id")
+    driver_by_profile_id = {
+        str(driver["profile_id"]): driver
+        for driver in existing_drivers
+        if driver.get("profile_id")
+    }
+
+    next_driver_number = max((_extract_driver_code_number(item.get("driver_code")) for item in existing_drivers), default=0)
+    new_rows = []
+
+    for profile in driver_profiles:
+        profile_id = str(profile["id"])
+        existing_driver = driver_by_profile_id.get(profile_id)
+
+        if existing_driver:
+            update_payload = {}
+            if existing_driver.get("full_name") != profile.get("full_name"):
+                update_payload["full_name"] = profile.get("full_name")
+            if existing_driver.get("phone") != profile.get("phone"):
+                update_payload["phone"] = profile.get("phone")
+            if existing_driver.get("status") != "active":
+                update_payload["status"] = "active"
+
+            if update_payload:
+                _update_row("drivers", existing_driver["id"], update_payload)
+            continue
+
+        next_driver_number += 1
+        new_rows.append(
+            {
+                "driver_code": f"DRV-{next_driver_number:03d}",
+                "profile_id": profile["id"],
+                "full_name": profile.get("full_name") or f"Driver {next_driver_number}",
+                "phone": profile.get("phone"),
+                "status": "active",
+                "default_vehicle_id": None,
+            }
+        )
+
+    if new_rows:
+        response = (
+            supabase_admin.table("drivers")
+            .insert(new_rows)
+            .execute()
+        )
+        if not response.data:
+            raise HTTPException(status_code=500, detail="Failed to sync approved driver accounts into drivers table")
+
+    return _fetch_all_rows("drivers", order_by="created_at", ascending=False)
+
+
+def list_depots():
+    return _fetch_all_rows("depots", order_by="created_at", ascending=False)
+
+
+def create_depot(payload: dict):
+    return _insert_row("depots", payload)
+
+
+def update_depot(row_id: str, payload: dict):
+    return _update_row("depots", row_id, payload)
+
+
+def toggle_depot_active(row_id: str):
+    row = _get_single_row("depots", row_id)
+    return _update_row("depots", row_id, {"active": not bool(row.get("active"))})
+
+
+def list_vehicles():
+    vehicles = _fetch_all_rows("vehicles", order_by="vehicle_code")
+    depots = _fetch_all_rows("depots", "id,depot_code,name")
+    depot_map = {item["id"]: item for item in depots}
+
+    serialized = []
+    for item in vehicles:
+        depot = depot_map.get(item.get("depot_id"))
+        serialized.append(
+            {
+                **item,
+                "depot_name": depot["name"] if depot else "-",
+                "depot_code_ref": depot["depot_code"] if depot else "-",
+            }
+        )
+
+    return serialized
+
+
+def create_vehicle(payload: dict):
+    return _insert_row("vehicles", payload)
+
+
+def update_vehicle(row_id: str, payload: dict):
+    return _update_row("vehicles", row_id, payload)
+
+
+def toggle_vehicle_active(row_id: str):
+    row = _get_single_row("vehicles", row_id)
+    return _update_row("vehicles", row_id, {"active": not bool(row.get("active"))})
+
+
+def list_drivers():
+    drivers = sync_driver_master_records()
+    vehicles = _fetch_all_rows("vehicles", "id,vehicle_code")
+    vehicle_map = {item["id"]: item["vehicle_code"] for item in vehicles}
+
+    return [
+        {
+            **item,
+            "default_vehicle_code": vehicle_map.get(item.get("default_vehicle_id"), "-"),
+        }
+        for item in drivers
+    ]
+
+
+def update_driver(row_id: str, payload: dict):
+    return _update_row("drivers", row_id, payload)
+
+
+def toggle_driver_status(row_id: str):
+    row = _get_single_row("drivers", row_id)
+    next_status = "inactive" if row.get("status") == "active" else "active"
+    return _update_row("drivers", row_id, {"status": next_status})
+
+
+def list_pickup_nodes():
+    return _fetch_all_rows("pickup_nodes", order_by="node_code")
+
+
+def create_pickup_node(payload: dict):
+    return _insert_row("pickup_nodes", payload)
+
+
+def update_pickup_node(row_id: str, payload: dict):
+    return _update_row("pickup_nodes", row_id, payload)
+
+
+def toggle_pickup_node_active(row_id: str):
+    row = _get_single_row("pickup_nodes", row_id)
+    return _update_row("pickup_nodes", row_id, {"active": not bool(row.get("active"))})
+
+
+def list_pickup_schedules():
+    schedules = _fetch_all_rows("pickup_node_schedules", order_by="pickup_day")
+    nodes = _fetch_all_rows("pickup_nodes", "id,node_code,node_name,service_area")
+    node_map = {str(item["id"]): item for item in nodes}
+
+    serialized = []
+    for item in schedules:
+        node = node_map.get(str(item.get("pickup_node_id")))
+        serialized.append(
+            {
+                **item,
+                "node_code": node["node_code"] if node else "-",
+                "node_name": node["node_name"] if node else "-",
+                "service_area": node["service_area"] if node else "-",
+            }
+        )
+
+    return serialized
+
+
+def create_pickup_schedule(payload: dict):
+    return _insert_row("pickup_node_schedules", payload)
+
+
+def update_pickup_schedule(row_id: str, payload: dict):
+    return _update_row("pickup_node_schedules", row_id, payload)
+
+
+def toggle_pickup_schedule_active(row_id: str):
+    row = _get_single_row("pickup_node_schedules", row_id)
+    return _update_row("pickup_node_schedules", row_id, {"active": not bool(row.get("active"))})
+
+
+def get_pickup_node_options():
+    rows = _fetch_all_rows("pickup_nodes", "id,node_code,node_name", order_by="node_code")
+    return [{"value": item["id"], "label": f"{item['node_code']} - {item['node_name']}"} for item in rows]
+
+
+def get_vehicle_options():
+    rows = _fetch_all_rows("vehicles", "id,vehicle_code", order_by="vehicle_code")
+    return [{"value": item["id"], "label": item["vehicle_code"]} for item in rows]
+
+
+def get_depot_options():
+    rows = _fetch_all_rows("depots", "id,depot_code,name", order_by="depot_code")
+    return [{"value": item["id"], "label": f"{item['depot_code']} - {item['name']}"} for item in rows]

@@ -44,6 +44,13 @@ export default function Login() {
         subtitle: "Please enter your details to login.",
       }
 
+  const isTransientAuthLockError = (error) => {
+    const message = String(error?.message || error || "")
+    return message.includes("Lock was stolen by another request")
+  }
+
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
   const resolveEmail = async (value) => {
     const trimmedValue = value.trim()
 
@@ -73,19 +80,36 @@ export default function Login() {
 
     try {
       const email = await resolveEmail(identifier)
+      let authResult = null
 
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      })
+      for (let attempt = 1; attempt <= 2; attempt += 1) {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        })
 
-      if (error) throw error
+        if (!error) {
+          authResult = data
+          break
+        }
+
+        if (isTransientAuthLockError(error) && attempt < 2) {
+          await sleep(250)
+          continue
+        }
+
+        throw error
+      }
+
+      if (!authResult?.user) {
+        throw new Error("Login failed. Please try again.")
+      }
 
       // 🔥 ambil profile user
       const { data: profile, error: profileError } = await supabase
         .from("profiles")
         .select("*")
-        .eq("id", data.user.id)
+        .eq("id", authResult.user.id)
         .single()
 
       if (profileError) throw profileError

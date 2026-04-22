@@ -1,0 +1,103 @@
+import ResourceDataPage from "../../components/admin/ResourceDataPage"
+import {
+  createPickupNode,
+  getPickupNodes,
+  togglePickupNodeActive,
+  updatePickupNode,
+} from "../../lib/resourceApi"
+
+const containerSizeOptions = [
+  { value: "S", label: "S" },
+  { value: "M", label: "M" },
+  { value: "L", label: "L" },
+]
+
+const serviceTypeOptions = [
+  { value: "anorganic", label: "anorganic" },
+  { value: "organic", label: "organic" },
+  { value: "mixed", label: "mixed" },
+]
+
+export default function PickupNodesPage() {
+  return (
+    <ResourceDataPage
+      title="Pickup Nodes"
+      description="Pickup location master data used as the main reference for pickup jobs, clustering, and route optimization."
+      fetcher={getPickupNodes}
+      createAction={createPickupNode}
+      updateAction={updatePickupNode}
+      toggleActiveAction={togglePickupNodeActive}
+      createLabel="Add Pickup Node"
+      formDescription="You can manage the full pickup node master data here. For nodes that should no longer be used, setting them inactive is safer than removing them."
+      loadingMessage="Loading pickup nodes from the backend. Please wait while we prepare the latest master data."
+      searchPlaceholder="Search node code, node name, address, area, latitude, longitude, or service type"
+      stats={[
+        { label: "Total Nodes", getValue: (rows) => rows.length },
+        { label: "Active Nodes", getValue: (rows) => rows.filter((item) => item.active).length },
+        {
+          label: "Service Areas",
+          getValue: (rows) => new Set(rows.map((item) => item.service_area).filter(Boolean)).size,
+        },
+        {
+          label: "Avg Capacity Eq.",
+          getValue: (rows) =>
+            rows.length
+              ? Math.round(
+                  rows.reduce((sum, item) => sum + (item.capacity_equivalent_m || 0), 0) / rows.length
+                )
+              : 0,
+        },
+      ]}
+      columns={[
+        { label: "ID", accessor: "id", muted: true },
+        { label: "Node Code", accessor: "node_code" },
+        { label: "Legacy ID", accessor: "legacy_node_id", muted: true },
+        { label: "Node Name", accessor: "node_name" },
+        { label: "Address", accessor: "address" },
+        { label: "Village", accessor: "village" },
+        { label: "District", accessor: "district" },
+        { label: "City/Regency", accessor: "city_regency" },
+        { label: "Service Area", accessor: "service_area" },
+        { label: "Latitude", accessor: "latitude" },
+        { label: "Longitude", accessor: "longitude" },
+        { label: "Container Count", accessor: (row) => row.container_count ?? "-" },
+        { label: "Container Size", accessor: "container_size_type" },
+        { label: "Capacity Eq. M", accessor: (row) => row.capacity_equivalent_m ?? "-" },
+        { label: "Service Type", accessor: "service_type" },
+        { label: "Active", accessor: "active", type: "status" },
+        {
+          label: "Created At",
+          accessor: (row) => (row.created_at ? new Date(row.created_at).toLocaleString("id-ID") : "-"),
+        },
+        {
+          label: "Updated At",
+          accessor: (row) => (row.updated_at ? new Date(row.updated_at).toLocaleString("id-ID") : "-"),
+        },
+      ]}
+      formFields={[
+        { name: "node_code", label: "Node Code", required: true, placeholder: "ND-001" },
+        { name: "legacy_node_id", label: "Legacy Node ID", placeholder: "1" },
+        { name: "node_name", label: "Node Name", required: true, placeholder: "Pickup Node ND-001" },
+        {
+          name: "address",
+          label: "Address",
+          type: "textarea",
+          required: true,
+          fullWidth: true,
+          placeholder: "Jl. Raya Padonan No.312, Tibubeneng, Kuta Utara, Badung, Bali",
+        },
+        { name: "village", label: "Village", placeholder: "Tibubeneng" },
+        { name: "district", label: "District", placeholder: "Kuta Utara" },
+        { name: "city_regency", label: "City / Regency", placeholder: "Badung" },
+        { name: "service_area", label: "Service Area", placeholder: "Canggu" },
+        { name: "latitude", label: "Latitude", type: "number", required: true, placeholder: "-8.626124" },
+        { name: "longitude", label: "Longitude", type: "number", required: true, placeholder: "115.164822" },
+        { name: "container_count", label: "Container Count", type: "number", placeholder: "1" },
+        { name: "container_size_type", label: "Container Size Type", type: "select", options: containerSizeOptions },
+        { name: "capacity_equivalent_m", label: "Capacity Equivalent M", type: "number", placeholder: "2" },
+        { name: "service_type", label: "Service Type", type: "select", options: serviceTypeOptions },
+        { name: "active", label: "Active", type: "checkbox", defaultValue: true, checkboxLabel: "Pickup node is active" },
+      ]}
+    />
+  )
+}

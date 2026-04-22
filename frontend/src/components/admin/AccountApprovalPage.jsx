@@ -50,6 +50,8 @@ export default function AccountApprovalPage({
   requestedRole,
   roleLabel = "User",
   mode = "approval",
+  LayoutComponent = AdminLayout,
+  detailBasePath = "/admin/account",
 }) {
   const navigate = useNavigate()
   const [users, setUsers] = useState([])
@@ -132,7 +134,7 @@ export default function AccountApprovalPage({
   }
 
   const handleOpenDetail = (userId) => {
-    navigate(`/admin/account/${requestedRole}/${userId}`)
+    navigate(`${detailBasePath}/${requestedRole}/${userId}`)
   }
 
   const handleAction = async (userId, payload) => {
@@ -158,7 +160,7 @@ export default function AccountApprovalPage({
   }
 
   return (
-    <AdminLayout>
+    <LayoutComponent>
       <div>
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
@@ -334,6 +336,6 @@ export default function AccountApprovalPage({
           defaultRole={requestedRole}
         />
       </div>
-    </AdminLayout>
+    </LayoutComponent>
   )
 }

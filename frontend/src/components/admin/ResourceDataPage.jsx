@@ -1,0 +1,678 @@
+import { useEffect, useMemo, useState } from "react"
+import AdminLayout from "../layout/AdminLayout"
+import Button from "../ui/Button"
+import Input from "../ui/Input"
+import Select from "../ui/Select"
+
+function StatCard({ label, value }) {
+  return (
+    <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-100">
+      <p className="text-sm text-slate-500">{label}</p>
+      <p className="mt-2 text-3xl font-semibold text-teal-700">{value}</p>
+    </div>
+  )
+}
+
+function StatCardSkeleton() {
+  return (
+    <div className="animate-pulse rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-100">
+      <div className="h-4 w-24 rounded bg-slate-100" />
+      <div className="mt-3 h-9 w-20 rounded bg-slate-200" />
+    </div>
+  )
+}
+
+function StatusBadge({ value }) {
+  const activeValues = [true, "true", "active", "available"]
+  const active = activeValues.includes(value)
+
+  return (
+    <span
+      className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold capitalize ${
+        active ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"
+      }`}
+    >
+      {String(value)}
+    </span>
+  )
+}
+
+function normalizeDateInput(value) {
+  if (!value) return ""
+  return String(value).slice(0, 10)
+}
+
+function buildInitialFormState(fields, row = null) {
+  return fields.reduce((acc, field) => {
+    const rawValue = row?.[field.name]
+
+    if (field.type === "checkbox") {
+      acc[field.name] = Boolean(rawValue ?? field.defaultValue ?? false)
+      return acc
+    }
+
+    if (field.type === "date") {
+      acc[field.name] = normalizeDateInput(rawValue ?? field.defaultValue ?? "")
+      return acc
+    }
+
+    acc[field.name] = rawValue ?? field.defaultValue ?? ""
+    return acc
+  }, {})
+}
+
+function LoadingShowcase({ title, columnsLength, message }) {
+  return (
+    <div className="space-y-6">
+      <div className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-100">
+        <div className="border-b border-slate-100 px-5 py-4">
+          <div className="flex items-center gap-3">
+            <div className="h-3 w-3 animate-pulse rounded-full bg-teal-500" />
+            <p className="text-sm font-medium text-slate-600">{message || `Loading ${title}...`}</p>
+          </div>
+        </div>
+
+        <div className="p-5">
+          <div className="grid gap-3">
+            {Array.from({ length: 8 }).map((_, index) => (
+              <div
+                key={index}
+                className="grid animate-pulse gap-3 rounded-2xl border border-slate-100 px-4 py-4"
+                style={{ gridTemplateColumns: `repeat(${Math.max(columnsLength, 6)}, minmax(120px, 1fr))` }}
+              >
+                {Array.from({ length: Math.max(columnsLength, 6) }).map((__, cellIndex) => (
+                  <div key={cellIndex} className="h-4 rounded bg-slate-100" />
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function FormModal({
+  open,
+  mode,
+  title,
+  description,
+  fields,
+  form,
+  contextData,
+  loading,
+  error,
+  onChange,
+  onClose,
+  onSubmit,
+}) {
+  if (!open) return null
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-4">
+      <div className="max-h-[90vh] w-full max-w-5xl overflow-hidden rounded-3xl bg-white shadow-2xl">
+        <div className="border-b border-slate-100 px-6 py-5">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h2 className="text-2xl font-semibold text-slate-900">{title}</h2>
+              {description && <p className="mt-1 text-sm text-slate-500">{description}</p>}
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-full px-3 py-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+
+        <div className="max-h-[calc(90vh-140px)] overflow-auto px-6 py-6">
+          <div className="grid gap-4 md:grid-cols-2">
+            {fields.map((field) => {
+              if (mode === "create" && field.showInCreate === false) return null
+              if (mode === "edit" && field.showInEdit === false) return null
+
+              const value = form[field.name]
+              const options = field.optionsKey ? contextData[field.optionsKey] || [] : field.options || []
+              const readOnly = Boolean(field.readOnly || (mode === "create" && field.readOnlyOnCreate))
+
+              return (
+                <div
+                  key={field.name}
+                  className={field.fullWidth ? "md:col-span-2" : ""}
+                >
+                  <label className="mb-2 block text-sm font-medium text-slate-700">
+                    {field.label}
+                  </label>
+
+                  {field.type === "select" ? (
+                    <Select
+                      value={value}
+                      onChange={(event) => onChange(field.name, event.target.value)}
+                      disabled={readOnly}
+                      className="rounded-xl border-gray-200 text-sm"
+                    >
+                      <option value="">{field.placeholder || `Select ${field.label}`}</option>
+                      {options.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </Select>
+                  ) : field.type === "textarea" ? (
+                    <textarea
+                      value={value}
+                      onChange={(event) => onChange(field.name, event.target.value)}
+                      readOnly={readOnly}
+                      rows={4}
+                      placeholder={field.placeholder}
+                      className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-teal-400"
+                    />
+                  ) : field.type === "checkbox" ? (
+                    <label className="flex items-center gap-3 rounded-xl border border-gray-200 px-4 py-3">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(value)}
+                        onChange={(event) => onChange(field.name, event.target.checked)}
+                        disabled={readOnly}
+                        className="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+                      />
+                      <span className="text-sm text-slate-700">{field.checkboxLabel || field.label}</span>
+                    </label>
+                  ) : (
+                    <Input
+                      type={field.type || "text"}
+                      placeholder={field.placeholder}
+                      value={value}
+                      readOnly={readOnly}
+                      onChange={(event) => onChange(field.name, event.target.value)}
+                      className="rounded-xl border-gray-200 text-sm"
+                    />
+                  )}
+
+                  {field.helpText && (
+                    <p className="mt-2 text-xs text-slate-500">{field.helpText}</p>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+
+          {error && (
+            <div className="mt-6 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+              {error}
+            </div>
+          )}
+        </div>
+
+        <div className="flex justify-end gap-3 border-t border-slate-100 px-6 py-4">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
+          >
+            Cancel
+          </button>
+          <div className="w-40">
+            <Button onClick={onSubmit} loading={loading}>
+              {mode === "create" ? "Create" : "Save Changes"}
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function ConfirmActionModal({
+  open,
+  title,
+  description,
+  confirmLabel,
+  loading,
+  onClose,
+  onConfirm,
+}) {
+  if (!open) return null
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-4">
+      <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h2 className="text-xl font-semibold text-slate-900">{title}</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-500">{description}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-full px-3 py-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="mt-6 flex justify-end gap-3">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
+          >
+            Cancel
+          </button>
+          <div className="w-40">
+            <Button onClick={onConfirm} loading={loading}>
+              {confirmLabel}
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export default function ResourceDataPage({
+  title,
+  description,
+  fetcher,
+  searchPlaceholder = "Search data",
+  columns = [],
+  stats = [],
+  rowKey = "id",
+  createLabel = "Add New",
+  createAction,
+  updateAction,
+  toggleActiveAction,
+  canCreate = true,
+  canEdit = true,
+  formFields = [],
+  loadContext,
+  formDescription,
+  beforeSubmit,
+  afterSubmit,
+  activeResolver,
+  loadingMessage,
+}) {
+  const [rows, setRows] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState("")
+  const [search, setSearch] = useState("")
+  const [contextData, setContextData] = useState({})
+  const [modalOpen, setModalOpen] = useState(false)
+  const [mode, setMode] = useState("create")
+  const [editingRow, setEditingRow] = useState(null)
+  const [form, setForm] = useState({})
+  const [submitError, setSubmitError] = useState("")
+  const [submitting, setSubmitting] = useState(false)
+  const [actionLoadingId, setActionLoadingId] = useState("")
+  const [confirmState, setConfirmState] = useState({
+    open: false,
+    row: null,
+  })
+
+  async function loadData() {
+    setLoading(true)
+    setError("")
+
+    try {
+      const [rowsResult, contextResult] = await Promise.all([
+        fetcher(),
+        loadContext ? loadContext() : Promise.resolve({}),
+      ])
+
+      setRows(rowsResult)
+      setContextData(contextResult || {})
+    } catch (err) {
+      setRows([])
+      setError(err.message || "Failed to load data")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    loadData()
+  }, [])
+
+  const filteredRows = useMemo(() => {
+    if (!search.trim()) return rows
+
+    const keyword = search.toLowerCase()
+    return rows.filter((row) =>
+      columns.some((column) => {
+        const rawValue =
+          typeof column.accessor === "function"
+            ? column.accessor(row)
+            : row[column.accessor]
+
+        return String(rawValue ?? "")
+          .toLowerCase()
+          .includes(keyword)
+      })
+    )
+  }, [columns, rows, search])
+
+  const statValues = useMemo(
+    () =>
+      stats.map((item) => ({
+        label: item.label,
+        value: item.getValue(rows),
+      })),
+    [rows, stats]
+  )
+
+  const tableWidth = Math.max((columns.length + (canEdit || toggleActiveAction ? 1 : 0)) * 170, 1100)
+
+  function openCreateModal() {
+    setMode("create")
+    setEditingRow(null)
+    setForm(buildInitialFormState(formFields))
+    setSubmitError("")
+    setModalOpen(true)
+  }
+
+  function openEditModal(row) {
+    setMode("edit")
+    setEditingRow(row)
+    setForm(buildInitialFormState(formFields, row))
+    setSubmitError("")
+    setModalOpen(true)
+  }
+
+  function closeModal() {
+    setModalOpen(false)
+    setEditingRow(null)
+    setSubmitError("")
+    setForm({})
+  }
+
+  function handleFieldChange(fieldName, value) {
+    setForm((previous) => ({
+      ...previous,
+      [fieldName]: value,
+    }))
+  }
+
+  function serializeFieldValue(field, value) {
+    if (field.type === "checkbox") return Boolean(value)
+    if (field.type === "number") return value === "" ? null : Number(value)
+    if (field.type === "date") return value || null
+
+    if (typeof value === "string") {
+      const trimmed = value.trim()
+      return trimmed === "" && !field.required ? null : trimmed
+    }
+
+    return value
+  }
+
+  async function handleSubmit() {
+    if (mode === "create" && !createAction) return
+    if (mode === "edit" && !updateAction) return
+
+    setSubmitting(true)
+    setSubmitError("")
+
+    try {
+      const payload = formFields.reduce((acc, field) => {
+        if (field.readOnly) return acc
+        if (mode === "create" && field.showInCreate === false) return acc
+        if (mode === "edit" && field.showInEdit === false) return acc
+
+        const value = serializeFieldValue(field, form[field.name])
+
+        if (field.required && (value === null || value === "")) {
+          throw new Error(`${field.label} is required`)
+        }
+
+        acc[field.name] = value
+        return acc
+      }, {})
+
+      const finalPayload = beforeSubmit ? await beforeSubmit(payload, { mode, editingRow }) : payload
+
+      if (mode === "create") {
+        await createAction(finalPayload)
+      } else {
+        await updateAction(editingRow.id, finalPayload)
+      }
+
+      if (afterSubmit) {
+        await afterSubmit({ mode, editingRow })
+      }
+
+      closeModal()
+      await loadData()
+    } catch (err) {
+      setSubmitError(err.message || "Failed to save data")
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function handleToggleActive(row) {
+    if (!toggleActiveAction) return
+
+    setActionLoadingId(row.id)
+    setError("")
+
+    try {
+      await toggleActiveAction(row)
+      await loadData()
+    } catch (err) {
+      setError(err.message || "Failed to update active status")
+    } finally {
+      setActionLoadingId("")
+    }
+  }
+
+  function requestToggleActive(row) {
+    setConfirmState({
+      open: true,
+      row,
+    })
+  }
+
+  function closeConfirmModal() {
+    setConfirmState({
+      open: false,
+      row: null,
+    })
+  }
+
+  function resolveIsActive(row) {
+    if (activeResolver) return activeResolver(row)
+    if (typeof row.active === "boolean") return row.active
+    if (typeof row.status === "string") return row.status === "active"
+    return false
+  }
+
+  const confirmIsActive = confirmState.row ? resolveIsActive(confirmState.row) : false
+
+  return (
+    <AdminLayout>
+      <div className="space-y-6">
+        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div>
+            <h1 className="text-2xl font-semibold text-slate-900">{title}</h1>
+            <p className="mt-1 text-sm text-slate-500">{description}</p>
+          </div>
+
+          {canCreate && createAction && (
+            <div className="w-full md:w-44">
+              <Button onClick={openCreateModal}>{createLabel}</Button>
+            </div>
+          )}
+        </div>
+
+        {loading && statValues.length === 0 && stats.length > 0 && (
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            {stats.map((item) => (
+              <StatCardSkeleton key={item.label} />
+            ))}
+          </div>
+        )}
+
+        {!loading && statValues.length > 0 && (
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            {statValues.map((item) => (
+              <StatCard key={item.label} label={item.label} value={item.value} />
+            ))}
+          </div>
+        )}
+
+        <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-100">
+          <div className="grid gap-3 md:grid-cols-[minmax(0,420px)_auto] md:items-center">
+            <Input
+              placeholder={searchPlaceholder}
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              className="rounded-xl border-gray-200 px-3 py-2.5 text-sm"
+            />
+            <div className="text-sm text-slate-500 md:text-right">
+              Showing <span className="font-semibold text-slate-800">{filteredRows.length}</span> of{" "}
+              <span className="font-semibold text-slate-800">{rows.length}</span> rows
+            </div>
+          </div>
+        </div>
+
+        {error && (
+          <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+            {error}
+          </div>
+        )}
+
+        {loading ? (
+          <LoadingShowcase
+            title={title}
+            columnsLength={columns.length + (canEdit || toggleActiveAction ? 1 : 0)}
+            message={loadingMessage}
+          />
+        ) : (
+          <div className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-100">
+            <div className="max-h-[620px] overflow-auto">
+              <table
+                key={`${title}-${search}-${filteredRows.length}`}
+                className="w-full min-w-[1100px] text-left"
+                style={{ minWidth: tableWidth }}
+              >
+                <thead className="sticky top-0 bg-slate-50 text-sm text-slate-500">
+                  <tr>
+                    {columns.map((column) => (
+                      <th key={column.label} className="px-5 py-4 font-semibold">
+                        {column.label}
+                      </th>
+                    ))}
+                    {(canEdit || toggleActiveAction) && (
+                      <th className="sticky right-0 z-10 border-l border-slate-100 bg-slate-50 px-5 py-4 font-semibold">
+                        Actions
+                      </th>
+                    )}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-sm text-slate-700">
+                  {filteredRows.length === 0 && (
+                    <tr>
+                      <td
+                        colSpan={columns.length + (canEdit || toggleActiveAction ? 1 : 0)}
+                        className="px-5 py-12 text-center text-slate-400"
+                      >
+                        No data found for this filter.
+                      </td>
+                    </tr>
+                  )}
+
+                  {filteredRows.map((row) => (
+                    <tr key={row[rowKey]}>
+                      {columns.map((column) => {
+                        const rawValue =
+                          typeof column.accessor === "function"
+                            ? column.accessor(row)
+                            : row[column.accessor]
+
+                        const value = rawValue ?? "-"
+
+                        return (
+                          <td
+                            key={column.label}
+                            className={`px-5 py-4 ${column.muted ? "text-xs text-slate-500" : ""}`}
+                          >
+                            {column.type === "status" ? <StatusBadge value={value} /> : value}
+                          </td>
+                        )
+                      })}
+
+                      {(canEdit || toggleActiveAction) && (
+                        <td className="sticky right-0 border-l border-slate-100 bg-white px-5 py-4">
+                          <div className="flex flex-wrap gap-2">
+                            {canEdit && updateAction && (
+                              <button
+                                type="button"
+                                onClick={() => openEditModal(row)}
+                                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                              >
+                                Edit
+                              </button>
+                            )}
+                            {toggleActiveAction && (
+                              <button
+                                type="button"
+                                onClick={() => requestToggleActive(row)}
+                                disabled={actionLoadingId === row.id}
+                                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+                              >
+                                {actionLoadingId === row.id
+                                  ? "Updating..."
+                                  : resolveIsActive(row)
+                                    ? "Set Inactive"
+                                    : "Set Active"}
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <FormModal
+        open={modalOpen}
+        mode={mode}
+        title={mode === "create" ? `Create ${title}` : `Edit ${title}`}
+        description={formDescription}
+        fields={formFields}
+        form={form}
+        contextData={contextData}
+        loading={submitting}
+        error={submitError}
+        onChange={handleFieldChange}
+        onClose={closeModal}
+        onSubmit={handleSubmit}
+      />
+
+      <ConfirmActionModal
+        open={confirmState.open}
+        title={confirmIsActive ? "Set this record inactive?" : "Set this record active?"}
+        description={
+          confirmIsActive
+            ? "This item will stay in the system, but it will no longer be treated as active data. Please confirm if you want to continue."
+            : "This item will be marked as active again and can be used by the system. Please confirm if you want to continue."
+        }
+        confirmLabel={confirmIsActive ? "Confirm Inactive" : "Confirm Active"}
+        loading={Boolean(confirmState.row) && actionLoadingId === confirmState.row.id}
+        onClose={closeConfirmModal}
+        onConfirm={async () => {
+          if (!confirmState.row) return
+          await handleToggleActive(confirmState.row)
+          closeConfirmModal()
+        }}
+      />
+    </AdminLayout>
+  )
+}
