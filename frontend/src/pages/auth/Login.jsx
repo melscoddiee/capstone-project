@@ -4,6 +4,7 @@ import { supabase } from "../../lib/supabase"
 import Input from "../../components/ui/Input"
 import Button from "../../components/ui/Button"
 import truckImage from "../../assets/images/truck.jpg"
+import { useAuth } from "../../context/AuthContext"
 import { getPendingRoute } from "../../utils/authFlow"
 
 const ROLE_COPY = {
@@ -28,6 +29,7 @@ const ROLE_COPY = {
 export default function Login() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  const { setAuthenticatedUser } = useAuth()
 
   const roleFromQuery = searchParams.get("role")
   const roleHint = ROLE_COPY[roleFromQuery] ? roleFromQuery : null
@@ -124,6 +126,7 @@ export default function Login() {
         throw new Error("Akun ini bukan admin")
       }
 
+      setAuthenticatedUser(profile)
       navigate(getPendingRoute(profile))
     } catch (err) {
       alert(err.message)

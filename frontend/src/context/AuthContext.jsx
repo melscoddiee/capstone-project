@@ -74,6 +74,16 @@ export function AuthProvider({ children }) {
     return request
   }
 
+  const setAuthenticatedUser = (profile) => {
+    if (!mountedRef.current) {
+      return
+    }
+
+    fetchInFlightRef.current = null
+    setUser(profile || null)
+    setLoading(false)
+  }
+
   useEffect(() => {
     mountedRef.current = true
     const {
@@ -109,7 +119,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, refreshUser }}>
+    <AuthContext.Provider value={{ user, loading, refreshUser, setAuthenticatedUser }}>
       {children}
     </AuthContext.Provider>
   )
