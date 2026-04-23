@@ -1,61 +1,58 @@
+import { Suspense, lazy } from "react"
 import { BrowserRouter, Routes, Route } from "react-router-dom"
 import LandingPage from "../pages/landing/LandingPage"
 import Login from "../pages/auth/Login"
-// import Register from "../pages/auth/Register"
 import RegisterDriver from "../pages/auth/RegisterDriver"
 import RegisterVendor from "../pages/auth/RegisterVendor" 
 import RegisterProcurement from "../pages/auth/RegisterProcurement"
 import WaitingApproval from "../pages/auth/WaitingApproval"
 import ResetPassword from "../pages/auth/ResetPassword"
-import ModuleSelection from "../pages/admin/ModuleSelection"
 import ProtectedRoute from "./ProtectedRoute"
-import AdminDashboard from "../pages/admin/Dashboard"
-import DriverAccount from "../pages/admin/account/DriverAccount"
-import DriverDashboard from "../pages/driver/DriverDasboard"
-import VendorAccount from "../pages/admin/account/VendorAccount"
-import ProcurementAccount from "../pages/admin/account/ProcurementAccount"
-import AdminAccount from "../pages/admin/account/AdminAccount"
-import AccountDetail from "../pages/admin/account/AccountDetail"
 import { useAuth } from "../context/AuthContext"
-import CompleteProfile from "../pages/driver/CompleteProfile"
-import VendorDashboard from "../pages/vendor/VendorDashboard"
-import ProcurementDashboard from "../pages/procurement-staff/ProcurementDashboard"
 import PageLoader from "../components/ui/PageLoader"
-import VendorManagement from "../pages/procurement-staff/VendorManagement"
-import EvaluationCriteria from "../pages/procurement-staff/EvaluationCriteria"
-import VendorEvaluation from "../pages/procurement-staff/VendorEvaluation"
-import VendorRecommendations from "../pages/procurement-staff/VendorRecommendations"
-import VendorPerformanceHistory from "../pages/procurement-staff/VendorPerformanceHistory"
-import ProcurementProfile from "../pages/procurement-staff/ProcurementProfile"
-import DriverManagement from "../pages/admin/DriverManagement"
-import VehicleManagement from "../pages/admin/VehicleManagement"
-import PickupData from "../pages/admin/PickupData"
-import RouteOptimization from "../pages/admin/RouteOptimization"
-import RouteDetail from "../pages/admin/RouteDetail"
-import PickupNodes from "../pages/admin/PickupNodes"
-import PickupSchedules from "../pages/admin/PickupSchedules"
-import DepotManagement from "../pages/admin/DepotManagement"
-import VendorSelectionDashboard from "../pages/admin/vendor/VendorSelectionDashboard"
-import VendorSelectionVendorAccount from "../pages/admin/vendor/VendorSelectionVendorAccount"
-import VendorSelectionProcurementAccount from "../pages/admin/vendor/VendorSelectionProcurementAccount"
-import VendorSelectionAccountDetail from "../pages/admin/vendor/VendorSelectionAccountDetail"
+
+const ModuleSelection = lazy(() => import("../pages/admin/ModuleSelection"))
+const AdminDashboard = lazy(() => import("../pages/admin/Dashboard"))
+const DriverAccount = lazy(() => import("../pages/admin/account/DriverAccount"))
+const DriverDashboard = lazy(() => import("../pages/driver/DriverDasboard"))
+const VendorAccount = lazy(() => import("../pages/admin/account/VendorAccount"))
+const ProcurementAccount = lazy(() => import("../pages/admin/account/ProcurementAccount"))
+const AdminAccount = lazy(() => import("../pages/admin/account/AdminAccount"))
+const AccountDetail = lazy(() => import("../pages/admin/account/AccountDetail"))
+const CompleteProfile = lazy(() => import("../pages/driver/CompleteProfile"))
+const VendorDashboard = lazy(() => import("../pages/vendor/VendorDashboard"))
+const ProcurementDashboard = lazy(() => import("../pages/procurement-staff/ProcurementDashboard"))
+const VendorManagement = lazy(() => import("../pages/procurement-staff/VendorManagement"))
+const EvaluationCriteria = lazy(() => import("../pages/procurement-staff/EvaluationCriteria"))
+const VendorEvaluation = lazy(() => import("../pages/procurement-staff/VendorEvaluation"))
+const VendorRecommendations = lazy(() => import("../pages/procurement-staff/VendorRecommendations"))
+const VendorPerformanceHistory = lazy(() => import("../pages/procurement-staff/VendorPerformanceHistory"))
+const ProcurementProfile = lazy(() => import("../pages/procurement-staff/ProcurementProfile"))
+const DriverManagement = lazy(() => import("../pages/admin/DriverManagement"))
+const VehicleManagement = lazy(() => import("../pages/admin/VehicleManagement"))
+const PickupData = lazy(() => import("../pages/admin/PickupData"))
+const RouteOptimization = lazy(() => import("../pages/admin/RouteOptimization"))
+const RouteDetail = lazy(() => import("../pages/admin/RouteDetail"))
+const PickupNodes = lazy(() => import("../pages/admin/PickupNodes"))
+const PickupSchedules = lazy(() => import("../pages/admin/PickupSchedules"))
+const DepotManagement = lazy(() => import("../pages/admin/DepotManagement"))
+const VendorSelectionDashboard = lazy(() => import("../pages/admin/vendor/VendorSelectionDashboard"))
+const VendorSelectionVendorAccount = lazy(() => import("../pages/admin/vendor/VendorSelectionVendorAccount"))
+const VendorSelectionProcurementAccount = lazy(() => import("../pages/admin/vendor/VendorSelectionProcurementAccount"))
+const VendorSelectionAccountDetail = lazy(() => import("../pages/admin/vendor/VendorSelectionAccountDetail"))
 
 
 export default function AppRoutes() {
   const { user, loading } = useAuth()
 
-  if (loading) {
-    return <PageLoader />
-  }
-
   return (
     <BrowserRouter>
-      <Routes>
+      <Suspense fallback={<PageLoader />}>
+        <Routes>
 
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<Login />} />
         <Route path="/reset-password" element={<ResetPassword />} />
-        {/* <Route path="/register" element={<Register />} /> */}
         <Route path="/register/driver" element={<RegisterDriver />} />
         <Route path="/register/vendor" element={<RegisterVendor />} />
         <Route path="/register/procurement" element={<RegisterProcurement />} />
@@ -339,7 +336,8 @@ export default function AppRoutes() {
           }
         />
 
-      </Routes>
+        </Routes>
+      </Suspense>
     </BrowserRouter>
   )
 }
