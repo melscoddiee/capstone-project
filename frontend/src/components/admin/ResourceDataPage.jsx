@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import AdminLayout from "../layout/AdminLayout"
 import Button from "../ui/Button"
 import Input from "../ui/Input"
 import Select from "../ui/Select"
+import { usePreferences } from "../../hooks/usePreferences"
 
 function StatCard({ label, value }) {
   return (
@@ -62,13 +63,16 @@ function buildInitialFormState(fields, row = null) {
 }
 
 function LoadingShowcase({ title, columnsLength, message }) {
+  const { t } = usePreferences()
   return (
     <div className="space-y-6">
       <div className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-100">
         <div className="border-b border-slate-100 px-5 py-4">
           <div className="flex items-center gap-3">
             <div className="h-3 w-3 animate-pulse rounded-full bg-teal-500" />
-            <p className="text-sm font-medium text-slate-600">{message || `Loading ${title}...`}</p>
+            <p className="text-sm font-medium text-slate-600">
+              {message || t("admin.loading_title", "Loading {title}...", { title })}
+            </p>
           </div>
         </div>
 
@@ -106,6 +110,7 @@ function FormModal({
   onClose,
   onSubmit,
 }) {
+  const { t } = usePreferences()
   if (!open) return null
 
   return (
@@ -153,7 +158,9 @@ function FormModal({
                       disabled={readOnly}
                       className="rounded-xl border-gray-200 text-sm"
                     >
-                      <option value="">{field.placeholder || `Select ${field.label}`}</option>
+                      <option value="">
+                        {field.placeholder || t("admin.select_field", "Select {field}", { field: field.label })}
+                      </option>
                       {options.map((option) => (
                         <option key={option.value} value={option.value}>
                           {option.label}
@@ -212,11 +219,13 @@ function FormModal({
             onClick={onClose}
             className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
           >
-            Cancel
+            {t("admin.cancel", "Cancel")}
           </button>
           <div className="w-40">
             <Button onClick={onSubmit} loading={loading}>
-              {mode === "create" ? "Create" : "Save Changes"}
+              {mode === "create"
+                ? t("admin.create", "Create")
+                : t("admin.save_changes", "Save Changes")}
             </Button>
           </div>
         </div>
@@ -234,6 +243,7 @@ function ConfirmActionModal({
   onClose,
   onConfirm,
 }) {
+  const { t } = usePreferences()
   if (!open) return null
 
   return (
@@ -259,7 +269,7 @@ function ConfirmActionModal({
             onClick={onClose}
             className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
           >
-            Cancel
+            {t("admin.cancel", "Cancel")}
           </button>
           <div className="w-40">
             <Button onClick={onConfirm} loading={loading}>
@@ -294,6 +304,7 @@ export default function ResourceDataPage({
   activeResolver,
   loadingMessage,
 }) {
+  const { t } = usePreferences()
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
@@ -311,7 +322,7 @@ export default function ResourceDataPage({
     row: null,
   })
 
-  async function loadData() {
+  const loadData = useCallback(async () => {
     setLoading(true)
     setError("")
 
@@ -325,15 +336,15 @@ export default function ResourceDataPage({
       setContextData(contextResult || {})
     } catch (err) {
       setRows([])
-      setError(err.message || "Failed to load data")
+      setError(err.message || t("admin.failed_load_data", "Failed to load data"))
     } finally {
       setLoading(false)
     }
-  }
+  }, [fetcher, loadContext, t])
 
   useEffect(() => {
     loadData()
-  }, [])
+  }, [loadData])
 
   const filteredRows = useMemo(() => {
     if (!search.trim()) return rows
@@ -423,7 +434,7 @@ export default function ResourceDataPage({
         const value = serializeFieldValue(field, form[field.name])
 
         if (field.required && (value === null || value === "")) {
-          throw new Error(`${field.label} is required`)
+          throw new Error(t("admin.field_required", "{field} is required", { field: field.label }))
         }
 
         acc[field.name] = value
@@ -445,7 +456,7 @@ export default function ResourceDataPage({
       closeModal()
       await loadData()
     } catch (err) {
-      setSubmitError(err.message || "Failed to save data")
+      setSubmitError(err.message || t("admin.failed_save_data", "Failed to save data"))
     } finally {
       setSubmitting(false)
     }
@@ -461,7 +472,7 @@ export default function ResourceDataPage({
       await toggleActiveAction(row)
       await loadData()
     } catch (err) {
-      setError(err.message || "Failed to update active status")
+      setError(err.message || t("admin.failed_update_status", "Failed to update active status"))
     } finally {
       setActionLoadingId("")
     }
@@ -531,8 +542,10 @@ export default function ResourceDataPage({
               className="rounded-xl border-gray-200 px-3 py-2.5 text-sm"
             />
             <div className="text-sm text-slate-500 md:text-right">
-              Showing <span className="font-semibold text-slate-800">{filteredRows.length}</span> of{" "}
-              <span className="font-semibold text-slate-800">{rows.length}</span> rows
+              {t("admin.showing_rows", "Showing {filtered} of {total} rows", {
+                filtered: filteredRows.length,
+                total: rows.length,
+              })}
             </div>
           </div>
         </div>
@@ -566,7 +579,7 @@ export default function ResourceDataPage({
                     ))}
                     {(canEdit || toggleActiveAction) && (
                       <th className="sticky right-0 z-10 border-l border-slate-100 bg-slate-50 px-5 py-4 font-semibold">
-                        Actions
+                        {t("admin.actions", "Actions")}
                       </th>
                     )}
                   </tr>
@@ -578,7 +591,7 @@ export default function ResourceDataPage({
                         colSpan={columns.length + (canEdit || toggleActiveAction ? 1 : 0)}
                         className="px-5 py-12 text-center text-slate-400"
                       >
-                        No data found for this filter.
+                        {t("admin.no_data_filter", "No data found for this filter.")}
                       </td>
                     </tr>
                   )}
@@ -612,7 +625,7 @@ export default function ResourceDataPage({
                                 onClick={() => openEditModal(row)}
                                 className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
                               >
-                                Edit
+                                {t("admin.edit", "Edit")}
                               </button>
                             )}
                             {toggleActiveAction && (
@@ -623,10 +636,10 @@ export default function ResourceDataPage({
                                 className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
                               >
                                 {actionLoadingId === row.id
-                                  ? "Updating..."
+                                  ? t("admin.updating", "Updating...")
                                   : resolveIsActive(row)
-                                    ? "Set Inactive"
-                                    : "Set Active"}
+                                    ? t("admin.set_inactive", "Set Inactive")
+                                    : t("admin.set_active", "Set Active")}
                               </button>
                             )}
                           </div>
@@ -644,7 +657,7 @@ export default function ResourceDataPage({
       <FormModal
         open={modalOpen}
         mode={mode}
-        title={mode === "create" ? `Create ${title}` : `Edit ${title}`}
+        title={mode === "create" ? `${t("admin.create", "Create")} ${title}` : `${t("admin.edit", "Edit")} ${title}`}
         description={formDescription}
         fields={formFields}
         form={form}
@@ -658,13 +671,27 @@ export default function ResourceDataPage({
 
       <ConfirmActionModal
         open={confirmState.open}
-        title={confirmIsActive ? "Set this record inactive?" : "Set this record active?"}
+        title={
+          confirmIsActive
+            ? t("admin.confirm_set_inactive_title", "Set this record inactive?")
+            : t("admin.confirm_set_active_title", "Set this record active?")
+        }
         description={
           confirmIsActive
-            ? "This item will stay in the system, but it will no longer be treated as active data. Please confirm if you want to continue."
-            : "This item will be marked as active again and can be used by the system. Please confirm if you want to continue."
+            ? t(
+                "admin.confirm_set_inactive_desc",
+                "This item will stay in the system, but it will no longer be treated as active data. Please confirm if you want to continue."
+              )
+            : t(
+                "admin.confirm_set_active_desc",
+                "This item will be marked as active again and can be used by the system. Please confirm if you want to continue."
+              )
         }
-        confirmLabel={confirmIsActive ? "Confirm Inactive" : "Confirm Active"}
+        confirmLabel={
+          confirmIsActive
+            ? t("admin.confirm_inactive", "Confirm Inactive")
+            : t("admin.confirm_active", "Confirm Active")
+        }
         loading={Boolean(confirmState.row) && actionLoadingId === confirmState.row.id}
         onClose={closeConfirmModal}
         onConfirm={async () => {

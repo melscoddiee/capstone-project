@@ -1,5 +1,6 @@
 import { CircleMarker, MapContainer, Marker, Polyline, Popup, TileLayer } from "react-leaflet"
-import { MAP_COLORS, MapAutoFit, createBadgeIcon, createDepotIcon, hasValidCoordinates } from "./mapUtils"
+import { MAP_COLORS, createBadgeIcon, createDepotIcon, hasValidCoordinates } from "./mapUtils"
+import MapAutoFit from "./MapAutoFit"
 
 export default function RouteExecutionMap({ routeDetail }) {
   const routePath = (routeDetail?.route_path || []).filter((point) =>
@@ -17,6 +18,10 @@ export default function RouteExecutionMap({ routeDetail }) {
         center={[-8.65, 115.14]}
         zoom={12}
         scrollWheelZoom
+        dragging
+        touchZoom
+        doubleClickZoom
+        zoomControl
         className="h-[460px] w-full"
       >
         <TileLayer

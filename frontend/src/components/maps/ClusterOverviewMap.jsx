@@ -1,5 +1,6 @@
 import { CircleMarker, MapContainer, Marker, Popup, TileLayer } from "react-leaflet"
-import { MAP_COLORS, MapAutoFit, createBadgeIcon, hasValidCoordinates } from "./mapUtils"
+import { MAP_COLORS, createBadgeIcon, hasValidCoordinates } from "./mapUtils"
+import MapAutoFit from "./MapAutoFit"
 
 function buildClusterLayers(run, jobs) {
   const clusters = run?.clusters || []
@@ -69,7 +70,11 @@ export default function ClusterOverviewMap({ jobs, run }) {
         center={[-8.65, 115.14]}
         zoom={12}
         scrollWheelZoom
-        className="h-[420px] w-full"
+        dragging
+        touchZoom
+        doubleClickZoom
+        zoomControl
+        className="h-[500px] w-full lg:h-[620px]"
       >
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'

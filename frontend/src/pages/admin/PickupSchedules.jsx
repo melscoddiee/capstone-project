@@ -1,4 +1,6 @@
+import { useCallback } from "react"
 import ResourceDataPage from "../../components/admin/ResourceDataPage"
+import { usePreferences } from "../../hooks/usePreferences"
 import {
   createPickupSchedule,
   getPickupNodeOptions,
@@ -7,34 +9,48 @@ import {
   updatePickupSchedule,
 } from "../../lib/resourceApi"
 
-const pickupDayOptions = [
-  { value: "monday", label: "monday" },
-  { value: "tuesday", label: "tuesday" },
-  { value: "wednesday", label: "wednesday" },
-  { value: "thursday", label: "thursday" },
-  { value: "friday", label: "friday" },
-  { value: "saturday", label: "saturday" },
-  { value: "sunday", label: "sunday" },
-]
-
 export default function PickupSchedulesPage() {
+  const { t, language } = usePreferences()
+  const locale = language === "id" ? "id-ID" : "en-US"
+
+  const pickupDayOptions = [
+    "monday",
+    "tuesday",
+    "wednesday",
+    "thursday",
+    "friday",
+    "saturday",
+    "sunday",
+  ].map((value) => ({
+    value,
+    label: t(`day.${value}`, value),
+  }))
+
+  const loadContext = useCallback(async () => ({
+    pickupNodeOptions: await getPickupNodeOptions(),
+  }), [])
+
   return (
     <ResourceDataPage
-      title="Pickup Schedules"
-      description="Pickup schedule master data per node. This data becomes the backend basis for generating daily pickup jobs before they move into the Pickup Data menu."
+      title={t("resource.schedule_title", "Pickup Schedules")}
+      description={t(
+        "resource.schedule_desc",
+        "Pickup schedule master data per node. This data becomes the backend basis for generating daily pickup jobs before they move into the Pickup Data menu."
+      )}
       fetcher={getPickupSchedules}
-      loadContext={async () => ({
-        pickupNodeOptions: await getPickupNodeOptions(),
-      })}
+      loadContext={loadContext}
       createAction={createPickupSchedule}
       updateAction={updatePickupSchedule}
       toggleActiveAction={togglePickupScheduleActive}
-      createLabel="Add Schedule"
-      formDescription="Schedules are linked directly to pickup nodes. Changes here will affect how daily pickup jobs are generated."
-      searchPlaceholder="Search node code, node name, pickup day, area, or pickup node ID"
+      createLabel={t("resource.schedule_add", "Add Schedule")}
+      formDescription={t(
+        "resource.schedule_form_desc",
+        "Schedules are linked directly to pickup nodes. Changes here will affect how daily pickup jobs are generated."
+      )}
+      searchPlaceholder={t("resource.schedule_search", "Search node code, node name, pickup day, area, or pickup node ID")}
       stats={[
-        { label: "Total Schedules", getValue: (rows) => rows.length },
-        { label: "Active", getValue: (rows) => rows.filter((item) => item.active).length },
+        { label: t("pickup.total_jobs", "Total Jobs"), getValue: (rows) => rows.length },
+        { label: t("status.active", "Active"), getValue: (rows) => rows.filter((item) => item.active).length },
         {
           label: "Unique Nodes",
           getValue: (rows) => new Set(rows.map((item) => item.pickup_node_id)).size,
@@ -50,18 +66,18 @@ export default function PickupSchedulesPage() {
         { label: "Node Code", accessor: "node_code" },
         { label: "Node Name", accessor: "node_name" },
         { label: "Area", accessor: "service_area" },
-        { label: "Pickup Day", accessor: "pickup_day" },
+        { label: "Pickup Day", accessor: (row) => t(`day.${row.pickup_day}`, row.pickup_day) },
         { label: "Freq / Week", accessor: "frequency_per_week" },
         { label: "Effective Start", accessor: "effective_start_date" },
         { label: "Effective End", accessor: (row) => row.effective_end_date || "-" },
-        { label: "Active", accessor: "active", type: "status" },
+        { label: t("status.active", "Active"), accessor: "active", type: "status" },
         {
-          label: "Created At",
-          accessor: (row) => (row.created_at ? new Date(row.created_at).toLocaleString("id-ID") : "-"),
+          label: t("pickup.column_created", "Created"),
+          accessor: (row) => (row.created_at ? new Date(row.created_at).toLocaleString(locale) : "-"),
         },
         {
           label: "Updated At",
-          accessor: (row) => (row.updated_at ? new Date(row.updated_at).toLocaleString("id-ID") : "-"),
+          accessor: (row) => (row.updated_at ? new Date(row.updated_at).toLocaleString(locale) : "-"),
         },
       ]}
       formFields={[
@@ -70,7 +86,7 @@ export default function PickupSchedulesPage() {
         { name: "frequency_per_week", label: "Frequency / Week", type: "number", required: true, defaultValue: 1 },
         { name: "effective_start_date", label: "Effective Start Date", type: "date" },
         { name: "effective_end_date", label: "Effective End Date", type: "date" },
-        { name: "active", label: "Active", type: "checkbox", defaultValue: true, checkboxLabel: "Schedule is active" },
+        { name: "active", label: t("status.active", "Active"), type: "checkbox", defaultValue: true, checkboxLabel: t("status.active", "Active") },
       ]}
     />
   )

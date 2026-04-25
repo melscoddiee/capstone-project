@@ -1,4 +1,5 @@
 import ResourceDataPage from "../../components/admin/ResourceDataPage"
+import { usePreferences } from "../../hooks/usePreferences"
 import {
   createPickupNode,
   getPickupNodes,
@@ -19,20 +20,32 @@ const serviceTypeOptions = [
 ]
 
 export default function PickupNodesPage() {
+  const { t, language } = usePreferences()
+  const locale = language === "id" ? "id-ID" : "en-US"
+
   return (
     <ResourceDataPage
-      title="Pickup Nodes"
-      description="Pickup location master data used as the main reference for pickup jobs, clustering, and route optimization."
+      title={t("resource.node_title", "Pickup Nodes")}
+      description={t(
+        "resource.node_desc",
+        "Pickup location master data used as the main reference for pickup jobs, clustering, and route optimization."
+      )}
       fetcher={getPickupNodes}
       createAction={createPickupNode}
       updateAction={updatePickupNode}
       toggleActiveAction={togglePickupNodeActive}
-      createLabel="Add Pickup Node"
-      formDescription="You can manage the full pickup node master data here. For nodes that should no longer be used, setting them inactive is safer than removing them."
-      loadingMessage="Loading pickup nodes from the backend. Please wait while we prepare the latest master data."
-      searchPlaceholder="Search node code, node name, address, area, latitude, longitude, or service type"
+      createLabel={t("resource.node_add", "Add Pickup Node")}
+      formDescription={t(
+        "resource.node_form_desc",
+        "You can manage the full pickup node master data here. For nodes that should no longer be used, setting them inactive is safer than removing them."
+      )}
+      loadingMessage={t(
+        "resource.node_loading",
+        "Loading pickup nodes from the backend. Please wait while we prepare the latest master data."
+      )}
+      searchPlaceholder={t("resource.node_search", "Search node code, node name, address, area, latitude, longitude, or service type")}
       stats={[
-        { label: "Total Nodes", getValue: (rows) => rows.length },
+        { label: t("pickup.total_jobs", "Total Jobs"), getValue: (rows) => rows.length },
         { label: "Active Nodes", getValue: (rows) => rows.filter((item) => item.active).length },
         {
           label: "Service Areas",
@@ -64,14 +77,14 @@ export default function PickupNodesPage() {
         { label: "Container Size", accessor: "container_size_type" },
         { label: "Capacity Eq. M", accessor: (row) => row.capacity_equivalent_m ?? "-" },
         { label: "Service Type", accessor: "service_type" },
-        { label: "Active", accessor: "active", type: "status" },
+        { label: t("status.active", "Active"), accessor: "active", type: "status" },
         {
-          label: "Created At",
-          accessor: (row) => (row.created_at ? new Date(row.created_at).toLocaleString("id-ID") : "-"),
+          label: t("pickup.column_created", "Created"),
+          accessor: (row) => (row.created_at ? new Date(row.created_at).toLocaleString(locale) : "-"),
         },
         {
           label: "Updated At",
-          accessor: (row) => (row.updated_at ? new Date(row.updated_at).toLocaleString("id-ID") : "-"),
+          accessor: (row) => (row.updated_at ? new Date(row.updated_at).toLocaleString(locale) : "-"),
         },
       ]}
       formFields={[
@@ -96,7 +109,7 @@ export default function PickupNodesPage() {
         { name: "container_size_type", label: "Container Size Type", type: "select", options: containerSizeOptions },
         { name: "capacity_equivalent_m", label: "Capacity Equivalent M", type: "number", placeholder: "2" },
         { name: "service_type", label: "Service Type", type: "select", options: serviceTypeOptions },
-        { name: "active", label: "Active", type: "checkbox", defaultValue: true, checkboxLabel: "Pickup node is active" },
+        { name: "active", label: t("status.active", "Active"), type: "checkbox", defaultValue: true, checkboxLabel: t("status.active", "Active") },
       ]}
     />
   )

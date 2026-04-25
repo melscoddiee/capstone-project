@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import AdminLayout from "../../components/layout/AdminLayout"
 import ClusterOverviewMap from "../../components/maps/ClusterOverviewMap"
 import Button from "../../components/ui/Button"
 import Input from "../../components/ui/Input"
+import { usePreferences } from "../../hooks/usePreferences"
 import { getPickupJobs, resetPickupBatch, validatePickupBatch } from "../../lib/pickupApi"
 import {
   adjustCluster,
@@ -14,9 +15,9 @@ import {
   runRouteOptimization,
 } from "../../lib/routeApi"
 
-function formatDateTime(value) {
+function formatDateTime(value, language) {
   if (!value) return "-"
-  return new Date(value).toLocaleString("id-ID", {
+  return new Date(value).toLocaleString(language === "id" ? "id-ID" : "en-US", {
     hour: "2-digit",
     minute: "2-digit",
     day: "2-digit",
@@ -24,14 +25,35 @@ function formatDateTime(value) {
   })
 }
 
-function minutesToText(value) {
+function minutesToText(value, language) {
   if (!value && value !== 0) return "-"
   const hours = Math.floor(value / 60)
   const minutes = value % 60
+  if (language === "id") {
+    return hours > 0 ? `${hours}j ${minutes}m` : `${minutes}m`
+  }
   return hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`
 }
 
+const STATUS_LABEL_KEYS = {
+  idle: "status.idle",
+  queued: "status.queued",
+  running: "status.running",
+  clustering: "status.clustering",
+  clustered: "status.clustered",
+  optimizing: "status.optimizing",
+  success: "status.success",
+  partial_success: "status.partial_success",
+  optimized: "status.optimized",
+  adjusted: "status.adjusted",
+  draft: "status.draft",
+  pending_driver_confirmation: "status.pending_driver_confirmation",
+  confirmed: "status.confirmed",
+  in_progress: "status.in_progress",
+}
+
 function StatusBadge({ value }) {
+  const { t } = usePreferences()
   const tones = {
     idle: "bg-slate-100 text-slate-700",
     queued: "bg-slate-100 text-slate-700",
@@ -51,7 +73,7 @@ function StatusBadge({ value }) {
 
   return (
     <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold capitalize ${tones[value] || "bg-slate-100 text-slate-700"}`}>
-      {(value || "-").replaceAll("_", " ")}
+      {value ? t(STATUS_LABEL_KEYS[value], value.replaceAll("_", " ")) : "-"}
     </span>
   )
 }
@@ -105,47 +127,35 @@ function ActionTile({ step, title, description, children, tone = "primary" }) {
   )
 }
 
-function MapStage({ selectedServiceDate, run, jobs, waitingJobs, validatedJobs }) {
+function MapStage({ run, jobs }) {
+  const { t } = usePreferences()
+
   return (
     <SectionCard
-      title="Map View"
-      subtitle="Area utama ini disiapkan untuk visual route dan stop sequence saat integrasi map selesai."
+      title={t("route_opt.map_title", "Map View")}
+      subtitle={t(
+        "route_opt.map_subtitle",
+        "Use the map to review pickup distribution and cluster placement before moving to detailed results."
+      )}
     >
       <div className="space-y-4">
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
-          <div className="rounded-[20px] border border-slate-200 bg-slate-50 p-4 xl:col-span-1">
-            <p className="text-xs uppercase tracking-[0.14em] text-slate-400">Current Run</p>
-            <p className="mt-2 text-base font-semibold leading-6 text-slate-900">
-              {run?.run_code || "No active run"}
-            </p>
-            <div className="mt-3">
-              <StatusBadge value={run?.status || "idle"} />
-            </div>
-          </div>
-
-          <div className="rounded-[20px] border border-emerald-200 bg-white p-4">
-            <p className="text-sm text-slate-500">Validated Jobs</p>
-            <p className="mt-2 text-2xl font-semibold text-slate-900">{validatedJobs}</p>
-            <p className="mt-1 text-sm text-slate-500">Ready for operational review</p>
-          </div>
-
-          <div className="rounded-[20px] border border-teal-200 bg-white p-4">
-            <p className="text-sm text-slate-500">Waiting Jobs</p>
-            <p className="mt-2 text-2xl font-semibold text-slate-900">{waitingJobs}</p>
-            <p className="mt-1 text-sm text-slate-500">Eligible for optimization run</p>
-          </div>
-
-          <div className="rounded-[20px] border border-slate-200 bg-white p-4">
-            <p className="text-sm text-slate-500">Clusters</p>
-            <p className="mt-2 text-2xl font-semibold text-slate-900">{run?.total_clusters ?? 0}</p>
-            <p className="mt-1 text-sm text-slate-500">Generated from the current run</p>
-          </div>
-
-          <div className="rounded-[20px] border border-amber-200 bg-white p-4">
-            <p className="text-sm text-slate-500">Routes</p>
-            <p className="mt-2 text-2xl font-semibold text-slate-900">{run?.total_routes ?? 0}</p>
-            <p className="mt-1 text-sm text-slate-500">Final GA route plans</p>
-          </div>
+        <div className="flex flex-wrap items-center gap-2 rounded-[20px] border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+          <span className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 ring-1 ring-slate-200">
+            <span className="h-2.5 w-2.5 rounded-full bg-teal-600" />
+            {t("route_opt.map_pickup_points", "Pickup points")}
+          </span>
+          <span className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 ring-1 ring-slate-200">
+            <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-sky-600 px-1 text-[10px] font-bold text-white">
+              C
+            </span>
+            {t("route_opt.map_cluster_centroids", "Cluster centroids")}
+          </span>
+          <span className="text-slate-500">
+            {t(
+              "route_opt.map_help",
+              "Use scroll, pinch, or double-click to zoom. The map now preserves your zoom level until the underlying data changes."
+            )}
+          </span>
         </div>
 
         <div className="overflow-hidden rounded-[28px] border border-slate-200 bg-white">
@@ -156,32 +166,36 @@ function MapStage({ selectedServiceDate, run, jobs, waitingJobs, validatedJobs }
   )
 }
 
-function AdjustClusterModal({ open, cluster, onClose, onSubmit, loading }) {
-  const [action, setAction] = useState("reassign_vehicle")
-  const [vehicleCode, setVehicleCode] = useState("")
-  const [splitLabelA, setSplitLabelA] = useState("")
-  const [splitLabelB, setSplitLabelB] = useState("")
-  const [reason, setReason] = useState("")
+function buildClusterAdjustmentState(cluster, labelBase = "Cluster") {
+  return {
+    action: "reassign_vehicle",
+    vehicleCode: cluster?.vehicle_code || "",
+    splitLabelA: `${cluster?.area_label || labelBase} A`,
+    splitLabelB: `${cluster?.area_label || labelBase} B`,
+    reason: "",
+  }
+}
 
-  useEffect(() => {
-    if (!open || !cluster) return
-    setAction("reassign_vehicle")
-    setVehicleCode(cluster.vehicle_code || "")
-    setSplitLabelA(`${cluster.area_label} A`)
-    setSplitLabelB(`${cluster.area_label} B`)
-    setReason("")
-  }, [open, cluster])
-
-  if (!open || !cluster) return null
+function AdjustClusterModalContent({ cluster, onClose, onSubmit, loading }) {
+  const { t } = usePreferences()
+  const [formState, setFormState] = useState(() =>
+    buildClusterAdjustmentState(cluster, t("route_opt.cluster", "Cluster"))
+  )
+  const { action, vehicleCode, splitLabelA, splitLabelB, reason } = formState
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-4">
-      <div className="w-full max-w-3xl rounded-3xl bg-white p-6 shadow-2xl">
+    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/40 px-4">
+      <div className="relative z-[1001] w-full max-w-3xl rounded-3xl bg-white p-6 shadow-2xl">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 className="text-2xl font-semibold text-slate-900">Adjust Cluster</h2>
+            <h2 className="text-2xl font-semibold text-slate-900">
+              {t("route_opt.adjust_title", "Adjust Cluster")}
+            </h2>
             <p className="mt-1 text-sm text-slate-500">
-              Review cluster capacity and apply an operational adjustment before final routing.
+              {t(
+                "route_opt.adjust_subtitle",
+                "Review capacity distribution and apply an operational adjustment before final routing."
+              )}
             </p>
           </div>
           <button
@@ -194,9 +208,16 @@ function AdjustClusterModal({ open, cluster, onClose, onSubmit, loading }) {
         </div>
 
         <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          Capacity review for <span className="font-semibold">{cluster.cluster_code}</span>:{" "}
-          {cluster.total_bag_count} bags assigned, estimated load {cluster.estimated_capacity_usage}%,
-          vehicle {cluster.vehicle_code || "-"}.
+          {t(
+            "route_opt.capacity_review",
+            "Capacity review for {clusterCode}: {bagCount} bags assigned, estimated load {capacityUsage}%, vehicle {vehicleCode}.",
+            {
+              clusterCode: cluster.cluster_code,
+              bagCount: cluster.total_bag_count,
+              capacityUsage: cluster.estimated_capacity_usage,
+              vehicleCode: cluster.vehicle_code || "-",
+            }
+          )}
         </div>
 
         <div className="mt-6 space-y-4">
@@ -204,18 +225,32 @@ function AdjustClusterModal({ open, cluster, onClose, onSubmit, loading }) {
             <input
               type="radio"
               checked={action === "reassign_vehicle"}
-              onChange={() => setAction("reassign_vehicle")}
+              onChange={() =>
+                setFormState((current) => ({ ...current, action: "reassign_vehicle" }))
+              }
               className="mt-1 h-4 w-4"
             />
             <div className="flex-1">
-              <p className="font-semibold text-slate-900">Reassign Vehicle</p>
-              <p className="mt-1 text-sm text-slate-500">Move this cluster to a different vehicle code.</p>
+              <p className="font-semibold text-slate-900">
+                {t("route_opt.reassign_vehicle", "Reassign Vehicle")}
+              </p>
+              <p className="mt-1 text-sm text-slate-500">
+                {t(
+                  "route_opt.reassign_vehicle_desc",
+                  "Assign this cluster to a different vehicle code."
+                )}
+              </p>
               {action === "reassign_vehicle" && (
                 <Input
                   className="mt-4 rounded-xl border-gray-200 text-sm"
-                  placeholder="Enter vehicle code, e.g. TRK-04"
+                  placeholder={t("route_opt.vehicle_placeholder", "Enter vehicle code, e.g. TRK-04")}
                   value={vehicleCode}
-                  onChange={(event) => setVehicleCode(event.target.value)}
+                  onChange={(event) =>
+                    setFormState((current) => ({
+                      ...current,
+                      vehicleCode: event.target.value,
+                    }))
+                  }
                 />
               )}
             </div>
@@ -225,25 +260,44 @@ function AdjustClusterModal({ open, cluster, onClose, onSubmit, loading }) {
             <input
               type="radio"
               checked={action === "split_cluster"}
-              onChange={() => setAction("split_cluster")}
+              onChange={() =>
+                setFormState((current) => ({ ...current, action: "split_cluster" }))
+              }
               className="mt-1 h-4 w-4"
             />
             <div className="flex-1">
-              <p className="font-semibold text-slate-900">Split Cluster</p>
-              <p className="mt-1 text-sm text-slate-500">Split this cluster into two labels before rerunning optimization.</p>
+              <p className="font-semibold text-slate-900">
+                {t("route_opt.split_cluster", "Split Cluster")}
+              </p>
+              <p className="mt-1 text-sm text-slate-500">
+                {t(
+                  "route_opt.split_cluster_desc",
+                  "Split this cluster into two labels before rerunning optimization."
+                )}
+              </p>
               {action === "split_cluster" && (
                 <div className="mt-4 grid gap-3 md:grid-cols-2">
                   <Input
                     className="rounded-xl border-gray-200 text-sm"
-                    placeholder="Split label A"
+                    placeholder={t("route_opt.split_label_a", "Split label A")}
                     value={splitLabelA}
-                    onChange={(event) => setSplitLabelA(event.target.value)}
+                    onChange={(event) =>
+                      setFormState((current) => ({
+                        ...current,
+                        splitLabelA: event.target.value,
+                      }))
+                    }
                   />
                   <Input
                     className="rounded-xl border-gray-200 text-sm"
-                    placeholder="Split label B"
+                    placeholder={t("route_opt.split_label_b", "Split label B")}
                     value={splitLabelB}
-                    onChange={(event) => setSplitLabelB(event.target.value)}
+                    onChange={(event) =>
+                      setFormState((current) => ({
+                        ...current,
+                        splitLabelB: event.target.value,
+                      }))
+                    }
                   />
                 </div>
               )}
@@ -251,14 +305,18 @@ function AdjustClusterModal({ open, cluster, onClose, onSubmit, loading }) {
           </label>
 
           <div>
-            <label className="mb-2 block text-sm font-medium text-slate-700">Reason</label>
+            <label className="mb-2 block text-sm font-medium text-slate-700">
+              {t("common.reason", "Reason")}
+            </label>
             <textarea
-              rows={3}
-              value={reason}
-              onChange={(event) => setReason(event.target.value)}
-              placeholder="Optional note for the adjustment log"
-              className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-teal-400"
-            />
+            rows={3}
+            value={reason}
+            onChange={(event) =>
+              setFormState((current) => ({ ...current, reason: event.target.value }))
+            }
+            placeholder={t("route_opt.reason_placeholder", "Optional note for the adjustment log")}
+            className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-teal-400"
+          />
           </div>
         </div>
 
@@ -268,7 +326,7 @@ function AdjustClusterModal({ open, cluster, onClose, onSubmit, loading }) {
             onClick={onClose}
             className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
           >
-            Cancel
+            {t("common.cancel", "Cancel")}
           </button>
           <div className="w-44">
             <Button
@@ -283,7 +341,7 @@ function AdjustClusterModal({ open, cluster, onClose, onSubmit, loading }) {
               }
               loading={loading}
             >
-              Apply Adjustment
+              {t("route_opt.apply_adjustment", "Apply Adjustment")}
             </Button>
           </div>
         </div>
@@ -292,12 +350,28 @@ function AdjustClusterModal({ open, cluster, onClose, onSubmit, loading }) {
   )
 }
 
+function AdjustClusterModal({ open, cluster, onClose, onSubmit, loading }) {
+  if (!open || !cluster) return null
+
+  return (
+    <AdjustClusterModalContent
+      key={cluster.cluster_id}
+      cluster={cluster}
+      onClose={onClose}
+      onSubmit={onSubmit}
+      loading={loading}
+    />
+  )
+}
+
 export default function RouteOptimizationPage() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
+  const { t, language } = usePreferences()
   const [optimizationStatus, setOptimizationStatus] = useState(null)
   const [pickupJobs, setPickupJobs] = useState([])
   const [loading, setLoading] = useState(true)
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false)
   const [error, setError] = useState("")
   const [success, setSuccess] = useState("")
   const [selectedServiceDate, setSelectedServiceDate] = useState(searchParams.get("date") || "")
@@ -308,18 +382,35 @@ export default function RouteOptimizationPage() {
   const currentSearchString = searchParams.toString()
   const isActiveRun = ["queued", "clustering", "optimizing"].includes(currentRun?.status || "")
 
-  async function loadPageData() {
+  const loadPageData = useCallback(async () => {
     setLoading(true)
     setError("")
 
     try {
-      const [statusResult, jobsResult] = await Promise.all([
+      const [statusResponse, jobsResponse] = await Promise.allSettled([
         getOptimizationStatus(),
         getPickupJobs(),
       ])
 
-      setOptimizationStatus(statusResult)
-      setPickupJobs(jobsResult)
+      const statusResult =
+        statusResponse.status === "fulfilled" ? statusResponse.value : optimizationStatus
+      const jobsResult = jobsResponse.status === "fulfilled" ? jobsResponse.value : pickupJobs
+
+      if (statusResponse.status === "fulfilled") {
+        setOptimizationStatus(statusResponse.value)
+      }
+
+      if (jobsResponse.status === "fulfilled") {
+        setPickupJobs(jobsResponse.value)
+      }
+
+      if (statusResponse.status === "rejected" || jobsResponse.status === "rejected") {
+        const firstError =
+          statusResponse.status === "rejected"
+            ? statusResponse.reason
+            : jobsResponse.reason
+        throw firstError
+      }
 
       const firstDate = [...new Set(jobsResult.map((item) => item.service_date).filter(Boolean))].sort()[0]
 
@@ -334,7 +425,7 @@ export default function RouteOptimizationPage() {
           if (persistedRun?.service_date) {
             setSelectedServiceDate(persistedRun.service_date)
           }
-        } catch (_err) {
+        } catch {
           setCurrentRun(null)
         }
       } else if (statusResult?.latest_run) {
@@ -347,21 +438,37 @@ export default function RouteOptimizationPage() {
             if (latestRun?.service_date) {
               setSelectedServiceDate(latestRun.service_date)
             }
-          } catch (_err) {
+          } catch {
             setCurrentRun(null)
           }
         }
       }
+      setHasLoadedOnce(true)
     } catch (err) {
-      setError(err.message || "Failed to load route optimization data")
+      if (hasLoadedOnce) {
+        setError(
+          err.message ||
+            t(
+              "route_opt.load_error_retry",
+              "The backend is temporarily unavailable. The most recent data is still shown. Please try refreshing again."
+            )
+        )
+      } else {
+        setError(
+          err.message ||
+            t("route_opt.load_error_initial", "Failed to load route optimization data.")
+        )
+      }
     } finally {
       setLoading(false)
     }
-  }
+  }, [hasLoadedOnce, optimizationStatus, persistedRunId, pickupJobs, selectedServiceDate, t])
 
   useEffect(() => {
-    loadPageData()
-  }, [])
+    if (!hasLoadedOnce) {
+      void loadPageData()
+    }
+  }, [hasLoadedOnce, loadPageData])
 
   useEffect(() => {
     if (!currentRun?.run_id || !isActiveRun) return undefined
@@ -374,7 +481,7 @@ export default function RouteOptimizationPage() {
         ])
         setCurrentRun(refreshedRun)
         setOptimizationStatus(refreshedStatus)
-      } catch (_err) {
+      } catch {
         // Keep polling silent during transient backend hiccups.
       }
     }, 3000)
@@ -426,15 +533,33 @@ export default function RouteOptimizationPage() {
     () => batchJobs.filter((item) => item.request_status === "validated"),
     [batchJobs]
   )
+  const showValidateStep = draftJobs.length > 0
+  const validateStepLabel = t("route_opt.step_validate", "Step 2")
+  const generateStepLabel = showValidateStep
+    ? t("route_opt.step_generate_with_validate", "Step 3")
+    : t("route_opt.step_generate", "Step 2")
+  const optimizeStepLabel = showValidateStep
+    ? t("route_opt.step_optimize_with_validate", "Step 4")
+    : t("route_opt.step_optimize", "Step 3")
 
   async function handleCreateRunAndGenerateClusters() {
     if (!selectedServiceDate) {
-      setError("Select a service date first before generating clusters.")
+      setError(
+        t(
+          "route_opt.error_select_service_date_generate",
+          "Select a service date before starting cluster generation."
+        )
+      )
       return
     }
 
     if (waitingJobs.length === 0) {
-      setError("There are no waiting pickup jobs available for the selected service date.")
+      setError(
+        t(
+          "route_opt.error_no_waiting_jobs",
+          "No waiting pickup jobs are available for the selected service date."
+        )
+      )
       return
     }
 
@@ -452,11 +577,20 @@ export default function RouteOptimizationPage() {
 
       const queuedRun = await generateClusters(run.run_id)
       setCurrentRun(queuedRun)
-      setSuccess(`Cluster generation started for ${queuedRun.total_jobs} pickup jobs. The page will refresh automatically.`)
+      setSuccess(
+        t(
+          "route_opt.success_generate_started",
+          "Cluster generation has started for {count} pickup jobs. The page will refresh automatically.",
+          { count: queuedRun.total_jobs }
+        )
+      )
       const refreshedStatus = await getOptimizationStatus()
       setOptimizationStatus(refreshedStatus)
     } catch (err) {
-      setError(err.message || "Failed to generate clusters")
+      setError(
+        err.message ||
+          t("route_opt.error_failed_generate", "Failed to generate clusters.")
+      )
     } finally {
       setActionLoading("")
     }
@@ -464,7 +598,12 @@ export default function RouteOptimizationPage() {
 
   async function handleRunOptimization() {
     if (!currentRun?.run_id) {
-      setError("Generate clusters first before running route optimization.")
+      setError(
+        t(
+          "route_opt.error_generate_first",
+          "Generate clusters before running route optimization."
+        )
+      )
       return
     }
 
@@ -475,11 +614,19 @@ export default function RouteOptimizationPage() {
     try {
       const optimizingRun = await runRouteOptimization(currentRun.run_id)
       setCurrentRun(optimizingRun)
-      setSuccess("Route optimization started. We'll keep refreshing this run until the final result is ready.")
+      setSuccess(
+        t(
+          "route_opt.success_optimization_started",
+          "Route optimization has started. This run will keep refreshing until the final result is ready."
+        )
+      )
       const refreshedStatus = await getOptimizationStatus()
       setOptimizationStatus(refreshedStatus)
     } catch (err) {
-      setError(err.message || "Failed to run route optimization")
+      setError(
+        err.message ||
+          t("route_opt.error_failed_optimization", "Failed to run route optimization.")
+      )
     } finally {
       setActionLoading("")
     }
@@ -500,7 +647,10 @@ export default function RouteOptimizationPage() {
       setCurrentRun(refreshedRun)
       setOptimizationStatus(refreshedStatus)
     } catch (err) {
-      setError(err.message || "Failed to refresh optimization run")
+      setError(
+        err.message ||
+          t("route_opt.error_failed_refresh", "Failed to refresh the current optimization run.")
+      )
     } finally {
       setActionLoading("")
     }
@@ -508,12 +658,21 @@ export default function RouteOptimizationPage() {
 
   async function handleResetBatch() {
     if (!selectedServiceDate) {
-      setError("Select a service date first before resetting the batch.")
+      setError(
+        t(
+          "route_opt.error_select_service_date_reset",
+          "Select a service date before resetting the batch."
+        )
+      )
       return
     }
 
     const confirmed = window.confirm(
-      `Reset all pickup jobs for ${selectedServiceDate} back to waiting so the batch can be optimized again?`
+      t(
+        "route_opt.confirm_reset_batch",
+        "Reset all pickup jobs for {serviceDate} to waiting so the batch can be optimized again?",
+        { serviceDate: selectedServiceDate }
+      )
     )
     if (!confirmed) return
 
@@ -524,10 +683,19 @@ export default function RouteOptimizationPage() {
     try {
       const result = await resetPickupBatch(selectedServiceDate)
       setCurrentRun(null)
-      setSuccess(`${result.total_queued} pickup jobs were reset to waiting for ${selectedServiceDate}.`)
+      setSuccess(
+        t(
+          "route_opt.success_reset_batch",
+          "{count} pickup jobs were reset to waiting for {serviceDate}.",
+          { count: result.total_queued, serviceDate: selectedServiceDate }
+        )
+      )
       await loadPageData()
     } catch (err) {
-      setError(err.message || "Failed to reset pickup batch")
+      setError(
+        err.message ||
+          t("route_opt.error_failed_reset", "Failed to reset the pickup batch.")
+      )
     } finally {
       setActionLoading("")
     }
@@ -535,17 +703,31 @@ export default function RouteOptimizationPage() {
 
   async function handleValidateBatch() {
     if (!selectedServiceDate) {
-      setError("Select a service date first before validating the batch.")
+      setError(
+        t(
+          "route_opt.error_select_service_date_validate",
+          "Select a service date before validating the batch."
+        )
+      )
       return
     }
 
     if (draftJobs.length === 0) {
-      setError("All pickup jobs in this batch are already validated.")
+      setError(
+        t(
+          "route_opt.error_all_validated",
+          "All pickup jobs in this batch are already validated."
+        )
+      )
       return
     }
 
     const confirmed = window.confirm(
-      `Validate all draft pickup jobs for ${selectedServiceDate} so this batch is ready for operations review?`
+      t(
+        "route_opt.confirm_validate_batch",
+        "Validate all draft pickup jobs for {serviceDate} so the batch is ready for operations review?",
+        { serviceDate: selectedServiceDate }
+      )
     )
     if (!confirmed) return
 
@@ -555,10 +737,19 @@ export default function RouteOptimizationPage() {
 
     try {
       const result = await validatePickupBatch(selectedServiceDate)
-      setSuccess(`${result.total_queued} pickup jobs were updated to validated for ${selectedServiceDate}.`)
+      setSuccess(
+        t(
+          "route_opt.success_validate_batch",
+          "{count} pickup jobs were updated to validated for {serviceDate}.",
+          { count: result.total_queued, serviceDate: selectedServiceDate }
+        )
+      )
       await loadPageData()
     } catch (err) {
-      setError(err.message || "Failed to validate pickup batch")
+      setError(
+        err.message ||
+          t("route_opt.error_failed_validate", "Failed to validate the pickup batch.")
+      )
     } finally {
       setActionLoading("")
     }
@@ -575,10 +766,19 @@ export default function RouteOptimizationPage() {
       await adjustCluster(adjustingCluster.cluster_id, payload)
       const refreshedRun = await getOptimizationRun(currentRun.run_id)
       setCurrentRun(refreshedRun)
-      setSuccess(`Adjustment applied to ${adjustingCluster.cluster_code}.`)
+      setSuccess(
+        t(
+          "route_opt.success_adjust_applied",
+          "The adjustment has been applied to {clusterCode}.",
+          { clusterCode: adjustingCluster.cluster_code }
+        )
+      )
       setAdjustingCluster(null)
     } catch (err) {
-      setError(err.message || "Failed to adjust cluster")
+      setError(
+        err.message ||
+          t("route_opt.error_failed_adjust", "Failed to adjust the cluster.")
+      )
     } finally {
       setActionLoading("")
     }
@@ -588,56 +788,56 @@ export default function RouteOptimizationPage() {
     <AdminLayout>
       <div className="space-y-6">
         <SectionCard
-          title="Route Optimization"
-          subtitle="Prepare one service date at a time, validate the batch, then generate cluster and route results for operations review."
+          title={t("route_opt.title", "Route Optimization")}
+          subtitle={t(
+            "route_opt.subtitle",
+            "Prepare a single service date, review operational readiness, then generate cluster and route outputs for dispatch review."
+          )}
         >
-          <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,430px)]">
-            <div className="flex flex-wrap gap-4">
-              <div className="min-w-[180px] rounded-[24px] border border-teal-200 bg-teal-50/40 px-5 py-4">
-                <p className="text-xs uppercase tracking-[0.18em] text-slate-400">Selected Date</p>
-                <p className="mt-2 text-xl font-semibold text-slate-900">{selectedServiceDate || "-"}</p>
+          <div className="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
+            <div className="max-w-2xl">
+              {/* <p className="text-sm leading-6 text-slate-600">
+                {t(
+                  "route_opt.summary_intro",
+                  "Use this workspace to confirm the service date, review map distribution, and finalize route output without losing operational context."
+                )}
+              </p> */}
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2 xl:min-w-[520px] xl:grid-cols-4">
+              <div className="rounded-[22px] border border-slate-200 bg-slate-50 px-4 py-4">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">{t("route_opt.summary_date", "Date")}</p>
+                <p className="mt-2 text-lg font-semibold text-slate-900">{selectedServiceDate || "-"}</p>
               </div>
-              <div className="min-w-[220px] rounded-[24px] border border-slate-200 bg-white px-5 py-4">
-                <p className="text-xs uppercase tracking-[0.18em] text-slate-400">Current Run</p>
-                <p className="mt-2 text-xl font-semibold text-slate-900">{currentRun?.run_code || "No active run"}</p>
-                <div className="mt-3">
+              <div className="rounded-[22px] border border-slate-200 bg-slate-50 px-4 py-4">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">{t("route_opt.summary_run", "Run")}</p>
+                <p className="mt-2 text-lg font-semibold text-slate-900">{currentRun?.run_code || "-"}</p>
+                <div className="mt-2">
                   <StatusBadge value={currentRun?.status || "idle"} />
                 </div>
               </div>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <StatCard
-                label="Waiting Jobs"
-                value={waitingJobs.length}
-                hint={selectedServiceDate ? `Ready to optimize for ${selectedServiceDate}` : "Select a service date first"}
-                tone="teal"
-              />
-              <StatCard
-                label="Validated Jobs"
-                value={validatedJobs.length}
-                hint={`${draftJobs.length} draft jobs remaining`}
-                tone="emerald"
-              />
-              <StatCard
-                label="Clusters"
-                value={currentRun?.total_clusters ?? 0}
-                hint="Generated from the current run"
-                tone="slate"
-              />
-              <StatCard
-                label="Routes"
-                value={currentRun?.total_routes ?? 0}
-                hint={currentRun?.optimization_summary?.total_distance_km ? `${currentRun.optimization_summary.total_distance_km} km total distance` : "Route plan not finalized yet"}
-                tone="amber"
-              />
+              <div className="rounded-[22px] border border-teal-200 bg-teal-50/40 px-4 py-4">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">{t("route_opt.summary_waiting", "Waiting")}</p>
+                <p className="mt-2 text-lg font-semibold text-slate-900">{waitingJobs.length}</p>
+              </div>
+              <div className="rounded-[22px] border border-amber-200 bg-amber-50/40 px-4 py-4">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">{t("route_opt.summary_routes", "Routes")}</p>
+                <p className="mt-2 text-lg font-semibold text-slate-900">{currentRun?.total_routes ?? 0}</p>
+              </div>
             </div>
           </div>
         </SectionCard>
 
         {error && (
-          <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-            {error}
+          <div className="flex flex-col gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 md:flex-row md:items-center md:justify-between">
+            <span>{error}</span>
+            <button
+              type="button"
+              onClick={loadPageData}
+              className="inline-flex items-center justify-center rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-100"
+            >
+              {t("common.retry_load", "Retry Load")}
+            </button>
           </div>
         )}
 
@@ -647,212 +847,226 @@ export default function RouteOptimizationPage() {
           </div>
         )}
 
-        <div className="grid gap-6 xl:grid-cols-[320px_minmax(0,1fr)]">
-          <SectionCard
-            title="Optimization Status"
-            subtitle="Quick status panel for the selected batch and scheduler."
-            className="xl:sticky xl:top-6 xl:self-start"
-          >
-            {loading ? (
-              <div className="space-y-3">
-                <div className="h-20 animate-pulse rounded-2xl bg-slate-100" />
-                <div className="h-20 animate-pulse rounded-2xl bg-slate-100" />
-              </div>
-            ) : (
-              <div className="space-y-4">
-                <div className="rounded-[24px] bg-slate-50 p-5">
-                  <p className="text-sm text-slate-500">Next Scheduled Run</p>
-                  <p className="mt-2 text-lg font-semibold text-slate-900">{formatDateTime(optimizationStatus?.next_run_at)}</p>
-                </div>
-                <div className="rounded-[24px] bg-slate-50 p-5">
-                  <p className="text-sm text-slate-500">Batch Window</p>
-                  <p className="mt-2 text-lg font-semibold text-slate-900">
-                    Every {optimizationStatus?.batch_window_minutes || 0} minutes
-                  </p>
-                </div>
-                <div className="rounded-[24px] bg-slate-50 p-5">
-                  <p className="text-sm text-slate-500">Pending Jobs</p>
-                  <p className="mt-2 text-lg font-semibold text-slate-900">{optimizationStatus?.pending_jobs ?? 0}</p>
-                  <div className="mt-3">
-                    <StatusBadge value={optimizationStatus?.run_status || "idle"} />
-                  </div>
-                </div>
-                <div className="rounded-[24px] border border-dashed border-slate-200 p-5">
-                  <p className="text-sm font-medium text-slate-700">Recommended Flow</p>
-                  <ol className="mt-3 space-y-2 text-sm text-slate-500">
-                    <li>1. Select one service date.</li>
-                    <li>2. Validate the batch if draft jobs still exist.</li>
-                    <li>3. Generate clusters for the selected batch.</li>
-                    <li>4. Run route optimization after clustering is ready.</li>
-                  </ol>
-                </div>
-              </div>
+        {loading && (
+          <div className="rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-700">
+            {t(
+              "route_opt.syncing",
+              "Synchronizing the pickup batch, active run, and latest map summary."
             )}
-          </SectionCard>
+          </div>
+        )}
 
-          <SectionCard
-            title="Action Control Panel"
-            subtitle="Follow the main preparation steps from left to right, then use the support actions when needed."
+        <SectionCard
+          title={t("route_opt.workflow_title", "Workflow")}
+          subtitle={t(
+            "route_opt.workflow_subtitle",
+            "Select the service date first, then complete the operational steps in sequence before reviewing the map and final outputs."
+          )}
+        >
+          <div
+            className={`grid gap-4 ${
+              showValidateStep
+                ? "xl:grid-cols-[260px_repeat(4,minmax(0,1fr))] xl:items-start"
+                : "xl:grid-cols-[260px_repeat(3,minmax(0,1fr))] xl:items-start"
+            }`}
           >
-            <div className="space-y-6">
-              <div className="grid gap-5 xl:grid-cols-[minmax(0,340px)_minmax(0,1fr)] xl:items-start">
-                <div className="rounded-[24px] border border-teal-200 bg-teal-50/40 p-5">
-                  <label className="block text-sm font-semibold uppercase tracking-[0.14em] text-teal-800">Service Date</label>
-                  <div className="mt-4">
-                    <input
-                      type="date"
-                      list="route-service-date-options"
-                      value={selectedServiceDate}
-                      onChange={(event) => {
-                        setSelectedServiceDate(event.target.value)
-                        setCurrentRun(null)
-                      }}
-                      className="route-date-input w-full rounded-[20px] border border-teal-200 bg-white px-4 py-4 text-lg font-semibold text-slate-900 shadow-sm outline-none transition focus:border-teal-500 focus:ring-4 focus:ring-teal-100"
-                    />
-                    <datalist id="route-service-date-options">
-                      {serviceDateOptions.map((option) => (
-                        <option key={option} value={option} />
-                      ))}
-                    </datalist>
-                  </div>
-                  <p className="mt-3 text-sm leading-6 text-slate-600">
-                    Pilih tanggal batch harian yang mau kamu review, cluster, atau rerun.
-                  </p>
-                </div>
-
-                <div className="rounded-[24px] border border-slate-200 bg-slate-50/70 p-5">
-                  <p className="text-sm font-semibold text-slate-900">Quick Batch Summary</p>
-                  <div className="mt-4 grid gap-3 sm:grid-cols-3">
-                    <div className="rounded-[20px] bg-white p-4 ring-1 ring-slate-200">
-                      <p className="text-xs uppercase tracking-[0.14em] text-slate-400">Waiting</p>
-                      <p className="mt-2 text-2xl font-semibold text-slate-900">{waitingJobs.length}</p>
-                    </div>
-                    <div className="rounded-[20px] bg-white p-4 ring-1 ring-slate-200">
-                      <p className="text-xs uppercase tracking-[0.14em] text-slate-400">Validated</p>
-                      <p className="mt-2 text-2xl font-semibold text-slate-900">{validatedJobs.length}</p>
-                    </div>
-                    <div className="rounded-[20px] bg-white p-4 ring-1 ring-slate-200">
-                      <p className="text-xs uppercase tracking-[0.14em] text-slate-400">Current Status</p>
-                      <div className="mt-3">
-                        <StatusBadge value={currentRun?.status || "idle"} />
-                      </div>
-                    </div>
-                  </div>
+            <div className="space-y-3 rounded-[20px] border border-slate-200 bg-slate-50 p-4">
+              <div className="rounded-[18px] border border-slate-200 bg-white px-4 py-3">
+                <p className="text-xs font-medium uppercase tracking-[0.12em] text-slate-400">{t("route_opt.current_run", "Current Run")}</p>
+                <p className="mt-2 text-base font-semibold text-slate-900">{currentRun?.run_code || t("route_opt.no_active_run", "No active run")}</p>
+                <div className="mt-2">
+                  <StatusBadge value={currentRun?.status || "idle"} />
                 </div>
               </div>
+              <div className="rounded-[18px] border border-slate-200 bg-white px-4 py-3">
+                <p className="text-xs font-medium uppercase tracking-[0.12em] text-slate-400">{t("route_opt.scheduler", "Scheduler")}</p>
+                <p className="mt-2 text-base font-semibold text-slate-900">{formatDateTime(optimizationStatus?.next_run_at, language)}</p>
+                <p className="mt-2 text-sm text-slate-500">
+                  Every {optimizationStatus?.batch_window_minutes || 0} minutes
+                </p>
+              </div>
+              {!showValidateStep && (
+                <div className="rounded-[18px] border border-emerald-200 bg-emerald-50 px-2 py-2 text-sm text-emerald-700">
+                  {t(
+                    "route_opt.batch_ready",
+                    "This batch is operationally ready."
+                  )}
+                </div>
+              )}
+            </div>
 
-              <div className="grid gap-4 xl:grid-cols-3">
-                <ActionTile
-                  step="Step 1"
-                  title="Validate Batch"
-                  description="Confirm draft jobs so the selected batch is ready for route preparation."
-                >
+            <div className="rounded-[24px] border border-teal-200 bg-teal-50/40 p-4 shadow-sm">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">
+                {t("route_opt.step_service_date", "Step 1")}
+              </p>
+              <label className="mt-2 block text-lg font-semibold text-slate-900">{t("route_opt.select_service_date", "Select Service Date")}</label>
+              <div className="mt-4">
+                <input
+                  type="date"
+                  list="route-service-date-options"
+                  value={selectedServiceDate}
+                  onChange={(event) => {
+                    setSelectedServiceDate(event.target.value)
+                    setCurrentRun(null)
+                  }}
+                  className="route-date-input w-full rounded-[20px] border border-teal-200 bg-white px-4 py-4 text-lg font-semibold text-slate-900 shadow-sm outline-none transition focus:border-teal-500 focus:ring-4 focus:ring-teal-100"
+                />
+                <datalist id="route-service-date-options">
+                  {serviceDateOptions.map((option) => (
+                    <option key={option} value={option} />
+                  ))}
+                </datalist>
+              </div>
+              {/* <p className="mt-4 text-sm leading-6 text-slate-600">
+                {t(
+                  "route_opt.select_service_date_help",
+                  "Choose the service date so the system can load the pickup batch that will be used for clustering."
+                )}
+              </p> */}
+            </div>
+
+            {showValidateStep && (
+              <ActionTile
+                step={validateStepLabel}
+                title={t("route_opt.validate_batch", "Validate Batch")}
+                description={t(
+                  "route_opt.validate_desc",
+                  "Confirm any remaining draft pickup jobs before they enter the optimization workflow."
+                )}
+              >
+                <div className="space-y-4">
+                  <StatCard
+                    label={t("route_opt.validated", "Validated")}
+                    value={validatedJobs.length}
+                    hint={t("route_opt.validated_hint", "{draftCount} draft jobs remaining", {
+                      draftCount: draftJobs.length,
+                    })}
+                    tone="emerald"
+                  />
                   <Button
                     onClick={handleValidateBatch}
                     loading={actionLoading === "validate"}
                     disabled={!selectedServiceDate || draftJobs.length === 0}
                     className="bg-emerald-600 hover:bg-emerald-700"
                   >
-                    Validate Batch
+                    {t("route_opt.validate_batch", "Validate Batch")}
                   </Button>
-                </ActionTile>
+                </div>
+              </ActionTile>
+            )}
 
-                <ActionTile
-                  step="Step 2"
-                  title="Generate Clusters"
-                  description="Create a fresh run and group waiting jobs into clusters for review."
+            <ActionTile
+              step={generateStepLabel}
+              title={t("route_opt.generate_clusters", "Generate Clusters")}
+              // description={t(
+              //   "route_opt.generate_desc",
+              //   "Group waiting pickup jobs into operational clusters that are ready for map review and routing."
+              // )}
+            >
+              <div className="space-y-4">
+                <StatCard
+                  label={t("route_opt.waiting_jobs", "Waiting Jobs")}
+                  value={waitingJobs.length}
+                  hint={t("route_opt.waiting_hint", "Ready to clustering ")}
+                  tone="teal"
+                />
+                <Button
+                  onClick={handleCreateRunAndGenerateClusters}
+                  loading={actionLoading === "clusters"}
+                  disabled={!selectedServiceDate || waitingJobs.length === 0 || isActiveRun}
                 >
-                  <Button
-                    onClick={handleCreateRunAndGenerateClusters}
-                    loading={actionLoading === "clusters"}
-                    disabled={!selectedServiceDate || waitingJobs.length === 0 || isActiveRun}
-                  >
-                    Generate Clusters
-                  </Button>
-                </ActionTile>
-
-                <ActionTile
-                  step="Step 3"
-                  title="Run Route Optimization"
-                  description="Finalize route order with the GA engine after clustering is complete."
-                >
-                  <Button
-                    onClick={handleRunOptimization}
-                    loading={actionLoading === "optimize"}
-                    disabled={!currentRun?.clusters?.length || isActiveRun}
-                  >
-                    Run Route Optimization
-                  </Button>
-                </ActionTile>
+                  {t("route_opt.generate_clusters", "Generate Clusters")}
+                </Button>
               </div>
+            </ActionTile>
 
-              <div className="grid gap-4 md:grid-cols-2">
-                <ActionTile
-                  tone="secondary"
-                  title="Refresh Run"
-                  description="Reload the latest persisted run state from the backend."
+            <ActionTile
+              step={optimizeStepLabel}
+              title={t("route_opt.run_optimization", "Run Optimization")}
+              // description={t(
+              //   "route_opt.optimize_desc",
+              //   "Finalize the route order after the cluster output has been reviewed and confirmed."
+              // )}
+            >
+              <div className="space-y-4">
+                <StatCard
+                  label={t("route_opt.routes_ready", "Routes Ready")}
+                  value={currentRun?.total_routes ?? 0}
+                  hint={
+                    currentRun?.optimization_summary?.total_distance_km
+                      ? `${currentRun.optimization_summary.total_distance_km} km total distance`
+                      : t("route_opt.not_optimized", "Not optimized yet")
+                  }
+                  tone="amber"
+                />
+                <Button
+                  onClick={handleRunOptimization}
+                  loading={actionLoading === "optimize"}
+                  disabled={!currentRun?.clusters?.length || isActiveRun}
                 >
-                  <Button
-                    onClick={handleRefreshCurrentRun}
-                    loading={actionLoading === "refresh"}
-                    className="bg-slate-700 hover:bg-slate-800"
-                  >
-                    Refresh Run
-                  </Button>
-                </ActionTile>
+                  {t("route_opt.run_optimization", "Run Optimization")}
+                </Button>
+              </div>
+            </ActionTile>
 
-                <ActionTile
-                  tone="secondary"
-                  title="Reset Batch"
-                  description="Return the selected batch to waiting so you can rerun the preparation flow."
-                >
-                  <Button
-                    onClick={handleResetBatch}
-                    loading={actionLoading === "reset"}
-                    className="bg-rose-600 hover:bg-rose-700"
-                  >
-                    Reset Batch
-                  </Button>
-                </ActionTile>
+          </div>
+
+          <div className="mt-4 rounded-[24px] border border-slate-200 bg-slate-50 p-4 shadow-sm">
+            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-sm font-semibold text-slate-900">
+                  {t("route_opt.preview_title", "Pickup Batch Preview")}
+                </p>
+                <p className="text-sm text-slate-500">
+                  {t(
+                    "route_opt.preview_subtitle",
+                    "A concise preview of the source batch before you continue to the map and final operational outputs."
+                  )}
+                </p>
+              </div>
+              <div className="inline-flex w-fit items-center gap-2 rounded-full bg-white px-3 py-1 text-xs font-medium text-slate-500 ring-1 ring-slate-200">
+                {t("route_opt.preview_jobs_count", "{count} jobs", { count: batchJobs.length })}
               </div>
             </div>
-          </SectionCard>
-        </div>
 
-        <div className="grid gap-6 xl:grid-cols-[360px_minmax(0,1fr)]">
-          <SectionCard
-            title="Batch Pickup Overview"
-            subtitle="Review the selected daily batch and make sure request and optimization statuses are aligned."
-          >
-            <div className="space-y-4">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="rounded-2xl bg-slate-50 p-4">
-                  <p className="text-sm text-slate-500">Selected Service Date</p>
-                  <p className="mt-1 text-lg font-semibold text-slate-900">{selectedServiceDate || "-"}</p>
-                </div>
-                <div className="rounded-2xl bg-slate-50 p-4">
-                  <p className="text-sm text-slate-500">Batch Health</p>
-                  <p className="mt-1 text-lg font-semibold text-slate-900">{validatedJobs.length}/{batchJobs.length} validated</p>
-                </div>
+            <div className="mt-4 grid gap-3 md:grid-cols-2">
+              <div className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+                <p className="text-sm text-slate-500">
+                  {t("route_opt.selected_service_date", "Selected Service Date")}
+                </p>
+                <p className="mt-1 text-lg font-semibold text-slate-900">{selectedServiceDate || "-"}</p>
               </div>
+              <div className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+                <p className="text-sm text-slate-500">
+                  {t("route_opt.batch_health", "Batch Health")}
+                </p>
+                <p className="mt-1 text-lg font-semibold text-slate-900">
+                  {t("route_opt.batch_health_value", "{validated}/{total} validated", {
+                    validated: validatedJobs.length,
+                    total: batchJobs.length,
+                  })}
+                </p>
+              </div>
+            </div>
 
-              <div className="max-h-[460px] overflow-auto rounded-2xl border border-slate-100">
-                <table className="w-full min-w-[520px] text-left text-sm">
+            <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+              <div className="max-h-[360px] overflow-auto">
+                <table className="w-full min-w-[760px] text-left text-sm">
                   <thead className="sticky top-0 bg-slate-50 text-slate-500">
                     <tr>
-                      <th className="px-4 py-3 font-semibold">Job Code</th>
-                      <th className="px-4 py-3 font-semibold">Node</th>
-                      <th className="px-4 py-3 font-semibold">Area</th>
-                      <th className="px-4 py-3 font-semibold">Bags</th>
-                      <th className="px-4 py-3 font-semibold">Request</th>
-                      <th className="px-4 py-3 font-semibold">Optimization</th>
+                      <th className="px-4 py-3 font-semibold">{t("route_opt.job_code", "Job Code")}</th>
+                      <th className="px-4 py-3 font-semibold">{t("route_opt.node", "Node")}</th>
+                      <th className="px-4 py-3 font-semibold">{t("route_opt.area", "Area")}</th>
+                      <th className="px-4 py-3 font-semibold">{t("route_opt.bags", "Bags")}</th>
+                      <th className="px-4 py-3 font-semibold">{t("route_opt.request", "Request")}</th>
+                      <th className="px-4 py-3 font-semibold">{t("route_opt.optimization", "Optimization")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-slate-700">
                     {batchJobs.length === 0 && (
                       <tr>
-                        <td colSpan={6} className="px-4 py-10 text-center text-slate-400">
-                          No pickup jobs found for this service date.
+                        <td colSpan={6} className="px-4 py-8 text-center text-slate-400">
+                          {t("route_opt.preview_empty", "No pickup jobs are available for the selected service date.")}
                         </td>
                       </tr>
                     )}
@@ -874,40 +1088,72 @@ export default function RouteOptimizationPage() {
                 </table>
               </div>
             </div>
-          </SectionCard>
+          </div>
 
-          <MapStage
-            selectedServiceDate={selectedServiceDate}
-            run={currentRun}
-            jobs={batchJobs}
-            waitingJobs={waitingJobs.length}
-            validatedJobs={validatedJobs.length}
-          />
-        </div>
+          <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_220px_220px] xl:items-start">
+            <div className="rounded-[20px] border border-slate-200 bg-slate-50 p-4">
+              <p className="text-sm text-slate-500">{t("route_opt.output_snapshot", "Output Snapshot")}</p>
+              <p className="mt-2 text-lg font-semibold text-slate-900">
+                {currentRun?.total_clusters ?? 0} clusters and {currentRun?.total_routes ?? 0} routes
+              </p>
+              <p className="mt-2 text-sm text-slate-500">
+                {t(
+                  "route_opt.output_snapshot_help",
+                  "The primary cluster and route outputs remain available in the main result tables below the map."
+                )}
+              </p>
+            </div>
 
-        <div className="grid gap-6 xl:grid-cols-2">
+            <Button
+              onClick={handleRefreshCurrentRun}
+              loading={actionLoading === "refresh"}
+              className="bg-slate-700 hover:bg-slate-800"
+            >
+              {t("route_opt.refresh_run", "Refresh Run")}
+            </Button>
+            <Button
+              onClick={handleResetBatch}
+              loading={actionLoading === "reset"}
+              className="bg-rose-600 hover:bg-rose-700"
+            >
+              {t("route_opt.reset_batch", "Reset Batch")}
+            </Button>
+          </div>
+        </SectionCard>
+
+        <MapStage run={currentRun} jobs={batchJobs} />
+
+        <div className="grid gap-6 2xl:grid-cols-2">
           <SectionCard
-            title="Cluster Result Table"
-            subtitle="Detailed cluster review stays below the map so the page keeps an overview-first workflow."
+            title={t("route_opt.cluster_result_title", "Cluster Result")}
+            subtitle={t(
+              "route_opt.cluster_result_subtitle",
+              "Primary output from cluster generation. Review capacity balance and adjust assignments directly from this table."
+            )}
           >
-            <div className="max-h-[420px] overflow-auto rounded-2xl border border-slate-100">
-              <table className="w-full min-w-[760px] text-left text-sm">
+            <div className="max-h-[520px] overflow-auto rounded-2xl border border-slate-100">
+              <table className="w-full min-w-[520px] text-left text-sm">
                 <thead className="sticky top-0 bg-slate-50 text-slate-500">
                   <tr>
-                    <th className="px-4 py-3 font-semibold">Cluster</th>
-                    <th className="px-4 py-3 font-semibold">Area</th>
-                    <th className="px-4 py-3 font-semibold">Total Jobs</th>
-                    <th className="px-4 py-3 font-semibold">Vehicle</th>
-                    <th className="px-4 py-3 font-semibold">Capacity</th>
-                    <th className="px-4 py-3 font-semibold">Status</th>
-                    <th className="px-4 py-3 font-semibold">Action</th>
+                    <th className="px-4 py-3 font-semibold">{t("route_opt.cluster", "Cluster")}</th>
+                    <th className="px-4 py-3 font-semibold">{t("route_opt.area", "Area")}</th>
+                    <th className="px-4 py-3 font-semibold">{t("route_opt.total_jobs", "Total Jobs")}</th>
+                    <th className="px-4 py-3 font-semibold">{t("route_opt.vehicle", "Vehicle")}</th>
+                    <th className="px-4 py-3 font-semibold">{t("route_opt.capacity", "Capacity")}</th>
+                    <th className="px-4 py-3 font-semibold">{t("route_opt.status", "Status")}</th>
+                    <th className="sticky right-0 z-10 border-l border-slate-200 bg-teal-50 px-4 py-3 font-semibold text-teal-700 shadow-[-8px_0_16px_rgba(15,23,42,0.06)]">
+                      {t("route_opt.action", "Action")}
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700">
                   {(currentRun?.clusters || []).length === 0 && (
                     <tr>
                       <td colSpan={7} className="px-4 py-10 text-center text-slate-400">
-                        Generate clusters to review capacity distribution.
+                        {t(
+                          "route_opt.cluster_empty",
+                          "Generate clusters first to review operational grouping and capacity balance."
+                        )}
                       </td>
                     </tr>
                   )}
@@ -921,13 +1167,13 @@ export default function RouteOptimizationPage() {
                       <td className="px-4 py-3">
                         <StatusBadge value={cluster.cluster_status} />
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="sticky right-0 border-l border-slate-200 bg-white px-4 py-3 shadow-[-8px_0_16px_rgba(15,23,42,0.05)]">
                         <button
                           type="button"
                           onClick={() => setAdjustingCluster(cluster)}
-                          className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                          className="w-full rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-700 transition hover:bg-teal-100"
                         >
-                          Adjust
+                          {t("route_opt.adjust_cluster", "Adjust")}
                         </button>
                       </td>
                     </tr>
@@ -938,27 +1184,35 @@ export default function RouteOptimizationPage() {
           </SectionCard>
 
           <SectionCard
-            title="GA Table Result"
-            subtitle="Route table stays with the detailed review section after the map overview."
+            title={t("route_opt.route_result_title", "Route Result")}
+            subtitle={t(
+              "route_opt.route_result_subtitle",
+              "Primary route output for dispatch review after optimization has completed."
+            )}
           >
-            <div className="max-h-[420px] overflow-auto rounded-2xl border border-slate-100">
+            <div className="max-h-[520px] overflow-auto rounded-2xl border border-slate-100">
               <table className="w-full min-w-[760px] text-left text-sm">
                 <thead className="sticky top-0 bg-slate-50 text-slate-500">
                   <tr>
-                    <th className="px-4 py-3 font-semibold">Route</th>
-                    <th className="px-4 py-3 font-semibold">Vehicle</th>
-                    <th className="px-4 py-3 font-semibold">Distance</th>
-                    <th className="px-4 py-3 font-semibold">Time</th>
-                    <th className="px-4 py-3 font-semibold">Fuel</th>
-                    <th className="px-4 py-3 font-semibold">Status</th>
-                    <th className="px-4 py-3 font-semibold">Action</th>
+                    <th className="px-4 py-3 font-semibold">{t("route_opt.route", "Route")}</th>
+                    <th className="px-4 py-3 font-semibold">{t("route_opt.vehicle", "Vehicle")}</th>
+                    <th className="px-4 py-3 font-semibold">{t("route_opt.distance", "Distance")}</th>
+                    <th className="px-4 py-3 font-semibold">{t("route_opt.time", "Time")}</th>
+                    <th className="px-4 py-3 font-semibold">{t("route_opt.fuel", "Fuel")}</th>
+                    <th className="px-4 py-3 font-semibold">{t("route_opt.status", "Status")}</th>
+                    <th className="sticky right-0 z-10 border-l border-slate-200 bg-amber-50 px-4 py-3 font-semibold text-amber-700 shadow-[-8px_0_16px_rgba(15,23,42,0.06)]">
+                      {t("route_opt.action", "Action")}
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700">
                   {(currentRun?.routes || []).length === 0 && (
                     <tr>
                       <td colSpan={7} className="px-4 py-10 text-center text-slate-400">
-                        Run route optimization after clustering to see route summaries.
+                        {t(
+                          "route_opt.route_empty",
+                          "Run route optimization to review the finalized route output."
+                        )}
                       </td>
                     </tr>
                   )}
@@ -967,12 +1221,12 @@ export default function RouteOptimizationPage() {
                       <td className="px-4 py-3 font-medium text-slate-900">{route.route_code}</td>
                       <td className="px-4 py-3">{route.vehicle_code || "-"}</td>
                       <td className="px-4 py-3">{route.total_distance_km} km</td>
-                      <td className="px-4 py-3">{minutesToText(route.estimated_duration_min)}</td>
+                        <td className="px-4 py-3">{minutesToText(route.estimated_duration_min, language)}</td>
                       <td className="px-4 py-3">{route.estimated_fuel_l} L</td>
                       <td className="px-4 py-3">
                         <StatusBadge value={route.route_status} />
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="sticky right-0 border-l border-slate-200 bg-white px-4 py-3 shadow-[-8px_0_16px_rgba(15,23,42,0.05)]">
                         <button
                           type="button"
                           onClick={() =>
@@ -980,9 +1234,9 @@ export default function RouteOptimizationPage() {
                               `/admin/route/${route.route_id}${currentSearchString ? `?${currentSearchString}` : ""}`
                             )
                           }
-                          className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                          className="w-full rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700 transition hover:bg-amber-100"
                         >
-                          View Detail
+                          {t("route_opt.view_detail", "View Detail")}
                         </button>
                       </td>
                     </tr>
@@ -992,6 +1246,7 @@ export default function RouteOptimizationPage() {
             </div>
           </SectionCard>
         </div>
+
       </div>
 
       <AdjustClusterModal

@@ -1,6 +1,4 @@
 import { divIcon } from "leaflet"
-import { useEffect } from "react"
-import { useMap } from "react-leaflet"
 
 export const MAP_COLORS = ["#0f766e", "#2563eb", "#dc2626", "#16a34a", "#d97706", "#7c3aed", "#db2777"]
 
@@ -64,22 +62,4 @@ export function createDepotIcon() {
     iconSize: [58, 34],
     iconAnchor: [29, 17],
   })
-}
-
-export function MapAutoFit({ points, padding = [32, 32] }) {
-  const map = useMap()
-
-  useEffect(() => {
-    const validPoints = points.filter((point) => hasValidCoordinates(point[0], point[1]))
-    if (validPoints.length === 0) return
-
-    if (validPoints.length === 1) {
-      map.setView(validPoints[0], 14)
-      return
-    }
-
-    map.fitBounds(validPoints, { padding })
-  }, [map, padding, points])
-
-  return null
 }

@@ -1,3 +1,5 @@
+import { usePreferences } from "../../hooks/usePreferences"
+
 export default function Button({
   children,
   onClick,
@@ -6,6 +8,8 @@ export default function Button({
   className = "",
   disabled = false,
 }) {
+  const { t } = usePreferences()
+
   return (
     <button
       type={type}
@@ -16,8 +20,8 @@ export default function Button({
           ? "bg-gray-400 cursor-not-allowed"
           : "bg-teal-600 hover:bg-teal-700"
       } ${className}`}
-    >
-      {loading ? "Processing..." : children}
+      >
+      {loading ? t("common.processing", "Processing...") : children}
     </button>
   )
 }
