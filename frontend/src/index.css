@@ -2,6 +2,31 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  color-scheme: light;
+}
+
+html {
+  font-size: 18px;
+}
+
+html[data-font-scale="standard"] {
+  font-size: 17px;
+}
+
+html[data-font-scale="comfortable"] {
+  font-size: 18px;
+}
+
+html[data-font-scale="large"] {
+  font-size: 20px;
+}
+
+body,
+#root {
+  min-height: 100vh;
+}
+
 @layer components {
   .route-date-input::-webkit-calendar-picker-indicator {
     cursor: pointer;

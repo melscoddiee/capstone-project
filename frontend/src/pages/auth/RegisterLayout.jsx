@@ -4,10 +4,12 @@ import Input from "../../components/ui/Input"
 import Button from "../../components/ui/Button"
 import Select from "../../components/ui/Select"
 import { useNavigate } from "react-router-dom"
+import { usePreferences } from "../../hooks/usePreferences"
 import { APPROVAL_STATUS } from "../../utils/authFlow"
 
 export default function RegisterLayout({ role }) {
   const navigate = useNavigate()
+  const { t } = usePreferences()
 
   const [form, setForm] = useState({
     username: "",
@@ -72,7 +74,7 @@ export default function RegisterLayout({ role }) {
 
       if (insertError) throw insertError
 
-      alert("Register success 🚀")
+      alert(t("register.success", "Registration successful"))
       navigate(`/login?role=${role}`)
 
     } catch (err) {
@@ -84,27 +86,29 @@ export default function RegisterLayout({ role }) {
   }
 
   return (
-    <div className="min-h-screen bg-gray-100 flex items-center justify-center px-6">
-      <div className="w-full max-w-4xl bg-white rounded-2xl p-10 shadow-lg">
+    <div className="flex min-h-screen items-center justify-center bg-gray-100 px-4 py-8 sm:px-6">
+      <div className="w-full max-w-4xl rounded-2xl bg-white p-6 shadow-lg sm:p-8 lg:p-10">
 
         <button onClick={() => navigate("/")} className="text-teal-600 mb-4">
-          ← Back
+          ← {t("common.back", "Back")}
         </button>
 
         <h1 className="text-3xl font-semibold text-teal-700">
-          Create an Account
+          {t("register.title", "Create an Account")}
         </h1>
 
         <p className="text-gray-500 mb-6">
-          Quick registration to get started
+          {t("register.subtitle", "Quick registration to get started")}
         </p>
 
         {/* SITE */}
         <div className="mt-4">
-          <p className="text-gray-500 mb-2">Operational Site</p>
+          <p className="text-gray-500 mb-2">
+            {t("register.site_label", "Operational Site")}
+          </p>
 
           <Select onChange={(e) => handleChange("site", e.target.value)}>
-            <option value="">Select Site</option>
+            <option value="">{t("register.site_placeholder", "Select Site")}</option>
             <option value="ecobali">EcoBali</option>
             <option value="jakarta">Jakarta</option>
             <option value="surabaya">Surabaya</option>
@@ -112,18 +116,18 @@ export default function RegisterLayout({ role }) {
         </div>
 
         {/* FORM */}
-        <div className="mt-6 grid grid-cols-2 gap-4">
-          <Input placeholder="Username" onChange={(e) => handleChange("username", e.target.value)} />
-          <Input placeholder="Full Name" onChange={(e) => handleChange("fullName", e.target.value)} />
-          <Input type="email" placeholder="Email" onChange={(e) => handleChange("email", e.target.value)} />
-          <Input placeholder="Phone Number" onChange={(e) => handleChange("phone", e.target.value)} />
-          <Input type="password" placeholder="Password" onChange={(e) => handleChange("password", e.target.value)} />
-          <Input type="password" placeholder="Confirm Password" onChange={(e) => handleChange("confirmPassword", e.target.value)} />
+        <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
+          <Input placeholder={t("common.username", "Username")} onChange={(e) => handleChange("username", e.target.value)} />
+          <Input placeholder={t("common.full_name", "Full Name")} onChange={(e) => handleChange("fullName", e.target.value)} />
+          <Input type="email" placeholder={t("common.email", "Email")} onChange={(e) => handleChange("email", e.target.value)} />
+          <Input placeholder={t("common.phone_number", "Phone Number")} onChange={(e) => handleChange("phone", e.target.value)} />
+          <Input type="password" placeholder={t("common.password", "Password")} onChange={(e) => handleChange("password", e.target.value)} />
+          <Input type="password" placeholder={t("common.confirm_password", "Confirm Password")} onChange={(e) => handleChange("confirmPassword", e.target.value)} />
         </div>
 
         <div className="mt-8">
           <Button onClick={handleRegister} loading={loading}>
-            Sign Up
+            {t("common.sign_up", "Sign Up")}
           </Button>
         </div>
 

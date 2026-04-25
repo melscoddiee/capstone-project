@@ -1,40 +1,42 @@
 import { useEffect, useRef } from "react"
 import { useNavigate, useLocation } from "react-router-dom"
 import logo from "../../assets/images/logo.jpg"
+import { usePreferences } from "../../hooks/usePreferences"
 
 export default function Sidebar() {
   const navigate = useNavigate()
   const location = useLocation()
   const menuRef = useRef(null)
+  const { t } = usePreferences()
 
   const menu = [
-    { title: "Dashboard", path: "/admin/dashboard-view" },
+    { title: t("admin.menu_dashboard", "Dashboard"), path: "/admin/dashboard-view" },
 
-    { section: "Operations" },
-    { title: "Pickup Data", path: "/admin/pickup" },
-    { title: "Route Optimization", path: "/admin/route" },
-    { title: "Route Monitoring", path: "/admin/monitoring" },
-    { title: "Route History", path: "/admin/history" },
+    { section: t("admin.section_operations", "Operations") },
+    { title: t("admin.menu_pickup_data", "Pickup Data"), path: "/admin/pickup" },
+    { title: t("admin.menu_route_optimization", "Route Optimization"), path: "/admin/route" },
+    { title: t("admin.menu_route_monitoring", "Route Monitoring"), path: "/admin/monitoring" },
+    { title: t("admin.menu_route_history", "Route History"), path: "/admin/history" },
 
-    { section: "Resources" },
-    { title: "Driver Management", path: "/admin/driver" },
-    { title: "Vehicle Management", path: "/admin/vehicle" },
-    { title: "Pickup Nodes", path: "/admin/pickup-nodes" },
-    { title: "Pickup Schedules", path: "/admin/pickup-schedules" },
-    { title: "Depot Management", path: "/admin/depots" },
+    { section: t("admin.section_resources", "Resources") },
+    { title: t("admin.menu_driver_management", "Driver Management"), path: "/admin/driver" },
+    { title: t("admin.menu_vehicle_management", "Vehicle Management"), path: "/admin/vehicle" },
+    { title: t("admin.menu_pickup_nodes", "Pickup Nodes"), path: "/admin/pickup-nodes" },
+    { title: t("admin.menu_pickup_schedules", "Pickup Schedules"), path: "/admin/pickup-schedules" },
+    { title: t("admin.menu_depot_management", "Depot Management"), path: "/admin/depots" },
 
-    { section: "Reports" },
-    { title: "Route Summary", path: "/admin/report-route" },
-    { title: "Issue Summary", path: "/admin/report-issue" },
+    { section: t("admin.section_reports", "Reports") },
+    { title: t("admin.menu_route_summary", "Route Summary"), path: "/admin/report-route" },
+    { title: t("admin.menu_issue_summary", "Issue Summary"), path: "/admin/report-issue" },
 
-    { section: "Account Management" },
-    { title: "Admin", path: "/admin/account/admin" },
-    { title: "Driver", path: "/admin/account/driver" },
-    { title: "Vendor", path: "/admin/account/vendor" },
-    { title: "Procurement Staff", path: "/admin/account/procurement" },
+    { section: t("admin.section_account_management", "Account Management") },
+    { title: t("admin.menu_admin", "Admin"), path: "/admin/account/admin" },
+    { title: t("admin.menu_driver", "Driver"), path: "/admin/account/driver" },
+    { title: t("admin.menu_vendor", "Vendor"), path: "/admin/account/vendor" },
+    { title: t("admin.menu_procurement_staff", "Procurement Staff"), path: "/admin/account/procurement" },
 
-    { section: "Settings" },
-    { title: "Profile", path: "/admin/settings/profile" },
+    { section: t("admin.section_settings", "Settings") },
+    { title: t("admin.menu_profile", "Profile"), path: "/admin/settings/profile" },
   ]
 
   useEffect(() => {

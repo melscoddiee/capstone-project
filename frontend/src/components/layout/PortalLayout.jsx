@@ -1,4 +1,5 @@
 import { useLocation, useNavigate } from "react-router-dom"
+import { usePreferences } from "../../hooks/usePreferences"
 
 export default function PortalLayout({
   brand = "Waste4Change",
@@ -8,6 +9,7 @@ export default function PortalLayout({
 }) {
   const navigate = useNavigate()
   const location = useLocation()
+  const { t } = usePreferences()
 
   return (
     <div className="min-h-screen bg-[#F4F7FB] text-slate-900">
@@ -30,10 +32,13 @@ export default function PortalLayout({
           <div className="mt-8 flex gap-3 overflow-x-auto pb-2 lg:hidden">
             {menu.map((item) => {
               const active = item.path && location.pathname === item.path
+              const label = item.labelKey
+                ? t(item.labelKey, item.label || item.fallback || item.labelKey)
+                : item.label
 
               return (
                 <button
-                  key={item.label}
+                  key={item.labelKey || item.label}
                   type="button"
                   disabled={!item.path}
                   onClick={() => item.path && navigate(item.path)}
@@ -45,7 +50,7 @@ export default function PortalLayout({
                       : "bg-slate-100 text-slate-400"
                   }`}
                 >
-                  {item.label}
+                  {label}
                 </button>
               )
             })}
@@ -54,10 +59,13 @@ export default function PortalLayout({
           <div className="mt-10 hidden space-y-2 lg:block">
             {menu.map((item) => {
               const active = item.path && location.pathname === item.path
+              const label = item.labelKey
+                ? t(item.labelKey, item.label || item.fallback || item.labelKey)
+                : item.label
 
               return (
                 <button
-                  key={item.label}
+                  key={item.labelKey || item.label}
                   type="button"
                   disabled={!item.path}
                   onClick={() => item.path && navigate(item.path)}
@@ -69,12 +77,12 @@ export default function PortalLayout({
                       : "cursor-not-allowed text-slate-400"
                   }`}
                 >
-                  <span>{item.label}</span>
+                  <span>{label}</span>
                   {!item.path && (
                     <span className={`rounded-full px-2 py-0.5 text-[11px] ${
                       active ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"
                     }`}>
-                      Soon
+                      {t("common.soon", "Soon")}
                     </span>
                   )}
                 </button>
@@ -87,7 +95,7 @@ export default function PortalLayout({
           <div className="border-b border-slate-200 bg-white px-5 py-4 shadow-sm">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="hidden h-12 w-full max-w-xs items-center rounded-2xl border border-slate-200 bg-slate-50 px-4 text-sm text-slate-400 md:flex">
-                Search portal
+                {t("common.search_portal", "Search portal")}
               </div>
 
               <div className="flex items-center justify-between gap-4 sm:ml-auto">

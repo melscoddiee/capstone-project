@@ -5,6 +5,7 @@ import {
   getApprovedRoute,
   getPendingRoute,
 } from "../utils/authFlow"
+import { usePreferences } from "../hooks/usePreferences"
 
 export default function ProtectedRoute({
   user,
@@ -14,8 +15,10 @@ export default function ProtectedRoute({
   requireApproved = true,
   children,
 }) {
+  const { t } = usePreferences()
+
   if (loading) {
-    return <PageLoader message="Checking access..." />
+    return <PageLoader message={t("loader.checking_access", "Checking access...")} />
   }
 
   if (!user) {

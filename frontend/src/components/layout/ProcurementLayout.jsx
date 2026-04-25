@@ -1,49 +1,50 @@
 import { useLocation, useNavigate } from "react-router-dom"
 import logo from "../../assets/images/logo.jpg"
-
-const MENU = [
-  {
-    title: "Dashboard",
-    path: "/procurement/dashboard",
-    isActive: (pathname) => pathname === "/procurement/dashboard",
-  },
-  { section: "Vendor Management" },
-  {
-    title: "Vendor Registry",
-    path: "/procurement/vendors",
-    isActive: (pathname) => pathname.startsWith("/procurement/vendors"),
-  },
-  {
-    title: "Evaluation Criteria",
-    path: "/procurement/evaluation-criteria",
-    isActive: (pathname) => pathname.startsWith("/procurement/evaluation-criteria"),
-  },
-  {
-    title: "Vendor Evaluation",
-    path: "/procurement/evaluations",
-    isActive: (pathname) => pathname.startsWith("/procurement/evaluations"),
-  },
-  {
-    title: "Recommendations",
-    path: "/procurement/recommendations",
-    isActive: (pathname) => pathname.startsWith("/procurement/recommendations"),
-  },
-  {
-    title: "Performance History",
-    path: "/procurement/history",
-    isActive: (pathname) => pathname.startsWith("/procurement/history"),
-  },
-  { section: "Settings" },
-  {
-    title: "Profile",
-    path: "/procurement/profile",
-    isActive: (pathname) => pathname.startsWith("/procurement/profile"),
-  },
-]
+import { usePreferences } from "../../hooks/usePreferences"
 
 export default function ProcurementLayout({ children }) {
   const navigate = useNavigate()
   const location = useLocation()
+  const { t } = usePreferences()
+  const menu = [
+    {
+      title: t("procurement.menu_dashboard", "Dashboard"),
+      path: "/procurement/dashboard",
+      isActive: (pathname) => pathname === "/procurement/dashboard",
+    },
+    { section: t("procurement.section_vendor_management", "Vendor Management") },
+    {
+      title: t("procurement.menu_registry", "Vendor Registry"),
+      path: "/procurement/vendors",
+      isActive: (pathname) => pathname.startsWith("/procurement/vendors"),
+    },
+    {
+      title: t("procurement.menu_criteria", "Evaluation Criteria"),
+      path: "/procurement/evaluation-criteria",
+      isActive: (pathname) => pathname.startsWith("/procurement/evaluation-criteria"),
+    },
+    {
+      title: t("procurement.menu_evaluation", "Vendor Evaluation"),
+      path: "/procurement/evaluations",
+      isActive: (pathname) => pathname.startsWith("/procurement/evaluations"),
+    },
+    {
+      title: t("procurement.menu_recommendations", "Recommendations"),
+      path: "/procurement/recommendations",
+      isActive: (pathname) => pathname.startsWith("/procurement/recommendations"),
+    },
+    {
+      title: t("procurement.menu_history", "Performance History"),
+      path: "/procurement/history",
+      isActive: (pathname) => pathname.startsWith("/procurement/history"),
+    },
+    { section: t("procurement.section_settings", "Settings") },
+    {
+      title: t("procurement.menu_profile", "Profile"),
+      path: "/procurement/profile",
+      isActive: (pathname) => pathname.startsWith("/procurement/profile"),
+    },
+  ]
 
   return (
     <div className="min-h-screen bg-gray-100 lg:flex">
@@ -53,7 +54,7 @@ export default function ProcurementLayout({ children }) {
         </div>
 
         <div className="flex-1 space-y-1">
-          {MENU.map((item) => {
+          {menu.map((item) => {
             if (item.section) {
               return (
                 <p
@@ -92,13 +93,17 @@ export default function ProcurementLayout({ children }) {
           <div className="flex items-center gap-3">
             <img src={logo} alt="logo" className="h-10 w-20 object-contain" />
             <div>
-              <p className="text-sm font-semibold text-slate-900">Procurement Workspace</p>
-              <p className="text-xs text-slate-400">Responsive access panel</p>
+              <p className="text-sm font-semibold text-slate-900">
+                {t("procurement.workspace", "Procurement Workspace")}
+              </p>
+              <p className="text-xs text-slate-400">
+                {t("portal.responsive_access_panel", "Responsive access panel")}
+              </p>
             </div>
           </div>
 
           <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
-            {MENU.map((item) => {
+            {menu.map((item) => {
               if (item.section) return null
 
               const active = item.isActive(location.pathname)
