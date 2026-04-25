@@ -8,7 +8,7 @@ import RegisterProcurement from "../pages/auth/RegisterProcurement"
 import WaitingApproval from "../pages/auth/WaitingApproval"
 import ResetPassword from "../pages/auth/ResetPassword"
 import ProtectedRoute from "./ProtectedRoute"
-import { useAuth } from "../context/AuthContext"
+import { useAuth } from "../hooks/useAuth"
 import PageLoader from "../components/ui/PageLoader"
 
 const ModuleSelection = lazy(() => import("../pages/admin/ModuleSelection"))

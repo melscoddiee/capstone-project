@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
-import { useAuth } from "../../context/AuthContext"
+import { useAuth } from "../../hooks/useAuth"
 import PortalLayout from "../../components/layout/PortalLayout"
 import routeImage from "../../assets/images/route.jpg"
 import Button from "../../components/ui/Button"

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { supabase } from "../../lib/supabase"
-import { useAuth } from "../../context/AuthContext"
+import { useAuth } from "../../hooks/useAuth"
 import UploadBox from "../../components/ui/UploadBox"
 import Button from "../../components/ui/Button"
 import PortalLayout from "../../components/layout/PortalLayout"

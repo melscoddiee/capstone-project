@@ -1,49 +1,58 @@
-import jwt
-from fastapi import Request, HTTPException
+import logging
+
+from fastapi import Depends, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+
 from app.core.supabase_client import supabase_admin
 
 
-def get_current_user(request: Request):
-    auth = request.headers.get("Authorization")
+logger = logging.getLogger(__name__)
+security = HTTPBearer(auto_error=False)
 
-    if not auth:
-        raise HTTPException(status_code=401, detail="No auth header")
 
-    token = auth.split(" ")[1]
+def _get_auth_user(token: str):
+    try:
+        response = supabase_admin.auth.get_user(token)
+    except Exception as exc:
+        logger.warning("TOKEN VALIDATION FAILED: %s", exc)
+        raise HTTPException(status_code=401, detail="Invalid or expired token") from exc
+
+    auth_user = getattr(response, "user", None)
+    if not auth_user:
+        raise HTTPException(status_code=401, detail="Invalid or expired token")
+
+    return auth_user
+
+
+def get_current_user(
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+):
+    if not credentials or credentials.scheme.lower() != "bearer":
+        raise HTTPException(status_code=401, detail="Missing bearer token")
+
+    token = credentials.credentials
+    if not token:
+        raise HTTPException(status_code=401, detail="Missing bearer token")
+
+    auth_user = _get_auth_user(token)
+    user_id = getattr(auth_user, "id", None)
+
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Invalid token payload")
 
     try:
-        payload = jwt.decode(token, options={"verify_signature": False})
-
-        user_id = payload.get("sub")
-
-        # 🔥 ambil profile dari DB
-        profile = supabase_admin.table("profiles") \
-            .select("*") \
-            .eq("id", user_id) \
-            .single() \
+        profile = (
+            supabase_admin.table("profiles")
+            .select("*")
+            .eq("id", user_id)
+            .single()
             .execute()
+        )
+    except Exception as exc:
+        logger.exception("PROFILE LOOKUP FAILED FOR USER %s", user_id)
+        raise HTTPException(status_code=500, detail="Failed to load user profile") from exc
 
-        if not profile.data:
-            raise HTTPException(status_code=401, detail="User not found")
+    if not profile.data:
+        raise HTTPException(status_code=401, detail="User profile not found")
 
-        return profile.data
-
-    except Exception as e:
-        raise HTTPException(status_code=401, detail=str(e))
-
-# import jwt
-# from fastapi import Request, HTTPException
-
-# def get_current_user(request: Request):
-#     auth = request.headers.get("Authorization")
-
-#     if not auth:
-#         raise HTTPException(status_code=401)
-
-#     token = auth.split(" ")[1]
-
-#     try:
-#         payload = jwt.decode(token, options={"verify_signature": False})
-#         return payload
-#     except:
-#         raise HTTPException(status_code=401)
+    return profile.data

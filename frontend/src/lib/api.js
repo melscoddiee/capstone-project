@@ -1,5 +1,4 @@
 import axios from "axios"
-import { supabase } from "./supabase"
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"
 
@@ -11,17 +10,14 @@ export const api = axios.create({
   },
 })
 
-api.interceptors.request.use(async (config) => {
-  const {
-    data: { session },
-  } = await supabase.auth.getSession()
-
-  if (session?.access_token) {
-    config.headers.Authorization = `Bearer ${session.access_token}`
+export function setApiAccessToken(token) {
+  if (token) {
+    api.defaults.headers.common.Authorization = `Bearer ${token}`
+    return
   }
 
-  return config
-})
+  delete api.defaults.headers.common.Authorization
+}
 
 api.interceptors.response.use(
   (response) => response,

@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom"
-import { useAuth } from "../../context/AuthContext"
+import { useAuth } from "../../hooks/useAuth"
 import { getEffectiveRole, getRoleLabel } from "../../utils/authFlow"
 import PortalLayout from "../../components/layout/PortalLayout"
 import ProcurementLayout from "../../components/layout/ProcurementLayout"

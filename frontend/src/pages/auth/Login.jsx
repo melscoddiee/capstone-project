@@ -4,7 +4,7 @@ import { supabase } from "../../lib/supabase"
 import Input from "../../components/ui/Input"
 import Button from "../../components/ui/Button"
 import truckImage from "../../assets/images/truck.jpg"
-import { useAuth } from "../../context/AuthContext"
+import { useAuth } from "../../hooks/useAuth"
 import { usePreferences } from "../../hooks/usePreferences"
 import { getPendingRoute } from "../../utils/authFlow"
 
@@ -131,7 +131,7 @@ export default function Login() {
         throw new Error("Akun ini bukan admin")
       }
 
-      setAuthenticatedUser(profile)
+      setAuthenticatedUser(profile, authResult.session?.access_token)
       navigate(getPendingRoute(profile))
     } catch (err) {
       alert(err.message)

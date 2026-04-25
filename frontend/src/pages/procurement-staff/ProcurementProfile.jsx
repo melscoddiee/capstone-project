@@ -1,4 +1,4 @@
-import { useAuth } from "../../context/AuthContext"
+import { useAuth } from "../../hooks/useAuth"
 import ProcurementLayout from "../../components/layout/ProcurementLayout"
 import { procurementPermissions } from "../../data/procurementMockData"
 

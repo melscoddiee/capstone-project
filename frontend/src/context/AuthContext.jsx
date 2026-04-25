@@ -1,7 +1,7 @@
-import { createContext, useContext, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { supabase } from "../lib/supabase"
-
-const AuthContext = createContext()
+import { setApiAccessToken } from "../lib/api"
+import { AuthContext } from "./auth-context"
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
@@ -14,7 +14,7 @@ export function AuthProvider({ children }) {
     return message.includes("Lock was stolen by another request")
   }
 
-  const loadProfile = async (authUser) => {
+  const loadProfile = useCallback(async (authUser) => {
     if (!authUser) {
       return null
     }
@@ -30,9 +30,22 @@ export function AuthProvider({ children }) {
     }
 
     return profile
-  }
+  }, [])
 
-  const getUser = async () => {
+  const syncProfileFromSession = useCallback(async (session) => {
+    setApiAccessToken(session?.access_token || null)
+
+    const profile = await loadProfile(session?.user || null)
+
+    if (mountedRef.current) {
+      setUser(profile)
+      setLoading(false)
+    }
+
+    return profile
+  }, [loadProfile])
+
+  const getUser = useCallback(async () => {
     if (fetchInFlightRef.current) {
       return fetchInFlightRef.current
     }
@@ -45,13 +58,7 @@ export function AuthProvider({ children }) {
           throw error
         }
 
-        const profile = await loadProfile(data.session?.user || null)
-
-        if (mountedRef.current) {
-          setUser(profile)
-        }
-
-        return profile
+        return await syncProfileFromSession(data.session || null)
       } catch (err) {
         if (isTransientAuthLockError(err)) {
           return user
@@ -59,6 +66,7 @@ export function AuthProvider({ children }) {
 
         console.error("GET USER ERROR:", err)
         if (mountedRef.current) {
+          setApiAccessToken(null)
           setUser(null)
         }
         return null
@@ -72,37 +80,47 @@ export function AuthProvider({ children }) {
 
     fetchInFlightRef.current = request
     return request
-  }
+  }, [syncProfileFromSession, user])
 
-  const setAuthenticatedUser = (profile) => {
+  const setAuthenticatedUser = useCallback((profile, accessToken) => {
     if (!mountedRef.current) {
       return
     }
 
     fetchInFlightRef.current = null
+    setApiAccessToken(accessToken || null)
     setUser(profile || null)
     setLoading(false)
-  }
+  }, [])
 
   useEffect(() => {
     mountedRef.current = true
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (_event, session) => {
-      try {
-        const profile = await loadProfile(session?.user || null)
-        if (mountedRef.current) {
-          setUser(profile)
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      // Supabase warns that async work inside this callback can deadlock the client.
+      window.setTimeout(() => {
+        if (!mountedRef.current) {
+          return
         }
-      } catch (err) {
-        if (!isTransientAuthLockError(err)) {
-          console.error("AUTH STATE CHANGE ERROR:", err)
-        }
-      } finally {
-        if (mountedRef.current) {
+
+        if (event === "SIGNED_OUT") {
+          fetchInFlightRef.current = null
+          setApiAccessToken(null)
+          setUser(null)
           setLoading(false)
+          return
         }
-      }
+
+        void syncProfileFromSession(session).catch((err) => {
+          if (!isTransientAuthLockError(err)) {
+            console.error("AUTH STATE CHANGE ERROR:", err)
+          }
+          if (mountedRef.current) {
+            setLoading(false)
+          }
+        })
+      }, 0)
     })
 
     getUser()
@@ -111,7 +129,7 @@ export function AuthProvider({ children }) {
       mountedRef.current = false
       subscription.unsubscribe()
     }
-  }, [])
+  }, [getUser, syncProfileFromSession])
 
   // 🔥 INI YANG PENTING BANGET
   const refreshUser = async () => {
@@ -124,8 +142,6 @@ export function AuthProvider({ children }) {
     </AuthContext.Provider>
   )
 }
-
-export const useAuth = () => useContext(AuthContext)
 
 // import { createContext, useContext, useEffect, useState } from "react"
 // import { supabase } from "../lib/supabase"
