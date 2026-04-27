@@ -62,11 +62,20 @@ const routeOptimizationEn = {
   "route_opt.cluster_result_title": "Cluster Result",
   "route_opt.cluster_result_subtitle":
     "Primary output from cluster generation. Review capacity balance and adjust assignments directly from this table.",
+  "route_opt.cluster_processing_queued_title": "Cluster job is queued",
+  "route_opt.cluster_processing_queued_description":
+    "The cluster request has been submitted to the worker queue. The result table will update automatically as soon as processing starts.",
+  "route_opt.cluster_processing_title": "Cluster generation is in progress",
+  "route_opt.cluster_processing_description":
+    "Pickup jobs are currently being grouped into operational clusters. This result table will fill automatically when processing finishes.",
   "route_opt.cluster_empty":
     "Generate clusters first to review operational grouping and capacity balance.",
   "route_opt.route_result_title": "Route Result",
   "route_opt.route_result_subtitle":
     "Primary route output for dispatch review after optimization has completed.",
+  "route_opt.route_processing_title": "Route optimization is in progress",
+  "route_opt.route_processing_description":
+    "The GA engine is currently calculating route order, distance, and fuel estimates. This table will update automatically when the final route output is ready.",
   "route_opt.route_empty":
     "Run route optimization to review the finalized route output.",
   "route_opt.pickup_review_title": "Pickup Batch Review",

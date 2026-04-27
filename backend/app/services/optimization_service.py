@@ -1,239 +1,48 @@
 from __future__ import annotations
 
-import math
-import random
-import threading
-import traceback
 from copy import deepcopy
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 
 from fastapi import HTTPException
 
 from app.core.supabase_client import supabase_admin
-
-
-PAGE_SIZE = 1000
-IN_FILTER_CHUNK_SIZE = 200
-AVERAGE_SPEED_KMPH = 28.0
-FUEL_EFFICIENCY_KMPL = 8.0
-STOP_SERVICE_MINUTES = 6
-KMEANS_MAX_ITERATIONS = 25
-KMEANS_RANDOM_SEED = 42
-GA_POPULATION_SIZE = 42
-GA_GENERATIONS = 90
-GA_MUTATION_RATE = 0.18
-GA_ELITISM_COUNT = 4
-GA_TOURNAMENT_SIZE = 4
-GA_EARLY_STOPPING_PATIENCE = 20
-MIN_CLUSTER_JOBS = 4
-OVERSIZED_CLUSTER_FACTOR = 1.15
-UNDERSIZED_CLUSTER_FACTOR = 0.6
-
-_OPTIMIZATION_STATUS = {
-    "batch_window_minutes": 30,
-    "next_run_at": "2026-04-15T10:30:00Z",
-    "run_status": "idle",
-    "pending_jobs": 0,
-    "optimization_running": False,
-}
-
-_RUNS = {}
-_ROUTES = {}
-_RUN_TASKS = {}
-ACTIVE_RUN_STATUSES = {"queued", "clustering", "clustered", "optimizing", "running", "partial_success"}
-
-
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
-
-
-def _fetch_all_rows(table_name: str, select_query: str = "*", order_by: str | None = None):
-    rows = []
-    start = 0
-
-    while True:
-        query = supabase_admin.table(table_name).select(select_query).range(start, start + PAGE_SIZE - 1)
-        if order_by:
-            query = query.order(order_by)
-
-        response = query.execute()
-        batch = response.data or []
-        rows.extend(batch)
-
-        if len(batch) < PAGE_SIZE:
-            break
-
-        start += PAGE_SIZE
-
-    return rows
-
-
-def _fetch_rows_by_ids_in_chunks(table_name: str, select_query: str, column_name: str, ids: list[str | int]):
-    if not ids:
-        return []
-
-    rows = []
-    for start in range(0, len(ids), IN_FILTER_CHUNK_SIZE):
-        chunk = ids[start : start + IN_FILTER_CHUNK_SIZE]
-        response = (
-            supabase_admin.table(table_name)
-            .select(select_query)
-            .in_(column_name, chunk)
-            .execute()
-        )
-        rows.extend(response.data or [])
-
-    return rows
-
-
-def _insert_rows_in_chunks(table_name: str, rows: list[dict], chunk_size: int = IN_FILTER_CHUNK_SIZE):
-    if not rows:
-        return []
-
-    inserted = []
-    for start in range(0, len(rows), chunk_size):
-        chunk = rows[start : start + chunk_size]
-        response = supabase_admin.table(table_name).insert(chunk).execute()
-        inserted.extend(response.data or [])
-    return inserted
-
-
-def _update_rows_in_chunks(table_name: str, ids: list[str], payload: dict, id_column: str = "id", chunk_size: int = IN_FILTER_CHUNK_SIZE):
-    if not ids:
-        return
-
-    for start in range(0, len(ids), chunk_size):
-        chunk = ids[start : start + chunk_size]
-        (
-            supabase_admin.table(table_name)
-            .update(payload)
-            .in_(id_column, chunk)
-            .execute()
-        )
-
-
-def _insert_audit_log(optimization_run_id: str, event_type: str, message: str, payload_json: dict | None = None):
-    supabase_admin.table("optimization_audit_logs").insert(
-        {
-            "optimization_run_id": optimization_run_id,
-            "event_type": event_type,
-            "message": message,
-            "payload_json": payload_json,
-        }
-    ).execute()
-
-
-def _set_global_run_flags(run_status: str):
-    _OPTIMIZATION_STATUS["run_status"] = run_status
-    _OPTIMIZATION_STATUS["optimization_running"] = run_status in {"queued", "clustering", "optimizing", "running"}
-    _OPTIMIZATION_STATUS["pending_jobs"] = _calculate_pending_jobs()
-
-
-def _update_run_status(
-    db_run_id: str,
-    run_code: str,
-    status: str,
-    *,
-    total_clusters: int | None = None,
-    total_routes: int | None = None,
-    finished: bool = False,
-    extra_updates: dict | None = None,
-):
-    payload = {"run_status": status}
-    if total_clusters is not None:
-        payload["total_clusters"] = total_clusters
-    if total_routes is not None:
-        payload["total_routes"] = total_routes
-    if finished:
-        payload["finished_at"] = _now().isoformat()
-    if extra_updates:
-        payload.update(extra_updates)
-
-    (
-        supabase_admin.table("optimization_runs")
-        .update(payload)
-        .eq("id", db_run_id)
-        .execute()
-    )
-
-    if run_code in _RUNS:
-        _RUNS[run_code]["status"] = status
-        if total_clusters is not None:
-            _RUNS[run_code]["total_clusters"] = total_clusters
-        if total_routes is not None:
-            _RUNS[run_code]["total_routes"] = total_routes
-        if finished:
-            _RUNS[run_code]["finished_at"] = payload["finished_at"]
-
-    _set_global_run_flags(status if status in {"queued", "clustering", "optimizing", "running"} else "idle")
-
-
-def _set_run_failed(run: dict, detail: str):
-    db_run_id = run["db_run_id"]
-    run_code = run["run_id"]
-    job_ids = [job["id"] for job in run.get("jobs", []) if job.get("id")]
-
-    if job_ids:
-        _update_rows_in_chunks(
-            "pickup_jobs",
-            job_ids,
-            {
-                "optimization_status": "waiting",
-                "locked_by_run_id": None,
-                "updated_at": _now().isoformat(),
-            },
-        )
-
-    _update_run_status(db_run_id, run_code, "failed", finished=True)
-    _insert_audit_log(
-        db_run_id,
-        "optimization_failed",
-        f"Run {run['run_code']} failed",
-        {"detail": detail},
-    )
-    if run_code in _RUNS:
-        _RUNS[run_code]["error"] = detail
-
-
-def _start_background_task(run_id: str, task_name: str, target):
-    task_key = (run_id, task_name)
-    existing = _RUN_TASKS.get(task_key)
-    if existing and existing.is_alive():
-        return False
-
-    def runner():
-        try:
-            target()
-        except Exception as exc:  # pragma: no cover - defensive runtime protection
-            run = _RUNS.get(run_id)
-            if not run:
-                try:
-                    run = _load_optimization_run_from_db(run_id)
-                except Exception:
-                    run = None
-            detail = str(exc) or exc.__class__.__name__
-            if run:
-                _set_run_failed(run, detail)
-            print(f"[optimization:{task_name}] background task failed for {run_id}: {detail}")
-            traceback.print_exc()
-        finally:
-            _RUN_TASKS.pop(task_key, None)
-
-    thread = threading.Thread(target=runner, daemon=True, name=f"optimization-{task_name}-{run_id}")
-    _RUN_TASKS[task_key] = thread
-    thread.start()
-    return True
-
-
-def _is_task_active(run_id: str, task_name: str) -> bool:
-    task = _RUN_TASKS.get((run_id, task_name))
-    return bool(task and task.is_alive())
-
-
-def _display_code(code: str | None) -> str:
-    if not code:
-        return "-"
-    return code.split("::", 1)[-1]
+from app.services.optimization.algorithms import run_ga_routing, run_kmeans_clustering
+from app.services.optimization.common import (
+    _calculate_pending_jobs,
+    _calculate_total_bag_count,
+    _cluster_capacity_usage,
+    _cluster_radius_km,
+    _display_code,
+    _fetch_active_vehicles,
+    _fetch_all_rows,
+    _fetch_enriched_jobs_by_ids,
+    _fetch_jobs_for_run,
+    _fetch_primary_depot,
+    _fetch_rows_by_ids_in_chunks,
+    _execute_with_retry,
+    _haversine_distance_km,
+    _insert_audit_log,
+    _insert_rows_in_chunks,
+    _is_valid_coordinate,
+    _now,
+    _safe_float,
+    _safe_int,
+    _set_global_run_flags,
+    _set_run_failed,
+    _update_rows_in_chunks,
+    _update_run_status,
+    _vehicle_capacity,
+)
+from app.services.optimization.constants import (
+    AVERAGE_SPEED_KMPH,
+    FUEL_EFFICIENCY_KMPL,
+    GA_GENERATIONS,
+    GA_MUTATION_RATE,
+    GA_POPULATION_SIZE,
+    STOP_SERVICE_MINUTES,
+)
+from app.services.optimization.state import ACTIVE_RUN_STATUSES, _OPTIMIZATION_STATUS, _ROUTES, _RUNS
+from app.services.optimization.worker import clear_run_task, queue_run_task, run_queued_optimization_jobs_once
 
 
 def _get_run(run_id: str):
@@ -242,242 +51,6 @@ def _get_run(run_id: str):
         run = _load_optimization_run_from_db(run_id)
         _RUNS[run["run_id"]] = deepcopy(run)
     return run
-
-
-def _safe_float(value, default: float = 0.0) -> float:
-    try:
-        if value is None:
-            return default
-        return float(value)
-    except (TypeError, ValueError):
-        return default
-
-
-def _safe_int(value, default: int = 0) -> int:
-    try:
-        if value is None:
-            return default
-        return int(value)
-    except (TypeError, ValueError):
-        return default
-
-
-def _is_valid_coordinate(latitude: float, longitude: float) -> bool:
-    return -90.0 <= latitude <= 90.0 and -180.0 <= longitude <= 180.0 and not (
-        abs(latitude) < 1e-9 and abs(longitude) < 1e-9
-    )
-
-
-def _haversine_distance_km(latitude_a: float, longitude_a: float, latitude_b: float, longitude_b: float) -> float:
-    earth_radius_km = 6371.0
-    lat1 = math.radians(latitude_a)
-    lon1 = math.radians(longitude_a)
-    lat2 = math.radians(latitude_b)
-    lon2 = math.radians(longitude_b)
-
-    delta_lat = lat2 - lat1
-    delta_lon = lon2 - lon1
-
-    haversine = (
-        math.sin(delta_lat / 2) ** 2
-        + math.cos(lat1) * math.cos(lat2) * math.sin(delta_lon / 2) ** 2
-    )
-    arc = 2 * math.atan2(math.sqrt(haversine), math.sqrt(1 - haversine))
-    return earth_radius_km * arc
-
-
-def _average_coordinate(items: list[dict]) -> tuple[float, float]:
-    coordinates = [(item["latitude"], item["longitude"]) for item in items if item.get("has_coordinates")]
-    if not coordinates:
-        return 0.0, 0.0
-
-    latitude = sum(point[0] for point in coordinates) / len(coordinates)
-    longitude = sum(point[1] for point in coordinates) / len(coordinates)
-    return latitude, longitude
-
-
-def _dominant_area_label(jobs: list[dict]) -> str:
-    if not jobs:
-        return "Unassigned Area"
-
-    counts = {}
-    for job in jobs:
-        label = job.get("service_area") or "Unassigned Area"
-        counts[label] = counts.get(label, 0) + 1
-
-    return sorted(counts.items(), key=lambda item: (-item[1], item[0]))[0][0]
-
-
-def _calculate_total_bag_count(jobs: list[dict]) -> int:
-    return sum(_safe_int(job.get("estimated_bag_count"), 0) for job in jobs)
-
-
-def _vehicle_capacity(vehicle: dict) -> int:
-    return max(_safe_int(vehicle.get("capacity_bag"), 0), 1)
-
-
-def _cluster_capacity_usage(jobs: list[dict], vehicle: dict) -> float:
-    total_bag_count = _calculate_total_bag_count(jobs)
-    capacity = _vehicle_capacity(vehicle)
-    return round((total_bag_count / capacity) * 100, 1) if capacity else 0.0
-
-
-def _capacity_overload(jobs: list[dict], vehicle: dict) -> int:
-    return max(_calculate_total_bag_count(jobs) - _vehicle_capacity(vehicle), 0)
-
-
-def _cluster_radius_km(jobs: list[dict]) -> float:
-    coordinate_jobs = [job for job in jobs if job.get("has_coordinates")]
-    if not coordinate_jobs:
-        return 0.0
-
-    centroid_latitude, centroid_longitude = _average_coordinate(coordinate_jobs)
-    distances = [
-        _haversine_distance_km(job["latitude"], job["longitude"], centroid_latitude, centroid_longitude)
-        for job in coordinate_jobs
-    ]
-    return round(sum(distances) / len(distances), 2) if distances else 0.0
-
-
-def _fetch_enriched_jobs_by_ids(job_ids: list[str]):
-    jobs = _fetch_rows_by_ids_in_chunks(
-        "pickup_jobs",
-        "id,job_code,pickup_node_id,service_date,optimization_status,estimated_bag_count,priority,notes",
-        "id",
-        job_ids,
-    )
-    if not jobs:
-        return {}
-
-    node_ids = list({job["pickup_node_id"] for job in jobs if job.get("pickup_node_id")})
-    nodes = _fetch_rows_by_ids_in_chunks(
-        "pickup_nodes",
-        "id,node_code,node_name,address,service_area,latitude,longitude",
-        "id",
-        node_ids,
-    )
-    node_map = {node["id"]: node for node in nodes}
-
-    enriched = {}
-    for job in jobs:
-        node = node_map.get(job.get("pickup_node_id"), {})
-        latitude = _safe_float(node.get("latitude"))
-        longitude = _safe_float(node.get("longitude"))
-        enriched[job["id"]] = {
-            **job,
-            "node_code": node.get("node_code", "-"),
-            "node_name": node.get("node_name", "-"),
-            "location": node.get("address", "-"),
-            "service_area": node.get("service_area") or "Unassigned Area",
-            "latitude": latitude,
-            "longitude": longitude,
-            "has_coordinates": _is_valid_coordinate(latitude, longitude),
-        }
-
-    return enriched
-
-
-def _fetch_jobs_for_run(service_date: str, job_codes: list[str]):
-    jobs = []
-    start = 0
-
-    while True:
-        jobs_query = (
-            supabase_admin.table("pickup_jobs")
-            .select("*")
-            .eq("service_date", service_date)
-            .range(start, start + PAGE_SIZE - 1)
-        )
-
-        if not job_codes:
-            jobs_query = jobs_query.eq("optimization_status", "waiting")
-
-        batch = jobs_query.execute().data or []
-        jobs.extend(batch)
-
-        if len(batch) < PAGE_SIZE:
-            break
-
-        start += PAGE_SIZE
-
-    if job_codes:
-        selected_codes = set(job_codes)
-        jobs = [job for job in jobs if job.get("job_code") in selected_codes]
-
-    if not jobs:
-        raise HTTPException(status_code=400, detail="No pickup jobs available for this optimization run")
-
-    node_ids = list({job["pickup_node_id"] for job in jobs})
-    nodes = _fetch_rows_by_ids_in_chunks(
-        "pickup_nodes",
-        "id,node_code,node_name,address,service_area,latitude,longitude",
-        "id",
-        node_ids,
-    )
-    node_map = {node["id"]: node for node in nodes}
-
-    enriched = []
-    for job in jobs:
-        node = node_map.get(job["pickup_node_id"], {})
-        latitude = _safe_float(node.get("latitude"))
-        longitude = _safe_float(node.get("longitude"))
-        has_coordinates = _is_valid_coordinate(latitude, longitude)
-
-        enriched.append(
-            {
-                **job,
-                "node_code": node.get("node_code", "-"),
-                "node_name": node.get("node_name", "-"),
-                "location": node.get("address", "-"),
-                "service_area": node.get("service_area") or "Unassigned Area",
-                "latitude": latitude,
-                "longitude": longitude,
-                "has_coordinates": has_coordinates,
-            }
-        )
-
-    return enriched
-
-
-def _fetch_active_vehicles():
-    vehicles = (
-        supabase_admin.table("vehicles")
-        .select("id,vehicle_code,capacity_bag,status,active")
-        .eq("active", True)
-        .execute()
-        .data
-        or []
-    )
-
-    available = [vehicle for vehicle in vehicles if vehicle.get("status") in {"available", "in_use", "maintenance", "inactive"}]
-    if not available:
-        raise HTTPException(status_code=400, detail="No active vehicles available for route optimization")
-
-    return sorted(available, key=lambda item: item.get("vehicle_code") or "")
-
-
-def _fetch_primary_depot():
-    depots = _fetch_all_rows("depots", "id,depot_code,name,latitude,longitude", order_by="depot_code")
-    if not depots:
-        return {"id": None, "depot_code": "DPT-01", "latitude": 0.0, "longitude": 0.0}
-
-    depot = depots[0]
-    return {
-        "id": depot.get("id"),
-        "depot_code": depot.get("depot_code") or "DPT-01",
-        "latitude": _safe_float(depot.get("latitude")),
-        "longitude": _safe_float(depot.get("longitude")),
-    }
-
-
-def _calculate_pending_jobs():
-    response = (
-        supabase_admin.table("pickup_jobs")
-        .select("id", count="exact")
-        .eq("optimization_status", "waiting")
-        .execute()
-    )
-    return response.count or 0
 
 
 def get_optimization_status():
@@ -507,9 +80,9 @@ def get_optimization_status():
         }
         status["latest_run"] = latest_run
 
-        if latest_run["status"] in {"queued", "running", "partial_success"}:
+        if latest_run["status"] in {"queued", "clustering", "clustered", "optimizing", "running", "partial_success"}:
             status["run_status"] = latest_run["status"]
-            status["optimization_running"] = latest_run["status"] in {"queued", "running"}
+            status["optimization_running"] = latest_run["status"] in {"queued", "clustering", "optimizing", "running"}
 
     return status
 
@@ -520,6 +93,7 @@ def create_optimization_run(service_date: str, trigger_type: str, job_codes: lis
     run_code = f"RUN-{service_date}-{trigger_type.upper()}-{unique_suffix}"
     jobs = _fetch_jobs_for_run(service_date, job_codes)
     vehicles = _fetch_active_vehicles()
+    depot = _fetch_primary_depot()
 
     total_job_bags = _calculate_total_bag_count(jobs)
     total_vehicle_capacity = sum(_vehicle_capacity(vehicle) for vehicle in vehicles)
@@ -607,6 +181,10 @@ def create_optimization_run(service_date: str, trigger_type: str, job_codes: lis
             "ga_mutation_rate": GA_MUTATION_RATE,
             "average_speed_kmph": AVERAGE_SPEED_KMPH,
         },
+        "queued_task": None,
+        "worker_started_at": None,
+        "worker_heartbeat_at": None,
+        "depot": depot,
         "input_summary": {
             "vehicle_count": len(vehicles),
             "total_vehicle_capacity": total_vehicle_capacity,
@@ -619,600 +197,12 @@ def create_optimization_run(service_date: str, trigger_type: str, job_codes: lis
     return deepcopy(payload)
 
 
-def _select_initial_centroids(jobs: list[dict], cluster_count: int) -> list[tuple[float, float]]:
-    if not jobs:
-        return [(0.0, 0.0)] * cluster_count
-
-    first_job = min(jobs, key=lambda item: item["job_code"])
-    centroids = [(first_job["latitude"], first_job["longitude"])]
-
-    while len(centroids) < cluster_count:
-        next_job = max(
-            jobs,
-            key=lambda item: min(
-                _haversine_distance_km(item["latitude"], item["longitude"], centroid[0], centroid[1])
-                for centroid in centroids
-            ),
-        )
-        candidate = (next_job["latitude"], next_job["longitude"])
-        if candidate not in centroids:
-            centroids.append(candidate)
-        else:
-            break
-
-    while len(centroids) < cluster_count:
-        centroids.append(centroids[-1])
-
-    return centroids
-
-
-def _assign_jobs_to_nearest_centroid(jobs: list[dict], centroids: list[tuple[float, float]]):
-    grouped = [[] for _ in centroids]
-
-    for job in jobs:
-        nearest_index = min(
-            range(len(centroids)),
-            key=lambda idx: _haversine_distance_km(
-                job["latitude"],
-                job["longitude"],
-                centroids[idx][0],
-                centroids[idx][1],
-            ),
-        )
-        grouped[nearest_index].append(job)
-
-    return grouped
-
-
-def _recompute_centroids(groups: list[list[dict]], previous_centroids: list[tuple[float, float]]):
-    new_centroids = []
-    for index, group in enumerate(groups):
-        if not group:
-            new_centroids.append(previous_centroids[index])
-            continue
-
-        latitude = sum(job["latitude"] for job in group) / len(group)
-        longitude = sum(job["longitude"] for job in group) / len(group)
-        new_centroids.append((latitude, longitude))
-
-    return new_centroids
-
-
-def _run_raw_kmeans(coordinate_jobs: list[dict], cluster_count: int):
-    if not coordinate_jobs:
-        return [[] for _ in range(cluster_count)], [(0.0, 0.0)] * cluster_count
-
-    centroids = _select_initial_centroids(coordinate_jobs, cluster_count)
-
-    for _ in range(KMEANS_MAX_ITERATIONS):
-        groups = _assign_jobs_to_nearest_centroid(coordinate_jobs, centroids)
-        updated_centroids = _recompute_centroids(groups, centroids)
-
-        if all(
-            math.isclose(centroids[idx][0], updated_centroids[idx][0], abs_tol=1e-6)
-            and math.isclose(centroids[idx][1], updated_centroids[idx][1], abs_tol=1e-6)
-            for idx in range(cluster_count)
-        ):
-            centroids = updated_centroids
-            break
-
-        centroids = updated_centroids
-
-    return _assign_jobs_to_nearest_centroid(coordinate_jobs, centroids), centroids
-
-
-def _cluster_distance_score(job: dict, cluster: dict) -> float:
-    centroid_latitude, centroid_longitude = cluster["centroid"]
-    if not job.get("has_coordinates"):
-        return 0.0
-    return _haversine_distance_km(job["latitude"], job["longitude"], centroid_latitude, centroid_longitude)
-
-
-def _target_jobs_per_cluster(total_jobs: int, cluster_count: int) -> int:
-    if cluster_count <= 0:
-        return total_jobs
-    return max(1, math.ceil(total_jobs / cluster_count))
-
-
-def _select_cluster_for_missing_coordinate_job(job: dict, clusters: list[dict]) -> int:
-    job_area = job.get("service_area") or "Unassigned Area"
-
-    return min(
-        range(len(clusters)),
-        key=lambda idx: (
-            0 if clusters[idx]["area_label"] == job_area else 1,
-            _cluster_capacity_usage(clusters[idx]["jobs"], clusters[idx]["vehicle"]),
-            len(clusters[idx]["jobs"]),
-        ),
+def run_queued_optimization_tasks_once():
+    return run_queued_optimization_jobs_once(
+        get_optimization_run,
+        _generate_clusters_for_run_sync,
+        _optimize_run_sync,
     )
-
-
-def _rebalance_clusters_for_capacity(clusters: list[dict]):
-    target_jobs_per_cluster = _target_jobs_per_cluster(
-        sum(len(cluster["jobs"]) for cluster in clusters),
-        len(clusters),
-    )
-
-    for _ in range(75):
-        moved = False
-
-        overloaded_clusters = sorted(
-            [cluster for cluster in clusters if _capacity_overload(cluster["jobs"], cluster["vehicle"]) > 0],
-            key=lambda item: _capacity_overload(item["jobs"], item["vehicle"]),
-            reverse=True,
-        )
-
-        if not overloaded_clusters:
-            break
-
-        for source_cluster in overloaded_clusters:
-            candidate_jobs = sorted(
-                source_cluster["jobs"],
-                key=lambda job: (
-                    _cluster_distance_score(job, source_cluster),
-                    _safe_int(job.get("estimated_bag_count"), 0),
-                ),
-                reverse=True,
-            )
-
-            source_overload = _capacity_overload(source_cluster["jobs"], source_cluster["vehicle"])
-            if source_overload <= 0:
-                continue
-
-            for job in candidate_jobs:
-                best_target = None
-                best_score = None
-                source_bags = _safe_int(job.get("estimated_bag_count"), 0)
-
-                for target_cluster in clusters:
-                    if target_cluster["cluster_id"] == source_cluster["cluster_id"]:
-                        continue
-
-                    target_cluster_jobs = target_cluster["jobs"] + [job]
-                    next_overload = _capacity_overload(target_cluster_jobs, target_cluster["vehicle"])
-                    size_penalty = max(len(target_cluster_jobs) - target_jobs_per_cluster, 0)
-                    area_penalty = 0 if (target_cluster["area_label"] == (job.get("service_area") or "Unassigned Area")) else 1
-                    total_penalty = (
-                        next_overload
-                        + max(source_overload - source_bags, 0)
-                        + size_penalty
-                    )
-                    distance_score = _cluster_distance_score(job, target_cluster)
-                    score = (total_penalty, area_penalty, distance_score, len(target_cluster["jobs"]))
-
-                    if best_score is None or score < best_score:
-                        best_score = score
-                        best_target = target_cluster
-
-                if not best_target:
-                    continue
-
-                source_cluster["jobs"].remove(job)
-                best_target["jobs"].append(job)
-                source_cluster["centroid"] = _average_coordinate(source_cluster["jobs"])
-                best_target["centroid"] = _average_coordinate(best_target["jobs"])
-                source_cluster["area_label"] = _dominant_area_label(source_cluster["jobs"])
-                best_target["area_label"] = _dominant_area_label(best_target["jobs"])
-                moved = True
-                break
-
-        if not moved:
-            break
-
-
-def _merge_small_clusters(clusters: list[dict]):
-    if len(clusters) <= 1:
-        return
-
-    changed = True
-    while changed:
-        changed = False
-        small_clusters = [
-            cluster for cluster in clusters
-            if 0 < len(cluster["jobs"]) < MIN_CLUSTER_JOBS
-        ]
-
-        if not small_clusters:
-            break
-
-        for source_cluster in small_clusters:
-            candidate_targets = [cluster for cluster in clusters if cluster["cluster_id"] != source_cluster["cluster_id"]]
-            if not candidate_targets:
-                continue
-
-            best_target = min(
-                candidate_targets,
-                key=lambda target_cluster: (
-                    abs(len(target_cluster["jobs"]) - len(source_cluster["jobs"])),
-                    _haversine_distance_km(
-                        source_cluster["centroid"][0],
-                        source_cluster["centroid"][1],
-                        target_cluster["centroid"][0],
-                        target_cluster["centroid"][1],
-                    ) if source_cluster["centroid"] != (0.0, 0.0) and target_cluster["centroid"] != (0.0, 0.0) else 0.0,
-                ),
-            )
-
-            best_target["jobs"].extend(source_cluster["jobs"])
-            best_target["centroid"] = _average_coordinate(best_target["jobs"])
-            best_target["area_label"] = _dominant_area_label(best_target["jobs"])
-            source_cluster["jobs"] = []
-            source_cluster["centroid"] = (0.0, 0.0)
-            changed = True
-
-        clusters[:] = [cluster for cluster in clusters if cluster["jobs"]]
-
-
-def _rebalance_clusters_for_size_and_capacity(clusters: list[dict]):
-    target_jobs_per_cluster = _target_jobs_per_cluster(
-        sum(len(cluster["jobs"]) for cluster in clusters),
-        len(clusters),
-    )
-    oversized_threshold = max(target_jobs_per_cluster + 1, math.ceil(target_jobs_per_cluster * OVERSIZED_CLUSTER_FACTOR))
-    undersized_threshold = max(1, math.floor(target_jobs_per_cluster * UNDERSIZED_CLUSTER_FACTOR))
-
-    for _ in range(100):
-        moved = False
-
-        source_clusters = sorted(
-            [
-                cluster for cluster in clusters
-                if len(cluster["jobs"]) > oversized_threshold or _capacity_overload(cluster["jobs"], cluster["vehicle"]) > 0
-            ],
-            key=lambda cluster: (
-                _capacity_overload(cluster["jobs"], cluster["vehicle"]),
-                len(cluster["jobs"]) - target_jobs_per_cluster,
-            ),
-            reverse=True,
-        )
-
-        if not source_clusters:
-            break
-
-        target_clusters = [
-            cluster for cluster in clusters
-            if len(cluster["jobs"]) < target_jobs_per_cluster or _cluster_capacity_usage(cluster["jobs"], cluster["vehicle"]) < 100
-        ]
-        if not target_clusters:
-            break
-
-        for source_cluster in source_clusters:
-            source_overload = _capacity_overload(source_cluster["jobs"], source_cluster["vehicle"])
-            source_size_gap = len(source_cluster["jobs"]) - target_jobs_per_cluster
-
-            candidate_jobs = sorted(
-                source_cluster["jobs"],
-                key=lambda job: (
-                    _cluster_distance_score(job, source_cluster),
-                    _safe_int(job.get("estimated_bag_count"), 0),
-                ),
-                reverse=True,
-            )
-
-            for job in candidate_jobs:
-                best_target = None
-                best_score = None
-                job_bags = _safe_int(job.get("estimated_bag_count"), 0)
-
-                for target_cluster in target_clusters:
-                    if target_cluster["cluster_id"] == source_cluster["cluster_id"]:
-                        continue
-
-                    projected_target_jobs = target_cluster["jobs"] + [job]
-                    target_overload = _capacity_overload(projected_target_jobs, target_cluster["vehicle"])
-                    target_size_gap = abs(len(projected_target_jobs) - target_jobs_per_cluster)
-                    source_overload_after = max(source_overload - job_bags, 0)
-                    source_size_gap_after = abs((len(source_cluster["jobs"]) - 1) - target_jobs_per_cluster)
-                    area_penalty = 0 if (target_cluster["area_label"] == (job.get("service_area") or "Unassigned Area")) else 1
-                    spatial_penalty = _cluster_distance_score(job, target_cluster)
-
-                    score = (
-                        source_overload_after + target_overload,
-                        source_size_gap_after + target_size_gap,
-                        0 if len(target_cluster["jobs"]) < undersized_threshold else 1,
-                        area_penalty,
-                        spatial_penalty,
-                    )
-
-                    if best_score is None or score < best_score:
-                        best_score = score
-                        best_target = target_cluster
-
-                if not best_target:
-                    continue
-
-                if best_score and best_score[0] > source_overload and best_score[1] >= abs(source_size_gap):
-                    continue
-
-                source_cluster["jobs"].remove(job)
-                best_target["jobs"].append(job)
-                source_cluster["centroid"] = _average_coordinate(source_cluster["jobs"])
-                best_target["centroid"] = _average_coordinate(best_target["jobs"])
-                source_cluster["area_label"] = _dominant_area_label(source_cluster["jobs"])
-                best_target["area_label"] = _dominant_area_label(best_target["jobs"])
-                moved = True
-                break
-
-            if moved:
-                break
-
-        if not moved:
-            break
-
-
-def run_kmeans_clustering(jobs: list[dict], vehicles: list[dict], run_id: str):
-    if not jobs:
-        return []
-
-    sorted_vehicles = sorted(vehicles, key=lambda item: (_vehicle_capacity(item), item.get("vehicle_code") or ""), reverse=True)
-    cluster_count = min(len(sorted_vehicles), len(jobs))
-    coordinate_jobs = [job for job in jobs if job.get("has_coordinates")]
-    non_coordinate_jobs = [job for job in jobs if not job.get("has_coordinates")]
-
-    if coordinate_jobs:
-        initial_groups, centroids = _run_raw_kmeans(coordinate_jobs, cluster_count)
-    else:
-        initial_groups = [[] for _ in range(cluster_count)]
-        centroids = [(0.0, 0.0)] * cluster_count
-        for index, job in enumerate(sorted(jobs, key=lambda item: item["job_code"])):
-            initial_groups[index % cluster_count].append(job)
-
-    cluster_shells = []
-    for index in range(cluster_count):
-        cluster_shells.append(
-            {
-                "cluster_id": f"{run_id}-CL-{index + 1:03d}",
-                "cluster_code": f"CL-{index + 1:03d}",
-                "jobs": list(initial_groups[index]) if index < len(initial_groups) else [],
-                "centroid": centroids[index] if index < len(centroids) else (0.0, 0.0),
-                "vehicle": None,
-                "area_label": "Unassigned Area",
-            }
-        )
-
-    cluster_shells.sort(key=lambda cluster: _calculate_total_bag_count(cluster["jobs"]), reverse=True)
-
-    for index, cluster in enumerate(cluster_shells):
-        vehicle = sorted_vehicles[min(index, len(sorted_vehicles) - 1)]
-        cluster["vehicle"] = vehicle
-        cluster["area_label"] = _dominant_area_label(cluster["jobs"])
-        if cluster["centroid"] == (0.0, 0.0):
-            cluster["centroid"] = _average_coordinate(cluster["jobs"])
-
-    for job in non_coordinate_jobs:
-        target_index = _select_cluster_for_missing_coordinate_job(job, cluster_shells)
-        cluster_shells[target_index]["jobs"].append(job)
-        cluster_shells[target_index]["area_label"] = _dominant_area_label(cluster_shells[target_index]["jobs"])
-
-    _rebalance_clusters_for_capacity(cluster_shells)
-    _rebalance_clusters_for_size_and_capacity(cluster_shells)
-    _merge_small_clusters(cluster_shells)
-
-    cluster_shells.sort(key=lambda cluster: _calculate_total_bag_count(cluster["jobs"]), reverse=True)
-    for index, cluster in enumerate(cluster_shells):
-        cluster["vehicle"] = sorted_vehicles[min(index, len(sorted_vehicles) - 1)]
-        cluster["area_label"] = _dominant_area_label(cluster["jobs"])
-        cluster["centroid"] = _average_coordinate(cluster["jobs"])
-
-    _rebalance_clusters_for_capacity(cluster_shells)
-    _rebalance_clusters_for_size_and_capacity(cluster_shells)
-
-    clusters = []
-    for index, cluster in enumerate(cluster_shells, start=1):
-        vehicle = cluster["vehicle"]
-        total_bag_count = _calculate_total_bag_count(cluster["jobs"])
-        estimated_capacity_usage = _cluster_capacity_usage(cluster["jobs"], vehicle)
-        cluster_status = "optimized" if estimated_capacity_usage <= 100 else "adjusted"
-        centroid_latitude, centroid_longitude = _average_coordinate(cluster["jobs"])
-
-        clusters.append(
-            {
-                "cluster_id": f"{run_id}-CL-{index:03d}",
-                "cluster_code": f"CL-{index:03d}",
-                "area_label": cluster["area_label"],
-                "vehicle_code": vehicle.get("vehicle_code"),
-                "vehicle_capacity_bag": _vehicle_capacity(vehicle),
-                "total_jobs": len(cluster["jobs"]),
-                "total_bag_count": total_bag_count,
-                "estimated_capacity_usage": estimated_capacity_usage,
-                "cluster_status": cluster_status,
-                "avg_cluster_radius_km": _cluster_radius_km(cluster["jobs"]),
-                "centroid_latitude": round(centroid_latitude, 6) if centroid_latitude else 0.0,
-                "centroid_longitude": round(centroid_longitude, 6) if centroid_longitude else 0.0,
-                "jobs": sorted(cluster["jobs"], key=lambda item: item["job_code"]),
-            }
-        )
-
-    return clusters
-
-
-def _build_distance_matrix(depot: dict, jobs: list[dict]):
-    locations = [
-        {
-            "latitude": depot["latitude"],
-            "longitude": depot["longitude"],
-        },
-        *[
-            {
-                "latitude": job["latitude"],
-                "longitude": job["longitude"],
-            }
-            for job in jobs
-        ],
-    ]
-
-    matrix = [[0.0 for _ in locations] for _ in locations]
-    for row_index in range(len(locations)):
-        for column_index in range(row_index + 1, len(locations)):
-            distance = _haversine_distance_km(
-                locations[row_index]["latitude"],
-                locations[row_index]["longitude"],
-                locations[column_index]["latitude"],
-                locations[column_index]["longitude"],
-            )
-            matrix[row_index][column_index] = distance
-            matrix[column_index][row_index] = distance
-
-    return matrix
-
-
-def _route_distance_for_sequence(sequence: list[int], distance_matrix: list[list[float]]) -> float:
-    if not sequence:
-        return 0.0
-
-    total_distance = distance_matrix[0][sequence[0] + 1]
-    for index in range(len(sequence) - 1):
-        total_distance += distance_matrix[sequence[index] + 1][sequence[index + 1] + 1]
-    total_distance += distance_matrix[sequence[-1] + 1][0]
-    return total_distance
-
-
-def _nearest_neighbor_sequence(distance_matrix: list[list[float]], job_count: int) -> list[int]:
-    if job_count <= 1:
-        return list(range(job_count))
-
-    remaining = set(range(job_count))
-    current = 0
-    sequence = []
-
-    while remaining:
-        next_job = min(remaining, key=lambda item: distance_matrix[current][item + 1])
-        sequence.append(next_job)
-        remaining.remove(next_job)
-        current = next_job + 1
-
-    return sequence
-
-
-def _ordered_crossover(parent_a: list[int], parent_b: list[int], randomizer: random.Random) -> list[int]:
-    if len(parent_a) < 2:
-        return parent_a[:]
-
-    start, end = sorted(randomizer.sample(range(len(parent_a)), 2))
-    child = [None] * len(parent_a)
-    child[start : end + 1] = parent_a[start : end + 1]
-
-    parent_b_cursor = 0
-    for index in range(len(child)):
-        if child[index] is not None:
-            continue
-        while parent_b[parent_b_cursor] in child:
-            parent_b_cursor += 1
-        child[index] = parent_b[parent_b_cursor]
-
-    return child
-
-
-def _mutate_sequence(sequence: list[int], mutation_rate: float, randomizer: random.Random):
-    mutated = sequence[:]
-    for index in range(len(mutated)):
-        if randomizer.random() < mutation_rate and len(mutated) > 1:
-            swap_index = randomizer.randrange(len(mutated))
-            mutated[index], mutated[swap_index] = mutated[swap_index], mutated[index]
-    return mutated
-
-
-def _tournament_selection(population: list[list[int]], distance_matrix: list[list[float]], randomizer: random.Random):
-    competitors = randomizer.sample(population, min(GA_TOURNAMENT_SIZE, len(population)))
-    return min(competitors, key=lambda sequence: _route_distance_for_sequence(sequence, distance_matrix))
-
-
-def run_ga_routing(cluster_jobs: list[dict], depot: dict, seed_value: str):
-    if not cluster_jobs:
-        return {
-            "ordered_jobs": [],
-            "total_distance_km": 0.0,
-            "distance_matrix": [[0.0]],
-            "job_sequence": [],
-        }
-
-    coordinate_jobs = [job for job in cluster_jobs if job.get("has_coordinates")]
-    non_coordinate_jobs = [job for job in cluster_jobs if not job.get("has_coordinates")]
-
-    if not coordinate_jobs:
-        ordered_jobs = sorted(cluster_jobs, key=lambda item: item["job_code"])
-        return {
-            "ordered_jobs": ordered_jobs,
-            "total_distance_km": float(len(ordered_jobs)),
-            "distance_matrix": [[0.0]],
-            "job_sequence": list(range(len(ordered_jobs))),
-        }
-
-    distance_matrix = _build_distance_matrix(depot, coordinate_jobs)
-    job_count = len(coordinate_jobs)
-
-    if job_count == 1:
-        ordered_jobs = coordinate_jobs + non_coordinate_jobs
-        total_distance = distance_matrix[0][1] * 2
-        return {
-            "ordered_jobs": ordered_jobs,
-            "total_distance_km": total_distance,
-            "distance_matrix": distance_matrix,
-            "job_sequence": [0],
-        }
-
-    randomizer = random.Random(seed_value)
-    base_sequence = _nearest_neighbor_sequence(distance_matrix, job_count)
-    nn_distance = _route_distance_for_sequence(base_sequence, distance_matrix)
-    population = [base_sequence]
-
-    while len(population) < GA_POPULATION_SIZE:
-        candidate = base_sequence[:]
-        randomizer.shuffle(candidate)
-        population.append(candidate)
-
-    best_sequence = min(population, key=lambda sequence: _route_distance_for_sequence(sequence, distance_matrix))
-    best_distance = _route_distance_for_sequence(best_sequence, distance_matrix)
-    stagnant_generations = 0
-
-    for _ in range(GA_GENERATIONS):
-        ranked_population = sorted(population, key=lambda sequence: _route_distance_for_sequence(sequence, distance_matrix))
-        next_population = [sequence[:] for sequence in ranked_population[:GA_ELITISM_COUNT]]
-
-        while len(next_population) < GA_POPULATION_SIZE:
-            parent_a = _tournament_selection(ranked_population, distance_matrix, randomizer)
-            parent_b = _tournament_selection(ranked_population, distance_matrix, randomizer)
-            child = _ordered_crossover(parent_a, parent_b, randomizer)
-            child = _mutate_sequence(child, GA_MUTATION_RATE, randomizer)
-            next_population.append(child)
-
-        population = next_population
-        generation_best = min(population, key=lambda sequence: _route_distance_for_sequence(sequence, distance_matrix))
-        generation_best_distance = _route_distance_for_sequence(generation_best, distance_matrix)
-        if generation_best_distance < best_distance:
-            best_sequence = generation_best[:]
-            best_distance = generation_best_distance
-            stagnant_generations = 0
-        else:
-            stagnant_generations += 1
-
-        if stagnant_generations >= GA_EARLY_STOPPING_PATIENCE:
-            break
-
-    selected_method = "ga"
-    if nn_distance < best_distance:
-        best_sequence = base_sequence[:]
-        best_distance = nn_distance
-        selected_method = "nearest_neighbor_fallback"
-
-    ordered_coordinate_jobs = [coordinate_jobs[index] for index in best_sequence]
-    ordered_jobs = ordered_coordinate_jobs + sorted(non_coordinate_jobs, key=lambda item: item["job_code"])
-
-    if non_coordinate_jobs:
-        # Unknown coordinates cannot participate in the spatial GA, so we append
-        # them to the end and apply a small handling penalty instead of inventing
-        # fake geometry.
-        best_distance += len(non_coordinate_jobs) * 1.5
-
-    return {
-        "ordered_jobs": ordered_jobs,
-        "total_distance_km": best_distance,
-        "distance_matrix": distance_matrix,
-        "job_sequence": best_sequence,
-        "selected_method": selected_method,
-        "nn_distance_km": nn_distance,
-    }
-
 
 def _generate_clusters_for_run_sync(run_id: str):
     run = _get_run(run_id)
@@ -1307,6 +297,9 @@ def _generate_clusters_for_run_sync(run_id: str):
     run["clusters"] = clusters
     run["total_clusters"] = len(clusters)
     run["status"] = "clustered"
+    run["queued_task"] = None
+    run["worker_started_at"] = None
+    run["worker_heartbeat_at"] = None
     run["clustering_summary"] = {
         "method": "kmeans",
         "cluster_count": len(clusters),
@@ -1326,6 +319,7 @@ def _generate_clusters_for_run_sync(run_id: str):
         ),
         "overloaded_clusters": sum(1 for cluster in clusters if cluster["estimated_capacity_usage"] > 100),
     }
+    clear_run_task(db_run_id)
     return deepcopy(run)
 
 
@@ -1335,10 +329,14 @@ def generate_clusters_for_run(run_id: str):
     if run.get("status") in {"clustering", "optimizing"}:
         return deepcopy(run)
 
-    started = _start_background_task(run_id, "clusters", lambda: _generate_clusters_for_run_sync(run_id))
-    if started:
-        run["status"] = "queued"
-        _update_run_status(run["db_run_id"], run["run_id"], "queued")
+    queued = queue_run_task(run, "clusters", "queued")
+    if queued:
+        _update_run_status(
+            run["db_run_id"],
+            run["run_id"],
+            "queued",
+            extra_updates={"queued_task": "clusters", "worker_started_at": None, "worker_heartbeat_at": None},
+        )
         _insert_audit_log(
             run["db_run_id"],
             "cluster_generation_queued",
@@ -1350,7 +348,10 @@ def generate_clusters_for_run(run_id: str):
 
 
 def _optimize_run_sync(run_id: str):
-    run = _get_run(run_id)
+    # Route optimization should always use the freshest persisted clusters,
+    # because this step may run in a different process than clustering.
+    run = _load_optimization_run_from_db(run_id)
+    _RUNS[run["run_id"]] = deepcopy(run)
 
     if not run.get("clusters"):
         raise HTTPException(status_code=400, detail="Generate clusters before running route optimization")
@@ -1582,6 +583,9 @@ def _optimize_run_sync(run_id: str):
     run["routes"] = routes
     run["total_routes"] = len(routes)
     run["status"] = "success"
+    run["queued_task"] = None
+    run["worker_started_at"] = None
+    run["worker_heartbeat_at"] = None
     run["optimization_summary"] = {
         "routing_method": "genetic_algorithm",
         "total_distance_km": round(sum(route["total_distance_km"] for route in routes), 1),
@@ -1589,6 +593,7 @@ def _optimize_run_sync(run_id: str):
         "total_estimated_fuel_l": round(sum(route["estimated_fuel_l"] for route in routes), 2),
         "nn_fallback_routes": sum(1 for route in routes if route.get("routing_method") == "nearest_neighbor_fallback"),
     }
+    clear_run_task(db_run_id)
     return deepcopy(run)
 
 
@@ -1601,10 +606,15 @@ def optimize_run(run_id: str):
     if not run.get("clusters"):
         raise HTTPException(status_code=400, detail="Generate clusters before running route optimization")
 
-    started = _start_background_task(run_id, "optimize", lambda: _optimize_run_sync(run_id))
-    if started:
-        run["status"] = "optimizing"
-        _update_run_status(run["db_run_id"], run["run_id"], "optimizing", total_clusters=run.get("total_clusters", 0))
+    queued = queue_run_task(run, "optimize", "optimizing")
+    if queued:
+        _update_run_status(
+            run["db_run_id"],
+            run["run_id"],
+            "optimizing",
+            total_clusters=run.get("total_clusters", 0),
+            extra_updates={"queued_task": "optimize", "worker_started_at": None, "worker_heartbeat_at": None},
+        )
         _insert_audit_log(
             run["db_run_id"],
             "route_optimization_queued",
@@ -1616,6 +626,7 @@ def optimize_run(run_id: str):
 
 
 def _load_optimization_run_from_db(run_id: str):
+    depot = _fetch_primary_depot()
     response = (
         supabase_admin.table("optimization_runs")
         .select("*")
@@ -1799,6 +810,10 @@ def _load_optimization_run_from_db(run_id: str):
         "jobs": selected_jobs,
         "job_codes": [job["job_code"] for job in selected_jobs],
         "started_at": run_record.get("started_at"),
+        "queued_task": run_record.get("queued_task"),
+        "worker_started_at": run_record.get("worker_started_at"),
+        "worker_heartbeat_at": run_record.get("worker_heartbeat_at"),
+        "depot": depot,
         "config_snapshot": run_record.get("config_snapshot_json") or {},
         "clustering_summary": clustering_summary,
         "optimization_summary": optimization_summary,
@@ -1806,12 +821,36 @@ def _load_optimization_run_from_db(run_id: str):
 
 
 def get_optimization_run(run_id: str):
-    run = _RUNS.get(run_id)
-    if run:
-        return deepcopy(run)
-    run = _load_optimization_run_from_db(run_id)
-    _RUNS[run["run_id"]] = deepcopy(run)
-    return run
+    cached_run = _RUNS.get(run_id)
+
+    try:
+        hydrated_run = _load_optimization_run_from_db(run_id)
+    except HTTPException:
+        if cached_run:
+            return deepcopy(cached_run)
+        raise
+
+    _RUNS[hydrated_run["run_id"]] = deepcopy(hydrated_run)
+    return deepcopy(hydrated_run)
+
+
+def get_latest_optimization_run_for_service_date(service_date: str):
+    run_response = _execute_with_retry(
+        lambda: (
+            supabase_admin.table("optimization_runs")
+            .select("id,run_code,service_date,run_status,started_at")
+            .eq("service_date", service_date)
+            .order("started_at", desc=True)
+            .limit(1)
+            .execute()
+        )
+    )
+    run_record = (run_response.data or [None])[0]
+
+    if not run_record:
+        return None
+
+    return get_optimization_run(run_record["run_code"])
 
 
 def adjust_cluster(cluster_id: str, action: str, vehicle_code: str | None, split_label_a: str | None, split_label_b: str | None, reason: str | None):
@@ -1951,19 +990,23 @@ def get_route_detail(route_id: str):
     if route and all(stop.get("stop_id") for stop in route.get("stops", [])):
         return deepcopy(route)
 
-    response = (
-        supabase_admin.table("routes")
-        .select("*")
-        .eq("id", route_id)
-        .execute()
+    response = _execute_with_retry(
+        lambda: (
+            supabase_admin.table("routes")
+            .select("*")
+            .eq("id", route_id)
+            .execute()
+        )
     )
     route_record = (response.data or [None])[0]
     if not route_record:
-        response = (
-            supabase_admin.table("routes")
-            .select("*")
-            .eq("route_code", route_id)
-            .execute()
+        response = _execute_with_retry(
+            lambda: (
+                supabase_admin.table("routes")
+                .select("*")
+                .eq("route_code", route_id)
+                .execute()
+            )
         )
         route_record = (response.data or [None])[0]
 
@@ -1972,41 +1015,49 @@ def get_route_detail(route_id: str):
 
     cluster = None
     if route_record.get("cluster_id"):
-        cluster_response = (
-            supabase_admin.table("clusters")
-            .select("id,cluster_code,area_label")
-            .eq("id", route_record["cluster_id"])
-            .execute()
+        cluster_response = _execute_with_retry(
+            lambda: (
+                supabase_admin.table("clusters")
+                .select("id,cluster_code,area_label")
+                .eq("id", route_record["cluster_id"])
+                .execute()
+            )
         )
         cluster = (cluster_response.data or [None])[0]
 
     vehicle = None
     if route_record.get("vehicle_id"):
-        vehicle_response = (
-            supabase_admin.table("vehicles")
-            .select("id,vehicle_code")
-            .eq("id", route_record["vehicle_id"])
-            .execute()
+        vehicle_response = _execute_with_retry(
+            lambda: (
+                supabase_admin.table("vehicles")
+                .select("id,vehicle_code")
+                .eq("id", route_record["vehicle_id"])
+                .execute()
+            )
         )
         vehicle = (vehicle_response.data or [None])[0]
 
     driver = None
     if route_record.get("driver_id"):
-        driver_response = (
-            supabase_admin.table("drivers")
-            .select("id,driver_code,full_name")
-            .eq("id", route_record["driver_id"])
-            .execute()
+        driver_response = _execute_with_retry(
+            lambda: (
+                supabase_admin.table("drivers")
+                .select("id,driver_code,full_name")
+                .eq("id", route_record["driver_id"])
+                .execute()
+            )
         )
         driver = (driver_response.data or [None])[0]
 
     depot = {"depot_code": "DPT-01", "latitude": 0.0, "longitude": 0.0}
     if route_record.get("depot_id"):
-        depot_response = (
-            supabase_admin.table("depots")
-            .select("id,depot_code,latitude,longitude")
-            .eq("id", route_record["depot_id"])
-            .execute()
+        depot_response = _execute_with_retry(
+            lambda: (
+                supabase_admin.table("depots")
+                .select("id,depot_code,latitude,longitude")
+                .eq("id", route_record["depot_id"])
+                .execute()
+            )
         )
         depot_row = (depot_response.data or [None])[0]
         if depot_row:
@@ -2017,12 +1068,15 @@ def get_route_detail(route_id: str):
             }
 
     stop_rows = (
-        supabase_admin.table("route_stops")
-        .select("*")
-        .eq("route_id", route_record["id"])
-        .order("stop_order")
-        .execute()
-        .data
+        _execute_with_retry(
+            lambda: (
+                supabase_admin.table("route_stops")
+                .select("*")
+                .eq("route_id", route_record["id"])
+                .order("stop_order")
+                .execute()
+            )
+        ).data
         or []
     )
     jobs_by_id = _fetch_enriched_jobs_by_ids([row["pickup_job_id"] for row in stop_rows])

@@ -6,6 +6,7 @@ from app.schemas.route import AdjustClusterRequest, AssignDriverRequest, Optimiz
 from app.services.optimization_service import (
     adjust_cluster,
     create_optimization_run,
+    get_latest_optimization_run_for_service_date,
     generate_clusters_for_run,
     get_optimization_run,
     get_optimization_status,
@@ -13,6 +14,7 @@ from app.services.optimization_service import (
     optimize_run,
 )
 from app.services.route_service import assign_route_to_driver
+from app.services.route_service import get_route_history
 from app.services.route_service import get_route_monitoring
 
 
@@ -48,6 +50,11 @@ def run_optimization(
 @router.get("/optimization/runs/{run_id}")
 def get_run_detail(run_id: str, user=Depends(operations_only)):
     return {"data": get_optimization_run(run_id)}
+
+
+@router.get("/optimization/runs/by-date/{service_date}")
+def get_latest_run_for_service_date(service_date: str, user=Depends(operations_only)):
+    return {"data": get_latest_optimization_run_for_service_date(service_date)}
 
 
 @router.post("/optimization/runs/{run_id}/clusters/generate")
@@ -91,3 +98,8 @@ def assign_driver(route_id: str, payload: AssignDriverRequest, user=Depends(oper
 @router.get("/monitoring")
 def route_monitoring(service_date: Optional[str] = None, user=Depends(operations_only)):
     return {"data": get_route_monitoring(service_date)}
+
+
+@router.get("/history")
+def route_history(service_date: Optional[str] = None, user=Depends(operations_only)):
+    return {"data": get_route_history(service_date)}

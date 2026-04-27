@@ -1,0 +1,115 @@
+from __future__ import annotations
+
+import time
+import traceback
+
+from app.core.supabase_client import supabase_admin
+from app.services.optimization.common import _fetch_all_rows, _insert_audit_log, _now, _set_run_failed
+from app.services.optimization.constants import WORKER_POLL_INTERVAL_SECONDS
+
+
+def _fetch_pending_queue_rows():
+    rows = _fetch_all_rows(
+        "optimization_runs",
+        "id,run_code,run_status,queued_task,worker_started_at,worker_heartbeat_at,service_date,created_at",
+        order_by="created_at",
+    )
+    return [row for row in rows if row.get("queued_task")]
+
+
+def queue_run_task(run: dict, task_name: str, target_status: str):
+    queued_task = run.get("queued_task")
+    if queued_task == task_name:
+        return False
+
+    (
+        supabase_admin.table("optimization_runs")
+        .update(
+            {
+                "run_status": target_status,
+                "queued_task": task_name,
+                "worker_started_at": None,
+                "worker_heartbeat_at": None,
+            }
+        )
+        .eq("id", run["db_run_id"])
+        .execute()
+    )
+    run["status"] = target_status
+    run["queued_task"] = task_name
+    run["worker_started_at"] = None
+    run["worker_heartbeat_at"] = None
+    return True
+
+
+def clear_run_task(db_run_id: str):
+    (
+        supabase_admin.table("optimization_runs")
+        .update(
+            {
+                "queued_task": None,
+                "worker_started_at": None,
+                "worker_heartbeat_at": None,
+            }
+        )
+        .eq("id", db_run_id)
+        .execute()
+    )
+
+
+def _claim_run_task(run_record: dict):
+    heartbeat = _now().isoformat()
+    (
+        supabase_admin.table("optimization_runs")
+        .update({"worker_started_at": heartbeat, "worker_heartbeat_at": heartbeat})
+        .eq("id", run_record["id"])
+        .execute()
+    )
+
+
+def run_queued_optimization_jobs_once(load_run, generate_clusters_sync, optimize_run_sync):
+    pending_rows = _fetch_pending_queue_rows()
+    if not pending_rows:
+        return False
+
+    for row in pending_rows:
+        run_id = row.get("run_code")
+        task_name = row.get("queued_task")
+        if not run_id or task_name not in {"clusters", "optimize"}:
+            continue
+
+        _claim_run_task(row)
+        try:
+            if task_name == "clusters":
+                generate_clusters_sync(run_id)
+            else:
+                optimize_run_sync(run_id)
+            clear_run_task(row["id"])
+        except Exception as exc:  # pragma: no cover - runtime protection
+            detail = str(exc) or exc.__class__.__name__
+            try:
+                run = load_run(run_id)
+            except Exception:
+                run = None
+            if run:
+                _set_run_failed(run, detail)
+            else:
+                _insert_audit_log(row["id"], "optimization_failed", f"Run {run_id} failed", {"detail": detail})
+            clear_run_task(row["id"])
+            print(f"[optimization-worker] task failed for {run_id}: {detail}")
+            traceback.print_exc()
+        return True
+
+    return False
+
+
+def run_optimization_worker_loop(load_run, generate_clusters_sync, optimize_run_sync, poll_interval: int = WORKER_POLL_INTERVAL_SECONDS):
+    while True:
+        try:
+            processed = run_queued_optimization_jobs_once(load_run, generate_clusters_sync, optimize_run_sync)
+            if not processed:
+                time.sleep(poll_interval)
+        except Exception as exc:  # pragma: no cover - runtime protection
+            print(f"[optimization-worker] loop error: {exc}")
+            traceback.print_exc()
+            time.sleep(poll_interval)

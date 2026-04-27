@@ -33,6 +33,8 @@ const VehicleManagement = lazy(() => import("../pages/admin/VehicleManagement"))
 const PickupData = lazy(() => import("../pages/admin/PickupData"))
 const RouteOptimization = lazy(() => import("../pages/admin/RouteOptimization"))
 const RouteDetail = lazy(() => import("../pages/admin/RouteDetail"))
+const RouteMonitoring = lazy(() => import("../pages/admin/RouteMonitoring"))
+const RouteHistory = lazy(() => import("../pages/admin/RouteHistory"))
 const PickupNodes = lazy(() => import("../pages/admin/PickupNodes"))
 const PickupSchedules = lazy(() => import("../pages/admin/PickupSchedules"))
 const DepotManagement = lazy(() => import("../pages/admin/DepotManagement"))
@@ -101,6 +103,22 @@ export default function AppRoutes() {
           element={
             <ProtectedRoute user={user} loading={loading} allowedRole="admin">
               <RouteDetail />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/monitoring"
+          element={
+            <ProtectedRoute user={user} loading={loading} allowedRole="admin">
+              <RouteMonitoring />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/history"
+          element={
+            <ProtectedRoute user={user} loading={loading} allowedRole="admin">
+              <RouteHistory />
             </ProtectedRoute>
           }
         />

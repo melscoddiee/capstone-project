@@ -63,11 +63,20 @@ const routeOptimizationId = {
   "route_opt.cluster_result_title": "Hasil Cluster",
   "route_opt.cluster_result_subtitle":
     "Output utama dari generate cluster. Tinjau keseimbangan kapasitas dan lakukan penyesuaian langsung dari tabel ini.",
+  "route_opt.cluster_processing_queued_title": "Proses cluster sedang mengantre",
+  "route_opt.cluster_processing_queued_description":
+    "Permintaan generate cluster sudah masuk ke antrean worker. Tabel hasil akan terisi otomatis begitu proses mulai dijalankan.",
+  "route_opt.cluster_processing_title": "Generate cluster sedang berlangsung",
+  "route_opt.cluster_processing_description":
+    "Pickup jobs sedang dikelompokkan menjadi cluster operasional. Tabel hasil ini akan terisi otomatis setelah proses selesai.",
   "route_opt.cluster_empty":
     "Generate cluster terlebih dulu untuk meninjau pengelompokan operasional dan kapasitas.",
   "route_opt.route_result_title": "Hasil Rute",
   "route_opt.route_result_subtitle":
     "Output rute utama untuk review dispatch setelah optimasi selesai dijalankan.",
+  "route_opt.route_processing_title": "Route optimization sedang berlangsung",
+  "route_opt.route_processing_description":
+    "Engine GA sedang menghitung urutan rute, jarak, dan estimasi bahan bakar. Tabel ini akan diperbarui otomatis saat hasil akhir siap.",
   "route_opt.route_empty":
     "Jalankan route optimization untuk meninjau hasil rute final.",
   "route_opt.pickup_review_title": "Review Pickup Batch",

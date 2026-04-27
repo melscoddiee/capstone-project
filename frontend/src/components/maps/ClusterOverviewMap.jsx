@@ -1,9 +1,18 @@
 import { CircleMarker, MapContainer, Marker, Popup, TileLayer } from "react-leaflet"
-import { MAP_COLORS, createBadgeIcon, hasValidCoordinates } from "./mapUtils"
+import { MAP_COLORS, createBadgeIcon, createDepotIcon, hasValidCoordinates } from "./mapUtils"
 import MapAutoFit from "./MapAutoFit"
 
 function buildClusterLayers(run, jobs) {
   const clusters = run?.clusters || []
+  const depot = run?.depot
+  const depotPoint = hasValidCoordinates(depot?.latitude, depot?.longitude)
+    ? {
+        key: depot.depot_code || "DEPOT",
+        lat: depot.latitude,
+        lng: depot.longitude,
+        code: depot.depot_code || "DEPOT",
+      }
+    : null
   if (clusters.length === 0) {
     return {
       points: jobs
@@ -18,6 +27,7 @@ function buildClusterLayers(run, jobs) {
           bags: job.estimated_bag_count,
         })),
       centroids: [],
+      depot: depotPoint,
     }
   }
 
@@ -54,14 +64,15 @@ function buildClusterLayers(run, jobs) {
     }
   })
 
-  return { points, centroids }
+  return { points, centroids, depot: depotPoint }
 }
 
 export default function ClusterOverviewMap({ jobs, run }) {
-  const { points, centroids } = buildClusterLayers(run, jobs)
+  const { points, centroids, depot } = buildClusterLayers(run, jobs)
   const boundsPoints = [
     ...points.map((point) => [point.lat, point.lng]),
     ...centroids.map((point) => [point.lat, point.lng]),
+    ...(depot ? [[depot.lat, depot.lng]] : []),
   ]
 
   return (
@@ -122,6 +133,21 @@ export default function ClusterOverviewMap({ jobs, run }) {
             </Popup>
           </Marker>
         ))}
+
+        {depot ? (
+          <Marker
+            key={depot.key}
+            position={[depot.lat, depot.lng]}
+            icon={createDepotIcon()}
+          >
+            <Popup>
+              <div className="space-y-1">
+                <p className="font-semibold text-slate-900">{depot.code}</p>
+                <p className="text-sm text-slate-600">Primary depot for this optimization run</p>
+              </div>
+            </Popup>
+          </Marker>
+        ) : null}
       </MapContainer>
     </div>
   )

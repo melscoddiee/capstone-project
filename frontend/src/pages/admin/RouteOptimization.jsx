@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import AdminLayout from "../../components/layout/AdminLayout"
 import ClusterOverviewMap from "../../components/maps/ClusterOverviewMap"
@@ -11,6 +11,7 @@ import {
   createOptimizationRun,
   generateClusters,
   getOptimizationRun,
+  getOptimizationRunByServiceDate,
   getOptimizationStatus,
   runRouteOptimization,
 } from "../../lib/routeApi"
@@ -123,6 +124,25 @@ function ActionTile({ step, title, description, children, tone = "primary" }) {
       <p className="mt-2 text-lg font-semibold leading-7 text-slate-900">{title}</p>
       <div className="mt-3">{children}</div>
       <p className="mt-3 text-sm leading-6 text-slate-500">{description}</p>
+    </div>
+  )
+}
+
+function ResultProcessingNotice({ title, description, tone = "teal" }) {
+  const tones = {
+    teal: "border-teal-200 bg-teal-50 text-teal-700",
+    amber: "border-amber-200 bg-amber-50 text-amber-700",
+  }
+
+  return (
+    <div className={`mb-4 flex items-start gap-3 rounded-2xl border px-4 py-3 text-sm ${tones[tone] || tones.teal}`}>
+      <span className="mt-0.5 inline-flex h-5 w-5 items-center justify-center">
+        <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+      </span>
+      <div>
+        <p className="font-semibold">{title}</p>
+        <p className="mt-1 leading-6 opacity-90">{description}</p>
+      </div>
     </div>
   )
 }
@@ -376,11 +396,21 @@ export default function RouteOptimizationPage() {
   const [success, setSuccess] = useState("")
   const [selectedServiceDate, setSelectedServiceDate] = useState(searchParams.get("date") || "")
   const [currentRun, setCurrentRun] = useState(null)
+  const [selectedRunId, setSelectedRunId] = useState(searchParams.get("run") || "")
   const [actionLoading, setActionLoading] = useState("")
   const [adjustingCluster, setAdjustingCluster] = useState(null)
   const persistedRunId = searchParams.get("run")
-  const currentSearchString = searchParams.toString()
   const isActiveRun = ["queued", "clustering", "optimizing"].includes(currentRun?.status || "")
+  const hasHydratedPersistedRunRef = useRef(false)
+  const clusterResultRef = useRef(null)
+  const routeResultRef = useRef(null)
+  const lastAutoFocusKeyRef = useRef("")
+
+  const scrollToSection = useCallback((ref) => {
+    window.requestAnimationFrame(() => {
+      ref.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+    })
+  }, [])
 
   const loadPageData = useCallback(async () => {
     setLoading(true)
@@ -418,28 +448,33 @@ export default function RouteOptimizationPage() {
         setSelectedServiceDate(firstDate || "")
       }
 
-      if (persistedRunId) {
+      if (persistedRunId && !hasHydratedPersistedRunRef.current) {
         try {
           const persistedRun = await getOptimizationRun(persistedRunId)
           setCurrentRun(persistedRun)
+          setSelectedRunId(persistedRun.run_id)
           if (persistedRun?.service_date) {
             setSelectedServiceDate(persistedRun.service_date)
           }
+          hasHydratedPersistedRunRef.current = true
         } catch {
           setCurrentRun(null)
+          hasHydratedPersistedRunRef.current = true
         }
-      } else if (statusResult?.latest_run) {
+      } else if (!selectedServiceDate && statusResult?.latest_run) {
         const candidateDate = selectedServiceDate || firstDate || ""
 
         if (!candidateDate || statusResult.latest_run.service_date === candidateDate) {
           try {
             const latestRun = await getOptimizationRun(statusResult.latest_run.run_id)
             setCurrentRun(latestRun)
+            setSelectedRunId(latestRun.run_id)
             if (latestRun?.service_date) {
               setSelectedServiceDate(latestRun.service_date)
             }
           } catch {
             setCurrentRun(null)
+            setSelectedRunId("")
           }
         }
       }
@@ -471,23 +506,110 @@ export default function RouteOptimizationPage() {
   }, [hasLoadedOnce, loadPageData])
 
   useEffect(() => {
+    if (!hasLoadedOnce || !selectedServiceDate) return undefined
+    if (
+      selectedRunId &&
+      currentRun?.run_id === selectedRunId &&
+      currentRun?.service_date === selectedServiceDate
+    ) {
+      return undefined
+    }
+
+    let cancelled = false
+
+    const hydrateRunForSelectedDate = async () => {
+      try {
+        if (selectedRunId) {
+          let explicitRun = null
+          try {
+            explicitRun = await getOptimizationRun(selectedRunId)
+          } catch {
+            explicitRun = null
+          }
+          if (cancelled) return
+
+          if (explicitRun?.service_date === selectedServiceDate) {
+            setCurrentRun(explicitRun || null)
+            return
+          }
+
+          setSelectedRunId("")
+          setCurrentRun(null)
+        }
+
+        const runForDate = await getOptimizationRunByServiceDate(selectedServiceDate)
+        if (cancelled) return
+        setCurrentRun(runForDate || null)
+        setSelectedRunId(runForDate?.run_id || "")
+      } catch (err) {
+        if (cancelled) return
+        setError(
+          err.message ||
+            t(
+              "route_opt.load_run_for_date_error",
+              "Failed to load the saved optimization run for the selected service date."
+            )
+        )
+      }
+    }
+
+    void hydrateRunForSelectedDate()
+
+    return () => {
+      cancelled = true
+    }
+  }, [currentRun?.run_id, currentRun?.service_date, hasLoadedOnce, selectedRunId, selectedServiceDate, t])
+
+  useEffect(() => {
     if (!currentRun?.run_id || !isActiveRun) return undefined
 
     const intervalId = window.setInterval(async () => {
-      try {
-        const [refreshedRun, refreshedStatus] = await Promise.all([
-          getOptimizationRun(currentRun.run_id),
-          getOptimizationStatus(),
-        ])
-        setCurrentRun(refreshedRun)
-        setOptimizationStatus(refreshedStatus)
-      } catch {
-        // Keep polling silent during transient backend hiccups.
+      const [runResponse, statusResponse] = await Promise.allSettled([
+        getOptimizationRun(currentRun.run_id),
+        getOptimizationStatus(),
+      ])
+
+      if (runResponse.status === "fulfilled" && runResponse.value) {
+        setCurrentRun(runResponse.value)
+        setSelectedRunId(runResponse.value.run_id)
+      }
+
+      if (statusResponse.status === "fulfilled") {
+        setOptimizationStatus(statusResponse.value)
       }
     }, 3000)
 
     return () => window.clearInterval(intervalId)
   }, [currentRun?.run_id, isActiveRun])
+
+  useEffect(() => {
+    if (!currentRun?.run_id) return
+
+    if (currentRun.status === "clustered" && (currentRun.clusters || []).length > 0) {
+      const focusKey = `${currentRun.run_id}:clustered:${currentRun.total_clusters}`
+      if (lastAutoFocusKeyRef.current !== focusKey) {
+        lastAutoFocusKeyRef.current = focusKey
+        scrollToSection(clusterResultRef)
+      }
+      return
+    }
+
+    if (currentRun.status === "success" && (currentRun.routes || []).length > 0) {
+      const focusKey = `${currentRun.run_id}:success:${currentRun.total_routes}`
+      if (lastAutoFocusKeyRef.current !== focusKey) {
+        lastAutoFocusKeyRef.current = focusKey
+        scrollToSection(routeResultRef)
+      }
+    }
+  }, [
+    currentRun?.clusters,
+    currentRun?.routes,
+    currentRun?.run_id,
+    currentRun?.status,
+    currentRun?.total_clusters,
+    currentRun?.total_routes,
+    scrollToSection,
+  ])
 
   useEffect(() => {
     const nextParams = new URLSearchParams(searchParams)
@@ -498,8 +620,8 @@ export default function RouteOptimizationPage() {
       nextParams.delete("date")
     }
 
-    if (currentRun?.run_id) {
-      nextParams.set("run", currentRun.run_id)
+    if (selectedRunId || currentRun?.run_id) {
+      nextParams.set("run", selectedRunId || currentRun.run_id)
     } else {
       nextParams.delete("run")
     }
@@ -507,7 +629,7 @@ export default function RouteOptimizationPage() {
     if (nextParams.toString() !== searchParams.toString()) {
       setSearchParams(nextParams, { replace: true })
     }
-  }, [currentRun?.run_id, searchParams, selectedServiceDate, setSearchParams])
+  }, [currentRun?.run_id, searchParams, selectedRunId, selectedServiceDate, setSearchParams])
 
   const serviceDateOptions = useMemo(
     () => [...new Set(pickupJobs.map((item) => item.service_date).filter(Boolean))].sort(),
@@ -541,6 +663,34 @@ export default function RouteOptimizationPage() {
   const optimizeStepLabel = showValidateStep
     ? t("route_opt.step_optimize_with_validate", "Step 4")
     : t("route_opt.step_optimize", "Step 3")
+  const isClusterQueuedOrRunning =
+    actionLoading === "clusters" ||
+    currentRun?.status === "queued" ||
+    currentRun?.status === "clustering"
+  const isRouteOptimizationRunning =
+    actionLoading === "optimize" || currentRun?.status === "optimizing"
+  const clusterProcessingTitle =
+    currentRun?.status === "queued"
+      ? t("route_opt.cluster_processing_queued_title", "Cluster job is queued")
+      : t("route_opt.cluster_processing_title", "Cluster generation is in progress")
+  const clusterProcessingDescription =
+    currentRun?.status === "queued"
+      ? t(
+          "route_opt.cluster_processing_queued_description",
+          "The cluster request has been submitted to the worker queue. The result table will update automatically as soon as processing starts."
+        )
+      : t(
+          "route_opt.cluster_processing_description",
+          "Pickup jobs are currently being grouped into operational clusters. This result table will fill automatically when processing finishes."
+        )
+  const routeProcessingTitle = t(
+    "route_opt.route_processing_title",
+    "Route optimization is in progress"
+  )
+  const routeProcessingDescription = t(
+    "route_opt.route_processing_description",
+    "The GA engine is currently calculating route order, distance, and fuel estimates. This table will update automatically when the final route output is ready."
+  )
 
   async function handleCreateRunAndGenerateClusters() {
     if (!selectedServiceDate) {
@@ -577,6 +727,7 @@ export default function RouteOptimizationPage() {
 
       const queuedRun = await generateClusters(run.run_id)
       setCurrentRun(queuedRun)
+      setSelectedRunId(queuedRun.run_id)
       setSuccess(
         t(
           "route_opt.success_generate_started",
@@ -584,8 +735,13 @@ export default function RouteOptimizationPage() {
           { count: queuedRun.total_jobs }
         )
       )
-      const refreshedStatus = await getOptimizationStatus()
-      setOptimizationStatus(refreshedStatus)
+      scrollToSection(clusterResultRef)
+      try {
+        const refreshedStatus = await getOptimizationStatus()
+        setOptimizationStatus(refreshedStatus)
+      } catch {
+        // Keep the queued run visible even if the status endpoint hiccups.
+      }
     } catch (err) {
       setError(
         err.message ||
@@ -614,14 +770,20 @@ export default function RouteOptimizationPage() {
     try {
       const optimizingRun = await runRouteOptimization(currentRun.run_id)
       setCurrentRun(optimizingRun)
+      setSelectedRunId(optimizingRun.run_id)
       setSuccess(
         t(
           "route_opt.success_optimization_started",
           "Route optimization has started. This run will keep refreshing until the final result is ready."
         )
       )
-      const refreshedStatus = await getOptimizationStatus()
-      setOptimizationStatus(refreshedStatus)
+      scrollToSection(routeResultRef)
+      try {
+        const refreshedStatus = await getOptimizationStatus()
+        setOptimizationStatus(refreshedStatus)
+      } catch {
+        // Keep the optimizing run visible even if the status endpoint hiccups.
+      }
     } catch (err) {
       setError(
         err.message ||
@@ -645,6 +807,7 @@ export default function RouteOptimizationPage() {
       const refreshedRun = await getOptimizationRun(currentRun.run_id)
       const refreshedStatus = await getOptimizationStatus()
       setCurrentRun(refreshedRun)
+      setSelectedRunId(refreshedRun.run_id)
       setOptimizationStatus(refreshedStatus)
     } catch (err) {
       setError(
@@ -683,6 +846,7 @@ export default function RouteOptimizationPage() {
     try {
       const result = await resetPickupBatch(selectedServiceDate)
       setCurrentRun(null)
+      setSelectedRunId("")
       setSuccess(
         t(
           "route_opt.success_reset_batch",
@@ -766,6 +930,7 @@ export default function RouteOptimizationPage() {
       await adjustCluster(adjustingCluster.cluster_id, payload)
       const refreshedRun = await getOptimizationRun(currentRun.run_id)
       setCurrentRun(refreshedRun)
+      setSelectedRunId(refreshedRun.run_id)
       setSuccess(
         t(
           "route_opt.success_adjust_applied",
@@ -907,6 +1072,7 @@ export default function RouteOptimizationPage() {
                   value={selectedServiceDate}
                   onChange={(event) => {
                     setSelectedServiceDate(event.target.value)
+                    setSelectedRunId("")
                     setCurrentRun(null)
                   }}
                   className="route-date-input w-full rounded-[20px] border border-teal-200 bg-white px-4 py-4 text-lg font-semibold text-slate-900 shadow-sm outline-none transition focus:border-teal-500 focus:ring-4 focus:ring-teal-100"
@@ -1125,13 +1291,22 @@ export default function RouteOptimizationPage() {
 
         <div className="grid gap-6 2xl:grid-cols-2">
           <SectionCard
+            className="scroll-mt-24"
+            ref={undefined}
             title={t("route_opt.cluster_result_title", "Cluster Result")}
             subtitle={t(
               "route_opt.cluster_result_subtitle",
               "Primary output from cluster generation. Review capacity balance and adjust assignments directly from this table."
             )}
           >
-            <div className="max-h-[520px] overflow-auto rounded-2xl border border-slate-100">
+            {isClusterQueuedOrRunning && (
+              <ResultProcessingNotice
+                tone="teal"
+                title={clusterProcessingTitle}
+                description={clusterProcessingDescription}
+              />
+            )}
+            <div ref={clusterResultRef} className="scroll-mt-24 max-h-[520px] overflow-auto rounded-2xl border border-slate-100">
               <table className="w-full min-w-[520px] text-left text-sm">
                 <thead className="sticky top-0 bg-slate-50 text-slate-500">
                   <tr>
@@ -1147,7 +1322,7 @@ export default function RouteOptimizationPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700">
-                  {(currentRun?.clusters || []).length === 0 && (
+                  {(currentRun?.clusters || []).length === 0 && !isClusterQueuedOrRunning && (
                     <tr>
                       <td colSpan={7} className="px-4 py-10 text-center text-slate-400">
                         {t(
@@ -1184,13 +1359,21 @@ export default function RouteOptimizationPage() {
           </SectionCard>
 
           <SectionCard
+            className="scroll-mt-24"
             title={t("route_opt.route_result_title", "Route Result")}
             subtitle={t(
               "route_opt.route_result_subtitle",
               "Primary route output for dispatch review after optimization has completed."
             )}
           >
-            <div className="max-h-[520px] overflow-auto rounded-2xl border border-slate-100">
+            {isRouteOptimizationRunning && (
+              <ResultProcessingNotice
+                tone="amber"
+                title={routeProcessingTitle}
+                description={routeProcessingDescription}
+              />
+            )}
+            <div ref={routeResultRef} className="scroll-mt-24 max-h-[520px] overflow-auto rounded-2xl border border-slate-100">
               <table className="w-full min-w-[760px] text-left text-sm">
                 <thead className="sticky top-0 bg-slate-50 text-slate-500">
                   <tr>
@@ -1206,7 +1389,7 @@ export default function RouteOptimizationPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700">
-                  {(currentRun?.routes || []).length === 0 && (
+                  {(currentRun?.routes || []).length === 0 && !isRouteOptimizationRunning && (
                     <tr>
                       <td colSpan={7} className="px-4 py-10 text-center text-slate-400">
                         {t(
@@ -1231,7 +1414,11 @@ export default function RouteOptimizationPage() {
                           type="button"
                           onClick={() =>
                             navigate(
-                              `/admin/route/${route.route_id}${currentSearchString ? `?${currentSearchString}` : ""}`
+                              `/admin/route/${route.route_id}?${new URLSearchParams({
+                                ...Object.fromEntries(searchParams.entries()),
+                                focus: "map",
+                                run: currentRun?.run_id || searchParams.get("run") || "",
+                              }).toString()}`
                             )
                           }
                           className="w-full rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700 transition hover:bg-amber-100"

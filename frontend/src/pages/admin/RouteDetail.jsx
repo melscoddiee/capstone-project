@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate, useParams, useSearchParams } from "react-router-dom"
 import AdminLayout from "../../components/layout/AdminLayout"
 import RouteExecutionMap from "../../components/maps/RouteExecutionMap"
 import Button from "../../components/ui/Button"
 import { getDrivers } from "../../lib/resourceApi"
-import { assignRouteDriver, getRouteDetail } from "../../lib/routeApi"
+import { assignRouteDriver, getOptimizationRun, getRouteDetail } from "../../lib/routeApi"
 import { usePreferences } from "../../hooks/usePreferences"
 
 function formatDateTime(value, language) {
@@ -67,7 +67,10 @@ export default function RouteDetailPage() {
   const [drivers, setDrivers] = useState([])
   const [selectedDriverId, setSelectedDriverId] = useState("")
   const [assigning, setAssigning] = useState(false)
+  const [runRoutes, setRunRoutes] = useState([])
   const backSearch = searchParams.toString()
+  const mapSectionRef = useRef(null)
+  const focusTarget = searchParams.get("focus")
 
   useEffect(() => {
     let active = true
@@ -94,6 +97,33 @@ export default function RouteDetailPage() {
       active = false
     }
   }, [routeId, t])
+
+  useEffect(() => {
+    const runId = searchParams.get("run")
+    if (!runId) {
+      setRunRoutes([])
+      return
+    }
+
+    let active = true
+
+    async function loadRunRoutes() {
+      try {
+        const run = await getOptimizationRun(runId)
+        if (!active) return
+        setRunRoutes(run?.routes || [])
+      } catch {
+        if (!active) return
+        setRunRoutes([])
+      }
+    }
+
+    loadRunRoutes()
+
+    return () => {
+      active = false
+    }
+  }, [searchParams])
 
   useEffect(() => {
     let active = true
@@ -124,6 +154,14 @@ export default function RouteDetailPage() {
     }
   }, [drivers, routeDetail?.driver_code])
 
+  useEffect(() => {
+    if (focusTarget !== "map" || loading) return
+
+    window.requestAnimationFrame(() => {
+      mapSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+    })
+  }, [focusTarget, loading])
+
   const routeMetrics = useMemo(() => {
     const stops = routeDetail?.stops || []
     const totalLegDistance = stops.reduce((sum, stop) => sum + (Number(stop.distance_from_prev_km) || 0), 0)
@@ -134,6 +172,13 @@ export default function RouteDetailPage() {
       totalTravelTime,
     }
   }, [routeDetail])
+
+  const nextRoute = useMemo(() => {
+    if (!routeDetail?.route_id || !runRoutes.length) return null
+    const currentIndex = runRoutes.findIndex((route) => route.route_id === routeDetail.route_id)
+    if (currentIndex < 0 || currentIndex >= runRoutes.length - 1) return null
+    return runRoutes[currentIndex + 1]
+  }, [routeDetail?.route_id, runRoutes])
 
   async function handleAssignDriver() {
     if (!selectedDriverId || !routeDetail?.route_id) return
@@ -186,7 +231,7 @@ export default function RouteDetailPage() {
         ) : null}
 
         <div className="grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
-          <div className="xl:col-span-2 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-100">
+          <div ref={mapSectionRef} className="xl:col-span-2 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-100">
             <div className="border-l-4 border-teal-600 pl-4">
               <h2 className="text-xl font-semibold text-slate-900">{t("route_detail.map_title", "Route Map")}</h2>
               <p className="mt-1 text-sm text-slate-500">
@@ -202,7 +247,42 @@ export default function RouteDetailPage() {
                   {t("route_detail.loading_map", "Loading route map...")}
                 </div>
               ) : (
-                <RouteExecutionMap routeDetail={routeDetail} />
+                <div className="space-y-4">
+                  <RouteExecutionMap routeDetail={routeDetail} />
+                  <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">
+                        {t("route_detail.review_progress", "Review Progress")}
+                      </p>
+                      <p className="mt-1 text-sm text-slate-500">
+                        {nextRoute
+                          ? t(
+                              "route_detail.next_route_help",
+                              "Continue directly to the next route detail without returning to the result table."
+                            )
+                          : t(
+                              "route_detail.last_route_help",
+                              "You are reviewing the last available route in this optimization run."
+                            )}
+                      </p>
+                    </div>
+                    <div className="w-full sm:w-52">
+                      <Button
+                        onClick={() => {
+                          if (!nextRoute) return
+                          const nextParams = new URLSearchParams(searchParams)
+                          nextParams.set("focus", "map")
+                          navigate(`/admin/route/${nextRoute.route_id}?${nextParams.toString()}`)
+                        }}
+                        disabled={!nextRoute}
+                      >
+                        {nextRoute
+                          ? t("route_detail.next_route", "Next Route")
+                          : t("route_detail.no_next_route", "No Next Route")}
+                      </Button>
+                    </div>
+                  </div>
+                </div>
               )}
             </div>
           </div>

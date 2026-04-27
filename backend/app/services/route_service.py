@@ -6,6 +6,7 @@ from fastapi import HTTPException
 
 from app.core.supabase_client import supabase_admin
 from app.services import optimization_service
+from app.services.optimization.common import _execute_with_retry
 from app.services.resource_service import sync_driver_master_records
 
 
@@ -27,7 +28,7 @@ def _fetch_single(table_name: str, filters: list[tuple[str, str, object]], selec
         elif operator == "in":
             query = query.in_(column, value)
 
-    response = query.limit(1).execute()
+    response = _execute_with_retry(lambda: query.limit(1).execute())
     return (response.data or [None])[0]
 
 
@@ -45,8 +46,29 @@ def _fetch_rows(table_name: str, filters: list[tuple[str, str, object]] | None =
     if order_by:
         query = query.order(order_by, desc=desc)
 
-    response = query.execute()
+    response = _execute_with_retry(query.execute)
     return response.data or []
+
+
+def _get_available_run_service_dates():
+    run_rows = _fetch_rows(
+        "optimization_runs",
+        select_query="service_date",
+        order_by="service_date",
+        desc=True,
+    )
+    dates = []
+    seen = set()
+    for row in run_rows:
+        service_date = row.get("service_date")
+        if not service_date:
+            continue
+        service_date_text = str(service_date)
+        if service_date_text in seen:
+            continue
+        seen.add(service_date_text)
+        dates.append(service_date_text)
+    return dates
 
 
 def _update_route_cache(route_id: str, *, driver_code: str | None = None, route_status: str | None = None, stop_status_updates: dict[str, str] | None = None):
@@ -434,6 +456,7 @@ def complete_driver_stop(profile_id: str, route_id: str, stop_id: str, *, actual
 
 
 def get_route_monitoring(service_date: str | None = None):
+    available_service_dates = _get_available_run_service_dates()
     route_rows = _fetch_rows(
         "routes",
         select_query="id,route_code,optimization_run_id,cluster_id,vehicle_id,driver_id,route_status,total_distance_km,estimated_duration_min,estimated_fuel_l,dispatched_at,confirmed_at,updated_at",
@@ -443,6 +466,8 @@ def get_route_monitoring(service_date: str | None = None):
 
     if not route_rows:
         return {
+            "selected_service_date": service_date,
+            "available_service_dates": available_service_dates,
             "summary": {
                 "total_routes": 0,
                 "in_progress": 0,
@@ -546,6 +571,8 @@ def get_route_monitoring(service_date: str | None = None):
         )
 
     return {
+        "selected_service_date": service_date,
+        "available_service_dates": available_service_dates,
         "summary": {
             "total_routes": len(serialized_routes),
             "in_progress": sum(1 for row in serialized_routes if row["route_status"] == "in_progress"),
@@ -553,4 +580,165 @@ def get_route_monitoring(service_date: str | None = None):
             "completed": sum(1 for row in serialized_routes if row["route_status"] == "completed"),
         },
         "routes": serialized_routes,
+    }
+
+
+def get_route_history(service_date: str | None = None):
+    available_service_dates = _get_available_run_service_dates()
+    run_filters = [("eq", "service_date", service_date)] if service_date else None
+    run_rows = _fetch_rows(
+        "optimization_runs",
+        filters=run_filters,
+        select_query="id,run_code,service_date,trigger_type,run_status,total_jobs,total_clusters,total_routes,started_at,finished_at,created_at",
+        order_by="started_at",
+        desc=True,
+    )
+
+    if not run_rows:
+        return {
+            "selected_service_date": service_date,
+            "available_service_dates": available_service_dates,
+            "summary": {
+                "total_runs": 0,
+                "successful_runs": 0,
+                "clustered_runs": 0,
+                "executed_routes": 0,
+                "completed_routes": 0,
+            },
+            "run_history": [],
+            "execution_history": [],
+        }
+
+    run_ids = [row["id"] for row in run_rows]
+    route_rows = _fetch_rows(
+        "routes",
+        filters=[("in", "optimization_run_id", run_ids)],
+        select_query="id,route_code,optimization_run_id,cluster_id,vehicle_id,driver_id,route_status,total_distance_km,estimated_duration_min,estimated_fuel_l,confirmed_at,optimized_at,updated_at",
+        order_by="updated_at",
+        desc=True,
+    )
+    cluster_ids = list({row.get("cluster_id") for row in route_rows if row.get("cluster_id")})
+    vehicle_ids = list({row.get("vehicle_id") for row in route_rows if row.get("vehicle_id")})
+    driver_ids = list({row.get("driver_id") for row in route_rows if row.get("driver_id")})
+    route_ids = [row["id"] for row in route_rows]
+
+    cluster_rows = _fetch_rows(
+        "clusters",
+        filters=[("in", "id", cluster_ids)] if cluster_ids else None,
+        select_query="id,cluster_code,area_label",
+    )
+    cluster_map = {row["id"]: row for row in cluster_rows}
+
+    vehicle_rows = _fetch_rows(
+        "vehicles",
+        filters=[("in", "id", vehicle_ids)] if vehicle_ids else None,
+        select_query="id,vehicle_code",
+    )
+    vehicle_map = {row["id"]: row for row in vehicle_rows}
+
+    driver_rows = _fetch_rows(
+        "drivers",
+        filters=[("in", "id", driver_ids)] if driver_ids else None,
+        select_query="id,driver_code,full_name",
+    )
+    driver_map = {row["id"]: row for row in driver_rows}
+
+    route_execution_rows = _fetch_rows(
+        "route_executions",
+        filters=[("in", "route_id", route_ids)] if route_ids else None,
+        select_query="route_id,execution_status,started_at,finished_at,updated_at",
+    )
+    route_execution_map = {row["route_id"]: row for row in route_execution_rows}
+
+    route_stop_rows = _fetch_rows(
+        "route_stops",
+        filters=[("in", "route_id", route_ids)] if route_ids else None,
+        select_query="id,route_id,stop_status",
+    )
+    route_stop_summary: dict[str, dict] = {}
+    for row in route_stop_rows:
+        summary = route_stop_summary.setdefault(row["route_id"], {"total": 0, "completed": 0})
+        summary["total"] += 1
+        if row.get("stop_status") == "completed":
+            summary["completed"] += 1
+
+    route_rows_by_run: dict[str, list[dict]] = {}
+    for row in route_rows:
+        route_rows_by_run.setdefault(row["optimization_run_id"], []).append(row)
+
+    run_history = []
+    for row in run_rows:
+        related_routes = route_rows_by_run.get(row["id"], [])
+        completed_routes = sum(1 for route in related_routes if route.get("route_status") == "completed")
+        in_progress_routes = sum(1 for route in related_routes if route.get("route_status") == "in_progress")
+        pending_routes = sum(
+            1
+            for route in related_routes
+            if route.get("route_status") in {"optimized", "pending_driver_confirmation", "confirmed"}
+        )
+        run_history.append(
+            {
+                "run_id": row["id"],
+                "run_code": row.get("run_code"),
+                "service_date": str(row.get("service_date") or "-"),
+                "trigger_type": row.get("trigger_type") or "manual",
+                "run_status": row.get("run_status") or "queued",
+                "total_jobs": int(row.get("total_jobs") or 0),
+                "total_clusters": int(row.get("total_clusters") or 0),
+                "total_routes": int(row.get("total_routes") or 0),
+                "completed_routes": completed_routes,
+                "in_progress_routes": in_progress_routes,
+                "pending_execution_routes": pending_routes,
+                "started_at": row.get("started_at") or row.get("created_at"),
+                "finished_at": row.get("finished_at"),
+                "updated_at": row.get("finished_at") or row.get("started_at") or row.get("created_at"),
+            }
+        )
+
+    run_map = {row["id"]: row for row in run_rows}
+    execution_history = []
+    for row in route_rows:
+        run = run_map.get(row.get("optimization_run_id"), {})
+        cluster = cluster_map.get(row.get("cluster_id"), {})
+        vehicle = vehicle_map.get(row.get("vehicle_id"), {})
+        driver = driver_map.get(row.get("driver_id"), {})
+        execution = route_execution_map.get(row["id"], {})
+        stop_summary = route_stop_summary.get(row["id"], {"total": 0, "completed": 0})
+
+        execution_history.append(
+            {
+                "route_id": row["id"],
+                "route_code": optimization_service._display_code(row.get("route_code")),
+                "run_code": run.get("run_code"),
+                "service_date": str(run.get("service_date") or "-"),
+                "cluster_code": optimization_service._display_code(cluster.get("cluster_code")) if cluster else "-",
+                "area_label": cluster.get("area_label") or "-",
+                "vehicle_code": vehicle.get("vehicle_code") or "-",
+                "driver_code": driver.get("driver_code") or "-",
+                "driver_name": driver.get("full_name") or "-",
+                "route_status": row.get("route_status") or "optimized",
+                "execution_status": execution.get("execution_status") or row.get("route_status") or "optimized",
+                "total_distance_km": float(row.get("total_distance_km") or 0),
+                "estimated_duration_min": int(row.get("estimated_duration_min") or 0),
+                "estimated_fuel_l": float(row.get("estimated_fuel_l") or 0),
+                "completed_stops": stop_summary["completed"],
+                "total_stops": stop_summary["total"],
+                "started_at": execution.get("started_at") or row.get("confirmed_at"),
+                "finished_at": execution.get("finished_at"),
+                "updated_at": execution.get("updated_at") or row.get("updated_at"),
+            }
+        )
+
+    return {
+        "selected_service_date": service_date,
+        "available_service_dates": available_service_dates,
+        "summary": {
+            "total_runs": len(run_history),
+            "successful_runs": sum(1 for row in run_history if row["run_status"] == "success"),
+            "clustered_runs": sum(1 for row in run_history if row["run_status"] == "clustered"),
+            "executed_routes": len(execution_history),
+            "completed_routes": sum(1 for row in execution_history if row["route_status"] == "completed"),
+        },
+        "run_history": run_history,
+        "execution_history": execution_history,
     }

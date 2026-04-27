@@ -17,6 +17,11 @@ export async function getOptimizationRun(runId) {
   return response.data.data || null
 }
 
+export async function getOptimizationRunByServiceDate(serviceDate) {
+  const response = await api.get(`/route/optimization/runs/by-date/${serviceDate}`)
+  return response.data.data || null
+}
+
 export async function generateClusters(runId) {
   const response = await api.post(
     `/route/optimization/runs/${runId}/clusters/generate`,
@@ -54,6 +59,13 @@ export async function assignRouteDriver(routeId, driverId) {
 
 export async function getRouteMonitoring(serviceDate) {
   const response = await api.get("/route/monitoring", {
+    params: serviceDate ? { service_date: serviceDate } : {},
+  })
+  return response.data.data || null
+}
+
+export async function getRouteHistory(serviceDate) {
+  const response = await api.get("/route/history", {
     params: serviceDate ? { service_date: serviceDate } : {},
   })
   return response.data.data || null

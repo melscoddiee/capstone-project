@@ -21,3 +21,15 @@ services:
     volumes:
       - ./backend:/app
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+  optimization-worker:
+    container_name: optimization-worker
+    build: ./backend
+    env_file:
+      - .env.docker
+    volumes:
+      - ./backend:/app
+    command: python -m app.workers.optimization_worker
+    restart: unless-stopped
+    depends_on:
+      - backend
