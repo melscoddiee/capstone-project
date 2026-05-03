@@ -16,12 +16,14 @@ from app.services.optimization.common import (
     _vehicle_capacity,
 )
 from app.services.optimization.constants import (
+    AVERAGE_SPEED_KMPH,
     GA_EARLY_STOPPING_PATIENCE,
     GA_ELITISM_COUNT,
     GA_GENERATIONS,
     GA_MUTATION_RATE,
     GA_POPULATION_SIZE,
     GA_TOURNAMENT_SIZE,
+    GA_TWO_OPT_MAX_PASSES,
     KMEANS_MAX_ITERATIONS,
     MAX_CENTROID_CROSSOVER_MULTIPLIER,
     MAX_CLUSTER_MERGE_DISTANCE_KM,
@@ -33,8 +35,10 @@ from app.services.optimization.constants import (
     OUTLIER_MIN_DISTANCE_KM,
     OUTLIER_RADIUS_MULTIPLIER,
     OVERSIZED_CLUSTER_FACTOR,
+    STOP_SERVICE_MINUTES,
     UNDERSIZED_CLUSTER_FACTOR,
 )
+from app.services.route_runtime import build_travel_matrices
 
 
 def _select_initial_centroids(jobs: list[dict], cluster_count: int) -> list[tuple[float, float]]:
@@ -542,7 +546,11 @@ def run_kmeans_clustering(jobs: list[dict], vehicles: list[dict], run_id: str):
     return clusters
 
 
-def _build_distance_matrix(depot: dict, jobs: list[dict]):
+def _build_haversine_distance_matrix(depot: dict, jobs: list[dict]):
+    # NOTE:
+    # This legacy straight-line matrix is intentionally preserved as a fallback
+    # and debugging baseline. The primary optimization path can now use OSRM
+    # road-network costs, but we do not remove the haversine path yet.
     locations = [
         {
             "latitude": depot["latitude"],
@@ -572,18 +580,18 @@ def _build_distance_matrix(depot: dict, jobs: list[dict]):
     return matrix
 
 
-def _route_distance_for_sequence(sequence: list[int], distance_matrix: list[list[float]]) -> float:
+def _route_cost_for_sequence(sequence: list[int], objective_matrix: list[list[float]]) -> float:
     if not sequence:
         return 0.0
 
-    total_distance = distance_matrix[0][sequence[0] + 1]
+    total_distance = objective_matrix[0][sequence[0] + 1]
     for index in range(len(sequence) - 1):
-        total_distance += distance_matrix[sequence[index] + 1][sequence[index + 1] + 1]
-    total_distance += distance_matrix[sequence[-1] + 1][0]
+        total_distance += objective_matrix[sequence[index] + 1][sequence[index + 1] + 1]
+    total_distance += objective_matrix[sequence[-1] + 1][0]
     return total_distance
 
 
-def _nearest_neighbor_sequence(distance_matrix: list[list[float]], job_count: int) -> list[int]:
+def _nearest_neighbor_sequence(objective_matrix: list[list[float]], job_count: int) -> list[int]:
     if job_count <= 1:
         return list(range(job_count))
 
@@ -592,7 +600,7 @@ def _nearest_neighbor_sequence(distance_matrix: list[list[float]], job_count: in
     sequence = []
 
     while remaining:
-        next_job = min(remaining, key=lambda item: distance_matrix[current][item + 1])
+        next_job = min(remaining, key=lambda item: objective_matrix[current][item + 1])
         sequence.append(next_job)
         remaining.remove(next_job)
         current = next_job + 1
@@ -628,9 +636,39 @@ def _mutate_sequence(sequence: list[int], mutation_rate: float, randomizer: rand
     return mutated
 
 
-def _tournament_selection(population: list[list[int]], distance_matrix: list[list[float]], randomizer: random.Random):
+def _tournament_selection(population: list[list[int]], objective_matrix: list[list[float]], randomizer: random.Random):
     competitors = randomizer.sample(population, min(GA_TOURNAMENT_SIZE, len(population)))
-    return min(competitors, key=lambda sequence: _route_distance_for_sequence(sequence, distance_matrix))
+    return min(competitors, key=lambda sequence: _route_cost_for_sequence(sequence, objective_matrix))
+
+
+def _two_opt_improve_sequence(sequence: list[int], objective_matrix: list[list[float]]):
+    if len(sequence) < 4:
+        return sequence[:], _route_cost_for_sequence(sequence, objective_matrix)
+
+    best_sequence = sequence[:]
+    best_cost = _route_cost_for_sequence(best_sequence, objective_matrix)
+
+    for _ in range(GA_TWO_OPT_MAX_PASSES):
+        improved = False
+        for start in range(len(best_sequence) - 2):
+            for end in range(start + 2, len(best_sequence)):
+                candidate = (
+                    best_sequence[:start]
+                    + list(reversed(best_sequence[start : end + 1]))
+                    + best_sequence[end + 1 :]
+                )
+                candidate_cost = _route_cost_for_sequence(candidate, objective_matrix)
+                if candidate_cost + 1e-9 < best_cost:
+                    best_sequence = candidate
+                    best_cost = candidate_cost
+                    improved = True
+                    break
+            if improved:
+                break
+        if not improved:
+            break
+
+    return best_sequence, best_cost
 
 
 def run_ga_routing(cluster_jobs: list[dict], depot: dict, seed_value: str):
@@ -654,7 +692,13 @@ def run_ga_routing(cluster_jobs: list[dict], depot: dict, seed_value: str):
             "job_sequence": list(range(len(ordered_jobs))),
         }
 
-    distance_matrix = _build_distance_matrix(depot, coordinate_jobs)
+    travel_matrices = build_travel_matrices(depot, coordinate_jobs)
+    distance_matrix = travel_matrices.get("distance_matrix") or _build_haversine_distance_matrix(depot, coordinate_jobs)
+    duration_matrix = travel_matrices.get("duration_matrix") or [
+        [((cell / AVERAGE_SPEED_KMPH) * 60) if cell else 0.0 for cell in row]
+        for row in distance_matrix
+    ]
+    objective_matrix = travel_matrices.get("objective_matrix") or distance_matrix
     job_count = len(coordinate_jobs)
 
     if job_count == 1:
@@ -664,12 +708,17 @@ def run_ga_routing(cluster_jobs: list[dict], depot: dict, seed_value: str):
             "ordered_jobs": ordered_jobs,
             "total_distance_km": total_distance,
             "distance_matrix": distance_matrix,
+            "duration_matrix": duration_matrix,
             "job_sequence": [0],
+            "travel_matrix_source": travel_matrices.get("source", "haversine"),
+            "objective_metric": travel_matrices.get("objective", "distance_km"),
+            "coordinate_index_by_job_id": {coordinate_jobs[0]["id"]: 1},
+            "total_duration_min": duration_matrix[0][1] * 2,
         }
 
     randomizer = random.Random(seed_value)
-    base_sequence = _nearest_neighbor_sequence(distance_matrix, job_count)
-    nn_distance = _route_distance_for_sequence(base_sequence, distance_matrix)
+    base_sequence = _nearest_neighbor_sequence(objective_matrix, job_count)
+    base_sequence, nn_cost = _two_opt_improve_sequence(base_sequence, objective_matrix)
     population = [base_sequence]
 
     while len(population) < GA_POPULATION_SIZE:
@@ -677,27 +726,27 @@ def run_ga_routing(cluster_jobs: list[dict], depot: dict, seed_value: str):
         randomizer.shuffle(candidate)
         population.append(candidate)
 
-    best_sequence = min(population, key=lambda sequence: _route_distance_for_sequence(sequence, distance_matrix))
-    best_distance = _route_distance_for_sequence(best_sequence, distance_matrix)
+    best_sequence = min(population, key=lambda sequence: _route_cost_for_sequence(sequence, objective_matrix))
+    best_cost = _route_cost_for_sequence(best_sequence, objective_matrix)
     stagnant_generations = 0
 
     for _ in range(GA_GENERATIONS):
-        ranked_population = sorted(population, key=lambda sequence: _route_distance_for_sequence(sequence, distance_matrix))
+        ranked_population = sorted(population, key=lambda sequence: _route_cost_for_sequence(sequence, objective_matrix))
         next_population = [sequence[:] for sequence in ranked_population[:GA_ELITISM_COUNT]]
 
         while len(next_population) < GA_POPULATION_SIZE:
-            parent_a = _tournament_selection(ranked_population, distance_matrix, randomizer)
-            parent_b = _tournament_selection(ranked_population, distance_matrix, randomizer)
+            parent_a = _tournament_selection(ranked_population, objective_matrix, randomizer)
+            parent_b = _tournament_selection(ranked_population, objective_matrix, randomizer)
             child = _ordered_crossover(parent_a, parent_b, randomizer)
             child = _mutate_sequence(child, GA_MUTATION_RATE, randomizer)
             next_population.append(child)
 
         population = next_population
-        generation_best = min(population, key=lambda sequence: _route_distance_for_sequence(sequence, distance_matrix))
-        generation_best_distance = _route_distance_for_sequence(generation_best, distance_matrix)
-        if generation_best_distance < best_distance:
+        generation_best = min(population, key=lambda sequence: _route_cost_for_sequence(sequence, objective_matrix))
+        generation_best_cost = _route_cost_for_sequence(generation_best, objective_matrix)
+        if generation_best_cost < best_cost:
             best_sequence = generation_best[:]
-            best_distance = generation_best_distance
+            best_cost = generation_best_cost
             stagnant_generations = 0
         else:
             stagnant_generations += 1
@@ -705,24 +754,36 @@ def run_ga_routing(cluster_jobs: list[dict], depot: dict, seed_value: str):
         if stagnant_generations >= GA_EARLY_STOPPING_PATIENCE:
             break
 
-    selected_method = "ga"
-    if nn_distance < best_distance:
+    best_sequence, best_cost = _two_opt_improve_sequence(best_sequence, objective_matrix)
+
+    selected_method = "ga_plus_2opt"
+    if nn_cost < best_cost:
         best_sequence = base_sequence[:]
-        best_distance = nn_distance
-        selected_method = "nearest_neighbor_fallback"
+        best_cost = nn_cost
+        selected_method = "nearest_neighbor_2opt_fallback"
 
     ordered_coordinate_jobs = [coordinate_jobs[index] for index in best_sequence]
     ordered_jobs = ordered_coordinate_jobs + sorted(non_coordinate_jobs, key=lambda item: item["job_code"])
+    route_distance_km = _route_cost_for_sequence(best_sequence, distance_matrix)
+    route_duration_min = _route_cost_for_sequence(best_sequence, duration_matrix)
 
     if non_coordinate_jobs:
-        best_distance += len(non_coordinate_jobs) * 1.5
+        route_distance_km += len(non_coordinate_jobs) * 1.5
+        route_duration_min += len(non_coordinate_jobs) * STOP_SERVICE_MINUTES
 
     return {
         "ordered_jobs": ordered_jobs,
-        "total_distance_km": best_distance,
+        "total_distance_km": route_distance_km,
+        "total_duration_min": route_duration_min,
         "distance_matrix": distance_matrix,
+        "duration_matrix": duration_matrix,
         "job_sequence": best_sequence,
         "selected_method": selected_method,
-        "nn_distance_km": nn_distance,
+        "nn_distance_km": _route_cost_for_sequence(base_sequence, distance_matrix),
+        "nn_duration_min": _route_cost_for_sequence(base_sequence, duration_matrix),
+        "travel_matrix_source": travel_matrices.get("source", "haversine"),
+        "objective_metric": travel_matrices.get("objective", "distance_km"),
+        "coordinate_index_by_job_id": {
+            coordinate_jobs[index]["id"]: index + 1 for index in range(len(coordinate_jobs))
+        },
     }
-

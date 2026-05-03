@@ -33,3 +33,29 @@ services:
     restart: unless-stopped
     depends_on:
       - backend
+
+  osrm:
+    container_name: osrm
+    image: ghcr.io/project-osrm/osrm-backend:v6.0.0
+    # ports:
+    #   - "5000:5000"
+    volumes:
+      - ./osrm-data:/data
+    command: sh -c "test -f /data/bali-latest.osrm.hsgr && osrm-routed --algorithm ch /data/bali-latest.osrm || (echo 'Prepared OSRM dataset not found. Expected /data/bali-latest.osrm.hsgr after osrm-contract.' && exit 1)"
+    restart: unless-stopped
+
+  osrm-extract:
+    image: ghcr.io/project-osrm/osrm-backend:v6.0.0
+    profiles: ["routing-setup"]
+    volumes:
+      - ./osrm-data:/data
+    command: osrm-extract -p /opt/car.lua /data/bali-latest.osm.pbf
+
+  osrm-contract:
+    image: ghcr.io/project-osrm/osrm-backend:v6.0.0
+    profiles: ["routing-setup"]
+    volumes:
+      - ./osrm-data:/data
+    command: osrm-contract /data/bali-latest.osrm
+    depends_on:
+      - osrm-extract

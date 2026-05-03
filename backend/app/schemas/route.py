@@ -83,6 +83,14 @@ class CompleteStopRequest(BaseModel):
     issue_note: Optional[str] = None
 
 
+class DriverLocationUpdateRequest(BaseModel):
+    latitude: float
+    longitude: float
+    heading: Optional[float] = None
+    speed_kph: Optional[float] = None
+    source: Optional[str] = "driver_device"
+
+
 class RouteStopDetail(BaseModel):
     stop_id: str
     stop_order: int

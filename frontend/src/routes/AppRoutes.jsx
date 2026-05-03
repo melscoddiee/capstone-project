@@ -74,6 +74,9 @@ export default function AppRoutes() {
             </ProtectedRoute>
           }
         />
+        
+        // Admin Routes Pages
+
         <Route
           path="/admin/dashboard"
           element={
@@ -162,6 +165,9 @@ export default function AppRoutes() {
             </ProtectedRoute>
           }
         />
+
+        // Admin Vendor Selection pages
+
         <Route
           path="/admin/vendor"
           element={
@@ -194,6 +200,9 @@ export default function AppRoutes() {
             </ProtectedRoute>
           }
         />
+
+        // Driver Pages
+
         <Route
           path="/driver/dashboard"
           element={
@@ -234,6 +243,9 @@ export default function AppRoutes() {
             </ProtectedRoute>
           }
         />
+
+        // Vendor Pages
+
         <Route
           path="/vendor/dashboard"
           element={
@@ -242,6 +254,9 @@ export default function AppRoutes() {
             </ProtectedRoute>
           }
         />
+
+        // Procurement Staff Pages
+
         <Route
           path="/procurement/dashboard"
           element={
@@ -299,6 +314,8 @@ export default function AppRoutes() {
           }
         />
 
+        // Admin Account Management Pages
+
 <Route
   path="/admin/account/admin"
   element={
@@ -343,7 +360,6 @@ export default function AppRoutes() {
     </ProtectedRoute>
   }
 />
-        
 
         <Route
           path="/admin"

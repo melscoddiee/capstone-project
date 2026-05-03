@@ -63,6 +63,9 @@ const routeOptimizationId = {
   "route_opt.cluster_result_title": "Hasil Cluster",
   "route_opt.cluster_result_subtitle":
     "Output utama dari generate cluster. Tinjau keseimbangan kapasitas dan lakukan penyesuaian langsung dari tabel ini.",
+  "route_opt.cluster_next_action_title": "Hasil cluster siap ditinjau",
+  "route_opt.cluster_next_action_desc":
+    "Tombol utama tetap berada di panel workflow agar alur tetap jelas, tetapi shortcut ini bisa dipakai setelah review tabel jika kamu siap lanjut ke route optimization.",
   "route_opt.cluster_processing_queued_title": "Proses cluster sedang mengantre",
   "route_opt.cluster_processing_queued_description":
     "Permintaan generate cluster sudah masuk ke antrean worker. Tabel hasil akan terisi otomatis begitu proses mulai dijalankan.",
@@ -74,6 +77,10 @@ const routeOptimizationId = {
   "route_opt.route_result_title": "Hasil Rute",
   "route_opt.route_result_subtitle":
     "Output rute utama untuk review dispatch setelah optimasi selesai dijalankan.",
+  "route_opt.route_next_action_title": "Output rute siap ditinjau di peta",
+  "route_opt.route_next_action_desc":
+    "Setelah meninjau tabel, buka detail salah satu rute untuk melihat geometry jalan dan jalur depot-ke-stop langsung di peta.",
+  "route_opt.view_first_route_map": "Buka Peta Rute Pertama",
   "route_opt.route_processing_title": "Route optimization sedang berlangsung",
   "route_opt.route_processing_description":
     "Engine GA sedang menghitung urutan rute, jarak, dan estimasi bahan bakar. Tabel ini akan diperbarui otomatis saat hasil akhir siap.",

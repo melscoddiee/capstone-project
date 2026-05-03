@@ -1,16 +1,22 @@
 import { CircleMarker, MapContainer, Marker, Polyline, Popup, TileLayer } from "react-leaflet"
 import { MAP_COLORS, createBadgeIcon, createDepotIcon, hasValidCoordinates } from "./mapUtils"
 import MapAutoFit from "./MapAutoFit"
+import { usePreferences } from "../../hooks/usePreferences"
 
 export default function RouteExecutionMap({ routeDetail }) {
-  const routePath = (routeDetail?.route_path || []).filter((point) =>
+  const { t } = usePreferences()
+  const routePath = (routeDetail?.route_geometry?.points || routeDetail?.route_path || []).filter((point) =>
     hasValidCoordinates(point.latitude, point.longitude)
   )
   const stops = (routeDetail?.stops || []).filter((stop) =>
     hasValidCoordinates(stop.latitude, stop.longitude)
   )
-  const depotPoint = routePath.find((point) => point.type === "depot")
+  const depotPoint = hasValidCoordinates(routeDetail?.depot?.latitude, routeDetail?.depot?.longitude)
+    ? routeDetail.depot
+    : routePath.find((point) => point.type === "depot")
   const polylinePoints = routePath.map((point) => [point.latitude, point.longitude])
+  const latestLocation = routeDetail?.tracking?.latest_location
+  const hasLatestLocation = hasValidCoordinates(latestLocation?.latitude, latestLocation?.longitude)
 
   return (
     <div className="overflow-hidden rounded-[28px] border border-slate-200">
@@ -50,10 +56,34 @@ export default function RouteExecutionMap({ routeDetail }) {
             <Popup>
               <div className="space-y-1">
                 <p className="font-semibold text-slate-900">{routeDetail?.depot_code || "Depot"}</p>
-                <p className="text-sm text-slate-600">Route start and end point</p>
+                <p className="text-sm text-slate-600">
+                  {t("route_detail.depot_start_help", "Operational departure and return point for this route.")}
+                </p>
               </div>
             </Popup>
           </Marker>
+        ) : null}
+
+        {hasLatestLocation ? (
+          <CircleMarker
+            center={[latestLocation.latitude, latestLocation.longitude]}
+            radius={12}
+            pathOptions={{
+              color: "#0f766e",
+              fillColor: "#14b8a6",
+              fillOpacity: 0.9,
+              weight: 3,
+            }}
+          >
+            <Popup>
+              <div className="space-y-1">
+                <p className="font-semibold text-slate-900">Driver Live Position</p>
+                <p className="text-sm text-slate-600">
+                  Updated at {latestLocation?.recorded_at ? new Date(latestLocation.recorded_at).toLocaleString("id-ID") : "-"}
+                </p>
+              </div>
+            </Popup>
+          </CircleMarker>
         ) : null}
 
         {stops.map((stop) => (

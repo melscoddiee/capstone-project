@@ -41,6 +41,7 @@ from app.services.optimization.constants import (
     GA_POPULATION_SIZE,
     STOP_SERVICE_MINUTES,
 )
+from app.services.route_runtime import build_navigation_url, build_route_geometry
 from app.services.optimization.state import ACTIVE_RUN_STATUSES, _OPTIMIZATION_STATUS, _ROUTES, _RUNS
 from app.services.optimization.worker import clear_run_task, queue_run_task, run_queued_optimization_jobs_once
 
@@ -381,9 +382,12 @@ def _optimize_run_sync(run_id: str):
         seed_value = f"{run_id}:{cluster['cluster_id']}:{cluster['vehicle_code']}"
         routing_result = run_ga_routing(cluster["jobs"], depot, seed_value)
         jobs = routing_result["ordered_jobs"]
+        route_geometry = build_route_geometry(jobs, depot)
         total_jobs = len(jobs)
-        drive_distance_km = routing_result["total_distance_km"]
-        drive_minutes = (drive_distance_km / AVERAGE_SPEED_KMPH) * 60 if AVERAGE_SPEED_KMPH else 0
+        drive_distance_km = route_geometry.get("distance_km") or routing_result["total_distance_km"]
+        drive_minutes = route_geometry.get("duration_min")
+        if drive_minutes is None:
+            drive_minutes = (drive_distance_km / AVERAGE_SPEED_KMPH) * 60 if AVERAGE_SPEED_KMPH else 0
         service_minutes = total_jobs * STOP_SERVICE_MINUTES
         estimated_duration_min = int(round(drive_minutes + service_minutes))
         estimated_fuel_l = round(drive_distance_km / FUEL_EFFICIENCY_KMPL, 2) if FUEL_EFFICIENCY_KMPL else 0.0
@@ -403,6 +407,12 @@ def _optimize_run_sync(run_id: str):
                 "estimated_duration_min": estimated_duration_min,
                 "estimated_fuel_l": estimated_fuel_l,
                 "optimized_at": _now().isoformat(),
+                "route_geometry_json": route_geometry,
+                "route_geometry_source": route_geometry.get("source"),
+                "route_navigation_url": build_navigation_url(
+                    jobs[0].get("latitude") if jobs else None,
+                    jobs[0].get("longitude") if jobs else None,
+                ),
             }
         )
         route_payloads.append(
@@ -418,6 +428,12 @@ def _optimize_run_sync(run_id: str):
                 "drive_distance_km": drive_distance_km,
                 "estimated_duration_min": estimated_duration_min,
                 "estimated_fuel_l": estimated_fuel_l,
+                "route_geometry": route_geometry,
+                "distance_matrix": routing_result.get("distance_matrix") or [],
+                "duration_matrix": routing_result.get("duration_matrix") or [],
+                "coordinate_index_by_job_id": routing_result.get("coordinate_index_by_job_id") or {},
+                "travel_matrix_source": routing_result.get("travel_matrix_source") or "haversine",
+                "objective_metric": routing_result.get("objective_metric") or "distance_km",
             }
         )
 
@@ -431,22 +447,45 @@ def _optimize_run_sync(run_id: str):
         route_id = persisted_route["id"]
         stops = []
         cumulative_minutes = 0.0
+        previous_matrix_index = 0
         previous_latitude = depot["latitude"]
         previous_longitude = depot["longitude"]
         route_started_at = _now()
+        distance_matrix = payload.get("distance_matrix") or []
+        duration_matrix = payload.get("duration_matrix") or []
+        coordinate_index_by_job_id = payload.get("coordinate_index_by_job_id") or {}
 
         for stop_order, job in enumerate(payload["jobs"], start=1):
-            if job.get("has_coordinates") and _is_valid_coordinate(previous_latitude, previous_longitude):
+            matrix_index = coordinate_index_by_job_id.get(job["id"])
+            if (
+                matrix_index is not None
+                and previous_matrix_index is not None
+                and previous_matrix_index < len(distance_matrix)
+                and matrix_index < len(distance_matrix[previous_matrix_index])
+            ):
+                distance_from_prev_km = _safe_float(distance_matrix[previous_matrix_index][matrix_index])
+                travel_time_from_prev_min = int(
+                    round(
+                        _safe_float(duration_matrix[previous_matrix_index][matrix_index])
+                        if previous_matrix_index < len(duration_matrix)
+                        and matrix_index < len(duration_matrix[previous_matrix_index])
+                        else (distance_from_prev_km / AVERAGE_SPEED_KMPH) * 60 if AVERAGE_SPEED_KMPH else 0
+                    )
+                )
+                previous_matrix_index = matrix_index
+            elif job.get("has_coordinates") and _is_valid_coordinate(depot["latitude"], depot["longitude"]):
+                # Fallback retained intentionally for legacy / degraded mode when
+                # the OSRM travel matrix is unavailable for a particular run.
                 distance_from_prev_km = _haversine_distance_km(
                     previous_latitude,
                     previous_longitude,
                     job["latitude"],
                     job["longitude"],
                 )
+                travel_time_from_prev_min = int(round((distance_from_prev_km / AVERAGE_SPEED_KMPH) * 60)) if AVERAGE_SPEED_KMPH else 0
             else:
                 distance_from_prev_km = 0.0
-
-            travel_time_from_prev_min = int(round((distance_from_prev_km / AVERAGE_SPEED_KMPH) * 60)) if AVERAGE_SPEED_KMPH else 0
+                travel_time_from_prev_min = 0
             cumulative_minutes += travel_time_from_prev_min
 
             stops.append(
@@ -498,6 +537,7 @@ def _optimize_run_sync(run_id: str):
             "estimated_fuel_l": payload["estimated_fuel_l"],
             "route_status": payload["route_status"],
             "routing_method": payload["routing_method"],
+            "route_geometry": payload["route_geometry"],
         }
         routes.append(route_summary)
 
@@ -514,7 +554,8 @@ def _optimize_run_sync(run_id: str):
             "estimated_fuel_l": payload["estimated_fuel_l"],
             "stops": stops,
             "routing_method": payload["routing_method"],
-            "route_path": [
+            "route_path": payload["route_geometry"].get("points")
+            or [
                 {
                     "type": "depot",
                     "latitude": depot["latitude"],
@@ -535,6 +576,12 @@ def _optimize_run_sync(run_id: str):
                     "longitude": depot["longitude"],
                 },
             ],
+            "route_geometry": payload["route_geometry"],
+            "route_geometry_source": payload["route_geometry"].get("source"),
+            "route_navigation_url": build_navigation_url(
+                payload["jobs"][0].get("latitude") if payload["jobs"] else None,
+                payload["jobs"][0].get("longitude") if payload["jobs"] else None,
+            ),
         }
 
     _insert_rows_in_chunks("route_stops", route_stop_rows)
@@ -1081,6 +1128,7 @@ def get_route_detail(route_id: str):
     )
     jobs_by_id = _fetch_enriched_jobs_by_ids([row["pickup_job_id"] for row in stop_rows])
     stops = []
+    route_geometry = route_record.get("route_geometry_json") or {}
     route_path = [
         {
             "type": "depot",
@@ -1123,12 +1171,34 @@ def get_route_detail(route_id: str):
             "longitude": depot["longitude"],
         }
     )
+    rendered_route_path = route_geometry.get("points") or route_path
+    latest_location = None
+    latest_location_rows = (
+        _execute_with_retry(
+            lambda: (
+                supabase_admin.table("driver_locations")
+                .select("latitude,longitude,heading,speed_kph,source,recorded_at,updated_at")
+                .eq("route_id", route_record["id"])
+                .order("recorded_at", desc=True)
+                .limit(1)
+                .execute()
+            )
+        ).data
+        or []
+    )
+    if latest_location_rows:
+        latest_location = latest_location_rows[0]
 
     return {
         "route_id": route_record["id"],
         "route_code": _display_code(route_record.get("route_code")),
         "cluster_code": _display_code(cluster.get("cluster_code")) if cluster else "-",
         "depot_code": depot["depot_code"],
+        "depot": {
+            "code": depot["depot_code"],
+            "latitude": depot["latitude"],
+            "longitude": depot["longitude"],
+        },
         "vehicle_code": vehicle.get("vehicle_code") if vehicle else "-",
         "driver_code": driver.get("driver_code") if driver else None,
         "route_status": route_record.get("route_status") or "optimized",
@@ -1137,5 +1207,11 @@ def get_route_detail(route_id: str):
         "estimated_fuel_l": _safe_float(route_record.get("estimated_fuel_l")),
         "stops": stops,
         "routing_method": "ga",
-        "route_path": route_path,
+        "route_path": rendered_route_path,
+        "route_geometry": route_geometry,
+        "route_geometry_source": route_record.get("route_geometry_source") or route_geometry.get("source") or "mock_straight_line",
+        "route_navigation_url": route_record.get("route_navigation_url"),
+        "tracking": {
+            "latest_location": latest_location,
+        },
     }

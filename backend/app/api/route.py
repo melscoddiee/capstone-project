@@ -16,6 +16,7 @@ from app.services.optimization_service import (
 from app.services.route_service import assign_route_to_driver
 from app.services.route_service import get_route_history
 from app.services.route_service import get_route_monitoring
+from app.services.route_service import get_route_driver_recommendations
 
 
 router = APIRouter()
@@ -93,6 +94,11 @@ def get_route(route_id: str, user=Depends(operations_only)):
 @router.post("/routes/{route_id}/assign-driver")
 def assign_driver(route_id: str, payload: AssignDriverRequest, user=Depends(operations_only)):
     return {"data": assign_route_to_driver(route_id, payload.driver_id)}
+
+
+@router.get("/routes/{route_id}/driver-recommendations")
+def route_driver_recommendations(route_id: str, user=Depends(operations_only)):
+    return {"data": get_route_driver_recommendations(route_id)}
 
 
 @router.get("/monitoring")

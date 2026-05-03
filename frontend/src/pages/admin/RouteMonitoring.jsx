@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import AdminLayout from "../../components/layout/AdminLayout"
 import Button from "../../components/ui/Button"
 import Input from "../../components/ui/Input"
 import { usePreferences } from "../../hooks/usePreferences"
 import { getRouteMonitoring } from "../../lib/routeApi"
+import { supabase } from "../../lib/supabase"
 
 function formatDateTime(value, language) {
   if (!value) return "-"
@@ -73,6 +74,7 @@ export default function RouteMonitoringPage() {
   const [statusFilter, setStatusFilter] = useState("all")
   const [searchText, setSearchText] = useState("")
   const [selectedRouteId, setSelectedRouteId] = useState("")
+  const realtimeRefreshTimeoutRef = useRef(null)
 
   const loadMonitoring = useCallback(async ({ silent = false } = {}) => {
     if (silent) {
@@ -98,6 +100,90 @@ export default function RouteMonitoringPage() {
 
   useEffect(() => {
     void loadMonitoring()
+  }, [loadMonitoring])
+
+  useEffect(() => {
+    const scheduleRefresh = () => {
+      if (realtimeRefreshTimeoutRef.current) {
+        window.clearTimeout(realtimeRefreshTimeoutRef.current)
+      }
+      realtimeRefreshTimeoutRef.current = window.setTimeout(() => {
+        void loadMonitoring({ silent: true })
+      }, 500)
+    }
+
+    const channel = supabase
+      .channel("route-monitoring-live")
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "driver_locations",
+        },
+        (payload) => {
+          const routeId = payload?.new?.route_id || payload?.old?.route_id
+          if (!routeId) return
+
+          setPayload((current) => {
+            if (!current?.routes?.length) return current
+            const hasMatchingRoute = current.routes.some((route) => route.route_id === routeId)
+            if (!hasMatchingRoute) return current
+
+            return {
+              ...current,
+              routes: current.routes.map((route) =>
+                route.route_id === routeId
+                  ? {
+                      ...route,
+                      latest_location: payload.new
+                        ? {
+                            latitude: payload.new.latitude,
+                            longitude: payload.new.longitude,
+                            heading: payload.new.heading,
+                            speed_kph: payload.new.speed_kph,
+                            source: payload.new.source,
+                            recorded_at: payload.new.recorded_at,
+                            updated_at: payload.new.updated_at,
+                          }
+                        : route.latest_location,
+                    }
+                  : route
+              ),
+            }
+          })
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "routes",
+        },
+        () => {
+          scheduleRefresh()
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "route_stops",
+        },
+        () => {
+          scheduleRefresh()
+        }
+      )
+      .subscribe()
+
+    return () => {
+      if (realtimeRefreshTimeoutRef.current) {
+        window.clearTimeout(realtimeRefreshTimeoutRef.current)
+      }
+      void supabase.removeChannel(channel)
+    }
   }, [loadMonitoring])
 
   useEffect(() => {
@@ -201,6 +287,15 @@ export default function RouteMonitoringPage() {
         {loading ? (
           <div className="rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-700">
             {t("monitoring.loading", "Loading route monitoring data...")}
+          </div>
+        ) : null}
+
+        {payload?.tracking_config ? (
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+            Tracking mode <span className="font-semibold text-slate-900">{payload.tracking_config.mode}</span>
+            {" · "}
+            update interval {payload.tracking_config.interval_seconds}s
+            {payload.tracking_config.dev_mode ? " · dev-safe mode is active" : " · production tracking mode"}
           </div>
         ) : null}
 
@@ -396,6 +491,9 @@ export default function RouteMonitoringPage() {
                     <p className="text-sm text-slate-500">{selectedRoute.next_stop_name}</p>
                     <p className="mt-2 text-xs text-slate-400">
                       {t("monitoring.next_stop_eta", "ETA")}: {formatDateTime(selectedRoute.next_stop_eta, language)}
+                    </p>
+                    <p className="mt-2 text-xs text-slate-400">
+                      Live update: {selectedRoute.latest_location?.recorded_at ? formatDateTime(selectedRoute.latest_location.recorded_at, language) : "-"}
                     </p>
                   </div>
                 </div>

@@ -32,3 +32,6 @@ dist-ssr
 # Python cache
 __pycache__/
 *.py[cod]
+
+# OSRM prepared dataset and local extracts
+osrm-data/

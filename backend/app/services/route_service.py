@@ -7,6 +7,7 @@ from fastapi import HTTPException
 from app.core.supabase_client import supabase_admin
 from app.services import optimization_service
 from app.services.optimization.common import _execute_with_retry
+from app.services.route_runtime import build_navigation_url, get_tracking_runtime_config
 from app.services.resource_service import sync_driver_master_records
 
 
@@ -118,6 +119,61 @@ def _get_route_record(route_id: str):
         return route
 
     raise HTTPException(status_code=404, detail="Route not found")
+
+
+def _get_latest_driver_locations(route_ids: list[str] | None = None):
+    filters = [("in", "route_id", route_ids)] if route_ids else None
+    rows = _fetch_rows(
+        "driver_locations",
+        filters=filters,
+        select_query="route_id,driver_id,latitude,longitude,heading,speed_kph,source,recorded_at,updated_at",
+        order_by="recorded_at",
+        desc=True,
+    )
+    latest_by_route = {}
+    for row in rows:
+        route_id = row.get("route_id")
+        if route_id and route_id not in latest_by_route:
+            latest_by_route[route_id] = row
+    return latest_by_route
+
+
+def _upsert_driver_location(route_id: str, driver_id: str, latitude: float, longitude: float, *, heading: float | None = None, speed_kph: float | None = None, source: str = "driver_device"):
+    now_iso = _now_iso()
+    existing = _fetch_single(
+        "driver_locations",
+        [("eq", "route_id", route_id), ("eq", "driver_id", driver_id)],
+    )
+    payload = {
+        "latitude": latitude,
+        "longitude": longitude,
+        "heading": heading,
+        "speed_kph": speed_kph,
+        "source": source,
+        "recorded_at": now_iso,
+        "updated_at": now_iso,
+    }
+
+    if existing:
+        (
+            supabase_admin.table("driver_locations")
+            .update(payload)
+            .eq("id", existing["id"])
+            .execute()
+        )
+        return
+
+    (
+        supabase_admin.table("driver_locations")
+        .insert(
+            {
+                "route_id": route_id,
+                "driver_id": driver_id,
+                **payload,
+            }
+        )
+        .execute()
+    )
 
 
 def _ensure_driver_has_no_other_active_route(driver_id: str, excluded_route_id: str):
@@ -281,6 +337,143 @@ def assign_route_to_driver(route_id: str, driver_id: str):
     }
 
 
+def get_route_driver_recommendations(route_id: str):
+    route = _get_route_record(route_id)
+    run = _fetch_single(
+        "optimization_runs",
+        [("eq", "id", route["optimization_run_id"])],
+        select_query="id,service_date",
+    )
+    service_date = str(run.get("service_date")) if run and run.get("service_date") else None
+
+    drivers = [
+        driver
+        for driver in sync_driver_master_records()
+        if driver.get("status") == "active"
+    ]
+    vehicles = _fetch_rows("vehicles", select_query="id,vehicle_code")
+    vehicle_code_by_id = {row["id"]: row.get("vehicle_code") for row in vehicles}
+
+    active_routes = _fetch_rows(
+        "routes",
+        filters=[("in", "route_status", list(ACTIVE_ROUTE_STATUSES))],
+        select_query="id,route_code,driver_id,route_status",
+    )
+    active_route_by_driver = {
+        row["driver_id"]: row
+        for row in active_routes
+        if row.get("driver_id") and row.get("id") != route["id"]
+    }
+
+    same_date_assignments_by_driver = {}
+    if service_date:
+        same_date_runs = _fetch_rows(
+            "optimization_runs",
+            filters=[("eq", "service_date", service_date)],
+            select_query="id",
+        )
+        same_date_run_ids = [row["id"] for row in same_date_runs if row.get("id")]
+        if same_date_run_ids:
+            same_date_routes = _fetch_rows(
+                "routes",
+                filters=[("in", "optimization_run_id", same_date_run_ids)],
+                select_query="id,driver_id,route_status",
+            )
+            for same_date_route in same_date_routes:
+                driver_id = same_date_route.get("driver_id")
+                if not driver_id or same_date_route.get("id") == route["id"]:
+                    continue
+                same_date_assignments_by_driver[driver_id] = same_date_assignments_by_driver.get(driver_id, 0) + 1
+
+    recommendations = []
+    busy_drivers = []
+    for driver in drivers:
+        driver_id = driver["id"]
+        active_route = active_route_by_driver.get(driver_id)
+        same_date_assignment_count = same_date_assignments_by_driver.get(driver_id, 0)
+        default_vehicle_match = bool(
+            route.get("vehicle_id")
+            and driver.get("default_vehicle_id")
+            and driver.get("default_vehicle_id") == route.get("vehicle_id")
+        )
+        already_assigned = route.get("driver_id") == driver_id
+
+        score = 0
+        reasons = []
+        highlights = []
+        availability = "available"
+
+        if already_assigned:
+            score += 60
+            reasons.append("already_assigned")
+            highlights.append("already_assigned")
+
+        if active_route:
+            availability = "busy"
+            score -= 100
+        else:
+            score += 40
+            reasons.append("no_active_route")
+            highlights.append("available_now")
+
+        if default_vehicle_match:
+            score += 30
+            reasons.append("default_vehicle_match")
+            highlights.append("vehicle_match")
+
+        if same_date_assignment_count == 0:
+            score += 18
+            reasons.append("no_same_date_route")
+            highlights.append("light_load")
+        elif same_date_assignment_count == 1:
+            score += 8
+            reasons.append("light_same_date_load")
+            highlights.append("light_load")
+        else:
+            reasons.append("same_date_load")
+
+        payload = {
+            "driver_id": driver_id,
+            "driver_code": driver.get("driver_code"),
+            "full_name": driver.get("full_name"),
+            "phone": driver.get("phone"),
+            "default_vehicle_code": vehicle_code_by_id.get(driver.get("default_vehicle_id")) or "-",
+            "default_vehicle_match": default_vehicle_match,
+            "same_date_assignment_count": same_date_assignment_count,
+            "active_route_code": active_route.get("route_code") if active_route else None,
+            "already_assigned": already_assigned,
+            "availability": availability,
+            "score": score,
+            "reasons": reasons,
+            "highlights": highlights,
+        }
+
+        if availability == "available":
+            recommendations.append(payload)
+        else:
+            busy_drivers.append(payload)
+
+    recommendations.sort(
+        key=lambda item: (
+            -item["score"],
+            item["same_date_assignment_count"],
+            item["driver_code"] or "",
+        )
+    )
+    busy_drivers.sort(key=lambda item: (item["driver_code"] or ""))
+
+    if recommendations:
+        recommendations[0]["highlights"] = ["best_match", *recommendations[0]["highlights"]]
+
+    return {
+        "route_id": route["id"],
+        "service_date": service_date,
+        "recommended": recommendations[:5],
+        "busy_driver_count": len(busy_drivers),
+        "total_active_drivers": len(drivers),
+    }
+
+
 def _build_driver_dashboard_payload(driver: dict):
     route_rows = _fetch_rows(
         "routes",
@@ -294,6 +487,8 @@ def _build_driver_dashboard_payload(driver: dict):
         None,
     )
     active_route = optimization_service.get_route_detail(active_route_row["id"]) if active_route_row else None
+    latest_location_map = _get_latest_driver_locations([active_route_row["id"]]) if active_route_row else {}
+    latest_location = latest_location_map.get(active_route_row["id"]) if active_route_row else None
     next_stop = None
 
     if active_route:
@@ -303,6 +498,11 @@ def _build_driver_dashboard_payload(driver: dict):
             if stop.get("stop_status") not in {"completed", "cancelled"}
         ]
         next_stop = pending_stops[0] if pending_stops else None
+        active_route["navigation_url"] = active_route.get("route_navigation_url")
+        active_route["tracking"] = {
+            **get_tracking_runtime_config(),
+            "latest_location": latest_location,
+        }
 
     route_history = [
         {
@@ -354,9 +554,13 @@ def _build_driver_dashboard_payload(driver: dict):
             "status": driver.get("status"),
         },
         "active_route": active_route,
-        "next_stop": next_stop,
+        "next_stop": {
+            **next_stop,
+            "navigation_url": build_navigation_url(next_stop.get("latitude"), next_stop.get("longitude")) if next_stop else None,
+        } if next_stop else None,
         "recent_routes": route_history[:5],
         "route_history": route_history,
+        "tracking_config": get_tracking_runtime_config(),
         "notifications": notifications,
     }
 
@@ -455,6 +659,35 @@ def complete_driver_stop(profile_id: str, route_id: str, stop_id: str, *, actual
     return _build_driver_dashboard_payload(driver)
 
 
+def update_driver_location(profile_id: str, route_id: str, *, latitude: float, longitude: float, heading: float | None = None, speed_kph: float | None = None, source: str = "driver_device"):
+    driver = _get_driver_record_by_profile(profile_id)
+    route = _get_route_record(route_id)
+
+    if route.get("driver_id") != driver["id"]:
+        raise HTTPException(status_code=403, detail="This route is not assigned to the current driver")
+
+    _upsert_driver_location(
+        route["id"],
+        driver["id"],
+        latitude,
+        longitude,
+        heading=heading,
+        speed_kph=speed_kph,
+        source=source,
+    )
+
+    return {
+        "route_id": route["id"],
+        "driver_id": driver["id"],
+        "latitude": latitude,
+        "longitude": longitude,
+        "heading": heading,
+        "speed_kph": speed_kph,
+        "source": source,
+        "recorded_at": _now_iso(),
+    }
+
+
 def get_route_monitoring(service_date: str | None = None):
     available_service_dates = _get_available_run_service_dates()
     route_rows = _fetch_rows(
@@ -528,6 +761,7 @@ def get_route_monitoring(service_date: str | None = None):
         pickup_job_ids.append(row["pickup_job_id"])
 
     jobs_by_id = optimization_service._fetch_enriched_jobs_by_ids(pickup_job_ids) if pickup_job_ids else {}
+    driver_location_map = _get_latest_driver_locations(route_ids)
 
     serialized_routes = []
     for row in route_rows:
@@ -543,6 +777,7 @@ def get_route_monitoring(service_date: str | None = None):
         cluster = cluster_map.get(row.get("cluster_id"), {})
         vehicle = vehicle_map.get(row.get("vehicle_id"), {})
         driver = driver_map.get(row.get("driver_id"), {})
+        latest_location = driver_location_map.get(row["id"])
 
         serialized_routes.append(
             {
@@ -565,6 +800,8 @@ def get_route_monitoring(service_date: str | None = None):
                 "next_stop_code": next_stop_job.get("node_code") or "-",
                 "next_stop_name": next_stop_job.get("node_name") or "-",
                 "next_stop_eta": next_stop_row.get("arrival_eta") if next_stop_row else None,
+                "navigation_url": build_navigation_url(next_stop_job.get("latitude"), next_stop_job.get("longitude")),
+                "latest_location": latest_location,
                 "confirmed_at": row.get("confirmed_at"),
                 "updated_at": row.get("updated_at"),
             }
@@ -579,6 +816,7 @@ def get_route_monitoring(service_date: str | None = None):
             "pending_driver_confirmation": sum(1 for row in serialized_routes if row["route_status"] == "pending_driver_confirmation"),
             "completed": sum(1 for row in serialized_routes if row["route_status"] == "completed"),
         },
+        "tracking_config": get_tracking_runtime_config(),
         "routes": serialized_routes,
     }
 

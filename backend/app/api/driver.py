@@ -1,11 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException
 
 from app.api.auth import get_current_user
-from app.schemas.route import CompleteStopRequest
+from app.schemas.route import CompleteStopRequest, DriverLocationUpdateRequest
 from app.services.route_service import (
     complete_driver_stop,
     get_driver_dashboard,
     start_driver_route,
+    update_driver_location,
 )
 
 
@@ -37,5 +38,20 @@ def complete_stop(route_id: str, stop_id: str, payload: CompleteStopRequest, use
             stop_id,
             actual_bag_count=payload.actual_bag_count,
             issue_note=payload.issue_note,
+        )
+    }
+
+
+@router.post("/me/routes/{route_id}/location")
+def push_driver_location(route_id: str, payload: DriverLocationUpdateRequest, user=Depends(driver_only)):
+    return {
+        "data": update_driver_location(
+            user["id"],
+            route_id,
+            latitude=payload.latitude,
+            longitude=payload.longitude,
+            heading=payload.heading,
+            speed_kph=payload.speed_kph,
+            source=payload.source or "driver_device",
         )
     }

@@ -62,6 +62,9 @@ const routeOptimizationEn = {
   "route_opt.cluster_result_title": "Cluster Result",
   "route_opt.cluster_result_subtitle":
     "Primary output from cluster generation. Review capacity balance and adjust assignments directly from this table.",
+  "route_opt.cluster_next_action_title": "Cluster review is ready",
+  "route_opt.cluster_next_action_desc":
+    "Keep the main action in the workflow panel as the source of truth, but use this shortcut after reviewing the table if you are ready to continue to route optimization.",
   "route_opt.cluster_processing_queued_title": "Cluster job is queued",
   "route_opt.cluster_processing_queued_description":
     "The cluster request has been submitted to the worker queue. The result table will update automatically as soon as processing starts.",
@@ -73,6 +76,10 @@ const routeOptimizationEn = {
   "route_opt.route_result_title": "Route Result",
   "route_opt.route_result_subtitle":
     "Primary route output for dispatch review after optimization has completed.",
+  "route_opt.route_next_action_title": "Route output is ready for map review",
+  "route_opt.route_next_action_desc":
+    "After checking the table, open a route detail to inspect the road-following geometry and depot-to-stop path directly on the map.",
+  "route_opt.view_first_route_map": "Open First Route Map",
   "route_opt.route_processing_title": "Route optimization is in progress",
   "route_opt.route_processing_description":
     "The GA engine is currently calculating route order, distance, and fuel estimates. This table will update automatically when the final route output is ready.",

@@ -4,7 +4,7 @@ import AdminLayout from "../../components/layout/AdminLayout"
 import RouteExecutionMap from "../../components/maps/RouteExecutionMap"
 import Button from "../../components/ui/Button"
 import { getDrivers } from "../../lib/resourceApi"
-import { assignRouteDriver, getOptimizationRun, getRouteDetail } from "../../lib/routeApi"
+import { assignRouteDriver, getOptimizationRun, getRouteDetail, getRouteDriverRecommendations } from "../../lib/routeApi"
 import { usePreferences } from "../../hooks/usePreferences"
 
 function formatDateTime(value, language) {
@@ -65,8 +65,10 @@ export default function RouteDetailPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [drivers, setDrivers] = useState([])
+  const [driverRecommendations, setDriverRecommendations] = useState([])
   const [selectedDriverId, setSelectedDriverId] = useState("")
   const [assigning, setAssigning] = useState(false)
+  const [loadingRecommendations, setLoadingRecommendations] = useState(false)
   const [runRoutes, setRunRoutes] = useState([])
   const backSearch = searchParams.toString()
   const mapSectionRef = useRef(null)
@@ -147,12 +149,43 @@ export default function RouteDetailPage() {
   }, [])
 
   useEffect(() => {
+    let active = true
+
+    async function loadRecommendations() {
+      if (!routeId) return
+      setLoadingRecommendations(true)
+      try {
+        const payload = await getRouteDriverRecommendations(routeId)
+        if (!active) return
+        setDriverRecommendations(payload?.recommended || [])
+      } catch {
+        if (!active) return
+        setDriverRecommendations([])
+      } finally {
+        if (active) setLoadingRecommendations(false)
+      }
+    }
+
+    loadRecommendations()
+
+    return () => {
+      active = false
+    }
+  }, [routeId])
+
+  useEffect(() => {
     if (!routeDetail?.driver_code || !drivers.length) return
     const assigned = drivers.find((driver) => driver.driver_code === routeDetail.driver_code)
     if (assigned) {
       setSelectedDriverId(assigned.id)
     }
   }, [drivers, routeDetail?.driver_code])
+
+  useEffect(() => {
+    if (selectedDriverId || routeDetail?.driver_code) return
+    if (!driverRecommendations.length) return
+    setSelectedDriverId(driverRecommendations[0].driver_id)
+  }, [driverRecommendations, routeDetail?.driver_code, selectedDriverId])
 
   useEffect(() => {
     if (focusTarget !== "map" || loading) return
@@ -188,13 +221,37 @@ export default function RouteDetailPage() {
 
     try {
       await assignRouteDriver(routeDetail.route_id, selectedDriverId)
-      const refreshed = await getRouteDetail(routeDetail.route_id)
+      const [refreshed, refreshedRecommendations] = await Promise.all([
+        getRouteDetail(routeDetail.route_id),
+        getRouteDriverRecommendations(routeDetail.route_id),
+      ])
       setRouteDetail(refreshed)
+      setDriverRecommendations(refreshedRecommendations?.recommended || [])
     } catch (err) {
       setError(err.message || t("route_detail.error_assign", "Failed to assign driver"))
     } finally {
       setAssigning(false)
     }
+  }
+
+  function renderRecommendationReason(reason) {
+    return t(`route_detail.recommend_reason_${reason}`, reason.replaceAll("_", " "))
+  }
+
+  function renderRecommendationHighlight(highlight) {
+    return t(`route_detail.recommend_highlight_${highlight}`, highlight.replaceAll("_", " "))
+  }
+
+  function summarizeRecommendation(driver) {
+    const summaryReasons = driver.reasons
+      .filter((reason) => ["no_active_route", "default_vehicle_match", "no_same_date_route", "light_same_date_load"].includes(reason))
+      .slice(0, 2)
+
+    if (!summaryReasons.length) {
+      return t("route_detail.recommendation_summary_fallback", "Available for route assignment.")
+    }
+
+    return summaryReasons.map((reason) => renderRecommendationReason(reason)).join(" • ")
   }
 
   return (
@@ -248,6 +305,9 @@ export default function RouteDetailPage() {
                 </div>
               ) : (
                 <div className="space-y-4">
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+                    Route geometry source: <span className="font-semibold text-slate-900">{routeDetail?.route_geometry_source || "mock_straight_line"}</span>
+                  </div>
                   <RouteExecutionMap routeDetail={routeDetail} />
                   <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
@@ -369,6 +429,84 @@ export default function RouteDetailPage() {
                 )}
               </p>
               <div className="mt-4 space-y-4">
+                <div className="rounded-2xl border border-teal-200 bg-teal-50/70 p-4">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">
+                        {t("route_detail.recommendation_title", "Recommended Drivers")}
+                      </p>
+                      <p className="mt-1 text-sm leading-6 text-slate-600">
+                        {t(
+                          "route_detail.recommendation_help",
+                          "Use this shortlist first, then confirm manually if operational conditions require a different driver."
+                        )}
+                      </p>
+                    </div>
+                    {loadingRecommendations ? (
+                      <span className="text-xs font-medium text-slate-500">
+                        {t("route_detail.recommendation_loading", "Loading recommendations...")}
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <div className="mt-4 grid gap-3">
+                    {driverRecommendations.length === 0 && !loadingRecommendations ? (
+                      <p className="text-sm text-slate-500">
+                        {t(
+                          "route_detail.recommendation_empty",
+                          "No recommendation is available yet. You can still assign manually from the full active driver list."
+                        )}
+                      </p>
+                    ) : null}
+
+                    {driverRecommendations.map((driver) => {
+                      const isSelected = selectedDriverId === driver.driver_id
+                      return (
+                        <button
+                          key={driver.driver_id}
+                          type="button"
+                          onClick={() => setSelectedDriverId(driver.driver_id)}
+                          className={`rounded-2xl border px-4 py-4 text-left transition ${
+                            isSelected
+                              ? "border-teal-500 bg-white shadow-sm ring-2 ring-teal-100"
+                              : "border-teal-200 bg-white hover:border-teal-300 hover:bg-teal-50/60"
+                          }`}
+                        >
+                          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                            <div>
+                              <p className="text-base font-semibold text-slate-900">
+                                {driver.driver_code} - {driver.full_name}
+                              </p>
+                              <p className="mt-1 text-sm text-slate-500">
+                                {t("route_detail.default_vehicle", "Default Vehicle")}: {driver.default_vehicle_code || "-"}
+                              </p>
+                              <p className="mt-1 text-sm text-slate-500">
+                                {t("route_detail.same_date_load", "Routes on this service date")}: {driver.same_date_assignment_count}
+                              </p>
+                              <p className="mt-2 text-sm text-slate-600">{summarizeRecommendation(driver)}</p>
+                            </div>
+                            <span className="inline-flex w-fit rounded-full bg-teal-100 px-3 py-1 text-xs font-semibold text-teal-700">
+                              {isSelected
+                                ? t("route_detail.recommendation_selected", "Selected")
+                                : t("route_detail.recommendation_pick", "Use Recommendation")}
+                            </span>
+                          </div>
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            {driver.highlights.map((highlight) => (
+                              <span
+                                key={`${driver.driver_id}-${highlight}`}
+                                className="inline-flex rounded-full bg-teal-100 px-3 py-1 text-xs font-semibold text-teal-700"
+                              >
+                                {renderRecommendationHighlight(highlight)}
+                              </span>
+                            ))}
+                          </div>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+
                 <select
                   value={selectedDriverId}
                   onChange={(event) => setSelectedDriverId(event.target.value)}

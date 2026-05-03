@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
 import { useAuth } from "../../hooks/useAuth"
 import PortalLayout from "../../components/layout/PortalLayout"
@@ -7,6 +7,7 @@ import Button from "../../components/ui/Button"
 import {
   completeAssignedStop,
   getDriverDashboard,
+  pushDriverLocation,
   startAssignedRoute,
 } from "../../lib/driverApi"
 
@@ -57,6 +58,7 @@ export default function DriverDashboard() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [submitting, setSubmitting] = useState("")
+  const mockTrackingIndexRef = useRef(0)
 
   const activePanel = useMemo(() => {
     if (location.pathname === "/driver/history") return "History"
@@ -93,8 +95,67 @@ export default function DriverDashboard() {
   const nextStop = dashboard?.next_stop || null
   const routeStops = activeRoute?.stops || []
   const remainingStops = routeStops.filter((stop) => stop.stop_status !== "completed").length
+  const trackingConfig = dashboard?.tracking_config || { mode: "mock", interval_seconds: 30 }
 
-  async function handleStartRoute() {
+  useEffect(() => {
+    if (!activeRoute?.route_id) return undefined
+    if (!["confirmed", "in_progress"].includes(activeRoute?.route_status)) return undefined
+
+    const routePoints = activeRoute?.route_geometry?.points || activeRoute?.route_path || []
+    const validPoints = routePoints.filter(
+      (point) =>
+        Number.isFinite(Number(point?.latitude)) &&
+        Number.isFinite(Number(point?.longitude))
+    )
+    const intervalMs = Math.max(10, Number(trackingConfig?.interval_seconds || 30)) * 1000
+
+    async function sendLocation(latitude, longitude, source = "driver_device") {
+      try {
+        await pushDriverLocation(activeRoute.route_id, {
+          latitude,
+          longitude,
+          source,
+        })
+      } catch {
+        // Keep driver workflow non-blocking if tracking update fails.
+      }
+    }
+
+    if (trackingConfig?.mode === "mock") {
+      if (!validPoints.length) return undefined
+      mockTrackingIndexRef.current = 0
+      const intervalId = window.setInterval(() => {
+        const point = validPoints[mockTrackingIndexRef.current % validPoints.length]
+        mockTrackingIndexRef.current += 1
+        void sendLocation(point.latitude, point.longitude, "mock_simulator")
+      }, intervalMs)
+      return () => window.clearInterval(intervalId)
+    }
+
+    if (!navigator.geolocation) return undefined
+
+    const intervalId = window.setInterval(() => {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          void sendLocation(
+            position.coords.latitude,
+            position.coords.longitude,
+            trackingConfig?.mode === "lite" ? "lite_device" : "driver_device"
+          )
+        },
+        () => {},
+        {
+          enableHighAccuracy: trackingConfig?.mode === "live",
+          maximumAge: intervalMs,
+          timeout: Math.min(intervalMs, 15000),
+        }
+      )
+    }, intervalMs)
+
+    return () => window.clearInterval(intervalId)
+  }, [activeRoute?.route_geometry?.points, activeRoute?.route_id, activeRoute?.route_path, activeRoute?.route_status, trackingConfig?.interval_seconds, trackingConfig?.mode])
+
+  const handleStartRoute = useCallback(async () => {
     if (!activeRoute?.route_id) return
 
     setSubmitting("start")
@@ -108,9 +169,9 @@ export default function DriverDashboard() {
     } finally {
       setSubmitting("")
     }
-  }
+  }, [activeRoute?.route_id])
 
-  async function handleConfirmPickup() {
+  const handleConfirmPickup = useCallback(async () => {
     if (!activeRoute?.route_id || !nextStop?.stop_id) return
 
     setSubmitting("confirm")
@@ -124,7 +185,7 @@ export default function DriverDashboard() {
     } finally {
       setSubmitting("")
     }
-  }
+  }, [activeRoute?.route_id, nextStop?.stop_id])
 
   const panelContent = useMemo(() => {
     if (loading) {
@@ -269,8 +330,8 @@ export default function DriverDashboard() {
                   {activeRoute ? <StatusPill value={activeRoute.route_status} /> : null}
                 </div>
 
-                <div className="mt-5">
-                  <Button
+              <div className="mt-5">
+                <Button
                     onClick={handleStartRoute}
                     loading={submitting === "start"}
                     disabled={!activeRoute || activeRoute.route_status === "in_progress" || activeRoute.route_status === "completed"}
@@ -301,6 +362,12 @@ export default function DriverDashboard() {
               <span>Stops Remaining: {activeRoute ? remainingStops : 0}</span>
               <span>Driver: {dashboard?.driver?.driver_code || "-"}</span>
             </div>
+            <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+              Tracking mode: <span className="font-semibold text-slate-900">{trackingConfig?.mode || "mock"}</span>
+              <div className="mt-1 text-xs text-slate-500">
+                Update interval {trackingConfig?.interval_seconds || 30}s
+              </div>
+            </div>
           </ContentCard>
 
           <ContentCard>
@@ -316,6 +383,11 @@ export default function DriverDashboard() {
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
               <button
                 type="button"
+                onClick={() => {
+                  if (nextStop?.navigation_url) {
+                    window.open(nextStop.navigation_url, "_blank", "noopener,noreferrer")
+                  }
+                }}
                 disabled={!nextStop}
                 className="rounded-2xl bg-teal-700 px-4 py-3 text-sm font-semibold text-white disabled:bg-slate-300"
               >
@@ -334,7 +406,7 @@ export default function DriverDashboard() {
         </div>
       </div>
     )
-  }, [activePanel, activeRoute, dashboard, loading, nextStop, remainingStops, routeStops.length, submitting, user])
+  }, [activePanel, activeRoute, dashboard, handleConfirmPickup, handleStartRoute, loading, nextStop, remainingStops, routeStops.length, submitting, trackingConfig?.interval_seconds, trackingConfig?.mode, user])
 
   return (
     <PortalLayout

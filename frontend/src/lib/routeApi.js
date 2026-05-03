@@ -57,6 +57,11 @@ export async function assignRouteDriver(routeId, driverId) {
   return response.data.data || null
 }
 
+export async function getRouteDriverRecommendations(routeId) {
+  const response = await api.get(`/route/routes/${routeId}/driver-recommendations`)
+  return response.data.data || null
+}
+
 export async function getRouteMonitoring(serviceDate) {
   const response = await api.get("/route/monitoring", {
     params: serviceDate ? { service_date: serviceDate } : {},

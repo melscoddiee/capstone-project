@@ -14,3 +14,8 @@ export async function completeAssignedStop(routeId, stopId, payload = {}) {
   const response = await api.post(`/driver/me/routes/${routeId}/stops/${stopId}/complete`, payload)
   return response.data.data || null
 }
+
+export async function pushDriverLocation(routeId, payload) {
+  const response = await api.post(`/driver/me/routes/${routeId}/location`, payload)
+  return response.data.data || null
+}

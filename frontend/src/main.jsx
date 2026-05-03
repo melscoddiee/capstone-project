@@ -15,8 +15,4 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     </PreferencesProvider>
   </React.StrictMode>
 )
-// ReactDOM.createRoot(document.getElementById('root')).render(
-//   <React.StrictMode>
-//     <App />
-//   </React.StrictMode>
-// )
+

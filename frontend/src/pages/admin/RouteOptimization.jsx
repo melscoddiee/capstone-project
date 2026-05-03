@@ -147,6 +147,27 @@ function ResultProcessingNotice({ title, description, tone = "teal" }) {
   )
 }
 
+function InlineNextAction({ title, description, buttonLabel, onClick, disabled = false, loading = false, tone = "teal" }) {
+  const toneClasses = {
+    teal: "border-teal-200 bg-teal-50/70",
+    amber: "border-amber-200 bg-amber-50/70",
+  }
+
+  return (
+    <div className={`mb-4 flex flex-col gap-3 rounded-2xl border px-4 py-4 sm:flex-row sm:items-center sm:justify-between ${toneClasses[tone] || toneClasses.teal}`}>
+      <div>
+        <p className="text-sm font-semibold text-slate-900">{title}</p>
+        <p className="mt-1 text-sm leading-6 text-slate-600">{description}</p>
+      </div>
+      <div className="w-full sm:w-52">
+        <Button onClick={onClick} disabled={disabled} loading={loading} className={tone === "amber" ? "bg-amber-600 hover:bg-amber-700" : undefined}>
+          {buttonLabel}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
 function MapStage({ run, jobs }) {
   const { t } = usePreferences()
 
@@ -691,6 +712,7 @@ export default function RouteOptimizationPage() {
     "route_opt.route_processing_description",
     "The GA engine is currently calculating route order, distance, and fuel estimates. This table will update automatically when the final route output is ready."
   )
+  const firstRoute = currentRun?.routes?.[0] || null
 
   async function handleCreateRunAndGenerateClusters() {
     if (!selectedServiceDate) {
@@ -1299,6 +1321,20 @@ export default function RouteOptimizationPage() {
               "Primary output from cluster generation. Review capacity balance and adjust assignments directly from this table."
             )}
           >
+            {(currentRun?.clusters || []).length > 0 && !isClusterQueuedOrRunning ? (
+              <InlineNextAction
+                tone="teal"
+                title={t("route_opt.cluster_next_action_title", "Cluster review is ready")}
+                description={t(
+                  "route_opt.cluster_next_action_desc",
+                  "Keep the main action in the workflow panel as the source of truth, but use this shortcut after reviewing the table if you are ready to continue to route optimization."
+                )}
+                buttonLabel={t("route_opt.run_optimization", "Run Optimization")}
+                onClick={handleRunOptimization}
+                disabled={!currentRun?.clusters?.length || isActiveRun}
+                loading={actionLoading === "optimize"}
+              />
+            ) : null}
             {isClusterQueuedOrRunning && (
               <ResultProcessingNotice
                 tone="teal"
@@ -1366,6 +1402,26 @@ export default function RouteOptimizationPage() {
               "Primary route output for dispatch review after optimization has completed."
             )}
           >
+            {firstRoute ? (
+              <InlineNextAction
+                tone="amber"
+                title={t("route_opt.route_next_action_title", "Route output is ready for map review")}
+                description={t(
+                  "route_opt.route_next_action_desc",
+                  "After checking the table, open a route detail to inspect the road-following geometry and depot-to-stop path directly on the map."
+                )}
+                buttonLabel={t("route_opt.view_first_route_map", "Open First Route Map")}
+                onClick={() =>
+                  navigate(
+                    `/admin/route/${firstRoute.route_id}?${new URLSearchParams({
+                      ...Object.fromEntries(searchParams.entries()),
+                      focus: "map",
+                      run: currentRun?.run_id || searchParams.get("run") || "",
+                    }).toString()}`
+                  )
+                }
+              />
+            ) : null}
             {isRouteOptimizationRunning && (
               <ResultProcessingNotice
                 tone="amber"
