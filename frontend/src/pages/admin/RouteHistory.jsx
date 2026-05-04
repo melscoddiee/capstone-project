@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import AdminLayout from "../../components/layout/AdminLayout"
 import Button from "../../components/ui/Button"
+import ErrorAlert from "../../components/ui/ErrorAlert"
 import Input from "../../components/ui/Input"
 import { usePreferences } from "../../hooks/usePreferences"
 import { getRouteHistory } from "../../lib/routeApi"
@@ -195,11 +196,11 @@ export default function RouteHistoryPage() {
           </div>
         </section>
 
-        {error ? (
-          <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-            {error}
-          </div>
-        ) : null}
+        <ErrorAlert
+          message={error}
+          onRefresh={() => void loadHistory()}
+          onClose={() => setError("")}
+        />
 
         {loading ? (
           <div className="rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-700">

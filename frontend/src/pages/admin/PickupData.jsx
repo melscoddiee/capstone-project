@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
+import { useSearchParams } from "react-router-dom"
 import AdminLayout from "../../components/layout/AdminLayout"
 import Button from "../../components/ui/Button"
-import Input from "../../components/ui/Input"
+import ErrorAlert from "../../components/ui/ErrorAlert"
 import { usePreferences } from "../../hooks/usePreferences"
 import {
   generatePickupBatch,
@@ -26,12 +27,12 @@ function ActionTile({ title, description, children, tone = "default" }) {
       : "border-slate-200 bg-white"
 
   return (
-    <div className={`flex h-full min-h-[220px] flex-col rounded-[24px] border-2 p-5 shadow-sm ${toneClass}`}>
+    <div className={`flex flex-col rounded-[24px] border-2 p-5 shadow-sm ${toneClass}`}>
       <div>
-        <p className="text-sm text-slate-500">{title}</p>
-        <p className="mt-3 text-sm leading-7 text-slate-600">{description}</p>
+        <p className="text-sm font-semibold text-slate-500">{title}</p>
+        <p className="mt-2 text-sm leading-6 text-slate-600">{description}</p>
       </div>
-      <div className="mt-auto pt-5">{children}</div>
+      <div className="pt-4">{children}</div>
     </div>
   )
 }
@@ -73,18 +74,84 @@ function StatusBadge({ value, variant = "default" }) {
   )
 }
 
+function SearchIcon() {
+  return (
+    <svg viewBox="0 0 20 20" className="h-6 w-6" aria-hidden="true">
+      <path
+        d="M13.5 12h-.79l-.28-.27A5.47 5.47 0 0 0 13.75 8a5.75 5.75 0 1 0-5.75 5.75 5.47 5.47 0 0 0 3.73-1.32l.27.28v.79l4.25 4.24a1 1 0 0 0 1.41-1.41L13.5 12ZM8 12.25A4.25 4.25 0 1 1 8 3.75a4.25 4.25 0 0 1 0 8.5Z"
+        fill="currentColor"
+      />
+    </svg>
+  )
+}
+
+function FilterIcon() {
+  return (
+    <svg viewBox="0 0 20 20" className="h-6 w-6" aria-hidden="true">
+      <path
+        d="M3 4.75A.75.75 0 0 1 3.75 4h12.5a.75.75 0 0 1 .56 1.25L11 11.72v3.53a.75.75 0 0 1-1.16.63l-2-1.25a.75.75 0 0 1-.34-.63v-2.28L3.19 5.25A.75.75 0 0 1 3 4.75Z"
+        fill="currentColor"
+      />
+    </svg>
+  )
+}
+
+function CloseIcon() {
+  return (
+    <svg viewBox="0 0 20 20" className="h-5 w-5" aria-hidden="true">
+      <path
+        d="M5.22 5.22a.75.75 0 0 1 1.06 0L10 8.94l3.72-3.72a.75.75 0 1 1 1.06 1.06L11.06 10l3.72 3.72a.75.75 0 1 1-1.06 1.06L10 11.06l-3.72 3.72a.75.75 0 1 1-1.06-1.06L8.94 10 5.22 6.28a.75.75 0 0 1 0-1.06Z"
+        fill="currentColor"
+      />
+    </svg>
+  )
+}
+
+function PencilIcon() {
+  return (
+    <svg viewBox="0 0 20 20" className="h-4 w-4" aria-hidden="true">
+      <path
+        d="M13.69 3.56a1.75 1.75 0 0 1 2.47 2.47l-7.5 7.5a1.75 1.75 0 0 1-.8.45l-2.5.63a.75.75 0 0 1-.91-.91l.63-2.5a1.75 1.75 0 0 1 .45-.8l7.5-7.5Zm1.41 1.06a.25.25 0 0 0-.35 0l-.94.94 1.41 1.41.94-.94a.25.25 0 0 0 0-.35L15.1 4.62ZM13.16 8.03l-1.41-1.41-5.61 5.61-.31 1.22 1.22-.31 5.61-5.61Z"
+        fill="currentColor"
+      />
+    </svg>
+  )
+}
+
 export default function PickupDataPage() {
   const { t } = usePreferences()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [batchActionLoading, setBatchActionLoading] = useState("")
   const [error, setError] = useState("")
   const [success, setSuccess] = useState("")
-  const [search, setSearch] = useState("")
+  const [search, setSearch] = useState(searchParams.get("q") || "")
   const [selectedJobCodes, setSelectedJobCodes] = useState([])
   const [suggestedSelection, setSuggestedSelection] = useState(null)
-  const [serviceDateInput, setServiceDateInput] = useState(new Date().toISOString().slice(0, 10))
+  const [serviceDateInput, setServiceDateInput] = useState(
+    searchParams.get("date") || new Date().toISOString().slice(0, 10)
+  )
+  const [viewScope, setViewScope] = useState(searchParams.get("scope") || "date")
+  const [isFilterOpen, setIsFilterOpen] = useState(false)
+  const [filters, setFilters] = useState({
+    requestStatus: searchParams.get("request_status") || "all",
+    optimizationStatus: searchParams.get("optimization_status") || "all",
+    priority: searchParams.get("priority") || "all",
+    area: searchParams.get("area") || "all",
+    createdFrom: searchParams.get("created_from") || "",
+    createdTo: searchParams.get("created_to") || "",
+  })
+  const [draftFilters, setDraftFilters] = useState(filters)
+  const [editingRowId, setEditingRowId] = useState("")
+  const [editForm, setEditForm] = useState({
+    node_name: "",
+    location: "",
+    service_area: "",
+    priority: "normal",
+    request_status: "draft",
+  })
 
   function getSelectableJobCodes(nextRows, jobCodes = []) {
     const waitingSet = new Set(
@@ -124,12 +191,120 @@ export default function PickupDataPage() {
     loadPickupJobs()
   }, [loadPickupJobs])
 
-  const filteredRows = useMemo(() => {
-    if (!search.trim()) return rows
+  useEffect(() => {
+    const nextParams = new URLSearchParams(searchParams)
+    if (search.trim()) {
+      nextParams.set("q", search.trim())
+    } else {
+      nextParams.delete("q")
+    }
+    if (serviceDateInput) {
+      nextParams.set("date", serviceDateInput)
+    } else {
+      nextParams.delete("date")
+    }
+    if (viewScope !== "date") {
+      nextParams.set("scope", viewScope)
+    } else {
+      nextParams.delete("scope")
+    }
+    if (filters.requestStatus !== "all") {
+      nextParams.set("request_status", filters.requestStatus)
+    } else {
+      nextParams.delete("request_status")
+    }
+    if (filters.optimizationStatus !== "all") {
+      nextParams.set("optimization_status", filters.optimizationStatus)
+    } else {
+      nextParams.delete("optimization_status")
+    }
+    if (filters.priority !== "all") {
+      nextParams.set("priority", filters.priority)
+    } else {
+      nextParams.delete("priority")
+    }
+    if (filters.area !== "all") {
+      nextParams.set("area", filters.area)
+    } else {
+      nextParams.delete("area")
+    }
+    if (filters.createdFrom) {
+      nextParams.set("created_from", filters.createdFrom)
+    } else {
+      nextParams.delete("created_from")
+    }
+    if (filters.createdTo) {
+      nextParams.set("created_to", filters.createdTo)
+    } else {
+      nextParams.delete("created_to")
+    }
+    if (nextParams.toString() !== searchParams.toString()) {
+      setSearchParams(nextParams, { replace: true })
+    }
+  }, [filters, search, searchParams, serviceDateInput, setSearchParams, viewScope])
 
-    const keyword = search.toLowerCase()
-    return rows.filter((row) =>
-      [
+  useEffect(() => {
+    setDraftFilters(filters)
+  }, [filters])
+
+  const areaOptions = useMemo(
+    () => [
+      ...new Set(rows.map((row) => row.service_area).filter(Boolean)),
+    ].sort((left, right) => String(left).localeCompare(String(right))),
+    [rows]
+  )
+
+  const editingRow = useMemo(
+    () => rows.find((row) => String(row.id) === String(editingRowId)) || null,
+    [editingRowId, rows]
+  )
+
+  const scopedRows = useMemo(() => {
+    if (viewScope === "all") {
+      return rows
+    }
+
+    return rows.filter((row) => !serviceDateInput || row.service_date === serviceDateInput)
+  }, [rows, serviceDateInput, viewScope])
+
+  const filteredRows = useMemo(() => {
+    return scopedRows.filter((row) => {
+      if (filters.requestStatus !== "all" && row.request_status !== filters.requestStatus) {
+        return false
+      }
+
+      if (
+        filters.optimizationStatus !== "all" &&
+        row.optimization_status !== filters.optimizationStatus
+      ) {
+        return false
+      }
+
+      if (filters.priority !== "all" && row.priority !== filters.priority) {
+        return false
+      }
+
+      if (filters.area !== "all" && row.service_area !== filters.area) {
+        return false
+      }
+
+      const createdDate = row.created_at ? String(row.created_at).slice(0, 10) : ""
+      if (filters.createdFrom && createdDate && createdDate < filters.createdFrom) {
+        return false
+      }
+      if (filters.createdTo && createdDate && createdDate > filters.createdTo) {
+        return false
+      }
+      if ((filters.createdFrom || filters.createdTo) && !createdDate) {
+        return false
+      }
+
+      if (!search.trim()) {
+        return true
+      }
+
+      const keyword = search.toLowerCase()
+      return [
         row.job_code,
         row.node_code,
         row.node_name,
@@ -142,8 +317,8 @@ export default function PickupDataPage() {
         .join(" ")
         .toLowerCase()
         .includes(keyword)
-    )
-  }, [rows, search])
+    })
+  }, [filters, scopedRows, search])
 
   const selectedSet = useMemo(() => new Set(selectedJobCodes), [selectedJobCodes])
 
@@ -158,21 +333,34 @@ export default function PickupDataPage() {
 
   const stats = useMemo(
     () => [
-      { label: t("pickup.total_jobs", "Total Jobs"), value: rows.length },
+      { label: t("pickup.total_jobs", "Total Jobs"), value: scopedRows.length },
       {
         label: t("route_opt.waiting_jobs", "Waiting Jobs"),
-        value: rows.filter((row) => row.optimization_status === "waiting").length,
+        value: scopedRows.filter((row) => row.optimization_status === "waiting").length,
       },
       {
         label: t("pickup.validated", "Validated"),
-        value: rows.filter((row) => row.request_status === "validated").length,
+        value: scopedRows.filter((row) => row.request_status === "validated").length,
       },
       {
         label: t("pickup.high_priority", "High Priority"),
-        value: rows.filter((row) => ["high", "urgent"].includes(row.priority)).length,
+        value: scopedRows.filter((row) => ["high", "urgent"].includes(row.priority)).length,
       },
     ],
-    [rows, t]
+    [scopedRows, t]
+  )
+
+  const activeFilterCount = useMemo(
+    () =>
+      [
+        filters.requestStatus !== "all",
+        filters.optimizationStatus !== "all",
+        filters.priority !== "all",
+        filters.area !== "all",
+        Boolean(filters.createdFrom),
+        Boolean(filters.createdTo),
+      ].filter(Boolean).length,
+    [filters]
   )
 
   function toggleRow(jobCode) {
@@ -186,6 +374,17 @@ export default function PickupDataPage() {
 
   function toggleSelectAll() {
     setSuggestedSelection(null)
+    if (selectableRows.length === 0) {
+      setError(
+        t(
+          "pickup.checkbox_only_waiting",
+          "Only pickup jobs with waiting optimization status can be selected."
+        )
+      )
+      setSuccess("")
+      return
+    }
+
     if (allSelectableChecked) {
       setSelectedJobCodes((previous) =>
         previous.filter((jobCode) => !selectableRows.some((row) => row.job_code === jobCode))
@@ -200,9 +399,127 @@ export default function PickupDataPage() {
     })
   }
 
+  function applyFilters() {
+    setFilters(draftFilters)
+    setIsFilterOpen(false)
+  }
+
+  function resetFilters() {
+    const nextFilters = {
+      requestStatus: "all",
+      optimizationStatus: "all",
+      priority: "all",
+      area: "all",
+      createdFrom: "",
+      createdTo: "",
+    }
+    setDraftFilters(nextFilters)
+    setFilters(nextFilters)
+    setIsFilterOpen(false)
+  }
+
+  function openEditModal(row) {
+    setEditingRowId(String(row.id))
+    setEditForm({
+      node_name: row.node_name || "",
+      location: row.location || "",
+      service_area: row.service_area || "",
+      priority: row.priority || "normal",
+      request_status: row.request_status || "draft",
+    })
+  }
+
+  function closeEditModal() {
+    setEditingRowId("")
+    setEditForm({
+      node_name: "",
+      location: "",
+      service_area: "",
+      priority: "normal",
+      request_status: "draft",
+    })
+  }
+
+  function handleEditFieldChange(field, value) {
+    setEditForm((current) => ({
+      ...current,
+      [field]: value,
+    }))
+  }
+
+  function handleScopeChange(nextScope) {
+    setViewScope(nextScope)
+    setSuggestedSelection(null)
+  }
+
+  function handleBlockedSelection(row) {
+    setError(
+      t(
+        "pickup.checkbox_status_alert",
+        "{jobCode} cannot be selected because its optimization status is already {status}.",
+        {
+          jobCode: row.job_code,
+          status: t(`status.${row.optimization_status}`, row.optimization_status),
+        }
+      )
+    )
+    setSuccess("")
+  }
+
+  function saveEditedRow() {
+    if (!editingRowId) return
+
+    setRows((current) =>
+      current.map((row) =>
+        String(row.id) === String(editingRowId)
+          ? {
+              ...row,
+              node_name: editForm.node_name,
+              location: editForm.location,
+              service_area: editForm.service_area,
+              priority: editForm.priority,
+              request_status: editForm.request_status,
+            }
+          : row
+      )
+    )
+    setSuccess(
+      t(
+        "pickup.edit_saved",
+        "Pickup row updated locally for UI review."
+      )
+    )
+    setError("")
+    closeEditModal()
+  }
+
   async function handleSendToOptimization() {
     if (selectedJobCodes.length === 0) {
-      setError(t("pickup.select_one_waiting", "Select at least one pickup job with waiting optimization status."))
+      const waitingInScope = scopedRows.some((row) => row.optimization_status === "waiting")
+      const waitingInFilteredRows = filteredRows.some((row) => row.optimization_status === "waiting")
+
+      if (!waitingInScope) {
+        setError(
+          t(
+            "pickup.generate_first_alert",
+            "No waiting pickup jobs are available in this scope yet. Generate or regenerate jobs first."
+          )
+        )
+      } else if (!waitingInFilteredRows) {
+        setError(
+          t(
+            "pickup.adjust_filter_alert",
+            "No waiting pickup jobs match the current search or filter. Adjust the board first."
+          )
+        )
+      } else {
+        setError(
+          t(
+            "pickup.select_one_waiting",
+            "Select at least one pickup job with waiting optimization status."
+          )
+        )
+      }
       setSuccess("")
       return
     }
@@ -323,26 +640,69 @@ export default function PickupDataPage() {
             <p className="mt-1 text-sm text-slate-500">
               {t(
                 "pickup.subtitle",
-                "Daily operational pickup queue generated from pickup jobs. This data becomes the main input before entering the route optimization flow."
+                "Pickup queue for batching, review, and route optimization."
               )}
             </p>
           </div>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-4">
           <div className="rounded-[24px] bg-white p-5 shadow-sm ring-1 ring-slate-100">
-            <p className="text-sm text-slate-500">{t("pickup.service_date", "Service Date")}</p>
-            <input
-              type="date"
-              value={serviceDateInput}
-              onChange={(event) => setServiceDateInput(event.target.value)}
-              className="route-date-input mt-4 w-full rounded-[18px] border border-teal-200 bg-white px-4 py-3 text-lg font-semibold text-slate-900 shadow-sm outline-none transition focus:border-teal-500 focus:ring-4 focus:ring-teal-100"
-            />
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold text-slate-500">{t("pickup.service_date", "Service Date")}</p>
+              </div>
+              <span className="rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-700">
+                {viewScope === "all"
+                  ? t("pickup.scope_badge_all", "Full board")
+                  : t("pickup.scope_badge_date", "Date focus")}
+              </span>
+            </div>
+            <div className="mt-2">
+              <p className="text-sm leading-6 text-slate-600">
+                {t(
+                  "pickup.service_date_desc",
+                  "Set the batch date, or switch to all activity."
+                )}
+              </p>
+            </div>
+            <div className="mt-4 space-y-3">
+              <input
+                type="date"
+                value={serviceDateInput}
+                onChange={(event) => setServiceDateInput(event.target.value)}
+                className="route-date-input w-full rounded-[18px] border border-teal-200 bg-white px-4 py-2.5 text-base font-semibold text-slate-900 shadow-sm outline-none transition focus:border-teal-500 focus:ring-4 focus:ring-teal-100"
+              />
+              <div className="grid grid-cols-2 gap-2 rounded-[18px] bg-slate-100 p-1">
+                <button
+                  type="button"
+                  onClick={() => handleScopeChange("date")}
+                  className={`rounded-[14px] px-3 py-2 text-xs font-semibold transition ${
+                    viewScope === "date"
+                      ? "bg-white text-slate-900 shadow-sm"
+                      : "text-slate-500 hover:bg-teal-50 hover:text-teal-700"
+                  }`}
+                >
+                  {t("pickup.scope_date", "Selected Date")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleScopeChange("all")}
+                  className={`rounded-[14px] px-3 py-2 text-xs font-semibold transition ${
+                    viewScope === "all"
+                      ? "bg-white text-slate-900 shadow-sm"
+                      : "text-slate-500 hover:bg-teal-50 hover:text-teal-700"
+                  }`}
+                >
+                  {t("pickup.scope_all", "All Activity")}
+                </button>
+              </div>
+            </div>
           </div>
 
           <ActionTile
             title={t("pickup.generate_title", "Generate Jobs")}
-            description={t("pickup.generate_desc", "Create scheduled pickup jobs for the selected service date.")}
+            description={t("pickup.generate_desc", "Create a new pickup batch for this date.")}
             tone="teal"
           >
             <Button
@@ -359,7 +719,7 @@ export default function PickupDataPage() {
             title={t("pickup.regenerate_title", "Regenerate Jobs")}
             description={t(
               "pickup.regenerate_desc",
-              "Rebuild scheduled pickup jobs and refresh related optimization results for this date."
+              "Rebuild the batch and refresh related routing output."
             )}
           >
             <Button
@@ -373,18 +733,24 @@ export default function PickupDataPage() {
           </ActionTile>
 
           <div className="rounded-[24px] bg-white p-5 shadow-sm ring-1 ring-slate-100">
-            <p className="text-sm text-slate-500">{t("pickup.selected_jobs", "Selected Jobs")}</p>
-            <p className="mt-2 text-3xl font-semibold text-slate-900">
-              {selectedJobCodes.length}
-            </p>
-            <p className="mt-2 text-sm text-slate-500">
-              {t("pickup.selected_help", "Only pickup jobs with waiting status can be sent.")}
-            </p>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold text-slate-500">
+                  {t("pickup.selected_jobs", "Selected Jobs")}
+                </p>
+                <p className="mt-2 text-3xl font-semibold text-slate-900">
+                  {selectedJobCodes.length}
+                </p>
+              </div>
+              <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">
+                {t("pickup.selected_help_short", "Waiting only")}
+              </span>
+            </div>
             {suggestedSelection && (
-              <div className="mt-3 rounded-2xl border border-teal-200 bg-teal-50 px-3 py-2 text-sm text-teal-700">
+              <div className="mt-4 rounded-2xl border border-teal-200 bg-teal-50 px-3 py-2 text-sm text-teal-700">
                 {t(
-                  "pickup.preselected_help",
-                  "{total} latest generated jobs are preselected for {serviceDate}. You can still adjust the checklist below before sending.",
+                  "pickup.preselected_help_short",
+                  "{total} jobs from {serviceDate} are preselected.",
                   {
                     total: suggestedSelection.total,
                     serviceDate: suggestedSelection.serviceDate,
@@ -395,11 +761,18 @@ export default function PickupDataPage() {
             <Button
               className="mt-4"
               loading={submitting}
-              disabled={selectedJobCodes.length === 0}
               onClick={handleSendToOptimization}
             >
               {t("pickup.send_to_optimization", "Send to Optimization")}
             </Button>
+            {selectedJobCodes.length === 0 && (
+              <p className="mt-3 text-xs leading-5 text-amber-600">
+                {t(
+                  "pickup.send_alert_help",
+                  "Generate or regenerate first if no waiting jobs are available."
+                )}
+              </p>
+            )}
           </div>
         </div>
 
@@ -409,41 +782,76 @@ export default function PickupDataPage() {
           ))}
         </div>
 
-        <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-100">
-          <div className="grid gap-3 md:grid-cols-[minmax(0,420px)_auto] md:items-center">
-            <Input
-              placeholder={t("pickup.search_placeholder", "Search job code, node code, location, area, or status")}
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              className="rounded-xl border-gray-200 px-3 py-2.5 text-sm"
-            />
-            <div className="text-sm text-slate-500 md:text-right">
+        <div className="rounded-[28px] bg-white p-4 shadow-sm ring-1 ring-slate-100">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-1 items-center gap-3">
+              <label className="relative flex-1">
+                <input
+                  type="search"
+                  placeholder={t(
+                    "pickup.search_placeholder",
+                    "Search job code, node code, location, area, or status"
+                  )}
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  className="w-full rounded-[28px] border border-slate-200 bg-white py-4 pl-6 pr-16 text-base text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-teal-400 focus:ring-4 focus:ring-teal-100"
+                />
+                <span className="pointer-events-none absolute inset-y-0 right-5 flex items-center text-teal-500">
+                  <SearchIcon />
+                </span>
+              </label>
+
+              <button
+                type="button"
+                onClick={() => setIsFilterOpen(true)}
+                aria-expanded={isFilterOpen}
+                aria-label={t("pickup.filters", "Filters")}
+                className="relative inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-teal-500 text-white shadow-sm transition hover:bg-teal-600"
+              >
+                <FilterIcon />
+                {activeFilterCount > 0 && (
+                  <span className="absolute -right-1 -top-1 inline-flex h-6 min-w-[24px] items-center justify-center rounded-full bg-slate-900 px-1.5 text-xs font-semibold text-white">
+                    {activeFilterCount}
+                  </span>
+                )}
+              </button>
+            </div>
+
+            <div className="text-sm text-slate-500 lg:text-right">
               {t("admin.showing_rows", "Showing {filtered} of {total} rows", {
                 filtered: filteredRows.length,
-                total: rows.length,
+                total: scopedRows.length,
               })}
             </div>
           </div>
         </div>
 
-        {error && (
-          <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-            {error}
-          </div>
-        )}
+        <ErrorAlert
+          message={error}
+          onRefresh={() => void loadPickupJobs()}
+          onClose={() => setError("")}
+        />
 
         {success && (
-          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
-            {success}
+          <div className="flex items-start justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+            <p className="min-w-0 flex-1">{success}</p>
+            <button
+              type="button"
+              onClick={() => setSuccess("")}
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-emerald-200 bg-white/70 text-emerald-500 transition hover:bg-white"
+              aria-label={t("pickup.close_alert", "Close alert")}
+            >
+              <CloseIcon />
+            </button>
           </div>
         )}
 
         <div className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-100">
           <div className="max-h-[620px] overflow-auto">
-            <table className="w-full min-w-[1400px] text-left text-sm">
-              <thead className="sticky top-0 bg-slate-50 text-slate-500">
+            <table className="w-full min-w-[1520px] text-left text-sm">
+              <thead className="text-slate-500">
                 <tr>
-                  <th className="px-5 py-4">
+                  <th className="sticky top-0 z-20 bg-slate-50 px-5 py-4">
                     <input
                       type="checkbox"
                       checked={allSelectableChecked}
@@ -451,24 +859,27 @@ export default function PickupDataPage() {
                       className="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
                     />
                   </th>
-                  <th className="px-5 py-4 font-semibold">{t("pickup.column_job_code", "Job Code")}</th>
-                  <th className="px-5 py-4 font-semibold">{t("pickup.column_node_code", "Node Code")}</th>
-                  <th className="px-5 py-4 font-semibold">{t("pickup.column_node_name", "Node Name")}</th>
-                  <th className="px-5 py-4 font-semibold">{t("pickup.column_location", "Location")}</th>
-                  <th className="px-5 py-4 font-semibold">{t("route_opt.area", "Area")}</th>
-                  <th className="px-5 py-4 font-semibold">{t("pickup.column_service_date", "Service Date")}</th>
-                  <th className="px-5 py-4 font-semibold">{t("pickup.column_bags", "Bags")}</th>
-                  <th className="px-5 py-4 font-semibold">{t("pickup.column_request_status", "Request Status")}</th>
-                  <th className="px-5 py-4 font-semibold">{t("route_opt.optimization", "Optimization")}</th>
-                  <th className="px-5 py-4 font-semibold">{t("pickup.column_priority", "Priority")}</th>
-                  <th className="px-5 py-4 font-semibold">{t("pickup.column_created", "Created")}</th>
+                  <th className="sticky top-0 z-20 bg-slate-50 px-5 py-4 font-semibold">{t("pickup.column_job_code", "Job Code")}</th>
+                  <th className="sticky top-0 z-20 bg-slate-50 px-5 py-4 font-semibold">{t("pickup.column_node_code", "Node Code")}</th>
+                  <th className="sticky top-0 z-20 bg-slate-50 px-5 py-4 font-semibold">{t("pickup.column_node_name", "Node Name")}</th>
+                  <th className="sticky top-0 z-20 bg-slate-50 px-5 py-4 font-semibold">{t("pickup.column_location", "Location")}</th>
+                  <th className="sticky top-0 z-20 bg-slate-50 px-5 py-4 font-semibold">{t("route_opt.area", "Area")}</th>
+                  <th className="sticky top-0 z-20 bg-slate-50 px-5 py-4 font-semibold">{t("pickup.column_service_date", "Service Date")}</th>
+                  <th className="sticky top-0 z-20 bg-slate-50 px-5 py-4 font-semibold">{t("pickup.column_bags", "Bags")}</th>
+                  <th className="sticky top-0 z-20 bg-slate-50 px-5 py-4 font-semibold">{t("pickup.column_request_status", "Request Status")}</th>
+                  <th className="sticky top-0 z-20 bg-slate-50 px-5 py-4 font-semibold">{t("route_opt.optimization", "Optimization")}</th>
+                  <th className="sticky top-0 z-20 bg-slate-50 px-5 py-4 font-semibold">{t("pickup.column_priority", "Priority")}</th>
+                  <th className="sticky top-0 z-20 bg-slate-50 px-5 py-4 font-semibold">{t("pickup.column_created", "Created")}</th>
+                  <th className="sticky right-0 top-0 z-30 border-l border-slate-200 bg-slate-50 px-5 py-4 font-semibold text-slate-600">
+                    {t("admin.actions", "Actions")}
+                  </th>
                 </tr>
               </thead>
 
               <tbody className="divide-y divide-slate-100 text-slate-700">
                 {loading && (
                   <tr>
-                    <td colSpan={12} className="px-5 py-12 text-center text-slate-400">
+                    <td colSpan={13} className="px-5 py-12 text-center text-slate-400">
                       {t("pickup.loading", "Loading pickup jobs...")}
                     </td>
                   </tr>
@@ -476,7 +887,7 @@ export default function PickupDataPage() {
 
                 {!loading && filteredRows.length === 0 && (
                   <tr>
-                    <td colSpan={12} className="px-5 py-12 text-center text-slate-400">
+                    <td colSpan={13} className="px-5 py-12 text-center text-slate-400">
                       {t("pickup.empty", "No pickup jobs found for this filter.")}
                     </td>
                   </tr>
@@ -487,14 +898,33 @@ export default function PickupDataPage() {
                     const selectable = row.optimization_status === "waiting"
 
                     return (
-                      <tr key={row.id}>
+                      <tr key={row.id} className="bg-white">
                         <td className="px-5 py-4">
                           <input
                             type="checkbox"
                             checked={selectedSet.has(row.job_code)}
-                            disabled={!selectable}
-                            onChange={() => toggleRow(row.job_code)}
-                            className="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500 disabled:cursor-not-allowed disabled:opacity-40"
+                            onChange={() => {
+                              if (!selectable) {
+                                handleBlockedSelection(row)
+                                return
+                              }
+                              toggleRow(row.job_code)
+                            }}
+                            title={
+                              selectable
+                                ? t("pickup.checkbox_waiting_ready", "Ready to send to optimization.")
+                                : t(
+                                    "pickup.checkbox_status_alert",
+                                    "{jobCode} cannot be selected because its optimization status is already {status}.",
+                                    {
+                                      jobCode: row.job_code,
+                                      status: t(`status.${row.optimization_status}`, row.optimization_status),
+                                    }
+                                  )
+                            }
+                            className={`h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500 ${
+                              selectable ? "" : "cursor-not-allowed opacity-45"
+                            }`}
                           />
                         </td>
                         <td className="px-5 py-4 font-medium text-slate-900">{row.job_code}</td>
@@ -516,6 +946,16 @@ export default function PickupDataPage() {
                         <td className="px-5 py-4">
                           {row.created_at ? new Date(row.created_at).toLocaleDateString("id-ID") : "-"}
                         </td>
+                        <td className="sticky right-0 z-[1] border-l border-slate-100 bg-white px-4 py-4 shadow-[-12px_0_18px_-16px_rgba(15,23,42,0.2)]">
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(row)}
+                            className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:text-teal-700"
+                          >
+                            <PencilIcon />
+                            {t("admin.edit", "Edit")}
+                          </button>
+                        </td>
                       </tr>
                     )
                   })}
@@ -523,6 +963,300 @@ export default function PickupDataPage() {
             </table>
           </div>
         </div>
+
+        {isFilterOpen && (
+          <div
+            className="fixed inset-0 z-50 flex justify-end bg-slate-900/20 backdrop-blur-[1px]"
+            onClick={() => setIsFilterOpen(false)}
+          >
+            <div
+              className="flex h-full w-full max-w-[560px] flex-col bg-white shadow-2xl"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className="sticky top-0 z-10 border-b border-slate-100 bg-white px-6 py-5">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h2 className="text-2xl font-semibold text-slate-900">
+                      {t("pickup.filters", "Filters")}
+                    </h2>
+                    {/* <p className="mt-1 text-sm text-slate-500">
+                      {t(
+                        "pickup.filters_help",
+                        "Keep the pickup queue focused on the rows that still matter operationally."
+                      )}
+                    </p> */}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsFilterOpen(false)}
+                    className="inline-flex h-12 w-11 items-center justify-center rounded-2xl border border-slate-200 text-teal-00 transition hover:border-teal-200 hover:bg-teal-50"
+                    aria-label={t("pickup.close_filters", "Close filters")}
+                  >
+                    <CloseIcon />
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex-1 space-y-6 overflow-y-auto px-6 py-6">
+                <div className="space-y-2">
+                  <label className="text-sm font-semibold text-slate-700">
+                    {t("pickup.filter_request_status", "Request Status")}
+                  </label>
+                  <select
+                    value={draftFilters.requestStatus}
+                    onChange={(event) =>
+                      setDraftFilters((current) => ({
+                        ...current,
+                        requestStatus: event.target.value,
+                      }))
+                    }
+                    className="w-full rounded-[22px] border border-slate-200 bg-white px-5 py-4 text-slate-700 outline-none transition focus:border-teal-400 focus:ring-4 focus:ring-teal-100"
+                  >
+                    <option value="all">{t("pickup.filter_all_request_status", "All request statuses")}</option>
+                    <option value="draft">{t("status.draft", "Draft")}</option>
+                    <option value="validated">{t("status.validated", "Validated")}</option>
+                    <option value="cancelled">{t("status.cancelled", "Cancelled")}</option>
+                  </select>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-sm font-semibold text-slate-700">
+                    {t("pickup.filter_optimization_status", "Optimization Status")}
+                  </label>
+                  <select
+                    value={draftFilters.optimizationStatus}
+                    onChange={(event) =>
+                      setDraftFilters((current) => ({
+                        ...current,
+                        optimizationStatus: event.target.value,
+                      }))
+                    }
+                    className="w-full rounded-[22px] border border-slate-200 bg-white px-5 py-4 text-slate-700 outline-none transition focus:border-teal-400 focus:ring-4 focus:ring-teal-100"
+                  >
+                    <option value="all">{t("pickup.filter_all_optimization_status", "All optimization statuses")}</option>
+                    <option value="waiting">{t("status.waiting", "Waiting")}</option>
+                    <option value="processing">{t("status.processing", "Processing")}</option>
+                    <option value="clustered">{t("status.clustered", "Clustered")}</option>
+                    <option value="optimized">{t("status.optimized", "Optimized")}</option>
+                    <option value="assigned">{t("status.assigned", "Assigned")}</option>
+                    <option value="dispatched">{t("status.dispatched", "Dispatched")}</option>
+                    <option value="completed">{t("status.completed", "Completed")}</option>
+                    <option value="failed">{t("status.failed", "Failed")}</option>
+                  </select>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-sm font-semibold text-slate-700">
+                    {t("pickup.filter_priority", "Priority")}
+                  </label>
+                  <select
+                    value={draftFilters.priority}
+                    onChange={(event) =>
+                      setDraftFilters((current) => ({
+                        ...current,
+                        priority: event.target.value,
+                      }))
+                    }
+                    className="w-full rounded-[22px] border border-slate-200 bg-white px-5 py-4 text-slate-700 outline-none transition focus:border-teal-400 focus:ring-4 focus:ring-teal-100"
+                  >
+                    <option value="all">{t("pickup.filter_all_priorities", "All priorities")}</option>
+                    <option value="low">{t("priority.low", "Low")}</option>
+                    <option value="normal">{t("priority.normal", "Normal")}</option>
+                    <option value="high">{t("priority.high", "High")}</option>
+                    <option value="urgent">{t("priority.urgent", "Urgent")}</option>
+                  </select>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-sm font-semibold text-slate-700">
+                    {t("pickup.filter_area", "Service Area")}
+                  </label>
+                  <select
+                    value={draftFilters.area}
+                    onChange={(event) =>
+                      setDraftFilters((current) => ({
+                        ...current,
+                        area: event.target.value,
+                      }))
+                    }
+                    className="w-full rounded-[22px] border border-slate-200 bg-white px-5 py-4 text-slate-700 outline-none transition focus:border-teal-400 focus:ring-4 focus:ring-teal-100"
+                  >
+                    <option value="all">{t("pickup.filter_all_areas", "All areas")}</option>
+                    {areaOptions.map((area) => (
+                      <option key={area} value={area}>
+                        {area}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-sm font-semibold text-slate-700">
+                    {t("pickup.filter_created_range", "Created Date")}
+                  </label>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <input
+                      type="date"
+                      value={draftFilters.createdFrom}
+                      onChange={(event) =>
+                        setDraftFilters((current) => ({
+                          ...current,
+                          createdFrom: event.target.value,
+                        }))
+                      }
+                      className="w-full rounded-[22px] border border-slate-200 bg-white px-5 py-4 text-slate-700 outline-none transition focus:border-teal-400 focus:ring-4 focus:ring-teal-100"
+                    />
+                    <input
+                      type="date"
+                      value={draftFilters.createdTo}
+                      onChange={(event) =>
+                        setDraftFilters((current) => ({
+                          ...current,
+                          createdTo: event.target.value,
+                        }))
+                      }
+                      className="w-full rounded-[22px] border border-slate-200 bg-white px-5 py-4 text-slate-700 outline-none transition focus:border-teal-400 focus:ring-4 focus:ring-teal-100"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="sticky bottom-0 grid grid-cols-2 gap-3 border-t border-slate-100 bg-white px-6 py-5">
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="rounded-[20px] border border-slate-200 px-5 py-4 text-base font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50"
+                >
+                  {t("pickup.filter_reset", "Reset")}
+                </button>
+                <button
+                  type="button"
+                  onClick={applyFilters}
+                  className="rounded-[20px] bg-teal-500 px-5 py-4 text-base font-semibold text-white transition hover:bg-teal-600"
+                >
+                  {t("pickup.filter_apply", "Apply")}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {editingRow && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/30 px-4 py-8"
+            onClick={closeEditModal}
+          >
+            <div
+              className="w-full max-w-2xl rounded-[32px] bg-white shadow-2xl"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className="flex items-start justify-between border-b border-slate-100 px-6 py-5">
+                <div>
+                  <h2 className="text-2xl font-semibold text-slate-900">
+                    {t("pickup.edit_title", "Edit Pickup Row")}
+                  </h2>
+                  <p className="mt-1 text-sm text-slate-500">
+                    {editingRow.job_code} · {editingRow.node_code}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={closeEditModal}
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-slate-200 text-slate-500 transition hover:border-slate-300 hover:bg-slate-50"
+                  aria-label={t("admin.cancel", "Cancel")}
+                >
+                  <CloseIcon />
+                </button>
+              </div>
+
+              <div className="grid gap-4 px-6 py-6 sm:grid-cols-2">
+                <label className="space-y-2 sm:col-span-1">
+                  <span className="text-sm font-semibold text-slate-700">
+                    {t("pickup.column_node_name", "Node Name")}
+                  </span>
+                  <input
+                    type="text"
+                    value={editForm.node_name}
+                    onChange={(event) => handleEditFieldChange("node_name", event.target.value)}
+                    className="w-full rounded-[20px] border border-slate-200 px-4 py-3 text-slate-700 outline-none transition focus:border-teal-400 focus:ring-4 focus:ring-teal-100"
+                  />
+                </label>
+
+                <label className="space-y-2 sm:col-span-1">
+                  <span className="text-sm font-semibold text-slate-700">
+                    {t("pickup.filter_area", "Service Area")}
+                  </span>
+                  <input
+                    type="text"
+                    value={editForm.service_area}
+                    onChange={(event) => handleEditFieldChange("service_area", event.target.value)}
+                    className="w-full rounded-[20px] border border-slate-200 px-4 py-3 text-slate-700 outline-none transition focus:border-teal-400 focus:ring-4 focus:ring-teal-100"
+                  />
+                </label>
+
+                <label className="space-y-2 sm:col-span-2">
+                  <span className="text-sm font-semibold text-slate-700">
+                    {t("pickup.column_location", "Location")}
+                  </span>
+                  <textarea
+                    value={editForm.location}
+                    onChange={(event) => handleEditFieldChange("location", event.target.value)}
+                    rows={4}
+                    className="w-full rounded-[20px] border border-slate-200 px-4 py-3 text-slate-700 outline-none transition focus:border-teal-400 focus:ring-4 focus:ring-teal-100"
+                  />
+                </label>
+
+                <label className="space-y-2 sm:col-span-1">
+                  <span className="text-sm font-semibold text-slate-700">
+                    {t("pickup.column_priority", "Priority")}
+                  </span>
+                  <select
+                    value={editForm.priority}
+                    onChange={(event) => handleEditFieldChange("priority", event.target.value)}
+                    className="w-full rounded-[20px] border border-slate-200 bg-white px-4 py-3 text-slate-700 outline-none transition focus:border-teal-400 focus:ring-4 focus:ring-teal-100"
+                  >
+                    <option value="low">{t("priority.low", "Low")}</option>
+                    <option value="normal">{t("priority.normal", "Normal")}</option>
+                    <option value="high">{t("priority.high", "High")}</option>
+                    <option value="urgent">{t("priority.urgent", "Urgent")}</option>
+                  </select>
+                </label>
+
+                <label className="space-y-2 sm:col-span-1">
+                  <span className="text-sm font-semibold text-slate-700">
+                    {t("pickup.column_request_status", "Request Status")}
+                  </span>
+                  <select
+                    value={editForm.request_status}
+                    onChange={(event) => handleEditFieldChange("request_status", event.target.value)}
+                    className="w-full rounded-[20px] border border-slate-200 bg-white px-4 py-3 text-slate-700 outline-none transition focus:border-teal-400 focus:ring-4 focus:ring-teal-100"
+                  >
+                    <option value="draft">{t("status.draft", "Draft")}</option>
+                    <option value="validated">{t("status.validated", "Validated")}</option>
+                    <option value="cancelled">{t("status.cancelled", "Cancelled")}</option>
+                  </select>
+                </label>
+              </div>
+
+              <div className="flex justify-end gap-3 border-t border-slate-100 px-6 py-5">
+                <button
+                  type="button"
+                  onClick={closeEditModal}
+                  className="rounded-[20px] border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50"
+                >
+                  {t("admin.cancel", "Cancel")}
+                </button>
+                <button
+                  type="button"
+                  onClick={saveEditedRow}
+                  className="rounded-[20px] bg-teal-500 px-5 py-3 text-sm font-semibold text-white transition hover:bg-teal-600"
+                >
+                  {t("pickup.save_edit", "Save Pickup")}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </AdminLayout>
   )

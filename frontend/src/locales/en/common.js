@@ -22,6 +22,7 @@ const commonEn = {
   "common.cancel": "Cancel",
   "common.reason": "Reason",
   "common.retry_load": "Retry Load",
+  "common.close_alert": "Close alert",
   "role.admin": "Admin",
   "role.driver": "Driver",
   "role.vendor": "Vendor",

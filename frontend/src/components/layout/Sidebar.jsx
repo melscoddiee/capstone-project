@@ -51,7 +51,7 @@ export default function Sidebar({ collapsed = false, onToggle }) {
 
   const standaloneItems = useMemo(
     () => [
-      { title: t("admin.menu_dashboard", "Dashboard"), path: "/admin/dashboard-view" },
+      { title: t("admin.menu_dashboard", "Dashboard"), path: "/admin/dashboard" },
     ],
     [t]
   )

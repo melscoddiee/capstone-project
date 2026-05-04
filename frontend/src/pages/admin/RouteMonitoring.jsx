@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import AdminLayout from "../../components/layout/AdminLayout"
 import Button from "../../components/ui/Button"
+import ErrorAlert from "../../components/ui/ErrorAlert"
 import Input from "../../components/ui/Input"
 import { usePreferences } from "../../hooks/usePreferences"
 import { getRouteMonitoring } from "../../lib/routeApi"
@@ -71,8 +72,9 @@ export default function RouteMonitoringPage() {
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState("")
   const [selectedServiceDate, setSelectedServiceDate] = useState(searchParams.get("date") || "")
-  const [statusFilter, setStatusFilter] = useState("all")
-  const [searchText, setSearchText] = useState("")
+  const [statusFilter, setStatusFilter] = useState(searchParams.get("status") || "all")
+  const [searchText, setSearchText] = useState(searchParams.get("q") || "")
+  const assignmentFilter = searchParams.get("assignment") || "all"
   const [selectedRouteId, setSelectedRouteId] = useState("")
   const realtimeRefreshTimeoutRef = useRef(null)
 
@@ -193,10 +195,25 @@ export default function RouteMonitoringPage() {
     } else {
       nextParams.delete("date")
     }
+    if (statusFilter && statusFilter !== "all") {
+      nextParams.set("status", statusFilter)
+    } else {
+      nextParams.delete("status")
+    }
+    if (assignmentFilter && assignmentFilter !== "all") {
+      nextParams.set("assignment", assignmentFilter)
+    } else {
+      nextParams.delete("assignment")
+    }
+    if (searchText.trim()) {
+      nextParams.set("q", searchText.trim())
+    } else {
+      nextParams.delete("q")
+    }
     if (nextParams.toString() !== searchParams.toString()) {
       setSearchParams(nextParams, { replace: true })
     }
-  }, [searchParams, selectedServiceDate, setSearchParams])
+  }, [assignmentFilter, searchParams, searchText, selectedServiceDate, setSearchParams, statusFilter])
 
   const routes = useMemo(() => payload?.routes || [], [payload?.routes])
   const availableServiceDates = useMemo(
@@ -208,6 +225,15 @@ export default function RouteMonitoringPage() {
     const query = searchText.trim().toLowerCase()
     return routes.filter((route) => {
       if (statusFilter !== "all" && route.route_status !== statusFilter) {
+        return false
+      }
+      if (
+        assignmentFilter === "unassigned" &&
+        route.driver_code &&
+        route.driver_code !== "-" &&
+        route.driver_name &&
+        route.driver_name !== "-"
+      ) {
         return false
       }
       if (!query) return true
@@ -224,7 +250,7 @@ export default function RouteMonitoringPage() {
         .filter(Boolean)
         .some((value) => String(value).toLowerCase().includes(query))
     })
-  }, [routes, searchText, statusFilter])
+  }, [assignmentFilter, routes, searchText, statusFilter])
 
   const selectedRoute =
     filteredRoutes.find((route) => route.route_id === selectedRouteId) || filteredRoutes[0] || null
@@ -278,11 +304,11 @@ export default function RouteMonitoringPage() {
           </div>
         </section>
 
-        {error ? (
-          <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-            {error}
-          </div>
-        ) : null}
+        <ErrorAlert
+          message={error}
+          onRefresh={() => void loadMonitoring()}
+          onClose={() => setError("")}
+        />
 
         {loading ? (
           <div className="rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-700">

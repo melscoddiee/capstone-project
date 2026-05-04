@@ -22,6 +22,7 @@ const commonId = {
   "common.cancel": "Batal",
   "common.reason": "Alasan",
   "common.retry_load": "Coba Muat Lagi",
+  "common.close_alert": "Tutup alert",
   "role.admin": "Admin",
   "role.driver": "Driver",
   "role.vendor": "Vendor",

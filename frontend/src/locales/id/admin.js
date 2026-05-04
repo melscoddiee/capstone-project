@@ -64,26 +64,58 @@ const adminId = {
   "admin.confirm_inactive": "Konfirmasi Nonaktif",
   "admin.confirm_active": "Konfirmasi Aktif",
   "pickup.title": "Data Pickup",
-  "pickup.subtitle":
-    "Antrean pickup operasional harian yang dihasilkan dari pickup jobs. Data ini menjadi input utama sebelum masuk ke alur optimasi rute.",
+  "pickup.subtitle": "Antrean pickup untuk batch, review, dan optimasi rute.",
   "pickup.service_date": "Service Date",
+  "pickup.service_date_desc":
+    "Atur tanggal batch, atau pindah ke semua aktivitas.",
+  "pickup.scope_date": "Tanggal Terpilih",
+  "pickup.scope_all": "Semua Aktivitas",
+  "pickup.scope_badge_date": "Fokus tanggal",
+  "pickup.scope_badge_all": "Semua board",
   "pickup.generate_title": "Generate Jobs",
-  "pickup.generate_desc": "Buat pickup job terjadwal untuk service date yang dipilih.",
+  "pickup.generate_desc": "Buat batch pickup baru untuk tanggal ini.",
   "pickup.regenerate_title": "Regenerate Jobs",
-  "pickup.regenerate_desc":
-    "Bangun ulang pickup job terjadwal dan segarkan hasil optimasi terkait untuk tanggal ini.",
+  "pickup.regenerate_desc": "Bangun ulang batch dan segarkan output routing terkait.",
   "pickup.selected_jobs": "Job Terpilih",
   "pickup.selected_help": "Hanya pickup job dengan status waiting yang bisa dikirim.",
+  "pickup.selected_help_short": "Waiting only",
+  "pickup.send_alert_help":
+    "Generate atau regenerate dulu kalau belum ada job waiting.",
   "pickup.preselected_help":
     "{total} job hasil generate terbaru sudah dipilih untuk {serviceDate}. Kamu tetap bisa menyesuaikan checklist sebelum mengirim.",
+  "pickup.preselected_help_short": "{total} job dari {serviceDate} sudah dipilih.",
   "pickup.send_to_optimization": "Kirim ke Optimasi",
   "pickup.total_jobs": "Total Jobs",
   "pickup.validated": "Tervalidasi",
   "pickup.high_priority": "Prioritas Tinggi",
   "pickup.search_placeholder": "Cari job code, node code, lokasi, area, atau status",
+  "pickup.filters": "Filter",
+  "pickup.filters_help":
+    "Jaga antrean pickup tetap fokus ke baris yang masih penting secara operasional.",
+  "pickup.close_filters": "Tutup filter",
+  "pickup.filter_request_status": "Status Request",
+  "pickup.filter_optimization_status": "Status Optimasi",
+  "pickup.filter_priority": "Prioritas",
+  "pickup.filter_area": "Area Layanan",
+  "pickup.filter_created_range": "Tanggal Dibuat",
+  "pickup.filter_all_request_status": "Semua status request",
+  "pickup.filter_all_optimization_status": "Semua status optimasi",
+  "pickup.filter_all_priorities": "Semua prioritas",
+  "pickup.filter_all_areas": "Semua area",
+  "pickup.filter_reset": "Reset",
+  "pickup.filter_apply": "Terapkan",
   "pickup.loading": "Memuat pickup jobs...",
   "pickup.empty": "Tidak ada pickup jobs untuk filter ini.",
   "pickup.select_one_waiting": "Pilih minimal satu pickup job dengan status optimasi waiting.",
+  "pickup.generate_first_alert":
+    "Belum ada pickup job waiting pada scope ini. Generate atau regenerate jobs lebih dulu.",
+  "pickup.adjust_filter_alert":
+    "Tidak ada pickup job waiting yang cocok dengan search atau filter saat ini. Sesuaikan board terlebih dahulu.",
+  "pickup.checkbox_only_waiting":
+    "Hanya pickup job dengan status optimasi waiting yang bisa dipilih.",
+  "pickup.checkbox_status_alert":
+    "{jobCode} tidak bisa dipilih karena status optimasinya sudah {status}.",
+  "pickup.checkbox_waiting_ready": "Siap dikirim ke optimasi.",
   "pickup.send_success": "{count} pickup job berhasil dikirim ke antrean optimasi.",
   "pickup.error_send": "Gagal mengirim pickup jobs ke optimasi",
   "pickup.pick_service_date": "Pilih service date terlebih dahulu.",
@@ -98,6 +130,9 @@ const adminId = {
   "pickup.regenerate_empty":
     "Pickup batch terjadwal untuk {serviceDate} berhasil dibangun ulang, tetapi tidak ada waiting job yang bisa dipilih otomatis.",
   "pickup.error_regenerate": "Gagal melakukan regenerate pickup batch",
+  "pickup.edit_title": "Edit Baris Pickup",
+  "pickup.edit_saved": "Baris pickup berhasil diperbarui secara lokal untuk review UI.",
+  "pickup.save_edit": "Simpan Pickup",
   "pickup.column_job_code": "Kode Job",
   "pickup.column_node_code": "Kode Node",
   "pickup.column_node_name": "Nama Node",
@@ -107,6 +142,92 @@ const adminId = {
   "pickup.column_request_status": "Status Request",
   "pickup.column_priority": "Prioritas",
   "pickup.column_created": "Dibuat",
+  "dashboard.title": "Dashboard Operasional",
+  "dashboard.subtitle":
+    "Jaga gambaran routing hari ini tetap mudah dibaca: lihat apa yang siap jalan, apa yang tertahan, dan antrean mana yang perlu aksi berikutnya.",
+  "dashboard.refresh": "Refresh Dashboard",
+  "dashboard.refreshing": "Menyegarkan...",
+  "dashboard.loading": "Memuat data dashboard...",
+  "dashboard.load_error": "Gagal memuat dashboard operasional.",
+  "dashboard.service_date": "Service Date",
+  "dashboard.status_chip_live": "Operasi live",
+  "dashboard.status_chip_idle": "Snapshot operasional",
+  "dashboard.open_route_optimization": "Buka Optimasi Rute",
+  "dashboard.open_route_board": "Buka Route Board",
+  "dashboard.open_pickup_board": "Buka Pickup Board",
+  "dashboard.open_route_detail": "Buka Detail",
+  "dashboard.kpi_pickups": "Pickup Job Hari Ini",
+  "dashboard.kpi_pickups_hint": "Permintaan pickup operasional yang terlihat untuk service date terpilih.",
+  "dashboard.kpi_need_routing": "Perlu Routing",
+  "dashboard.kpi_need_routing_hint":
+    "Job yang masih menunggu masuk ke alur clustering dan pembuatan rute.",
+  "dashboard.kpi_generated_routes": "Rute Tergenerate",
+  "dashboard.kpi_generated_routes_hint":
+    "Rute yang sudah tersedia untuk ditinjau, ditugaskan, atau dimonitor.",
+  "dashboard.kpi_active_vehicles": "Kendaraan Aktif",
+  "dashboard.kpi_active_vehicles_hint":
+    "Kendaraan yang saat ini sudah melekat ke rute operasional yang terlihat.",
+  "dashboard.kpi_completed_stops": "Stop Selesai",
+  "dashboard.kpi_completed_stops_hint": "{completed} dari {total} stop sudah ditutup.",
+  "dashboard.attention": "Perlu Perhatian",
+  "dashboard.attention_desc":
+    "Tampilkan blocker lebih dulu supaya tim operasional langsung tahu harus klik ke mana berikutnya.",
+  "dashboard.no_attention":
+    "Belum ada blocker mendesak saat ini. Board operasional terlihat cukup sehat.",
+  "dashboard.attention_running": "Optimasi masih berjalan",
+  "dashboard.attention_running_desc":
+    "Ada background run yang masih diproses. Buka optimasi rute untuk memantau progres cluster dan routing.",
+  "dashboard.attention_pending_driver":
+    "{count} rute masih menunggu konfirmasi driver",
+  "dashboard.attention_pending_driver_desc":
+    "Rute ini sudah siap secara operasional, tetapi masih butuh konfirmasi driver sebelum eksekusi lapangan.",
+  "dashboard.attention_unassigned": "{count} rute belum punya driver",
+  "dashboard.attention_unassigned_desc":
+    "Tinjau detail rute dan tetapkan driver terbaik yang tersedia sebelum dispatch.",
+  "dashboard.attention_priority_pickups":
+    "{count} pickup prioritas tinggi masih perlu ditangani",
+  "dashboard.attention_priority_pickups_desc":
+    "Jaga job ini tetap terlihat agar tim bisa memindahkannya ke routing tanpa terlambat.",
+  "dashboard.map_title": "Cakupan Cluster & Rute",
+  "dashboard.map_desc":
+    "Gunakan map sebagai layer orientasi utama. Di sini cluster, sebaran pickup, dan konteks depot tetap terlihat sebelum kamu masuk ke detail rute.",
+  "dashboard.pickup_board_title": "Pickup Action Board",
+  "dashboard.pickup_board_desc":
+    "Buat tabel tetap fokus ke job yang masih bergerak di alur routing, bukan baris yang sudah selesai.",
+  "dashboard.pickup_empty":
+    "Belum ada baris pickup yang tersedia untuk cakupan dashboard ini.",
+  "dashboard.snapshot_title": "Snapshot Run",
+  "dashboard.snapshot_desc":
+    "Jaga konteks optimasi terbaru tetap terlihat supaya keputusan dispatch tetap berpijak pada run terakhir.",
+  "dashboard.latest_run": "Run Terbaru",
+  "dashboard.total_jobs": "Total Job",
+  "dashboard.total_clusters": "Total Cluster",
+  "dashboard.total_routes": "Total Rute",
+  "dashboard.routes_in_progress": "Rute Sedang Berjalan",
+  "dashboard.completed_routes": "Rute Selesai",
+  "dashboard.started_at": "Mulai Pada",
+  "dashboard.finished_at": "Selesai Pada",
+  "dashboard.no_latest_run":
+    "Belum ada snapshot optimization run. Generate pickup dan mulai route run untuk mengisi panel ini.",
+  "dashboard.route_pulse": "Pulse Rute",
+  "dashboard.route_pulse_desc":
+    "Jaga rute yang paling mendesak tetap terlihat tanpa harus membuka monitoring penuh terlebih dahulu.",
+  "dashboard.next_stop": "Stop Berikutnya",
+  "dashboard.vehicle_load": "Utilisasi Kendaraan",
+  "dashboard.vehicle_load_desc":
+    "Gunakan distribusi beban sebagai pengecekan cepat sebelum rerun clustering atau adjust rute.",
+  "dashboard.no_vehicle_load":
+    "Penggunaan kapasitas kendaraan akan muncul di sini setelah cluster berhasil digenerate.",
+  "dashboard.area_mix": "Komposisi Area",
+  "dashboard.area_mix_desc":
+    "Jaga area layanan yang paling sibuk tetap terlihat agar tim bisa melihat konsentrasi antrean sebelum board terasa terlalu ramai.",
+  "dashboard.unassigned_area": "Belum Terlabel",
+  "dashboard.recent_updates": "Update Rute Terbaru",
+  "dashboard.recent_updates_desc":
+    "Gunakan update rute sebagai feed aktivitas ringan, tanpa memaksa tim memindai seluruh board.",
+  "dashboard.no_recent_updates":
+    "Update rute terbaru akan muncul di sini setelah rute mulai bergerak sepanjang hari.",
+  "dashboard.updated_at": "Diperbarui",
   "route_detail.title": "Detail Rute",
   "route_detail.subtitle":
     "Tinjau urutan stop final yang dihasilkan mesin optimasi sebelum proses dispatch dan visualisasi peta.",

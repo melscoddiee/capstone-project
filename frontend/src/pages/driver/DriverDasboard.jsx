@@ -4,6 +4,7 @@ import { useAuth } from "../../hooks/useAuth"
 import PortalLayout from "../../components/layout/PortalLayout"
 import routeImage from "../../assets/images/route.jpg"
 import Button from "../../components/ui/Button"
+import ErrorAlert from "../../components/ui/ErrorAlert"
 import {
   completeAssignedStop,
   getDriverDashboard,
@@ -453,11 +454,11 @@ export default function DriverDashboard() {
           </div>
         </div>
 
-        {error ? (
-          <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-            {error}
-          </div>
-        ) : null}
+        <ErrorAlert
+          message={error}
+          onRefresh={() => window.location.reload()}
+          onClose={() => setError("")}
+        />
 
         {panelContent}
       </div>

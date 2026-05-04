@@ -67,7 +67,12 @@ function buildClusterLayers(run, jobs) {
   return { points, centroids, depot: depotPoint }
 }
 
-export default function ClusterOverviewMap({ jobs, run }) {
+export default function ClusterOverviewMap({
+  jobs,
+  run,
+  heightClass = "h-[500px] w-full lg:h-[620px]",
+  containerClass = "",
+}) {
   const { points, centroids, depot } = buildClusterLayers(run, jobs)
   const boundsPoints = [
     ...points.map((point) => [point.lat, point.lng]),
@@ -76,7 +81,7 @@ export default function ClusterOverviewMap({ jobs, run }) {
   ]
 
   return (
-    <div className="overflow-hidden rounded-[28px] border border-slate-200">
+    <div className={`overflow-hidden rounded-[28px] border border-slate-200 ${containerClass}`}>
       <MapContainer
         center={[-8.65, 115.14]}
         zoom={12}
@@ -85,7 +90,7 @@ export default function ClusterOverviewMap({ jobs, run }) {
         touchZoom
         doubleClickZoom
         zoomControl
-        className="h-[500px] w-full lg:h-[620px]"
+        className={heightClass}
       >
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'

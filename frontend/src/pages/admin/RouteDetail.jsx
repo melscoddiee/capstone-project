@@ -3,6 +3,7 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom"
 import AdminLayout from "../../components/layout/AdminLayout"
 import RouteExecutionMap from "../../components/maps/RouteExecutionMap"
 import Button from "../../components/ui/Button"
+import ErrorAlert from "../../components/ui/ErrorAlert"
 import { getDrivers } from "../../lib/resourceApi"
 import { assignRouteDriver, getOptimizationRun, getRouteDetail, getRouteDriverRecommendations } from "../../lib/routeApi"
 import { usePreferences } from "../../hooks/usePreferences"
@@ -308,11 +309,11 @@ export default function RouteDetailPage() {
           </div>
         </div>
 
-        {error ? (
-          <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-            {error}
-          </div>
-        ) : null}
+        <ErrorAlert
+          message={error}
+          onRefresh={() => window.location.reload()}
+          onClose={() => setError("")}
+        />
 
         <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-100">
           <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">

@@ -64,26 +64,58 @@ const adminEn = {
   "admin.confirm_inactive": "Confirm Inactive",
   "admin.confirm_active": "Confirm Active",
   "pickup.title": "Pick Up Data",
-  "pickup.subtitle":
-    "Daily operational pickup queue generated from pickup jobs. This data becomes the main input before entering the route optimization flow.",
+  "pickup.subtitle": "Pickup queue for batching, review, and route optimization.",
   "pickup.service_date": "Service Date",
+  "pickup.service_date_desc":
+    "Set the batch date, or switch to all activity.",
+  "pickup.scope_date": "Selected Date",
+  "pickup.scope_all": "All Activity",
+  "pickup.scope_badge_date": "Date focus",
+  "pickup.scope_badge_all": "Full board",
   "pickup.generate_title": "Generate Jobs",
-  "pickup.generate_desc": "Create scheduled pickup jobs for the selected service date.",
+  "pickup.generate_desc": "Create a new pickup batch for this date.",
   "pickup.regenerate_title": "Regenerate Jobs",
-  "pickup.regenerate_desc":
-    "Rebuild scheduled pickup jobs and refresh related optimization results for this date.",
+  "pickup.regenerate_desc": "Rebuild the batch and refresh related routing output.",
   "pickup.selected_jobs": "Selected Jobs",
   "pickup.selected_help": "Only pickup jobs with waiting status can be sent.",
+  "pickup.selected_help_short": "Waiting only",
+  "pickup.send_alert_help":
+    "Generate or regenerate first if no waiting jobs are available.",
   "pickup.preselected_help":
     "{total} latest generated jobs are preselected for {serviceDate}. You can still adjust the checklist below before sending.",
+  "pickup.preselected_help_short": "{total} jobs from {serviceDate} are preselected.",
   "pickup.send_to_optimization": "Send to Optimization",
   "pickup.total_jobs": "Total Jobs",
   "pickup.validated": "Validated",
   "pickup.high_priority": "High Priority",
   "pickup.search_placeholder": "Search job code, node code, location, area, or status",
+  "pickup.filters": "Filters",
+  "pickup.filters_help":
+    "Keep the pickup queue focused on the rows that still matter operationally.",
+  "pickup.close_filters": "Close filters",
+  "pickup.filter_request_status": "Request Status",
+  "pickup.filter_optimization_status": "Optimization Status",
+  "pickup.filter_priority": "Priority",
+  "pickup.filter_area": "Service Area",
+  "pickup.filter_created_range": "Created Date",
+  "pickup.filter_all_request_status": "All request statuses",
+  "pickup.filter_all_optimization_status": "All optimization statuses",
+  "pickup.filter_all_priorities": "All priorities",
+  "pickup.filter_all_areas": "All areas",
+  "pickup.filter_reset": "Reset",
+  "pickup.filter_apply": "Apply",
   "pickup.loading": "Loading pickup jobs...",
   "pickup.empty": "No pickup jobs found for this filter.",
   "pickup.select_one_waiting": "Select at least one pickup job with waiting optimization status.",
+  "pickup.generate_first_alert":
+    "No waiting pickup jobs are available in this scope yet. Generate or regenerate jobs first.",
+  "pickup.adjust_filter_alert":
+    "No waiting pickup jobs match the current search or filter. Adjust the board first.",
+  "pickup.checkbox_only_waiting":
+    "Only pickup jobs with waiting optimization status can be selected.",
+  "pickup.checkbox_status_alert":
+    "{jobCode} cannot be selected because its optimization status is already {status}.",
+  "pickup.checkbox_waiting_ready": "Ready to send to optimization.",
   "pickup.send_success": "{count} pickup jobs were sent to the optimization queue.",
   "pickup.error_send": "Failed to send pickup jobs to optimization",
   "pickup.pick_service_date": "Pick a service date first.",
@@ -98,6 +130,9 @@ const adminEn = {
   "pickup.regenerate_empty":
     "The scheduled pickup batch for {serviceDate} was rebuilt, but no waiting job is available to preselect.",
   "pickup.error_regenerate": "Failed to regenerate pickup batch",
+  "pickup.edit_title": "Edit Pickup Row",
+  "pickup.edit_saved": "Pickup row updated locally for UI review.",
+  "pickup.save_edit": "Save Pickup",
   "pickup.column_job_code": "Job Code",
   "pickup.column_node_code": "Node Code",
   "pickup.column_node_name": "Node Name",
@@ -107,6 +142,93 @@ const adminEn = {
   "pickup.column_request_status": "Request Status",
   "pickup.column_priority": "Priority",
   "pickup.column_created": "Created",
+  "dashboard.title": "Operations Dashboard",
+  "dashboard.subtitle":
+    "Keep today's routing picture readable at a glance: watch what is ready, what is blocked, and which operational queue needs action next.",
+  "dashboard.refresh": "Refresh Dashboard",
+  "dashboard.refreshing": "Refreshing...",
+  "dashboard.loading": "Loading dashboard data...",
+  "dashboard.load_error": "Failed to load operational dashboard.",
+  "dashboard.service_date": "Service Date",
+  "dashboard.status_chip_live": "Live operations",
+  "dashboard.status_chip_idle": "Operational snapshot",
+  "dashboard.open_route_optimization": "Open Route Optimization",
+  "dashboard.open_route_board": "Open Route Board",
+  "dashboard.open_pickup_board": "Open Pickup Board",
+  "dashboard.open_route_detail": "Open Detail",
+  "dashboard.kpi_pickups": "Pickup Jobs Today",
+  "dashboard.kpi_pickups_hint":
+    "Operational pickup requests visible for the selected service date.",
+  "dashboard.kpi_need_routing": "Need Routing",
+  "dashboard.kpi_need_routing_hint":
+    "Jobs still waiting to enter the clustering and route generation flow.",
+  "dashboard.kpi_generated_routes": "Generated Routes",
+  "dashboard.kpi_generated_routes_hint":
+    "Routes already available for review, assignment, or live monitoring.",
+  "dashboard.kpi_active_vehicles": "Active Vehicles",
+  "dashboard.kpi_active_vehicles_hint":
+    "Vehicles currently attached to visible operational routes.",
+  "dashboard.kpi_completed_stops": "Completed Stops",
+  "dashboard.kpi_completed_stops_hint": "{completed} of {total} stops are already closed.",
+  "dashboard.attention": "Needs Attention",
+  "dashboard.attention_desc":
+    "Surface the blockers first so the operations team knows where to click next.",
+  "dashboard.no_attention":
+    "No urgent blockers detected right now. The current board looks operationally healthy.",
+  "dashboard.attention_running": "Optimization is still running",
+  "dashboard.attention_running_desc":
+    "A background run is still processing. Open route optimization to monitor cluster and routing progress.",
+  "dashboard.attention_pending_driver":
+    "{count} routes are waiting for driver confirmation",
+  "dashboard.attention_pending_driver_desc":
+    "These routes are ready operationally, but still need a driver confirmation before field execution.",
+  "dashboard.attention_unassigned": "{count} routes do not have a driver yet",
+  "dashboard.attention_unassigned_desc":
+    "Review route detail and assign the best available driver before dispatch.",
+  "dashboard.attention_priority_pickups":
+    "{count} high-priority pickups still need handling",
+  "dashboard.attention_priority_pickups_desc":
+    "Keep these jobs visible so the team can move them into routing without delay.",
+  "dashboard.map_title": "Cluster & Route Coverage",
+  "dashboard.map_desc":
+    "Use the map as the main orientation layer. It keeps clusters, pickup spread, and depot context visible before you drill into route detail.",
+  "dashboard.pickup_board_title": "Pickup Action Board",
+  "dashboard.pickup_board_desc":
+    "Keep the table focused on jobs that are still moving through routing, not rows that are already done.",
+  "dashboard.pickup_empty":
+    "No pickup rows are available for the selected dashboard scope.",
+  "dashboard.snapshot_title": "Run Snapshot",
+  "dashboard.snapshot_desc":
+    "Keep the latest optimization context visible so dispatch decisions stay grounded in the newest run.",
+  "dashboard.latest_run": "Latest Run",
+  "dashboard.total_jobs": "Total Jobs",
+  "dashboard.total_clusters": "Total Clusters",
+  "dashboard.total_routes": "Total Routes",
+  "dashboard.routes_in_progress": "Routes In Progress",
+  "dashboard.completed_routes": "Completed Routes",
+  "dashboard.started_at": "Started At",
+  "dashboard.finished_at": "Finished At",
+  "dashboard.no_latest_run":
+    "There is no optimization run snapshot yet. Generate pickups and start a route run to populate this panel.",
+  "dashboard.route_pulse": "Route Pulse",
+  "dashboard.route_pulse_desc":
+    "Keep the most urgent routes visible without opening the full monitoring board first.",
+  "dashboard.next_stop": "Next Stop",
+  "dashboard.vehicle_load": "Vehicle Utilization",
+  "dashboard.vehicle_load_desc":
+    "Use load distribution as a quick balance check before you rerun clustering or adjust a route.",
+  "dashboard.no_vehicle_load":
+    "Vehicle capacity usage will appear here after clustering has been generated.",
+  "dashboard.area_mix": "Area Mix",
+  "dashboard.area_mix_desc":
+    "Keep the busiest service areas visible so the team can spot concentration before the queue becomes too noisy.",
+  "dashboard.unassigned_area": "Unassigned",
+  "dashboard.recent_updates": "Recent Route Updates",
+  "dashboard.recent_updates_desc":
+    "Use route updates as a lightweight activity feed instead of forcing the team to scan the whole board.",
+  "dashboard.no_recent_updates":
+    "Recent route updates will appear here once routes start moving through the day.",
+  "dashboard.updated_at": "Updated",
   "route_detail.title": "Route Detail",
   "route_detail.subtitle":
     "Review the finalized stop order produced by the optimization engine before dispatch and map visualization.",
