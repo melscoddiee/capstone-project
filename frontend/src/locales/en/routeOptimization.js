@@ -35,7 +35,7 @@ const routeOptimizationEn = {
   "route_opt.waiting_hint": "Ready to clustering",
   "route_opt.step_optimize": "Step 3",
   "route_opt.step_optimize_with_validate": "Step 4",
-  "route_opt.run_optimization": "Run Optimization",
+  "route_opt.run_optimization": "Optimize Routes",
   "route_opt.optimize_desc":
     "Finalize the route order after the cluster output has been reviewed and confirmed.",
   "route_opt.routes_ready": "Routes Ready",
@@ -62,9 +62,10 @@ const routeOptimizationEn = {
   "route_opt.cluster_result_title": "Cluster Result",
   "route_opt.cluster_result_subtitle":
     "Primary output from cluster generation. Review capacity balance and adjust assignments directly from this table.",
-  "route_opt.cluster_next_action_title": "Cluster review is ready",
+  "route_opt.quick_action_label": "Quick action",
+  "route_opt.cluster_next_action_title": "Ready to continue to routing",
   "route_opt.cluster_next_action_desc":
-    "Keep the main action in the workflow panel as the source of truth, but use this shortcut after reviewing the table if you are ready to continue to route optimization.",
+    "Review the cluster table, then continue when the assignments look right.",
   "route_opt.cluster_processing_queued_title": "Cluster job is queued",
   "route_opt.cluster_processing_queued_description":
     "The cluster request has been submitted to the worker queue. The result table will update automatically as soon as processing starts.",
@@ -76,10 +77,10 @@ const routeOptimizationEn = {
   "route_opt.route_result_title": "Route Result",
   "route_opt.route_result_subtitle":
     "Primary route output for dispatch review after optimization has completed.",
-  "route_opt.route_next_action_title": "Route output is ready for map review",
+  "route_opt.route_next_action_title": "Ready to review on map",
   "route_opt.route_next_action_desc":
-    "After checking the table, open a route detail to inspect the road-following geometry and depot-to-stop path directly on the map.",
-  "route_opt.view_first_route_map": "Open First Route Map",
+    "Open a route detail from the table to inspect the path on the map.",
+  "route_opt.view_first_route_map": "Open First Route",
   "route_opt.route_processing_title": "Route optimization is in progress",
   "route_opt.route_processing_description":
     "The GA engine is currently calculating route order, distance, and fuel estimates. This table will update automatically when the final route output is ready.",
@@ -117,11 +118,28 @@ const routeOptimizationEn = {
   "route_opt.capacity_review":
     "Capacity review for {clusterCode}: {bagCount} bags assigned, estimated load {capacityUsage}%, vehicle {vehicleCode}.",
   "route_opt.reassign_vehicle": "Reassign Vehicle",
-  "route_opt.reassign_vehicle_desc": "Assign this cluster to a different vehicle code.",
+  "route_opt.reassign_vehicle_desc":
+    "Choose a vehicle from the generated cluster result so you do not need to type the code manually.",
+  "route_opt.select_vehicle": "Select Vehicle",
+  "route_opt.vehicle_option_current": "{vehicleCode} - current in this cluster",
+  "route_opt.vehicle_option_available": "{vehicleCode} - available",
+  "route_opt.vehicle_option_assigned": "{vehicleCode} - from {clusterCode}",
+  "route_opt.selected_vehicle_summary": "Selected vehicle",
+  "route_opt.reassign_vehicle_swap_hint":
+    "{vehicleCode} is currently assigned to {clusterCode}. Saving this adjustment will swap the vehicle between both clusters.",
+  "route_opt.reassign_vehicle_available_hint":
+    "{vehicleCode} will be assigned to this cluster.",
   "route_opt.vehicle_placeholder": "Enter vehicle code, e.g. TRK-04",
   "route_opt.split_cluster": "Split Cluster",
   "route_opt.split_cluster_desc":
-    "Split this cluster into two labels before rerunning optimization.",
+    "Create two operational clusters. The system will keep the current vehicle on one split and assign the best spare active vehicle to the other.",
+  "route_opt.split_cluster_blocked":
+    "This cluster needs at least 2 jobs before it can be split.",
+  "route_opt.split_cluster_summary": "How split works",
+  "route_opt.split_cluster_summary_desc":
+    "This action creates one additional cluster, redistributes the jobs, and clears the existing route result so optimization can be rerun with the new cluster structure.",
+  "route_opt.select_split_label_a": "Select Split Label A",
+  "route_opt.select_split_label_b": "Select Split Label B",
   "route_opt.split_label_a": "Split label A",
   "route_opt.split_label_b": "Split label B",
   "route_opt.reason_placeholder": "Optional note for the adjustment log",

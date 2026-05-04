@@ -4,8 +4,10 @@ import AdminLayout from "../../components/layout/AdminLayout"
 import ClusterOverviewMap from "../../components/maps/ClusterOverviewMap"
 import Button from "../../components/ui/Button"
 import Input from "../../components/ui/Input"
+import Select from "../../components/ui/Select"
 import { usePreferences } from "../../hooks/usePreferences"
 import { getPickupJobs, resetPickupBatch, validatePickupBatch } from "../../lib/pickupApi"
+import { getVehicles } from "../../lib/resourceApi"
 import {
   adjustCluster,
   createOptimizationRun,
@@ -147,22 +149,57 @@ function ResultProcessingNotice({ title, description, tone = "teal" }) {
   )
 }
 
-function InlineNextAction({ title, description, buttonLabel, onClick, disabled = false, loading = false, tone = "teal" }) {
+function InlineNextAction({
+  title,
+  description,
+  buttonLabel,
+  onClick,
+  disabled = false,
+  loading = false,
+  tone = "teal",
+  eyebrow,
+}) {
   const toneClasses = {
-    teal: "border-teal-200 bg-teal-50/70",
-    amber: "border-amber-200 bg-amber-50/70",
+    teal: "border-teal-200/90 bg-gradient-to-r from-teal-50 to-white",
+    amber: "border-amber-200/90 bg-gradient-to-r from-amber-50 to-white",
   }
+  const eyebrowClasses = {
+    teal: "bg-teal-100 text-teal-700",
+    amber: "bg-amber-100 text-amber-700",
+  }
+  const buttonToneClass =
+    loading || disabled
+      ? "px-5 py-3 text-sm font-semibold shadow-sm"
+      : `px-5 py-3 text-sm font-semibold shadow-sm ${
+          tone === "amber" ? "bg-amber-600 hover:bg-amber-700" : "bg-teal-600 hover:bg-teal-700"
+        }`
 
   return (
-    <div className={`mb-4 flex flex-col gap-3 rounded-2xl border px-4 py-4 sm:flex-row sm:items-center sm:justify-between ${toneClasses[tone] || toneClasses.teal}`}>
-      <div>
-        <p className="text-sm font-semibold text-slate-900">{title}</p>
-        <p className="mt-1 text-sm leading-6 text-slate-600">{description}</p>
-      </div>
-      <div className="w-full sm:w-52">
-        <Button onClick={onClick} disabled={disabled} loading={loading} className={tone === "amber" ? "bg-amber-600 hover:bg-amber-700" : undefined}>
-          {buttonLabel}
-        </Button>
+    <div
+      className={`mb-4 rounded-[22px] border px-4 py-4 shadow-sm sm:px-5 ${toneClasses[tone] || toneClasses.teal}`}
+    >
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="min-w-0">
+          {eyebrow ? (
+            <span
+              className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] ${eyebrowClasses[tone] || eyebrowClasses.teal}`}
+            >
+              {eyebrow}
+            </span>
+          ) : null}
+          <p className="mt-3 text-base font-semibold text-slate-900 sm:text-lg">{title}</p>
+          <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-600">{description}</p>
+        </div>
+        <div className="w-full lg:w-auto lg:shrink-0">
+          <Button
+            onClick={onClick}
+            disabled={disabled}
+            loading={loading}
+            className={`w-full sm:w-auto sm:min-w-[176px] ${buttonToneClass}`}
+          >
+            {buttonLabel}
+          </Button>
+        </div>
       </div>
     </div>
   )
@@ -217,12 +254,99 @@ function buildClusterAdjustmentState(cluster, labelBase = "Cluster") {
   }
 }
 
-function AdjustClusterModalContent({ cluster, onClose, onSubmit, loading }) {
+function buildSplitLabelOptions(cluster, labelBase = "Cluster") {
+  const options = []
+  const seen = new Set()
+
+  const pushOption = (label) => {
+    const normalized = String(label || "").trim()
+    const key = normalized.toLowerCase()
+    if (!normalized || seen.has(key)) return
+    seen.add(key)
+    options.push(normalized)
+  }
+
+  const baseLabel = cluster?.area_label || labelBase
+  pushOption(`${baseLabel} A`)
+  pushOption(`${baseLabel} B`)
+
+  if (options.length === 0) {
+    pushOption(`${labelBase} A`)
+    pushOption(`${labelBase} B`)
+  }
+
+  return options
+}
+
+function AdjustClusterModalContent({
+  cluster,
+  vehicleOptions = [],
+  vehicleAssignments = new Map(),
+  onClose,
+  onSubmit,
+  loading,
+}) {
   const { t } = usePreferences()
   const [formState, setFormState] = useState(() =>
     buildClusterAdjustmentState(cluster, t("route_opt.cluster", "Cluster"))
   )
   const { action, vehicleCode, splitLabelA, splitLabelB, reason } = formState
+  const canSplitCluster = (cluster?.total_jobs || 0) >= 2
+  const splitLabelOptions = useMemo(
+    () => buildSplitLabelOptions(cluster, t("route_opt.cluster", "Cluster")),
+    [cluster, t]
+  )
+  const selectedVehicleAssignment = vehicleAssignments.get(vehicleCode)
+  const selectedVehicleMessage =
+    selectedVehicleAssignment?.cluster_id && selectedVehicleAssignment.cluster_id !== cluster.cluster_id
+      ? t(
+          "route_opt.reassign_vehicle_swap_hint",
+          "{vehicleCode} is currently assigned to {clusterCode}. Saving this adjustment will swap the vehicle between both clusters.",
+          {
+            vehicleCode,
+            clusterCode: selectedVehicleAssignment.cluster_code || selectedVehicleAssignment.area_label || "-",
+          }
+        )
+      : t(
+          "route_opt.reassign_vehicle_available_hint",
+          "{vehicleCode} will be assigned to this cluster.",
+          { vehicleCode: vehicleCode || "-" }
+        )
+
+  useEffect(() => {
+    if (!canSplitCluster || splitLabelOptions.length === 0) return
+
+    setFormState((current) => {
+      let nextSplitLabelA = current.splitLabelA
+      let nextSplitLabelB = current.splitLabelB
+
+      if (!splitLabelOptions.includes(nextSplitLabelA)) {
+        nextSplitLabelA = splitLabelOptions[0]
+      }
+
+      const availableForSecondLabel = splitLabelOptions.filter((option) => option !== nextSplitLabelA)
+      if (
+        !nextSplitLabelB ||
+        nextSplitLabelB === nextSplitLabelA ||
+        !availableForSecondLabel.includes(nextSplitLabelB)
+      ) {
+        nextSplitLabelB = availableForSecondLabel[0] || nextSplitLabelA
+      }
+
+      if (
+        nextSplitLabelA === current.splitLabelA &&
+        nextSplitLabelB === current.splitLabelB
+      ) {
+        return current
+      }
+
+      return {
+        ...current,
+        splitLabelA: nextSplitLabelA,
+        splitLabelB: nextSplitLabelB,
+      }
+    })
+  }, [canSplitCluster, splitLabelOptions])
 
   return (
     <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/40 px-4">
@@ -278,68 +402,162 @@ function AdjustClusterModalContent({ cluster, onClose, onSubmit, loading }) {
               <p className="mt-1 text-sm text-slate-500">
                 {t(
                   "route_opt.reassign_vehicle_desc",
-                  "Assign this cluster to a different vehicle code."
+                  "Choose a vehicle from the generated cluster result so you do not need to type the code manually."
                 )}
               </p>
               {action === "reassign_vehicle" && (
-                <Input
-                  className="mt-4 rounded-xl border-gray-200 text-sm"
-                  placeholder={t("route_opt.vehicle_placeholder", "Enter vehicle code, e.g. TRK-04")}
-                  value={vehicleCode}
-                  onChange={(event) =>
-                    setFormState((current) => ({
-                      ...current,
-                      vehicleCode: event.target.value,
-                    }))
-                  }
-                />
+                <div className="mt-4 space-y-3">
+                  <div>
+                    <label className="mb-2 block text-sm font-medium text-slate-700">
+                      {t("route_opt.select_vehicle", "Select Vehicle")}
+                    </label>
+                    <Select
+                      className="border-gray-200 text-sm"
+                      value={vehicleCode}
+                      onChange={(event) =>
+                        setFormState((current) => ({
+                          ...current,
+                          vehicleCode: event.target.value,
+                        }))
+                      }
+                    >
+                      {vehicleOptions.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.assignmentLabel === "current"
+                            ? t(
+                                "route_opt.vehicle_option_current",
+                                "{vehicleCode} - current in this cluster",
+                                { vehicleCode: option.label }
+                              )
+                            : option.assignmentLabel === "available"
+                            ? t(
+                                "route_opt.vehicle_option_available",
+                                "{vehicleCode} - available",
+                                { vehicleCode: option.label }
+                              )
+                            : t(
+                                "route_opt.vehicle_option_assigned",
+                                "{vehicleCode} - from {clusterCode}",
+                                { vehicleCode: option.label, clusterCode: option.assignmentLabel }
+                              )}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+                    <p className="font-medium text-slate-900">
+                      {t("route_opt.selected_vehicle_summary", "Selected vehicle")}
+                    </p>
+                    <p className="mt-1 leading-6">{selectedVehicleMessage}</p>
+                  </div>
+                </div>
               )}
             </div>
           </label>
 
-          <label className="flex items-start gap-3 rounded-2xl border border-slate-200 px-4 py-4">
+          <label
+            className={`flex items-start gap-3 rounded-2xl border px-4 py-4 ${
+              canSplitCluster ? "border-slate-200" : "border-slate-100 bg-slate-50/70"
+            }`}
+          >
             <input
               type="radio"
               checked={action === "split_cluster"}
+              disabled={!canSplitCluster}
               onChange={() =>
                 setFormState((current) => ({ ...current, action: "split_cluster" }))
               }
               className="mt-1 h-4 w-4"
             />
             <div className="flex-1">
-              <p className="font-semibold text-slate-900">
+              <p className={`font-semibold ${canSplitCluster ? "text-slate-900" : "text-slate-400"}`}>
                 {t("route_opt.split_cluster", "Split Cluster")}
               </p>
               <p className="mt-1 text-sm text-slate-500">
-                {t(
-                  "route_opt.split_cluster_desc",
-                  "Split this cluster into two labels before rerunning optimization."
-                )}
+                {canSplitCluster
+                  ? t(
+                      "route_opt.split_cluster_desc",
+                      "Create two operational clusters. The system will keep the current vehicle on one split and assign the best spare active vehicle to the other."
+                    )
+                  : t(
+                      "route_opt.split_cluster_blocked",
+                      "This cluster needs at least 2 jobs before it can be split."
+                    )}
               </p>
-              {action === "split_cluster" && (
-                <div className="mt-4 grid gap-3 md:grid-cols-2">
-                  <Input
-                    className="rounded-xl border-gray-200 text-sm"
-                    placeholder={t("route_opt.split_label_a", "Split label A")}
-                    value={splitLabelA}
-                    onChange={(event) =>
-                      setFormState((current) => ({
-                        ...current,
-                        splitLabelA: event.target.value,
-                      }))
-                    }
-                  />
-                  <Input
-                    className="rounded-xl border-gray-200 text-sm"
-                    placeholder={t("route_opt.split_label_b", "Split label B")}
-                    value={splitLabelB}
-                    onChange={(event) =>
-                      setFormState((current) => ({
-                        ...current,
-                        splitLabelB: event.target.value,
-                      }))
-                    }
-                  />
+              {action === "split_cluster" && canSplitCluster && (
+                <div className="mt-4 space-y-3">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+                    <p className="font-medium text-slate-900">
+                      {t("route_opt.split_cluster_summary", "How split works")}
+                    </p>
+                    <p className="mt-1 leading-6">
+                      {t(
+                        "route_opt.split_cluster_summary_desc",
+                        "This action creates one additional cluster, redistributes the jobs, and clears the existing route result so optimization can be rerun with the new cluster structure."
+                      )}
+                    </p>
+                  </div>
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <div>
+                      <label className="mb-2 block text-sm font-medium text-slate-700">
+                        {t("route_opt.select_split_label_a", "Select Split Label A")}
+                      </label>
+                      <Select
+                        className="border-gray-200 text-sm"
+                        value={splitLabelA}
+                        onChange={(event) =>
+                          setFormState((current) => {
+                            const nextSplitLabelA = event.target.value
+                            const availableForSecondLabel = splitLabelOptions.filter(
+                              (option) => option !== nextSplitLabelA
+                            )
+                            const nextSplitLabelB =
+                              current.splitLabelB === nextSplitLabelA
+                                ? availableForSecondLabel[0] || current.splitLabelB
+                                : current.splitLabelB
+
+                            return {
+                              ...current,
+                              splitLabelA: nextSplitLabelA,
+                              splitLabelB: nextSplitLabelB,
+                            }
+                          })
+                        }
+                      >
+                        {splitLabelOptions
+                          .filter((option) => option !== splitLabelB || option === splitLabelA)
+                          .map((option) => (
+                            <option key={option} value={option}>
+                              {option}
+                            </option>
+                          ))}
+                      </Select>
+                    </div>
+                    <div>
+                      <label className="mb-2 block text-sm font-medium text-slate-700">
+                        {t("route_opt.select_split_label_b", "Select Split Label B")}
+                      </label>
+                      <Select
+                        className="border-gray-200 text-sm"
+                        value={splitLabelB}
+                        onChange={(event) =>
+                          setFormState((current) => ({
+                            ...current,
+                            splitLabelB: event.target.value,
+                          }))
+                        }
+                      >
+                        {splitLabelOptions
+                          .filter((option) => option !== splitLabelA || option === splitLabelB)
+                          .map((option) => (
+                            <option key={option} value={option}>
+                              {option}
+                            </option>
+                          ))}
+                      </Select>
+                    </div>
+                  </div>
                 </div>
               )}
             </div>
@@ -391,13 +609,50 @@ function AdjustClusterModalContent({ cluster, onClose, onSubmit, loading }) {
   )
 }
 
-function AdjustClusterModal({ open, cluster, onClose, onSubmit, loading }) {
+function AdjustClusterModal({ open, cluster, generatedClusters = [], availableVehicles = [], onClose, onSubmit, loading }) {
   if (!open || !cluster) return null
+
+  const vehicleAssignments = new Map()
+  generatedClusters.forEach((item) => {
+    if (item?.vehicle_code && !vehicleAssignments.has(item.vehicle_code)) {
+      vehicleAssignments.set(item.vehicle_code, item)
+    }
+  })
+
+  const vehicleOptions = []
+  const seenVehicleCodes = new Set()
+  const pushVehicleOption = (vehicle) => {
+    const code = vehicle?.vehicle_code
+    if (!code || seenVehicleCodes.has(code)) return
+    seenVehicleCodes.add(code)
+
+    const assignedCluster = vehicleAssignments.get(code)
+    const assignmentLabel =
+      assignedCluster?.cluster_id === cluster.cluster_id
+        ? "current"
+        : assignedCluster?.cluster_code || assignedCluster?.area_label || "available"
+
+    vehicleOptions.push({
+      value: code,
+      label: code,
+      assignmentLabel,
+    })
+  }
+
+  generatedClusters.forEach((item) =>
+    pushVehicleOption({
+      vehicle_code: item?.vehicle_code,
+    })
+  )
+  availableVehicles.forEach((item) => pushVehicleOption(item))
+  pushVehicleOption({ vehicle_code: cluster.vehicle_code })
 
   return (
     <AdjustClusterModalContent
       key={cluster.cluster_id}
       cluster={cluster}
+      vehicleOptions={vehicleOptions}
+      vehicleAssignments={vehicleAssignments}
       onClose={onClose}
       onSubmit={onSubmit}
       loading={loading}
@@ -415,6 +670,7 @@ export default function RouteOptimizationPage() {
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false)
   const [error, setError] = useState("")
   const [success, setSuccess] = useState("")
+  const [availableVehicles, setAvailableVehicles] = useState([])
   const [selectedServiceDate, setSelectedServiceDate] = useState(searchParams.get("date") || "")
   const [currentRun, setCurrentRun] = useState(null)
   const [selectedRunId, setSelectedRunId] = useState(searchParams.get("run") || "")
@@ -438,9 +694,10 @@ export default function RouteOptimizationPage() {
     setError("")
 
     try {
-      const [statusResponse, jobsResponse] = await Promise.allSettled([
+      const [statusResponse, jobsResponse, vehiclesResponse] = await Promise.allSettled([
         getOptimizationStatus(),
         getPickupJobs(),
+        getVehicles(),
       ])
 
       const statusResult =
@@ -453,6 +710,14 @@ export default function RouteOptimizationPage() {
 
       if (jobsResponse.status === "fulfilled") {
         setPickupJobs(jobsResponse.value)
+      }
+
+      if (vehiclesResponse.status === "fulfilled") {
+        setAvailableVehicles(
+          (vehiclesResponse.value || []).filter(
+            (vehicle) => vehicle?.active && vehicle?.vehicle_code
+          )
+        )
       }
 
       if (statusResponse.status === "rejected" || jobsResponse.status === "rejected") {
@@ -1324,6 +1589,7 @@ export default function RouteOptimizationPage() {
             {(currentRun?.clusters || []).length > 0 && !isClusterQueuedOrRunning ? (
               <InlineNextAction
                 tone="teal"
+                eyebrow={t("route_opt.quick_action_label", "Quick action")}
                 title={t("route_opt.cluster_next_action_title", "Cluster review is ready")}
                 description={t(
                   "route_opt.cluster_next_action_desc",
@@ -1405,6 +1671,7 @@ export default function RouteOptimizationPage() {
             {firstRoute ? (
               <InlineNextAction
                 tone="amber"
+                eyebrow={t("route_opt.quick_action_label", "Quick action")}
                 title={t("route_opt.route_next_action_title", "Route output is ready for map review")}
                 description={t(
                   "route_opt.route_next_action_desc",
@@ -1492,9 +1759,11 @@ export default function RouteOptimizationPage() {
 
       </div>
 
-      <AdjustClusterModal
+    <AdjustClusterModal
         open={Boolean(adjustingCluster)}
         cluster={adjustingCluster}
+        generatedClusters={currentRun?.clusters || []}
+        availableVehicles={availableVehicles}
         onClose={() => setAdjustingCluster(null)}
         onSubmit={handleAdjustCluster}
         loading={actionLoading === "adjust"}

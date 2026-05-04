@@ -46,7 +46,19 @@ function StatusBadge({ value }) {
   )
 }
 
-function StatCard({ label, value, helper }) {
+function StatCard({ label, value, helper, compact = false }) {
+  if (compact) {
+    return (
+      <div className="rounded-[22px] border border-slate-200 bg-slate-50/90 p-4">
+        <p className="text-sm font-medium text-slate-500">{label}</p>
+        <div className="mt-3 min-h-[2.5rem] text-2xl font-semibold leading-tight text-slate-900">
+          {value}
+        </div>
+        {helper ? <p className="mt-2 text-xs text-slate-500">{helper}</p> : null}
+      </div>
+    )
+  }
+
   return (
     <div className="rounded-2xl bg-slate-50 p-4">
       <p className="text-sm text-slate-500">{label}</p>
@@ -206,12 +218,27 @@ export default function RouteDetailPage() {
     }
   }, [routeDetail])
 
-  const nextRoute = useMemo(() => {
-    if (!routeDetail?.route_id || !runRoutes.length) return null
-    const currentIndex = runRoutes.findIndex((route) => route.route_id === routeDetail.route_id)
-    if (currentIndex < 0 || currentIndex >= runRoutes.length - 1) return null
-    return runRoutes[currentIndex + 1]
+  const currentRouteIndex = useMemo(() => {
+    if (!routeDetail?.route_id || !runRoutes.length) return -1
+    return runRoutes.findIndex((route) => route.route_id === routeDetail.route_id)
   }, [routeDetail?.route_id, runRoutes])
+
+  const previousRoute = useMemo(() => {
+    if (currentRouteIndex <= 0) return null
+    return runRoutes[currentRouteIndex - 1]
+  }, [currentRouteIndex, runRoutes])
+
+  const nextRoute = useMemo(() => {
+    if (currentRouteIndex < 0 || currentRouteIndex >= runRoutes.length - 1) return null
+    return runRoutes[currentRouteIndex + 1]
+  }, [currentRouteIndex, runRoutes])
+
+  function navigateToSiblingRoute(targetRoute) {
+    if (!targetRoute) return
+    const nextParams = new URLSearchParams(searchParams)
+    nextParams.set("focus", "map")
+    navigate(`/admin/route/${targetRoute.route_id}?${nextParams.toString()}`)
+  }
 
   async function handleAssignDriver() {
     if (!selectedDriverId || !routeDetail?.route_id) return
@@ -287,65 +314,110 @@ export default function RouteDetailPage() {
           </div>
         ) : null}
 
-        <div className="grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
-          <div ref={mapSectionRef} className="xl:col-span-2 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-100">
-            <div className="border-l-4 border-teal-600 pl-4">
-              <h2 className="text-xl font-semibold text-slate-900">{t("route_detail.map_title", "Route Map")}</h2>
+        <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-100">
+          <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+            <div>
+              <h2 className="text-xl font-semibold text-slate-900">{t("route_detail.route_summary", "Route Summary")}</h2>
               <p className="mt-1 text-sm text-slate-500">
                 {t(
-                  "route_detail.map_subtitle",
-                  "Visualize depot, route path, and stop order directly from the optimization result returned by the backend."
+                  "route_detail.route_summary_help",
+                  "Keep the main route facts visible before reviewing the map and stop sequence."
                 )}
               </p>
             </div>
-            <div className="mt-5">
-              {loading ? (
-                <div className="flex h-[460px] items-center justify-center rounded-[28px] border border-slate-200 bg-slate-50 text-sm text-slate-400">
-                  {t("route_detail.loading_map", "Loading route map...")}
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
-                    Route geometry source: <span className="font-semibold text-slate-900">{routeDetail?.route_geometry_source || "mock_straight_line"}</span>
-                  </div>
-                  <RouteExecutionMap routeDetail={routeDetail} />
-                  <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                      <p className="text-sm font-semibold text-slate-900">
-                        {t("route_detail.review_progress", "Review Progress")}
-                      </p>
-                      <p className="mt-1 text-sm text-slate-500">
-                        {nextRoute
-                          ? t(
-                              "route_detail.next_route_help",
-                              "Continue directly to the next route detail without returning to the result table."
-                            )
-                          : t(
-                              "route_detail.last_route_help",
-                              "You are reviewing the last available route in this optimization run."
-                            )}
-                      </p>
-                    </div>
-                    <div className="w-full sm:w-52">
-                      <Button
-                        onClick={() => {
-                          if (!nextRoute) return
-                          const nextParams = new URLSearchParams(searchParams)
-                          nextParams.set("focus", "map")
-                          navigate(`/admin/route/${nextRoute.route_id}?${nextParams.toString()}`)
-                        }}
-                        disabled={!nextRoute}
-                      >
-                        {nextRoute
-                          ? t("route_detail.next_route", "Next Route")
-                          : t("route_detail.no_next_route", "No Next Route")}
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              )}
+            <div className="rounded-full bg-slate-50 px-4 py-2 text-sm text-slate-500">
+              {t("route_detail.total_stops", "Total Stops")}:{" "}
+              <span className="font-semibold text-slate-900">{routeMetrics.totalStops}</span>
             </div>
           </div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
+            <StatCard compact label={t("route_detail.route_code", "Route Code")} value={routeDetail?.route_code || "-"} />
+            <StatCard compact label={t("route_detail.cluster", "Cluster")} value={routeDetail?.cluster_code || "-"} />
+            <StatCard compact label={t("route_detail.vehicle", "Vehicle")} value={routeDetail?.vehicle_code || "-"} />
+            <StatCard compact label={t("route_detail.driver", "Driver")} value={routeDetail?.driver_code || t("route_detail.not_assigned", "Not assigned")} />
+            <StatCard compact label={t("route_detail.depot", "Depot")} value={routeDetail?.depot_code || "-"} />
+            <StatCard compact label={t("route_detail.distance", "Distance")} value={routeDetail ? `${routeDetail.total_distance_km} km` : "-"} />
+            <StatCard compact label={t("route_detail.estimated_duration", "Estimated Duration")} value={minutesToText(routeDetail?.estimated_duration_min, language)} />
+            <StatCard compact label={t("route_detail.estimated_fuel", "Estimated Fuel")} value={routeDetail ? `${routeDetail.estimated_fuel_l} L` : "-"} />
+            <StatCard compact label={t("route_detail.route_status", "Route Status")} value={<StatusBadge value={routeDetail?.route_status || "pending"} />} />
+          </div>
+        </div>
+
+        <div ref={mapSectionRef} className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-100">
+          <div className="border-l-4 border-teal-600 pl-4">
+            <h2 className="text-xl font-semibold text-slate-900">{t("route_detail.map_title", "Route Map")}</h2>
+            <p className="mt-1 text-sm text-slate-500">
+              {t(
+                "route_detail.map_subtitle",
+                "Visualize depot, route path, and stop order directly from the optimization result returned by the backend."
+              )}
+            </p>
+          </div>
+          <div className="mt-5">
+            {loading ? (
+              <div className="flex h-[460px] items-center justify-center rounded-[28px] border border-slate-200 bg-slate-50 text-sm text-slate-400">
+                {t("route_detail.loading_map", "Loading route map...")}
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+                  Route geometry source: <span className="font-semibold text-slate-900">{routeDetail?.route_geometry_source || "mock_straight_line"}</span>
+                </div>
+                <RouteExecutionMap routeDetail={routeDetail} />
+                <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">
+                      {t("route_detail.review_progress", "Review Progress")}
+                    </p>
+                    <p className="mt-1 text-sm text-slate-500">
+                      {previousRoute && nextRoute
+                        ? t(
+                            "route_detail.route_navigation_help",
+                            "Move to the previous or next route without returning to the result table."
+                          )
+                        : nextRoute
+                        ? t(
+                            "route_detail.next_route_help",
+                            "Continue directly to the next route detail without returning to the result table."
+                          )
+                        : previousRoute
+                        ? t(
+                            "route_detail.previous_route_help",
+                            "Return to the previous route detail without going back to the result table."
+                          )
+                        : t(
+                            "route_detail.single_route_help",
+                            "You are reviewing the only available route in this optimization run."
+                          )}
+                    </p>
+                  </div>
+                  <div className="grid w-full gap-3 sm:w-auto sm:grid-cols-2">
+                    <Button
+                      onClick={() => navigateToSiblingRoute(previousRoute)}
+                      disabled={!previousRoute}
+                      className="bg-slate-700 px-4 text-sm font-semibold hover:bg-slate-800 sm:min-w-[170px]"
+                    >
+                      {previousRoute
+                        ? t("route_detail.previous_route", "Previous Route")
+                        : t("route_detail.no_previous_route", "No Previous Route")}
+                    </Button>
+                    <Button
+                      onClick={() => navigateToSiblingRoute(nextRoute)}
+                      disabled={!nextRoute}
+                      className="px-4 text-sm font-semibold sm:min-w-[170px]"
+                    >
+                      {nextRoute
+                        ? t("route_detail.next_route", "Next Route")
+                        : t("route_detail.no_next_route", "No Next Route")}
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
 
           <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-100">
             <h2 className="text-xl font-semibold text-slate-900">{t("route_detail.stop_sequence", "Stop Sequence")}</h2>
@@ -405,21 +477,6 @@ export default function RouteDetailPage() {
           </div>
 
           <div className="space-y-6">
-            <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-100">
-              <h2 className="text-xl font-semibold text-slate-900">{t("route_detail.route_summary", "Route Summary")}</h2>
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <StatCard label={t("route_detail.route_code", "Route Code")} value={routeDetail?.route_code || "-"} />
-                <StatCard label={t("route_detail.cluster", "Cluster")} value={routeDetail?.cluster_code || "-"} />
-                <StatCard label={t("route_detail.vehicle", "Vehicle")} value={routeDetail?.vehicle_code || "-"} />
-                <StatCard label={t("route_detail.driver", "Driver")} value={routeDetail?.driver_code || t("route_detail.not_assigned", "Not assigned")} />
-                <StatCard label={t("route_detail.depot", "Depot")} value={routeDetail?.depot_code || "-"} />
-                <StatCard label={t("route_detail.distance", "Distance")} value={routeDetail ? `${routeDetail.total_distance_km} km` : "-"} />
-                <StatCard label={t("route_detail.estimated_duration", "Estimated Duration")} value={minutesToText(routeDetail?.estimated_duration_min, language)} />
-                <StatCard label={t("route_detail.estimated_fuel", "Estimated Fuel")} value={routeDetail ? `${routeDetail.estimated_fuel_l} L` : "-"} />
-                <StatCard label={t("route_detail.route_status", "Route Status")} value={<StatusBadge value={routeDetail?.route_status || "pending"} />} />
-              </div>
-            </div>
-
             <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-100">
               <h2 className="text-xl font-semibold text-slate-900">{t("route_detail.driver_assignment", "Driver Assignment")}</h2>
               <p className="mt-2 text-sm leading-6 text-slate-500">
@@ -552,7 +609,7 @@ export default function RouteDetailPage() {
               </div>
             </div>
 
-            <div className="rounded-3xl border border-dashed border-teal-200 bg-teal-50/60 p-5">
+            {/* <div className="rounded-3xl border border-dashed border-teal-200 bg-teal-50/60 p-5">
               <p className="text-sm font-semibold uppercase tracking-[0.18em] text-teal-700">{t("route_detail.next_step", "Next Step")}</p>
               <p className="mt-3 text-sm leading-6 text-slate-600">
                 {t(
@@ -560,7 +617,7 @@ export default function RouteDetailPage() {
                   "This page now serves as the base for map visualization. The next iteration can extend Leaflet rendering using the available route path and stop markers from the backend."
                 )}
               </p>
-            </div>
+            </div> */}
           </div>
         </div>
       </div>

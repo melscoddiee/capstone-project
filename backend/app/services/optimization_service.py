@@ -8,10 +8,12 @@ from fastapi import HTTPException
 from app.core.supabase_client import supabase_admin
 from app.services.optimization.algorithms import run_ga_routing, run_kmeans_clustering
 from app.services.optimization.common import (
+    _average_coordinate,
     _calculate_pending_jobs,
     _calculate_total_bag_count,
     _cluster_capacity_usage,
     _cluster_radius_km,
+    _dominant_area_label,
     _display_code,
     _fetch_active_vehicles,
     _fetch_all_rows,
@@ -672,6 +674,170 @@ def optimize_run(run_id: str):
     return get_optimization_run(run_id)
 
 
+def _ordered_job_split(groups: tuple[list[dict], list[dict]], order_index_by_job_id: dict[str, int]):
+    return tuple(
+        sorted(group, key=lambda item: (order_index_by_job_id.get(item["id"], 10**9), item.get("job_code") or ""))
+        for group in groups
+    )
+
+
+def _fallback_balanced_split(jobs: list[dict], order_index_by_job_id: dict[str, int]):
+    ordered_jobs = sorted(
+        jobs,
+        key=lambda item: (
+            -_safe_int(item.get("estimated_bag_count"), 0),
+            order_index_by_job_id.get(item["id"], 10**9),
+            item.get("job_code") or "",
+        ),
+    )
+    group_a: list[dict] = []
+    group_b: list[dict] = []
+    bag_a = 0
+    bag_b = 0
+
+    for job in ordered_jobs:
+        if bag_a < bag_b or (bag_a == bag_b and len(group_a) <= len(group_b)):
+            group_a.append(job)
+            bag_a += _safe_int(job.get("estimated_bag_count"), 0)
+        else:
+            group_b.append(job)
+            bag_b += _safe_int(job.get("estimated_bag_count"), 0)
+
+    if not group_a or not group_b:
+        midpoint = max(1, len(ordered_jobs) // 2)
+        group_a = ordered_jobs[:midpoint]
+        group_b = ordered_jobs[midpoint:]
+
+    return _ordered_job_split((group_a, group_b), order_index_by_job_id)
+
+
+def _split_cluster_jobs(jobs: list[dict]):
+    if len(jobs) < 2:
+        raise HTTPException(
+            status_code=400,
+            detail="A cluster needs at least 2 jobs before it can be split",
+        )
+
+    order_index_by_job_id = {job["id"]: index for index, job in enumerate(jobs)}
+    coordinate_jobs = [job for job in jobs if job.get("has_coordinates")]
+
+    if len(coordinate_jobs) < 2:
+        return _fallback_balanced_split(jobs, order_index_by_job_id)
+
+    farthest_pair = (coordinate_jobs[0], coordinate_jobs[1])
+    farthest_distance = -1.0
+    for index, job_a in enumerate(coordinate_jobs):
+        for job_b in coordinate_jobs[index + 1 :]:
+            distance = _haversine_distance_km(
+                job_a["latitude"],
+                job_a["longitude"],
+                job_b["latitude"],
+                job_b["longitude"],
+            )
+            if distance > farthest_distance:
+                farthest_distance = distance
+                farthest_pair = (job_a, job_b)
+
+    seed_a, seed_b = farthest_pair
+    group_a = [seed_a]
+    group_b = [seed_b]
+    assigned_ids = {seed_a["id"], seed_b["id"]}
+    bag_a = _safe_int(seed_a.get("estimated_bag_count"), 0)
+    bag_b = _safe_int(seed_b.get("estimated_bag_count"), 0)
+
+    remaining_jobs = [job for job in jobs if job["id"] not in assigned_ids]
+    remaining_jobs = sorted(
+        remaining_jobs,
+        key=lambda item: (not bool(item.get("has_coordinates")), order_index_by_job_id.get(item["id"], 10**9)),
+    )
+
+    for job in remaining_jobs:
+        job_bags = _safe_int(job.get("estimated_bag_count"), 0)
+        if job.get("has_coordinates"):
+            distance_to_a = _haversine_distance_km(
+                job["latitude"],
+                job["longitude"],
+                seed_a["latitude"],
+                seed_a["longitude"],
+            )
+            distance_to_b = _haversine_distance_km(
+                job["latitude"],
+                job["longitude"],
+                seed_b["latitude"],
+                seed_b["longitude"],
+            )
+            choose_group_a = (
+                distance_to_a < distance_to_b
+                or (
+                    abs(distance_to_a - distance_to_b) < 1e-6
+                    and (bag_a < bag_b or (bag_a == bag_b and len(group_a) <= len(group_b)))
+                )
+            )
+        else:
+            choose_group_a = bag_a < bag_b or (bag_a == bag_b and len(group_a) <= len(group_b))
+
+        if choose_group_a:
+            group_a.append(job)
+            bag_a += job_bags
+        else:
+            group_b.append(job)
+            bag_b += job_bags
+
+    if not group_a or not group_b:
+        return _fallback_balanced_split(jobs, order_index_by_job_id)
+
+    return _ordered_job_split((group_a, group_b), order_index_by_job_id)
+
+
+def _select_best_vehicle_for_jobs(
+    jobs: list[dict],
+    candidate_vehicles: list[dict],
+):
+    if not candidate_vehicles:
+        raise HTTPException(
+            status_code=400,
+            detail="No spare active vehicle is available to create a second cluster",
+        )
+
+    demand = _calculate_total_bag_count(jobs)
+    return min(
+        candidate_vehicles,
+        key=lambda vehicle: (
+            _vehicle_capacity(vehicle) < demand,
+            abs(_vehicle_capacity(vehicle) - demand),
+            _vehicle_capacity(vehicle),
+            vehicle.get("vehicle_code") or "",
+        ),
+    )
+
+
+def _build_cluster_summary(
+    cluster_id: str,
+    cluster_code: str,
+    area_label: str | None,
+    jobs: list[dict],
+    vehicle: dict,
+    cluster_status: str = "adjusted",
+):
+    centroid_latitude, centroid_longitude = _average_coordinate(jobs)
+    normalized_jobs = list(jobs)
+    return {
+        "cluster_id": cluster_id,
+        "cluster_code": _display_code(cluster_code),
+        "area_label": area_label or _dominant_area_label(normalized_jobs),
+        "vehicle_code": vehicle.get("vehicle_code"),
+        "vehicle_capacity_bag": _vehicle_capacity(vehicle),
+        "total_jobs": len(normalized_jobs),
+        "total_bag_count": _calculate_total_bag_count(normalized_jobs),
+        "estimated_capacity_usage": _cluster_capacity_usage(normalized_jobs, vehicle),
+        "cluster_status": cluster_status,
+        "avg_cluster_radius_km": _cluster_radius_km(normalized_jobs),
+        "centroid_latitude": round(centroid_latitude, 6) if centroid_latitude else 0.0,
+        "centroid_longitude": round(centroid_longitude, 6) if centroid_longitude else 0.0,
+        "jobs": normalized_jobs,
+    }
+
+
 def _load_optimization_run_from_db(run_id: str):
     depot = _fetch_primary_depot()
     response = (
@@ -940,6 +1106,7 @@ def adjust_cluster(cluster_id: str, action: str, vehicle_code: str | None, split
     if not target_cluster or not target_run:
         raise HTTPException(status_code=404, detail="Cluster not found")
 
+    stale_route_ids = [route["route_id"] for route in target_run.get("routes", []) if route.get("route_id") in _ROUTES]
     target_cluster["cluster_status"] = "adjusted"
 
     if action == "reassign_vehicle" and vehicle_code:
@@ -947,6 +1114,44 @@ def adjust_cluster(cluster_id: str, action: str, vehicle_code: str | None, split
         selected_vehicle = vehicles.get(vehicle_code)
         if not selected_vehicle:
             raise HTTPException(status_code=400, detail="Selected vehicle is not available")
+
+        current_vehicle_code = target_cluster.get("vehicle_code")
+        current_vehicle = vehicles.get(current_vehicle_code) if current_vehicle_code else None
+        source_cluster = next(
+            (
+                item
+                for item in target_run.get("clusters", [])
+                if item.get("cluster_id") != cluster_id and item.get("vehicle_code") == vehicle_code
+            ),
+            None,
+        )
+
+        if source_cluster and current_vehicle_code != vehicle_code:
+            if not current_vehicle:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Current vehicle is not available for cluster swap",
+                )
+
+            source_cluster["vehicle_code"] = current_vehicle_code
+            source_cluster["vehicle_capacity_bag"] = _vehicle_capacity(current_vehicle)
+            source_cluster["estimated_capacity_usage"] = _cluster_capacity_usage(
+                source_cluster.get("jobs", []),
+                current_vehicle,
+            )
+            source_cluster["cluster_status"] = "adjusted"
+            (
+                supabase_admin.table("clusters")
+                .update(
+                    {
+                        "vehicle_id": current_vehicle["id"],
+                        "estimated_capacity_usage": source_cluster["estimated_capacity_usage"],
+                        "cluster_status": "adjusted",
+                    }
+                )
+                .eq("id", source_cluster["cluster_id"])
+                .execute()
+            )
 
         target_cluster["vehicle_code"] = vehicle_code
         target_cluster["vehicle_capacity_bag"] = _vehicle_capacity(selected_vehicle)
@@ -960,29 +1165,161 @@ def adjust_cluster(cluster_id: str, action: str, vehicle_code: str | None, split
                     "cluster_status": "adjusted",
                 }
             )
-            .eq("id", cluster_id)
-            .execute()
+                .eq("id", cluster_id)
+                .execute()
         )
     elif action == "split_cluster":
-        label_a = split_label_a or "Split A"
-        label_b = split_label_b or "Split B"
-        target_cluster["area_label"] = f"{label_a} / {label_b}"
-        target_cluster["split_preview"] = {
-            "label_a": label_a,
-            "label_b": label_b,
-            "jobs_in_cluster": target_cluster.get("total_jobs", len(target_cluster.get("jobs", []))),
-        }
+        current_vehicle_code = target_cluster.get("vehicle_code")
+        vehicles = {vehicle["vehicle_code"]: vehicle for vehicle in _fetch_active_vehicles()}
+        current_vehicle = vehicles.get(current_vehicle_code) if current_vehicle_code else None
+        if not current_vehicle:
+            raise HTTPException(
+                status_code=400,
+                detail="The current cluster vehicle is no longer active, so the cluster cannot be split yet",
+            )
+
+        jobs_a, jobs_b = _split_cluster_jobs(target_cluster.get("jobs", []))
+        available_spare_vehicles = [
+            vehicle
+            for vehicle in vehicles.values()
+            if vehicle.get("vehicle_code")
+            and vehicle.get("vehicle_code") != current_vehicle_code
+            and all(
+                other_cluster.get("cluster_id") == cluster_id
+                or other_cluster.get("vehicle_code") != vehicle.get("vehicle_code")
+                for other_cluster in target_run.get("clusters", [])
+            )
+        ]
+        if not available_spare_vehicles:
+            raise HTTPException(
+                status_code=400,
+                detail="No spare active vehicle is available to create a split cluster. Reassign another cluster first or activate an additional vehicle.",
+            )
+
+        candidate_orientations = []
+        for primary_jobs, secondary_jobs in ((jobs_a, jobs_b), (jobs_b, jobs_a)):
+            spare_vehicle = _select_best_vehicle_for_jobs(secondary_jobs, available_spare_vehicles)
+            current_usage = _cluster_capacity_usage(primary_jobs, current_vehicle)
+            spare_usage = _cluster_capacity_usage(secondary_jobs, spare_vehicle)
+            candidate_orientations.append(
+                {
+                    "primary_jobs": primary_jobs,
+                    "secondary_jobs": secondary_jobs,
+                    "spare_vehicle": spare_vehicle,
+                    "sort_key": (
+                        max(current_usage - 100, 0) + max(spare_usage - 100, 0),
+                        max(current_usage, spare_usage),
+                        abs(_calculate_total_bag_count(primary_jobs) - _calculate_total_bag_count(secondary_jobs)),
+                    ),
+                }
+            )
+
+        best_orientation = min(candidate_orientations, key=lambda item: item["sort_key"])
+        label_a = split_label_a or f"{target_cluster.get('area_label') or 'Split'} A"
+        label_b = split_label_b or f"{target_cluster.get('area_label') or 'Split'} B"
+        updated_target_cluster = _build_cluster_summary(
+            cluster_id=target_cluster["cluster_id"],
+            cluster_code=target_cluster["cluster_code"],
+            area_label=label_a,
+            jobs=best_orientation["primary_jobs"],
+            vehicle=current_vehicle,
+        )
+        secondary_centroid_latitude, secondary_centroid_longitude = _average_coordinate(best_orientation["secondary_jobs"])
+        existing_codes = []
+        for cluster_item in target_run.get("clusters", []):
+            cluster_code_text = _display_code(cluster_item.get("cluster_code"))
+            if cluster_code_text.startswith("CL-"):
+                try:
+                    existing_codes.append(int(cluster_code_text.split("-", 1)[1]))
+                except (IndexError, ValueError):
+                    continue
+        next_cluster_index = max(existing_codes or [0]) + 1
+        new_persisted_cluster_code = f"{target_run['db_run_id']}::CL-{next_cluster_index:03d}"
+        secondary_cluster_row = (
+            supabase_admin.table("clusters")
+            .insert(
+                {
+                    "optimization_run_id": target_run["db_run_id"],
+                    "cluster_code": new_persisted_cluster_code,
+                    "area_label": label_b,
+                    "vehicle_id": best_orientation["spare_vehicle"]["id"],
+                    "centroid_lat": round(secondary_centroid_latitude, 6) if secondary_centroid_latitude else 0.0,
+                    "centroid_lng": round(secondary_centroid_longitude, 6) if secondary_centroid_longitude else 0.0,
+                    "total_jobs": len(best_orientation["secondary_jobs"]),
+                    "total_bag_count": _calculate_total_bag_count(best_orientation["secondary_jobs"]),
+                    "estimated_capacity_usage": _cluster_capacity_usage(
+                        best_orientation["secondary_jobs"],
+                        best_orientation["spare_vehicle"],
+                    ),
+                    "cluster_status": "adjusted",
+                }
+            )
+            .execute()
+            .data[0]
+        )
+        created_cluster = _build_cluster_summary(
+            cluster_id=secondary_cluster_row["id"],
+            cluster_code=new_persisted_cluster_code,
+            area_label=label_b,
+            jobs=best_orientation["secondary_jobs"],
+            vehicle=best_orientation["spare_vehicle"],
+        )
         (
             supabase_admin.table("clusters")
             .update(
                 {
-                    "area_label": target_cluster["area_label"],
+                    "area_label": updated_target_cluster["area_label"],
+                    "vehicle_id": current_vehicle["id"],
+                    "centroid_lat": updated_target_cluster["centroid_latitude"],
+                    "centroid_lng": updated_target_cluster["centroid_longitude"],
+                    "total_jobs": updated_target_cluster["total_jobs"],
+                    "total_bag_count": updated_target_cluster["total_bag_count"],
+                    "estimated_capacity_usage": updated_target_cluster["estimated_capacity_usage"],
                     "cluster_status": "adjusted",
                 }
             )
             .eq("id", cluster_id)
             .execute()
         )
+        (
+            supabase_admin.table("cluster_jobs")
+            .delete()
+            .eq("cluster_id", cluster_id)
+            .execute()
+        )
+        _insert_rows_in_chunks(
+            "cluster_jobs",
+            [
+                {
+                    "cluster_id": cluster_id,
+                    "pickup_job_id": job["id"],
+                    "stop_sequence_before_ga": index,
+                }
+                for index, job in enumerate(updated_target_cluster["jobs"], start=1)
+            ]
+            + [
+                {
+                    "cluster_id": created_cluster["cluster_id"],
+                    "pickup_job_id": job["id"],
+                    "stop_sequence_before_ga": index,
+                }
+                for index, job in enumerate(created_cluster["jobs"], start=1)
+            ],
+        )
+
+        clusters = []
+        for cluster_item in target_run.get("clusters", []):
+            if cluster_item.get("cluster_id") == cluster_id:
+                clusters.append(updated_target_cluster)
+            else:
+                clusters.append(cluster_item)
+        clusters.append(created_cluster)
+        target_run["clusters"] = sorted(
+            clusters,
+            key=lambda item: item.get("cluster_code") or "",
+        )
+        target_run["total_clusters"] = len(target_run["clusters"])
+        target_cluster = updated_target_cluster
 
     target_run["status"] = "partial_success"
     target_run["routes"] = []
@@ -998,6 +1335,7 @@ def adjust_cluster(cluster_id: str, action: str, vehicle_code: str | None, split
         .update(
             {
                 "run_status": "partial_success",
+                "total_clusters": target_run.get("total_clusters", len(target_run.get("clusters", []))),
                 "total_routes": 0,
             }
         )
@@ -1012,11 +1350,11 @@ def adjust_cluster(cluster_id: str, action: str, vehicle_code: str | None, split
             "cluster_id": cluster_id,
             "action": action,
             "vehicle_code": vehicle_code,
+            "total_clusters": target_run.get("total_clusters", len(target_run.get("clusters", []))),
             "reason": reason,
         },
     )
 
-    stale_route_ids = [route["route_id"] for route in target_run.get("routes", []) if route.get("route_id") in _ROUTES]
     for route_id in stale_route_ids:
         _ROUTES.pop(route_id, None)
 

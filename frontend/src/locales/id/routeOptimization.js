@@ -36,7 +36,7 @@ const routeOptimizationId = {
   "route_opt.waiting_hint": "Siap masuk ke alur clustering",
   "route_opt.step_optimize": "Step 3",
   "route_opt.step_optimize_with_validate": "Step 4",
-  "route_opt.run_optimization": "Run Optimization",
+  "route_opt.run_optimization": "Optimasi Rute",
   "route_opt.optimize_desc":
     "Finalisasi urutan rute setelah output cluster ditinjau dan dikonfirmasi.",
   "route_opt.routes_ready": "Rute Siap",
@@ -63,9 +63,10 @@ const routeOptimizationId = {
   "route_opt.cluster_result_title": "Hasil Cluster",
   "route_opt.cluster_result_subtitle":
     "Output utama dari generate cluster. Tinjau keseimbangan kapasitas dan lakukan penyesuaian langsung dari tabel ini.",
-  "route_opt.cluster_next_action_title": "Hasil cluster siap ditinjau",
+  "route_opt.quick_action_label": "Aksi cepat",
+  "route_opt.cluster_next_action_title": "Siap lanjut ke routing",
   "route_opt.cluster_next_action_desc":
-    "Tombol utama tetap berada di panel workflow agar alur tetap jelas, tetapi shortcut ini bisa dipakai setelah review tabel jika kamu siap lanjut ke route optimization.",
+    "Tinjau tabel cluster, lalu lanjutkan saat pembagian tugas sudah sesuai.",
   "route_opt.cluster_processing_queued_title": "Proses cluster sedang mengantre",
   "route_opt.cluster_processing_queued_description":
     "Permintaan generate cluster sudah masuk ke antrean worker. Tabel hasil akan terisi otomatis begitu proses mulai dijalankan.",
@@ -77,10 +78,10 @@ const routeOptimizationId = {
   "route_opt.route_result_title": "Hasil Rute",
   "route_opt.route_result_subtitle":
     "Output rute utama untuk review dispatch setelah optimasi selesai dijalankan.",
-  "route_opt.route_next_action_title": "Output rute siap ditinjau di peta",
+  "route_opt.route_next_action_title": "Siap ditinjau di peta",
   "route_opt.route_next_action_desc":
-    "Setelah meninjau tabel, buka detail salah satu rute untuk melihat geometry jalan dan jalur depot-ke-stop langsung di peta.",
-  "route_opt.view_first_route_map": "Buka Peta Rute Pertama",
+    "Buka detail rute dari tabel untuk mengecek jalurnya langsung di peta.",
+  "route_opt.view_first_route_map": "Buka Rute Pertama",
   "route_opt.route_processing_title": "Route optimization sedang berlangsung",
   "route_opt.route_processing_description":
     "Engine GA sedang menghitung urutan rute, jarak, dan estimasi bahan bakar. Tabel ini akan diperbarui otomatis saat hasil akhir siap.",
@@ -118,11 +119,28 @@ const routeOptimizationId = {
   "route_opt.capacity_review":
     "Review kapasitas untuk {clusterCode}: {bagCount} bags teralokasi, estimasi beban {capacityUsage}%, kendaraan {vehicleCode}.",
   "route_opt.reassign_vehicle": "Ganti Kendaraan",
-  "route_opt.reassign_vehicle_desc": "Alihkan cluster ini ke kode kendaraan yang berbeda.",
+  "route_opt.reassign_vehicle_desc":
+    "Pilih kendaraan langsung dari hasil cluster yang sudah tergenerate agar tidak perlu mengetik kode manual.",
+  "route_opt.select_vehicle": "Pilih Kendaraan",
+  "route_opt.vehicle_option_current": "{vehicleCode} - kendaraan cluster ini",
+  "route_opt.vehicle_option_available": "{vehicleCode} - tersedia",
+  "route_opt.vehicle_option_assigned": "{vehicleCode} - dari {clusterCode}",
+  "route_opt.selected_vehicle_summary": "Ringkasan kendaraan",
+  "route_opt.reassign_vehicle_swap_hint":
+    "{vehicleCode} saat ini dipakai di {clusterCode}. Saat penyesuaian disimpan, kendaraan akan ditukar antar kedua cluster.",
+  "route_opt.reassign_vehicle_available_hint":
+    "{vehicleCode} akan dipakai untuk cluster ini.",
   "route_opt.vehicle_placeholder": "Masukkan kode kendaraan, misalnya TRK-04",
   "route_opt.split_cluster": "Pisahkan Cluster",
   "route_opt.split_cluster_desc":
-    "Pisahkan cluster ini menjadi dua label sebelum optimasi dijalankan ulang.",
+    "Buat dua cluster operasional. Sistem akan mempertahankan kendaraan saat ini di salah satu hasil split dan memilih kendaraan aktif cadangan terbaik untuk cluster lainnya.",
+  "route_opt.split_cluster_blocked":
+    "Cluster ini membutuhkan minimal 2 jobs sebelum bisa dipisah.",
+  "route_opt.split_cluster_summary": "Cara kerja split",
+  "route_opt.split_cluster_summary_desc":
+    "Aksi ini membuat satu cluster tambahan, membagi ulang jobs di dalamnya, lalu mengosongkan hasil rute saat ini agar optimasi bisa dijalankan ulang dengan struktur cluster baru.",
+  "route_opt.select_split_label_a": "Pilih Label Split A",
+  "route_opt.select_split_label_b": "Pilih Label Split B",
   "route_opt.split_label_a": "Label split A",
   "route_opt.split_label_b": "Label split B",
   "route_opt.reason_placeholder": "Catatan opsional untuk log penyesuaian",

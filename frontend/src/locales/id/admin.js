@@ -118,6 +118,19 @@ const adminId = {
     "Visualisasikan depot, jalur rute, dan urutan stop langsung dari hasil optimasi yang dikembalikan backend.",
   "route_detail.depot_start_help": "Titik berangkat dan kembali operasional untuk rute ini.",
   "route_detail.loading_map": "Memuat peta rute...",
+  "route_detail.review_progress": "Progress Review",
+  "route_detail.route_navigation_help":
+    "Pindah ke rute sebelumnya atau berikutnya tanpa kembali ke tabel hasil.",
+  "route_detail.previous_route_help":
+    "Kembali ke detail rute sebelumnya tanpa harus balik ke tabel hasil.",
+  "route_detail.next_route_help":
+    "Lanjut langsung ke detail rute berikutnya tanpa kembali ke tabel hasil.",
+  "route_detail.single_route_help":
+    "Kamu sedang meninjau satu-satunya rute yang tersedia di run optimasi ini.",
+  "route_detail.previous_route": "Rute Sebelumnya",
+  "route_detail.no_previous_route": "Rute Pertama",
+  "route_detail.next_route": "Rute Berikutnya",
+  "route_detail.no_next_route": "Rute Terakhir",
   "route_detail.stop_sequence": "Urutan Stop",
   "route_detail.loading": "Memuat detail rute...",
   "route_detail.empty": "Tidak ada stop untuk rute ini.",
@@ -127,6 +140,8 @@ const adminId = {
   "route_detail.distance_prev": "Jarak Sebelumnya",
   "route_detail.travel_time": "Waktu Tempuh",
   "route_detail.route_summary": "Ringkasan Rute",
+  "route_detail.route_summary_help":
+    "Tampilkan fakta rute utama lebih dulu sebelum meninjau peta dan urutan stop.",
   "route_detail.route_code": "Kode Rute",
   "route_detail.cluster": "Cluster",
   "route_detail.vehicle": "Kendaraan",

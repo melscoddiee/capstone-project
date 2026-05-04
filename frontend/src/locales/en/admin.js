@@ -118,6 +118,19 @@ const adminEn = {
     "Visualize depot, route path, and stop order directly from the optimization result returned by the backend.",
   "route_detail.depot_start_help": "Operational departure and return point for this route.",
   "route_detail.loading_map": "Loading route map...",
+  "route_detail.review_progress": "Review Progress",
+  "route_detail.route_navigation_help":
+    "Move to the previous or next route without returning to the result table.",
+  "route_detail.previous_route_help":
+    "Return to the previous route detail without going back to the result table.",
+  "route_detail.next_route_help":
+    "Continue directly to the next route detail without returning to the result table.",
+  "route_detail.single_route_help":
+    "You are reviewing the only available route in this optimization run.",
+  "route_detail.previous_route": "Previous Route",
+  "route_detail.no_previous_route": "First Route",
+  "route_detail.next_route": "Next Route",
+  "route_detail.no_next_route": "Last Route",
   "route_detail.stop_sequence": "Stop Sequence",
   "route_detail.loading": "Loading route detail...",
   "route_detail.empty": "No stops found for this route.",
@@ -127,6 +140,8 @@ const adminEn = {
   "route_detail.distance_prev": "Distance Prev",
   "route_detail.travel_time": "Travel Time",
   "route_detail.route_summary": "Route Summary",
+  "route_detail.route_summary_help":
+    "Keep the main route facts visible before reviewing the map and stop sequence.",
   "route_detail.route_code": "Route Code",
   "route_detail.cluster": "Cluster",
   "route_detail.vehicle": "Vehicle",
