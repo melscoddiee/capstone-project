@@ -35,3 +35,6 @@ __pycache__/
 
 # OSRM prepared dataset and local extracts
 osrm-data/
+
+n8n-data/
+__pycache__/

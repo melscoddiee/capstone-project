@@ -75,3 +75,10 @@ export async function getRouteHistory(serviceDate) {
   })
   return response.data.data || null
 }
+
+export async function getRouteIssues(serviceDate) {
+  const response = await api.get("/route/issues", {
+    params: serviceDate ? { service_date: serviceDate } : {},
+  })
+  return response.data.data || null
+}

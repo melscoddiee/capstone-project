@@ -161,7 +161,11 @@ def _upsert_driver_location(route_id: str, driver_id: str, latitude: float, long
             .eq("id", existing["id"])
             .execute()
         )
-        return
+        return {
+            "route_id": route_id,
+            "driver_id": driver_id,
+            **payload,
+        }
 
     (
         supabase_admin.table("driver_locations")
@@ -174,6 +178,11 @@ def _upsert_driver_location(route_id: str, driver_id: str, latitude: float, long
         )
         .execute()
     )
+    return {
+        "route_id": route_id,
+        "driver_id": driver_id,
+        **payload,
+    }
 
 
 def _ensure_driver_has_no_other_active_route(driver_id: str, excluded_route_id: str):
@@ -289,6 +298,22 @@ def _upsert_stop_execution(route_stop_id: str, *, actual_bag_count: int | None =
                 "execution_status": "completed",
                 "actual_bag_count": actual_bag_count,
                 "issue_note": issue_note,
+            }
+        )
+        .execute()
+    )
+
+
+def _insert_route_issue(route_id: str, driver: dict, issue_type: str, severity: str, note: str):
+    (
+        supabase_admin.table("issues")
+        .insert(
+            {
+                "route_id": route_id,
+                "issue_type": issue_type,
+                "severity": severity,
+                "note": note,
+                "reported_by": driver.get("driver_code") or driver.get("profile_id"),
             }
         )
         .execute()
@@ -474,16 +499,185 @@ def get_route_driver_recommendations(route_id: str):
     }
 
 
-def _build_driver_dashboard_payload(driver: dict):
-    route_rows = _fetch_rows(
+def reject_driver_route(profile_id: str, route_id: str, *, reason: str, issue_type: str | None = None):
+    driver = _get_driver_record_by_profile(profile_id)
+    route = _get_route_record(route_id)
+    clean_reason = (reason or "").strip()
+
+    if not clean_reason:
+        raise HTTPException(status_code=400, detail="Reason is required")
+
+    if route.get("driver_id") != driver["id"]:
+        raise HTTPException(status_code=403, detail="This route is not assigned to the current driver")
+
+    if route.get("route_status") in {"completed", "cancelled"}:
+        raise HTTPException(status_code=400, detail="Completed or cancelled routes cannot be rejected")
+
+    if route.get("route_status") == "in_progress":
+        return interrupt_driver_route(
+            profile_id,
+            route["id"],
+            reason=clean_reason,
+            issue_type=issue_type or "driver_cannot_continue",
+        )
+
+    now_iso = _now_iso()
+    (
+        supabase_admin.table("routes")
+        .update(
+            {
+                "driver_id": None,
+                "route_status": "optimized",
+                "updated_at": now_iso,
+            }
+        )
+        .eq("id", route["id"])
+        .execute()
+    )
+    _upsert_driver_confirmation(route["id"], driver["id"], "rejected", rejection_reason=clean_reason)
+    _upsert_route_execution(route["id"], "reassignment_needed")
+    _insert_route_issue(
+        route["id"],
+        driver,
+        issue_type or "driver_rejected_route",
+        "medium",
+        clean_reason,
+    )
+    _update_route_cache(route["id"], driver_code="", route_status="optimized")
+
+    return _build_driver_dashboard_payload(driver)
+
+
+def interrupt_driver_route(profile_id: str, route_id: str, *, reason: str, issue_type: str | None = None):
+    driver = _get_driver_record_by_profile(profile_id)
+    route = _get_route_record(route_id)
+    clean_reason = (reason or "").strip()
+
+    if not clean_reason:
+        raise HTTPException(status_code=400, detail="Reason is required")
+
+    if route.get("driver_id") != driver["id"]:
+        raise HTTPException(status_code=403, detail="This route is not assigned to the current driver")
+
+    if route.get("route_status") in {"completed", "cancelled"}:
+        raise HTTPException(status_code=400, detail="Completed or cancelled routes cannot be interrupted")
+
+    now_iso = _now_iso()
+    (
+        supabase_admin.table("routes")
+        .update(
+            {
+                "driver_id": None,
+                "route_status": "optimized",
+                "updated_at": now_iso,
+            }
+        )
+        .eq("id", route["id"])
+        .execute()
+    )
+    _upsert_driver_confirmation(route["id"], driver["id"], "interrupted", rejection_reason=clean_reason)
+    _upsert_route_execution(route["id"], "interrupted")
+    _insert_route_issue(
+        route["id"],
+        driver,
+        issue_type or "driver_emergency_stop",
+        "high",
+        clean_reason,
+    )
+    _update_route_cache(route["id"], driver_code="", route_status="optimized")
+
+    return _build_driver_dashboard_payload(driver)
+
+
+def _resolve_driver_service_date(service_date: str | None = None) -> str:
+    return service_date or datetime.now(timezone.utc).date().isoformat()
+
+
+def _build_driver_dashboard_payload(driver: dict, service_date: str | None = None):
+    selected_service_date = _resolve_driver_service_date(service_date)
+    available_service_dates = _get_available_run_service_dates()
+    assigned_route_rows = _fetch_rows(
         "routes",
         filters=[("eq", "driver_id", driver["id"])],
-        select_query="id,route_code,route_status,total_distance_km,estimated_duration_min,estimated_fuel_l,updated_at",
+        select_query="id,route_code,optimization_run_id,driver_id,route_status,total_distance_km,estimated_duration_min,estimated_fuel_l,confirmed_at,updated_at",
         order_by="updated_at",
         desc=True,
     )
+    confirmation_rows = _fetch_rows(
+        "driver_confirmations",
+        filters=[("eq", "driver_id", driver["id"])],
+        select_query="route_id,confirmation_status,confirmed_at,rejection_reason,created_at",
+        order_by="created_at",
+        desc=True,
+    )
+    confirmed_route_ids = [row["route_id"] for row in confirmation_rows if row.get("route_id")]
+    confirmed_route_rows = _fetch_rows(
+        "routes",
+        filters=[("in", "id", confirmed_route_ids)] if confirmed_route_ids else None,
+        select_query="id,route_code,optimization_run_id,driver_id,route_status,total_distance_km,estimated_duration_min,estimated_fuel_l,confirmed_at,updated_at",
+        order_by="updated_at",
+        desc=True,
+    ) if confirmed_route_ids else []
+
+    route_by_id = {}
+    for row in [*assigned_route_rows, *confirmed_route_rows]:
+        route_by_id[row["id"]] = row
+    route_rows = list(route_by_id.values())
+    route_ids = [row["id"] for row in route_rows]
+
+    run_ids = list({row.get("optimization_run_id") for row in route_rows if row.get("optimization_run_id")})
+    run_rows = _fetch_rows(
+        "optimization_runs",
+        filters=[("in", "id", run_ids)] if run_ids else None,
+        select_query="id,service_date,run_code",
+    ) if run_ids else []
+    run_map = {row["id"]: row for row in run_rows}
+
+    confirmation_map = {}
+    for row in confirmation_rows:
+        route_id = row.get("route_id")
+        if route_id and route_id not in confirmation_map:
+            confirmation_map[route_id] = row
+
+    route_execution_rows = _fetch_rows(
+        "route_executions",
+        filters=[("in", "route_id", route_ids)] if route_ids else None,
+        select_query="route_id,execution_status,started_at,finished_at,updated_at",
+    ) if route_ids else []
+    route_execution_map = {row["route_id"]: row for row in route_execution_rows}
+
+    route_stop_rows = _fetch_rows(
+        "route_stops",
+        filters=[("in", "route_id", route_ids)] if route_ids else None,
+        select_query="id,route_id,stop_status",
+    ) if route_ids else []
+    route_stop_summary: dict[str, dict] = {}
+    for row in route_stop_rows:
+        summary = route_stop_summary.setdefault(row["route_id"], {"total": 0, "completed": 0})
+        summary["total"] += 1
+        if row.get("stop_status") == "completed":
+            summary["completed"] += 1
+
+    issue_rows = _fetch_rows(
+        "issues",
+        filters=[("in", "route_id", route_ids)] if route_ids else None,
+        select_query="id,route_id,issue_type,severity,note,reported_by,reported_at",
+        order_by="reported_at",
+        desc=True,
+    ) if route_ids else []
+    issue_rows_by_route: dict[str, list[dict]] = {}
+    for issue in issue_rows:
+        if issue.get("route_id"):
+            issue_rows_by_route.setdefault(issue["route_id"], []).append(issue)
+
     active_route_row = next(
-        (row for row in route_rows if row.get("route_status") in ACTIVE_ROUTE_STATUSES),
+        (
+            row
+            for row in route_rows
+            if row.get("driver_id") == driver["id"]
+            and row.get("route_status") in ACTIVE_ROUTE_STATUSES
+            and str(run_map.get(row.get("optimization_run_id"), {}).get("service_date") or "") == selected_service_date
+        ),
         None,
     )
     active_route = optimization_service.get_route_detail(active_route_row["id"]) if active_route_row else None
@@ -504,17 +698,53 @@ def _build_driver_dashboard_payload(driver: dict):
             "latest_location": latest_location,
         }
 
-    route_history = [
-        {
-            "route_id": row["id"],
-            "route_code": optimization_service._display_code(row.get("route_code")),
-            "route_status": row.get("route_status") or "optimized",
-            "total_distance_km": float(row.get("total_distance_km") or 0),
-            "estimated_duration_min": int(row.get("estimated_duration_min") or 0),
-            "updated_at": row.get("updated_at"),
-        }
-        for row in route_rows
-    ]
+    route_history_flat = []
+    for row in sorted(
+        route_rows,
+        key=lambda item: (
+            str(run_map.get(item.get("optimization_run_id"), {}).get("service_date") or ""),
+            str(item.get("updated_at") or ""),
+        ),
+        reverse=True,
+    ):
+        execution = route_execution_map.get(row["id"], {})
+        confirmation = confirmation_map.get(row["id"], {})
+        issues = issue_rows_by_route.get(row["id"], [])
+        latest_issue = issues[0] if issues else {}
+        stop_summary = route_stop_summary.get(row["id"], {"total": 0, "completed": 0})
+        derived_status = (
+            "interrupted"
+            if confirmation.get("confirmation_status") == "interrupted" or execution.get("execution_status") == "interrupted"
+            else "rejected"
+            if confirmation.get("confirmation_status") == "rejected"
+            else row.get("route_status") or execution.get("execution_status") or "optimized"
+        )
+        route_history_flat.append(
+            {
+                "route_id": row["id"],
+                "route_code": optimization_service._display_code(row.get("route_code")),
+                "service_date": str(run_map.get(row.get("optimization_run_id"), {}).get("service_date") or "-"),
+                "route_status": derived_status,
+                "execution_status": execution.get("execution_status") or derived_status,
+                "total_distance_km": float(row.get("total_distance_km") or 0),
+                "completed_stops": stop_summary["completed"],
+                "total_stops": stop_summary["total"],
+                "issue_count": len(issues),
+                "latest_issue_type": latest_issue.get("issue_type"),
+                "latest_issue_severity": latest_issue.get("severity"),
+                "latest_issue_note": latest_issue.get("note"),
+                "has_warning": bool(issues) or derived_status in {"interrupted", "rejected", "cancelled"},
+                "started_at": execution.get("started_at") or row.get("confirmed_at") or confirmation.get("confirmed_at"),
+                "finished_at": execution.get("finished_at"),
+                "updated_at": execution.get("updated_at") or row.get("updated_at") or confirmation.get("created_at"),
+            }
+        )
+
+    route_history_groups = []
+    for row in route_history_flat:
+        if not route_history_groups or route_history_groups[-1]["service_date"] != row["service_date"]:
+            route_history_groups.append({"service_date": row["service_date"], "routes": []})
+        route_history_groups[-1]["routes"].append(row)
 
     notifications = []
     if active_route:
@@ -532,10 +762,10 @@ def _build_driver_dashboard_payload(driver: dict):
                 "id": f"stop-{next_stop['stop_id']}",
                 "tone": "sky",
                 "title": f"Next stop: {next_stop['node_code']}",
-                "message": f"Menuju {next_stop['node_name']} dengan ETA berikutnya yang sudah dihitung sistem.",
+                "message": f"Menuju {next_stop['node_name']} sesuai urutan stop yang sudah disusun sistem.",
             }
         )
-    completed_count = sum(1 for row in route_rows if row.get("route_status") == "completed")
+    completed_count = sum(1 for row in route_history_flat if row.get("route_status") == "completed")
     if completed_count:
         notifications.append(
             {
@@ -553,21 +783,24 @@ def _build_driver_dashboard_payload(driver: dict):
             "full_name": driver.get("full_name"),
             "status": driver.get("status"),
         },
+        "selected_service_date": selected_service_date,
+        "available_service_dates": available_service_dates,
         "active_route": active_route,
         "next_stop": {
             **next_stop,
             "navigation_url": build_navigation_url(next_stop.get("latitude"), next_stop.get("longitude")) if next_stop else None,
         } if next_stop else None,
-        "recent_routes": route_history[:5],
-        "route_history": route_history,
+        "recent_routes": route_history_flat[:5],
+        "route_history": route_history_groups,
+        "route_history_flat": route_history_flat,
         "tracking_config": get_tracking_runtime_config(),
         "notifications": notifications,
     }
 
 
-def get_driver_dashboard(profile_id: str):
+def get_driver_dashboard(profile_id: str, service_date: str | None = None):
     driver = _get_driver_record_by_profile(profile_id)
-    return _build_driver_dashboard_payload(driver)
+    return _build_driver_dashboard_payload(driver, service_date=service_date)
 
 
 def start_driver_route(profile_id: str, route_id: str):
@@ -666,7 +899,7 @@ def update_driver_location(profile_id: str, route_id: str, *, latitude: float, l
     if route.get("driver_id") != driver["id"]:
         raise HTTPException(status_code=403, detail="This route is not assigned to the current driver")
 
-    _upsert_driver_location(
+    location = _upsert_driver_location(
         route["id"],
         driver["id"],
         latitude,
@@ -676,16 +909,7 @@ def update_driver_location(profile_id: str, route_id: str, *, latitude: float, l
         source=source,
     )
 
-    return {
-        "route_id": route["id"],
-        "driver_id": driver["id"],
-        "latitude": latitude,
-        "longitude": longitude,
-        "heading": heading,
-        "speed_kph": speed_kph,
-        "source": source,
-        "recorded_at": _now_iso(),
-    }
+    return location
 
 
 def get_route_monitoring(service_date: str | None = None):
@@ -762,6 +986,17 @@ def get_route_monitoring(service_date: str | None = None):
 
     jobs_by_id = optimization_service._fetch_enriched_jobs_by_ids(pickup_job_ids) if pickup_job_ids else {}
     driver_location_map = _get_latest_driver_locations(route_ids)
+    issue_rows = _fetch_rows(
+        "issues",
+        filters=[("in", "route_id", route_ids)] if route_ids else None,
+        select_query="id,route_id,issue_type,severity,note,reported_by,reported_at",
+        order_by="reported_at",
+        desc=True,
+    )
+    issue_rows_by_route: dict[str, list[dict]] = {}
+    for issue in issue_rows:
+        if issue.get("route_id"):
+            issue_rows_by_route.setdefault(issue["route_id"], []).append(issue)
 
     serialized_routes = []
     for row in route_rows:
@@ -778,6 +1013,8 @@ def get_route_monitoring(service_date: str | None = None):
         vehicle = vehicle_map.get(row.get("vehicle_id"), {})
         driver = driver_map.get(row.get("driver_id"), {})
         latest_location = driver_location_map.get(row["id"])
+        route_issues = issue_rows_by_route.get(row["id"], [])
+        latest_issue = route_issues[0] if route_issues else {}
 
         serialized_routes.append(
             {
@@ -802,6 +1039,12 @@ def get_route_monitoring(service_date: str | None = None):
                 "next_stop_eta": next_stop_row.get("arrival_eta") if next_stop_row else None,
                 "navigation_url": build_navigation_url(next_stop_job.get("latitude"), next_stop_job.get("longitude")),
                 "latest_location": latest_location,
+                "issue_count": len(route_issues),
+                "latest_issue_type": latest_issue.get("issue_type"),
+                "latest_issue_severity": latest_issue.get("severity"),
+                "latest_issue_note": latest_issue.get("note"),
+                "latest_issue_reported_by": latest_issue.get("reported_by"),
+                "latest_issue_reported_at": latest_issue.get("reported_at"),
                 "confirmed_at": row.get("confirmed_at"),
                 "updated_at": row.get("updated_at"),
             }
@@ -815,9 +1058,131 @@ def get_route_monitoring(service_date: str | None = None):
             "in_progress": sum(1 for row in serialized_routes if row["route_status"] == "in_progress"),
             "pending_driver_confirmation": sum(1 for row in serialized_routes if row["route_status"] == "pending_driver_confirmation"),
             "completed": sum(1 for row in serialized_routes if row["route_status"] == "completed"),
+            "active_issues": sum(1 for row in serialized_routes if row["issue_count"] > 0),
         },
         "tracking_config": get_tracking_runtime_config(),
         "routes": serialized_routes,
+    }
+
+
+def get_route_issues(service_date: str | None = None):
+    available_service_dates = _get_available_run_service_dates()
+    run_filters = [("eq", "service_date", service_date)] if service_date else None
+    run_rows = _fetch_rows(
+        "optimization_runs",
+        filters=run_filters,
+        select_query="id,run_code,service_date",
+        order_by="service_date",
+        desc=True,
+    )
+    run_ids = [row["id"] for row in run_rows]
+    if service_date and not run_ids:
+        return {
+            "selected_service_date": service_date,
+            "available_service_dates": available_service_dates,
+            "summary": {
+                "total_issues": 0,
+                "high_severity": 0,
+                "emergency_stops": 0,
+                "route_rejections": 0,
+            },
+            "issues": [],
+        }
+
+    route_filters = [("in", "optimization_run_id", run_ids)] if run_ids else None
+    route_rows = _fetch_rows(
+        "routes",
+        filters=route_filters,
+        select_query="id,route_code,optimization_run_id,cluster_id,vehicle_id,driver_id,route_status",
+        order_by="updated_at",
+        desc=True,
+    )
+    route_ids = [row["id"] for row in route_rows]
+
+    if not route_ids:
+        return {
+            "selected_service_date": service_date,
+            "available_service_dates": available_service_dates,
+            "summary": {
+                "total_issues": 0,
+                "high_severity": 0,
+                "emergency_stops": 0,
+                "route_rejections": 0,
+            },
+            "issues": [],
+        }
+
+    issue_rows = _fetch_rows(
+        "issues",
+        filters=[("in", "route_id", route_ids)],
+        select_query="id,route_id,pickup_job_id,issue_type,severity,note,reported_by,reported_at",
+        order_by="reported_at",
+        desc=True,
+    )
+    run_map = {row["id"]: row for row in run_rows}
+    route_map = {row["id"]: row for row in route_rows}
+    cluster_ids = list({row.get("cluster_id") for row in route_rows if row.get("cluster_id")})
+    vehicle_ids = list({row.get("vehicle_id") for row in route_rows if row.get("vehicle_id")})
+    driver_ids = list({row.get("driver_id") for row in route_rows if row.get("driver_id")})
+
+    cluster_rows = _fetch_rows(
+        "clusters",
+        filters=[("in", "id", cluster_ids)] if cluster_ids else None,
+        select_query="id,cluster_code,area_label",
+    )
+    cluster_map = {row["id"]: row for row in cluster_rows}
+    vehicle_rows = _fetch_rows(
+        "vehicles",
+        filters=[("in", "id", vehicle_ids)] if vehicle_ids else None,
+        select_query="id,vehicle_code",
+    )
+    vehicle_map = {row["id"]: row for row in vehicle_rows}
+    driver_rows = _fetch_rows(
+        "drivers",
+        filters=[("in", "id", driver_ids)] if driver_ids else None,
+        select_query="id,driver_code,full_name",
+    )
+    driver_map = {row["id"]: row for row in driver_rows}
+
+    serialized_issues = []
+    for issue in issue_rows:
+        route = route_map.get(issue.get("route_id"), {})
+        run = run_map.get(route.get("optimization_run_id"), {})
+        cluster = cluster_map.get(route.get("cluster_id"), {})
+        vehicle = vehicle_map.get(route.get("vehicle_id"), {})
+        driver = driver_map.get(route.get("driver_id"), {})
+
+        serialized_issues.append(
+            {
+                "issue_id": issue["id"],
+                "route_id": route.get("id"),
+                "route_code": optimization_service._display_code(route.get("route_code")),
+                "route_status": route.get("route_status") or "optimized",
+                "run_code": run.get("run_code"),
+                "service_date": str(run.get("service_date") or "-"),
+                "cluster_code": optimization_service._display_code(cluster.get("cluster_code")) if cluster else "-",
+                "area_label": cluster.get("area_label") or "-",
+                "vehicle_code": vehicle.get("vehicle_code") or "-",
+                "driver_code": driver.get("driver_code") or issue.get("reported_by") or "-",
+                "driver_name": driver.get("full_name") or "-",
+                "issue_type": issue.get("issue_type") or "unknown",
+                "severity": issue.get("severity") or "medium",
+                "note": issue.get("note") or "-",
+                "reported_by": issue.get("reported_by") or "-",
+                "reported_at": issue.get("reported_at"),
+            }
+        )
+
+    return {
+        "selected_service_date": service_date,
+        "available_service_dates": available_service_dates,
+        "summary": {
+            "total_issues": len(serialized_issues),
+            "high_severity": sum(1 for issue in serialized_issues if issue["severity"] == "high"),
+            "emergency_stops": sum(1 for issue in serialized_issues if issue["issue_type"] == "driver_emergency_stop"),
+            "route_rejections": sum(1 for issue in serialized_issues if issue["issue_type"] == "driver_rejected_route"),
+        },
+        "issues": serialized_issues,
     }
 
 

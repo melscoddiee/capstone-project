@@ -41,7 +41,54 @@ function findNearestRoutePoint(stop, routePath) {
   }
 }
 
-export default function RouteExecutionMap({ routeDetail }) {
+function findNearestRoutePointIndex(point, routePath) {
+  if (!point || !routePath.length) return -1
+
+  let nearestIndex = -1
+  let nearestDistanceMeters = Number.POSITIVE_INFINITY
+
+  routePath.forEach((routePoint, index) => {
+    const distanceMeters = approximateDistanceMeters(
+      point.latitude,
+      point.longitude,
+      routePoint.latitude,
+      routePoint.longitude
+    )
+
+    if (distanceMeters < nearestDistanceMeters) {
+      nearestDistanceMeters = distanceMeters
+      nearestIndex = index
+    }
+  })
+
+  return nearestIndex
+}
+
+function toLatLng(point) {
+  return [point.latitude, point.longitude]
+}
+
+function buildRouteSegment(routePath, fromPoint, toPoint) {
+  if (!hasValidCoordinates(fromPoint?.latitude, fromPoint?.longitude) || !hasValidCoordinates(toPoint?.latitude, toPoint?.longitude)) {
+    return []
+  }
+
+  const fallbackSegment = [toLatLng(fromPoint), toLatLng(toPoint)]
+  if (!routePath.length) return fallbackSegment
+
+  const fromIndex = findNearestRoutePointIndex(fromPoint, routePath)
+  const toIndex = findNearestRoutePointIndex(toPoint, routePath)
+  if (fromIndex < 0 || toIndex < 0) return fallbackSegment
+
+  const startIndex = Math.min(fromIndex, toIndex)
+  const endIndex = Math.max(fromIndex, toIndex)
+  const routeSegment = routePath.slice(startIndex, endIndex + 1).map(toLatLng)
+
+  if (!routeSegment.length) return fallbackSegment
+  return [toLatLng(fromPoint), ...routeSegment, toLatLng(toPoint)]
+}
+
+export default function RouteExecutionMap({ routeDetail, compact = false, progressMode = "tracking" }) {
   const { t } = usePreferences()
   const routePath = (routeDetail?.route_geometry?.points || routeDetail?.route_path || []).filter((point) =>
     hasValidCoordinates(point.latitude, point.longitude)
@@ -67,10 +114,23 @@ export default function RouteExecutionMap({ routeDetail }) {
     })
     .filter(Boolean)
   const latestLocation = routeDetail?.tracking?.latest_location
-  const hasLatestLocation = hasValidCoordinates(latestLocation?.latitude, latestLocation?.longitude)
+  const completedStops = stops
+    .filter((stop) => stop.stop_status === "completed")
+    .sort((a, b) => Number(a.stop_order || 0) - Number(b.stop_order || 0))
+  const lastCompletedStop = completedStops[completedStops.length - 1]
+  const nextPendingStop = stops.find((stop) => stop.stop_status !== "completed")
+  const manualStartPoint = depotPoint || routePath[0]
+  const manualDriverPosition = hasValidCoordinates(lastCompletedStop?.latitude, lastCompletedStop?.longitude)
+    ? lastCompletedStop
+    : manualStartPoint
+  const driverPosition = progressMode === "manual" ? manualDriverPosition : latestLocation
+  const hasDriverPosition = hasValidCoordinates(driverPosition?.latitude, driverPosition?.longitude)
+  const activeSegmentPoints = progressMode === "manual"
+    ? buildRouteSegment(routePath, driverPosition, nextPendingStop)
+    : []
 
   return (
-    <div className="overflow-hidden rounded-[28px] border border-slate-200">
+    <div className={`overflow-hidden border border-slate-300 ${compact ? "rounded-2xl" : "rounded-[28px]"}`}>
       <MapContainer
         center={[-8.65, 115.14]}
         zoom={12}
@@ -79,7 +139,7 @@ export default function RouteExecutionMap({ routeDetail }) {
         touchZoom
         doubleClickZoom
         zoomControl
-        className="h-[460px] w-full"
+        className={`${compact ? "h-[240px] sm:h-[300px]" : "h-[460px]"} w-full`}
       >
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
@@ -113,6 +173,31 @@ export default function RouteExecutionMap({ routeDetail }) {
           </Pane>
         ) : null}
 
+        {activeSegmentPoints.length > 1 ? (
+          <Pane name="active-route-segment-pane" style={{ zIndex: 560 }}>
+            <Polyline
+              positions={activeSegmentPoints}
+              pathOptions={{
+                color: "rgba(255,255,255,0.98)",
+                weight: 12,
+                opacity: 0.98,
+                lineCap: "round",
+                lineJoin: "round",
+              }}
+            />
+            <Polyline
+              positions={activeSegmentPoints}
+              pathOptions={{
+                color: "#f59e0b",
+                weight: 6,
+                opacity: 0.98,
+                lineCap: "round",
+                lineJoin: "round",
+              }}
+            />
+          </Pane>
+        ) : null}
+
         {depotPoint ? (
           <Marker
             position={[depotPoint.latitude, depotPoint.longitude]}
@@ -130,10 +215,10 @@ export default function RouteExecutionMap({ routeDetail }) {
           </Marker>
         ) : null}
 
-        {hasLatestLocation ? (
-          <Pane name="live-position-pane" style={{ zIndex: 640 }}>
+        {hasDriverPosition ? (
+          <Pane name="driver-position-pane" style={{ zIndex: 640 }}>
             <CircleMarker
-              center={[latestLocation.latitude, latestLocation.longitude]}
+              center={[driverPosition.latitude, driverPosition.longitude]}
               radius={12}
               pathOptions={{
                 color: "#0f766e",
@@ -144,10 +229,20 @@ export default function RouteExecutionMap({ routeDetail }) {
             >
               <Popup>
                 <div className="space-y-1">
-                  <p className="font-semibold text-slate-900">Driver Live Position</p>
-                  <p className="text-sm text-slate-600">
-                    Updated at {latestLocation?.recorded_at ? new Date(latestLocation.recorded_at).toLocaleString("id-ID") : "-"}
+                  <p className="font-semibold text-slate-900">
+                    {progressMode === "manual" ? "Driver Demo Position" : "Driver Live Position"}
                   </p>
+                  {progressMode === "manual" ? (
+                    <p className="text-sm text-slate-600">
+                      {lastCompletedStop
+                        ? `Last confirmed stop ${lastCompletedStop.stop_order}`
+                        : "Starting point"}
+                    </p>
+                  ) : (
+                    <p className="text-sm text-slate-600">
+                      Updated at {latestLocation?.recorded_at ? new Date(latestLocation.recorded_at).toLocaleString("id-ID") : "-"}
+                    </p>
+                  )}
                 </div>
               </Popup>
             </CircleMarker>
