@@ -91,6 +91,11 @@ class DriverLocationUpdateRequest(BaseModel):
     source: Optional[str] = "driver_device"
 
 
+class DriverRouteIssueRequest(BaseModel):
+    reason: str
+    issue_type: Optional[str] = None
+
+
 class RouteStopDetail(BaseModel):
     stop_id: str
     stop_order: int

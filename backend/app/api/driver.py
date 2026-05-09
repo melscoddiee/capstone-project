@@ -1,10 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException
 
 from app.api.auth import get_current_user
-from app.schemas.route import CompleteStopRequest, DriverLocationUpdateRequest
+from app.schemas.route import CompleteStopRequest, DriverLocationUpdateRequest, DriverRouteIssueRequest
 from app.services.route_service import (
     complete_driver_stop,
     get_driver_dashboard,
+    interrupt_driver_route,
+    reject_driver_route,
     start_driver_route,
     update_driver_location,
 )
@@ -20,13 +22,37 @@ def driver_only(user=Depends(get_current_user)):
 
 
 @router.get("/me/dashboard")
-def get_dashboard(user=Depends(driver_only)):
-    return {"data": get_driver_dashboard(user["id"])}
+def get_dashboard(service_date: str | None = None, user=Depends(driver_only)):
+    return {"data": get_driver_dashboard(user["id"], service_date=service_date)}
 
 
 @router.post("/me/routes/{route_id}/start")
 def start_route(route_id: str, user=Depends(driver_only)):
     return {"data": start_driver_route(user["id"], route_id)}
+
+
+@router.post("/me/routes/{route_id}/reject")
+def reject_route(route_id: str, payload: DriverRouteIssueRequest, user=Depends(driver_only)):
+    return {
+        "data": reject_driver_route(
+            user["id"],
+            route_id,
+            reason=payload.reason,
+            issue_type=payload.issue_type,
+        )
+    }
+
+
+@router.post("/me/routes/{route_id}/interrupt")
+def interrupt_route(route_id: str, payload: DriverRouteIssueRequest, user=Depends(driver_only)):
+    return {
+        "data": interrupt_driver_route(
+            user["id"],
+            route_id,
+            reason=payload.reason,
+            issue_type=payload.issue_type,
+        )
+    }
 
 
 @router.post("/me/routes/{route_id}/stops/{stop_id}/complete")

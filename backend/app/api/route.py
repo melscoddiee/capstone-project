@@ -15,6 +15,7 @@ from app.services.optimization_service import (
 )
 from app.services.route_service import assign_route_to_driver
 from app.services.route_service import get_route_history
+from app.services.route_service import get_route_issues
 from app.services.route_service import get_route_monitoring
 from app.services.route_service import get_route_driver_recommendations
 
@@ -109,3 +110,8 @@ def route_monitoring(service_date: Optional[str] = None, user=Depends(operations
 @router.get("/history")
 def route_history(service_date: Optional[str] = None, user=Depends(operations_only)):
     return {"data": get_route_history(service_date)}
+
+
+@router.get("/issues")
+def route_issues(service_date: Optional[str] = None, user=Depends(operations_only)):
+    return {"data": get_route_issues(service_date)}

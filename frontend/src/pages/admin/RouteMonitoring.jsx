@@ -46,6 +46,21 @@ function StatusBadge({ value, t }) {
   )
 }
 
+function IssueBadge({ route, t }) {
+  if (!route.issue_count) return null
+
+  const classes =
+    route.latest_issue_severity === "high"
+      ? "border-rose-200 bg-rose-50 text-rose-700"
+      : "border-amber-200 bg-amber-50 text-amber-700"
+
+  return (
+    <span className={`mt-2 inline-flex rounded-full border px-2.5 py-1 text-[11px] font-semibold ${classes}`}>
+      {t("issue.route_has_issue", "{count} issue(s)", { count: route.issue_count })}
+    </span>
+  )
+}
+
 function SummaryCard({ label, value, hint, tone = "slate" }) {
   const tones = {
     slate: "border-slate-200",
@@ -344,10 +359,10 @@ export default function RouteMonitoringPage() {
             tone="sky"
           />
           <SummaryCard
-            label={t("monitoring.completed", "Completed")}
-            value={payload?.summary?.completed ?? 0}
-            hint={t("monitoring.completed_hint", "Routes already completed for the selected operating date.")}
-            tone="emerald"
+            label={t("issue.active_issues", "Active Issues")}
+            value={payload?.summary?.active_issues ?? 0}
+            hint={t("issue.active_issues_hint", "Routes with driver-reported emergency or rejection notes.")}
+            tone="amber"
           />
         </section>
 
@@ -377,6 +392,7 @@ export default function RouteMonitoringPage() {
                   >
                     <option value="all">{t("monitoring.status_all", "All Statuses")}</option>
                     <option value="pending_driver_confirmation">{t("status.pending_driver_confirmation", "Pending Driver Confirmation")}</option>
+                    <option value="optimized">{t("status.optimized", "Optimized")}</option>
                     <option value="confirmed">{t("status.confirmed", "Confirmed")}</option>
                     <option value="in_progress">{t("status.in_progress", "In Progress")}</option>
                     <option value="completed">{t("status.completed", "Completed")}</option>
@@ -427,6 +443,7 @@ export default function RouteMonitoringPage() {
                           <td className="px-4 py-3">
                             <p className="font-semibold text-slate-900">{route.route_code}</p>
                             <p className="text-xs text-slate-500">{route.cluster_code} · {route.area_label}</p>
+                            <IssueBadge route={route} t={t} />
                           </td>
                           <td className="px-4 py-3">
                             <p className="font-medium text-slate-900">{route.driver_name}</p>
@@ -536,6 +553,20 @@ export default function RouteMonitoringPage() {
                     />
                   </div>
                 </div>
+
+                {selectedRoute.issue_count > 0 ? (
+                  <div className="rounded-[20px] border border-rose-200 bg-rose-50 px-4 py-4 text-sm text-rose-700">
+                    <p className="font-semibold">
+                      {t("issue.latest_driver_issue", "Latest Driver Issue")}
+                    </p>
+                    <p className="mt-2 leading-6">
+                      {selectedRoute.latest_issue_note || "-"}
+                    </p>
+                    <p className="mt-2 text-xs text-rose-600/80">
+                      {selectedRoute.latest_issue_type || "-"} · {selectedRoute.latest_issue_reported_by || "-"}
+                    </p>
+                  </div>
+                ) : null}
 
                 <div className="grid gap-3 sm:grid-cols-3">
                   <SummaryCard

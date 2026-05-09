@@ -10,6 +10,7 @@ import ResetPassword from "../pages/auth/ResetPassword"
 import ProtectedRoute from "./ProtectedRoute"
 import { useAuth } from "../hooks/useAuth"
 import PageLoader from "../components/ui/PageLoader"
+import FloatingChatbot from "../components/chatbot/FloatingChatbot"
 
 const ModuleSelection = lazy(() => import("../pages/admin/ModuleSelection"))
 const AdminDashboard = lazy(() => import("../pages/admin/Dashboard"))
@@ -35,6 +36,7 @@ const RouteOptimization = lazy(() => import("../pages/admin/RouteOptimization"))
 const RouteDetail = lazy(() => import("../pages/admin/RouteDetail"))
 const RouteMonitoring = lazy(() => import("../pages/admin/RouteMonitoring"))
 const RouteHistory = lazy(() => import("../pages/admin/RouteHistory"))
+const IssueSummary = lazy(() => import("../pages/admin/IssueSummary"))
 const PickupNodes = lazy(() => import("../pages/admin/PickupNodes"))
 const PickupSchedules = lazy(() => import("../pages/admin/PickupSchedules"))
 const DepotManagement = lazy(() => import("../pages/admin/DepotManagement"))
@@ -122,6 +124,14 @@ export default function AppRoutes() {
           element={
             <ProtectedRoute user={user} loading={loading} allowedRole="admin">
               <RouteHistory />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/report-issue"
+          element={
+            <ProtectedRoute user={user} loading={loading} allowedRole="admin">
+              <IssueSummary />
             </ProtectedRoute>
           }
         />
@@ -371,6 +381,7 @@ export default function AppRoutes() {
         />
 
         </Routes>
+        <FloatingChatbot />
       </Suspense>
     </BrowserRouter>
   )
