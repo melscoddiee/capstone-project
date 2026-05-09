@@ -21,6 +21,19 @@ function getResponseText(payload) {
   return typeof text === "string" ? text : JSON.stringify(text)
 }
 
+function parseWebhookResponse(rawText) {
+  const text = rawText.trim()
+  if (!text) {
+    throw new Error("Chatbot returned an empty response. Please check the n8n workflow response.")
+  }
+
+  try {
+    return JSON.parse(text)
+  } catch {
+    return text
+  }
+}
+
 export default function FloatingChatbot() {
   const { user } = useAuth()
   const { language } = usePreferences()
@@ -93,10 +106,8 @@ export default function FloatingChatbot() {
         throw new Error(`Chatbot request failed (${response.status})`)
       }
 
-      const contentType = response.headers.get("content-type") || ""
-      const payload = contentType.includes("application/json")
-        ? await response.json()
-        : await response.text()
+      const rawText = await response.text()
+      const payload = parseWebhookResponse(rawText)
       const reply = getResponseText(payload) || "I received your message, but there was no reply content."
 
       setMessages((current) => [
@@ -104,7 +115,10 @@ export default function FloatingChatbot() {
         { id: `assistant-${Date.now()}`, sender: "assistant", text: reply },
       ])
     } catch (err) {
-      const errorMessage = err.message || "Chatbot is unavailable right now."
+      const errorMessage =
+        err.message?.includes("Unexpected end of JSON input")
+          ? "Chatbot returned an invalid response. Please check the n8n workflow response."
+          : err.message || "Chatbot is unavailable right now."
       setError(errorMessage)
       setMessages((current) => [
         ...current,
