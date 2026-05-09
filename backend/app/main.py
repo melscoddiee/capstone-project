@@ -1,14 +1,18 @@
-from fastapi import FastAPI, Depends
-from sqlalchemy import create_engine
 import os
+
+from dotenv import load_dotenv
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import create_engine
 
-# ✅ pakai auth asli
-from app.api.auth import get_current_user
-
-# ✅ import router admin
 from app.api.admin import router as admin_router
-from app.api.procurement import router as procurement_router
+from app.api.auth import get_current_user
+from app.api.procurement import init_procurement_tables, router as procurement_router
+from app.api.vendor import init_vendor_tables, router as vendor_router
+from app.api.vendors import router as vendors_router
+
+
+load_dotenv(os.path.join(os.path.dirname(__file__), "..", "..", ".env.docker"))
 
 app = FastAPI()
 
@@ -24,62 +28,41 @@ app.add_middleware(
 )
 
 DATABASE_URL = os.getenv("DATABASE_URL")
-engine = create_engine(DATABASE_URL)
+if not DATABASE_URL:
+    raise RuntimeError("DATABASE_URL environment variable is required.")
+
+engine = create_engine(
+    DATABASE_URL,
+    connect_args={"sslmode": "require"} if "postgresql" in DATABASE_URL else {},
+)
 
 
-# ROOT
+@app.on_event("startup")
+def on_startup() -> None:
+    init_vendor_tables()
+    init_procurement_tables()
+
+
 @app.get("/")
 def root():
-    return {"message": "Backend running! 🚀"}
+    return {"message": "Backend running!"}
 
 
-# TEST DB
 @app.get("/testdb")
 def test_db():
     try:
-        with engine.connect() as conn:
+        with engine.connect():
             return {"status": "connected"}
-    except Exception as e:
-        return {"status": "error", "detail": str(e)}
+    except Exception as exc:
+        return {"status": "error", "detail": str(exc)}
 
 
-# 🔐 PROTECTED ROUTE (TEST LOGIN)
 @app.get("/protected")
 def protected(user=Depends(get_current_user)):
     return {"user": user}
 
 
-# 🔥 REGISTER ADMIN ROUTES
 app.include_router(admin_router, prefix="/admin", tags=["Admin"])
 app.include_router(procurement_router, prefix="/procurement", tags=["Procurement"])
-
-# from fastapi import FastAPI
-# from sqlalchemy import create_engine
-# import os
-# from fastapi import Depends
-# from app.api.auth import get_current_user
-
-
-# app = FastAPI()
-
-# DATABASE_URL = os.getenv("DATABASE_URL")
-# engine = create_engine(DATABASE_URL)
-
-# def get_current_user():
-#     return {"user": "test"}
-
-# @app.get("/")
-# def root():
-#     return {"message": "Backend running! Finnaly .. hhhh"}
-
-# @app.get("/testdb")
-# def test_db():
-#     try:
-#         with engine.connect() as conn:
-#             return {"status": "connected"}
-#     except Exception as e:
-#         return {"status": "error", "detail": str(e)}
-
-# @app.get("/protected")
-# def protected(user=Depends(get_current_user)):
-#     return {"user": user}
+app.include_router(vendor_router, prefix="/vendor", tags=["Vendor"])
+app.include_router(vendors_router, prefix="/vendors", tags=["Vendors"])

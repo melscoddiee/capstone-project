@@ -1,0 +1,614 @@
+from __future__ import annotations
+
+from datetime import datetime
+from uuid import UUID
+
+import bcrypt
+from fastapi import HTTPException, status
+from sqlalchemy.orm import Session, selectinload
+
+from app.core.supabase_client import supabase_admin
+from app.models.procurement import VendorPerformance
+from app.models.vendor import Company, Vendor, VendorCapability, VendorDocument
+from app.schemas.vendor import (
+    CompanyCreate,
+    VendorCreate,
+    VendorDocumentCreate,
+    VendorLogin,
+    VendorProfileCreate,
+    VendorProfileUpdate,
+)
+from app.services.auth_service import create_access_token
+
+
+REQUIRED_DOCUMENT_TYPES = ("SIUP", "NPWP", "CERTIFICATION", "PROJECT_HISTORY")
+OPTIONAL_DOCUMENT_TYPES = ("SUPPORTING", "KTP", "KIR", "STNK", "SOP")
+DOCUMENT_TYPE_ORDER = REQUIRED_DOCUMENT_TYPES + OPTIONAL_DOCUMENT_TYPES
+VERIFIED_DOCUMENT_STATUSES = {"verified", "approved"}
+
+
+def _hash_password(password: str) -> str:
+    return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+
+
+def _verify_password(password: str, password_hash: str) -> bool:
+    return bcrypt.checkpw(password.encode("utf-8"), password_hash.encode("utf-8"))
+
+
+def _parse_uuid_or_404(value: str, detail: str):
+    try:
+        return UUID(value)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=detail) from exc
+
+
+def _vendor_query(db: Session):
+    return db.query(Vendor).options(
+        selectinload(Vendor.capability),
+        selectinload(Vendor.documents),
+    )
+
+
+def _get_vendor_profile_row(user_id: str) -> dict | None:
+    result = (
+        supabase_admin.table("profiles")
+        .select("*")
+        .eq("id", user_id)
+        .single()
+        .execute()
+    )
+    return result.data
+
+
+def _sync_profile_status(user_id: str, vendor_status: str) -> None:
+    payload: dict[str, str | None] = {"requested_role": "vendor"}
+
+    if vendor_status == "approved":
+        payload.update({"status": "approved", "role": "vendor"})
+    elif vendor_status == "rejected":
+        payload.update({"status": "rejected"})
+    else:
+        payload.update({"status": "submitted"})
+
+    supabase_admin.table("profiles").update(payload).eq("id", user_id).execute()
+
+
+def _normalize_document_type(document_type: str) -> str:
+    normalized = (document_type or "").strip().upper()
+    if normalized not in DOCUMENT_TYPE_ORDER:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid vendor document type.",
+        )
+    return normalized
+
+
+def _serialize_capability(capability: VendorCapability | None) -> dict | None:
+    if not capability:
+        return None
+
+    return {
+        "vehicle_type": capability.vehicle_type,
+        "service_type": capability.service_type,
+        "capacity_unit": capability.capacity_unit,
+    }
+
+
+def _serialize_document(document: VendorDocument) -> dict:
+    document_status = "verified" if document.status in VERIFIED_DOCUMENT_STATUSES else document.status
+
+    return {
+        "id": document.id,
+        "document_type": document.document_type,
+        "file_url": document.file_url,
+        "status": document_status,
+        "reviewed_by": document.reviewed_by,
+        "reviewed_at": document.reviewed_at,
+        "created_at": document.created_at,
+        "updated_at": document.updated_at,
+    }
+
+
+def _clean_optional_text(value: str | None) -> str | None:
+    normalized = (value or "").strip()
+    return normalized or None
+
+
+def _serialize_evaluation_summary(performance: VendorPerformance) -> dict:
+    weighted_total_score = float(
+        performance.weighted_total_score
+        if performance.weighted_total_score is not None
+        else (performance.total_score or 0) / 100.0
+    )
+    total_score = round(float(performance.total_score or 0), 2)
+    if total_score >= 80:
+        status_label = "Good"
+    elif total_score >= 60:
+        status_label = "Average"
+    else:
+        status_label = "Poor"
+
+    return {
+        "performance_id": performance.id,
+        "evaluation_period": performance.evaluation_period,
+        "assessment_type": performance.assessment_type,
+        "total_score": total_score,
+        "weighted_total_score": round(weighted_total_score, 4),
+        "status": status_label,
+        "risk_level": performance.risk_level,
+        "recommendation": performance.recommendation,
+        "ml_prediction": performance.ml_prediction,
+        "created_at": performance.created_at,
+    }
+
+
+def _attach_evaluation_history(db: Session, serialized_vendor: dict, vendor_id: str) -> dict:
+    performances = (
+        db.query(VendorPerformance)
+        .filter(VendorPerformance.vendor_id == vendor_id)
+        .order_by(VendorPerformance.created_at.desc(), VendorPerformance.id.desc())
+        .all()
+    )
+
+    history = [_serialize_evaluation_summary(performance) for performance in performances]
+    serialized_vendor["latest_evaluation"] = history[0] if history else None
+    serialized_vendor["evaluation_history"] = history
+    return serialized_vendor
+
+
+def get_vendor_validation_state(vendor: Vendor) -> dict:
+    profile_complete = all(
+        [
+            (vendor.company_name or "").strip(),
+            (vendor.contact_person or "").strip(),
+            (vendor.email or "").strip(),
+            (vendor.phone or "").strip(),
+            (vendor.address or "").strip(),
+            (vendor.business_type or "").strip(),
+            (vendor.tax_number or "").strip(),
+            (vendor.certification_details or "").strip(),
+            (vendor.project_history or "").strip(),
+        ]
+    )
+
+    documents_by_type = {document.document_type: document for document in vendor.documents}
+    missing_required = [
+        document_type
+        for document_type in REQUIRED_DOCUMENT_TYPES
+        if document_type not in documents_by_type
+    ]
+    rejected_required = [
+        document_type
+        for document_type in REQUIRED_DOCUMENT_TYPES
+        if document_type in documents_by_type
+        and documents_by_type[document_type].status == "rejected"
+    ]
+    pending_required = [
+        document_type
+        for document_type in REQUIRED_DOCUMENT_TYPES
+        if document_type in documents_by_type
+        and documents_by_type[document_type].status not in VERIFIED_DOCUMENT_STATUSES
+        and documents_by_type[document_type].status != "rejected"
+    ]
+
+    required_documents_uploaded = len(missing_required) == 0
+    documents_approved = (
+        required_documents_uploaded
+        and not rejected_required
+        and not pending_required
+    )
+
+    if rejected_required:
+        document_status = "rejected"
+    elif documents_approved:
+        document_status = "verified"
+    elif required_documents_uploaded or pending_required:
+        document_status = "pending"
+    else:
+        document_status = "missing"
+
+    issues: list[str] = []
+    if not profile_complete:
+        issues.append("Complete company profile, tax number, certification details, and project history.")
+    if missing_required:
+        issues.append(f"Upload required documents: {', '.join(missing_required)}.")
+    if rejected_required:
+        issues.append(f"Resolve rejected documents: {', '.join(rejected_required)}.")
+    elif pending_required:
+        issues.append("Required documents are still pending admin verification.")
+    if vendor.status != "approved":
+        issues.append("Vendor approval is still pending admin verification.")
+
+    is_vendor_valid = profile_complete and required_documents_uploaded and documents_approved
+    ready_for_evaluation = vendor.status == "approved" and is_vendor_valid
+
+    return {
+        "profile_complete": profile_complete,
+        "required_documents_uploaded": required_documents_uploaded,
+        "documents_approved": documents_approved,
+        "is_vendor_valid": is_vendor_valid,
+        "ready_for_evaluation": ready_for_evaluation,
+        "document_status": document_status,
+        "validation_issues": issues,
+    }
+
+
+def is_vendor_valid(vendor: Vendor) -> bool:
+    return bool(get_vendor_validation_state(vendor)["is_vendor_valid"])
+
+
+def is_ready_for_evaluation(vendor: Vendor) -> bool:
+    return bool(get_vendor_validation_state(vendor)["ready_for_evaluation"])
+
+
+def _serialize_vendor(vendor: Vendor) -> dict:
+    profile = _get_vendor_profile_row(vendor.user_id) if vendor.user_id else None
+    validation_state = get_vendor_validation_state(vendor)
+    sorted_documents = sorted(
+        vendor.documents,
+        key=lambda item: DOCUMENT_TYPE_ORDER.index(item.document_type)
+        if item.document_type in DOCUMENT_TYPE_ORDER
+        else len(DOCUMENT_TYPE_ORDER),
+    )
+
+    return {
+        "id": vendor.id,
+        "user_id": vendor.user_id,
+        "name": vendor.company_name or vendor.name,
+        "status": vendor.status,
+        "created_at": vendor.created_at,
+        "email": vendor.email or (profile or {}).get("email"),
+        "phone": vendor.phone or (profile or {}).get("phone"),
+        "username": (profile or {}).get("username"),
+        "company_name": vendor.company_name,
+        "contact_person": vendor.contact_person,
+        "address": vendor.address,
+        "business_type": vendor.business_type,
+        "tax_number": vendor.tax_number,
+        "certification_details": vendor.certification_details,
+        "project_history": vendor.project_history,
+        "review_note": (profile or {}).get("review_note"),
+        "reviewed_at": (profile or {}).get("reviewed_at"),
+        "capability": _serialize_capability(vendor.capability),
+        "documents": [_serialize_document(document) for document in sorted_documents],
+        **validation_state,
+    }
+
+
+def _get_vendor_by_id(db: Session, vendor_id: str) -> Vendor:
+    vendor_uuid = _parse_uuid_or_404(vendor_id, "Vendor profile not found.")
+    vendor = _vendor_query(db).filter(Vendor.id == vendor_uuid).first()
+    if not vendor:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Vendor profile not found.",
+        )
+    return vendor
+
+
+def _get_vendor_document_by_id(vendor: Vendor, document_id: str) -> VendorDocument:
+    document_uuid = _parse_uuid_or_404(document_id, "Vendor document not found.")
+    for document in vendor.documents:
+        if document.id == document_uuid:
+            return document
+
+    raise HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail="Vendor document not found.",
+    )
+
+
+def _get_or_create_vendor_for_user(db: Session, current_user: dict) -> Vendor:
+    vendor = _vendor_query(db).filter(Vendor.user_id == current_user["id"]).first()
+    if vendor:
+        return vendor
+
+    legacy_vendor = None
+    if current_user.get("email"):
+        legacy_vendor = (
+            _vendor_query(db)
+            .filter(Vendor.email == current_user["email"].lower())
+            .filter(Vendor.user_id.is_(None))
+            .first()
+        )
+
+    if legacy_vendor:
+        legacy_vendor.user_id = current_user["id"]
+        if not legacy_vendor.phone or legacy_vendor.phone == "-":
+            legacy_vendor.phone = current_user.get("phone") or "-"
+        return legacy_vendor
+
+    vendor = Vendor(
+        user_id=current_user["id"],
+        name=current_user.get("full_name") or current_user.get("username") or "Vendor",
+        status="pending",
+        email=(current_user.get("email") or f"{current_user['id']}@vendor.local").lower(),
+        phone=current_user.get("phone") or "-",
+        password_hash="managed-by-existing-auth",
+        is_active=False,
+    )
+    db.add(vendor)
+    db.flush()
+    return vendor
+
+
+def register_vendor(db: Session, data: VendorCreate) -> Vendor:
+    existing_vendor = db.query(Vendor).filter(Vendor.email == data.email.lower()).first()
+    if existing_vendor:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Vendor with this email already exists.",
+        )
+
+    vendor = Vendor(
+        name=data.name.strip(),
+        email=data.email.lower(),
+        password_hash=_hash_password(data.password),
+        phone=data.phone.strip(),
+    )
+    db.add(vendor)
+    db.commit()
+    db.refresh(vendor)
+    return vendor
+
+
+def login_vendor(db: Session, data: VendorLogin) -> str:
+    vendor = db.query(Vendor).filter(Vendor.email == data.email.lower()).first()
+    if not vendor or not _verify_password(data.password, vendor.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password.",
+        )
+
+    if not vendor.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Vendor account is inactive.",
+        )
+
+    return create_access_token({"sub": str(vendor.id), "email": vendor.email})
+
+
+def get_current_vendor(db: Session, vendor_id: str) -> Vendor:
+    vendor_uuid = _parse_uuid_or_404(vendor_id, "Vendor not found.")
+    vendor = db.query(Vendor).filter(Vendor.id == vendor_uuid).first()
+    if not vendor:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Vendor not found.",
+        )
+    return vendor
+
+
+def create_company(db: Session, vendor_id: str, data: CompanyCreate) -> Company:
+    vendor = get_current_vendor(db, vendor_id)
+    existing_company = db.query(Company).filter(Company.vendor_id == vendor.id).first()
+    if existing_company:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Company already exists for this vendor.",
+        )
+
+    company = Company(
+        vendor_id=vendor.id,
+        company_name=data.company_name.strip(),
+        address=data.address.strip(),
+        city=data.city.strip(),
+    )
+    db.add(company)
+    db.commit()
+    db.refresh(company)
+    return company
+
+
+def get_company_by_vendor(db: Session, vendor_id: str) -> Company | None:
+    vendor_uuid = _parse_uuid_or_404(vendor_id, "Vendor not found.")
+    return db.query(Company).filter(Company.vendor_id == vendor_uuid).first()
+
+
+def create_vendor_profile(db: Session, current_user: dict, data: VendorProfileCreate) -> dict:
+    existing_vendor = _vendor_query(db).filter(Vendor.user_id == current_user["id"]).first()
+    if existing_vendor:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Vendor profile already exists for this user.",
+        )
+
+    vendor = _get_or_create_vendor_for_user(db, current_user)
+    vendor.name = data.name.strip()
+    vendor.status = "pending"
+    vendor.is_active = False
+
+    db.commit()
+    vendor = _get_vendor_by_id(db, str(vendor.id))
+
+    if vendor.user_id:
+        _sync_profile_status(vendor.user_id, "pending")
+
+    return _serialize_vendor(vendor)
+
+
+def update_vendor_profile(db: Session, current_user: dict, data: VendorProfileUpdate) -> dict:
+    vendor = _get_or_create_vendor_for_user(db, current_user)
+
+    vendor.name = data.company_name.strip()
+    vendor.company_name = data.company_name.strip()
+    vendor.contact_person = data.contact_person.strip()
+    vendor.email = data.email.lower()
+    vendor.phone = data.phone.strip()
+    vendor.address = data.address.strip()
+    vendor.business_type = data.business_type.strip()
+    vendor.tax_number = data.tax_number.strip()
+    vendor.certification_details = data.certification_details.strip()
+    vendor.project_history = data.project_history.strip()
+
+    if vendor.status != "approved":
+        vendor.status = "pending"
+        vendor.is_active = False
+
+    vehicle_type = _clean_optional_text(data.vehicle_type)
+    service_type = _clean_optional_text(data.service_type)
+    capacity_unit = _clean_optional_text(data.capacity_unit)
+
+    if vehicle_type or service_type or capacity_unit:
+        if vendor.capability:
+            capability = vendor.capability
+        else:
+            capability = VendorCapability(vendor_id=vendor.id)
+            db.add(capability)
+
+        capability.vehicle_type = vehicle_type or "General"
+        capability.service_type = service_type or "General"
+        capability.capacity_unit = capacity_unit
+    elif vendor.capability:
+        vendor.capability.capacity_unit = None
+
+    db.commit()
+    vendor = _get_vendor_by_id(db, str(vendor.id))
+
+    if vendor.user_id:
+        _sync_profile_status(vendor.user_id, vendor.status)
+
+    return _serialize_vendor(vendor)
+
+
+def get_vendor_profile_by_user_id(db: Session, user_id: str) -> dict:
+    vendor = _vendor_query(db).filter(Vendor.user_id == user_id).first()
+    if not vendor:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Vendor profile not found.",
+        )
+
+    return _serialize_vendor(vendor)
+
+
+def list_vendor_profiles(db: Session, status_filter: str | None = None) -> list[dict]:
+    query = _vendor_query(db)
+    if status_filter:
+        query = query.filter(Vendor.status == status_filter)
+
+    vendors = query.order_by(Vendor.created_at.desc()).all()
+    return [
+        _attach_evaluation_history(db, _serialize_vendor(vendor), str(vendor.id))
+        for vendor in vendors
+    ]
+
+
+def upload_vendor_document(
+    db: Session,
+    vendor_id: str,
+    current_user: dict,
+    payload: VendorDocumentCreate,
+) -> dict:
+    vendor = _get_vendor_by_id(db, vendor_id)
+    if vendor.user_id != current_user["id"]:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You can only upload documents for your own vendor profile.",
+        )
+
+    document_type = _normalize_document_type(payload.document_type)
+    existing_document = next(
+        (document for document in vendor.documents if document.document_type == document_type),
+        None,
+    )
+
+    if existing_document:
+        existing_document.file_url = payload.file_url
+        existing_document.status = "pending"
+        existing_document.reviewed_by = None
+        existing_document.reviewed_at = None
+        document = existing_document
+    else:
+        document = VendorDocument(
+            vendor_id=vendor.id,
+            document_type=document_type,
+            file_url=payload.file_url,
+            status="pending",
+        )
+        db.add(document)
+
+    if vendor.status != "approved":
+        vendor.status = "pending"
+        vendor.is_active = False
+
+    db.commit()
+    db.refresh(document)
+
+    if vendor.user_id:
+        _sync_profile_status(vendor.user_id, vendor.status)
+
+    return _serialize_document(document)
+
+
+def list_vendor_documents(db: Session, vendor_id: str) -> list[dict]:
+    vendor = _get_vendor_by_id(db, vendor_id)
+    sorted_documents = sorted(
+        vendor.documents,
+        key=lambda item: DOCUMENT_TYPE_ORDER.index(item.document_type)
+        if item.document_type in DOCUMENT_TYPE_ORDER
+        else len(DOCUMENT_TYPE_ORDER),
+    )
+    return [_serialize_document(document) for document in sorted_documents]
+
+
+def approve_vendor_document(db: Session, vendor_id: str, document_id: str, reviewer_user_id: str) -> dict:
+    vendor = _get_vendor_by_id(db, vendor_id)
+    document = _get_vendor_document_by_id(vendor, document_id)
+
+    document.status = "verified"
+    document.reviewed_by = reviewer_user_id
+    document.reviewed_at = datetime.utcnow()
+
+    db.commit()
+    db.refresh(document)
+
+    return _serialize_document(document)
+
+
+def reject_vendor_document(db: Session, vendor_id: str, document_id: str, reviewer_user_id: str) -> dict:
+    vendor = _get_vendor_by_id(db, vendor_id)
+    document = _get_vendor_document_by_id(vendor, document_id)
+
+    document.status = "rejected"
+    document.reviewed_by = reviewer_user_id
+    document.reviewed_at = datetime.utcnow()
+
+    db.commit()
+    db.refresh(document)
+
+    return _serialize_document(document)
+
+
+def approve_vendor_profile(db: Session, vendor_id: str) -> dict:
+    vendor = _get_vendor_by_id(db, vendor_id)
+    validation_state = get_vendor_validation_state(vendor)
+    if not validation_state["is_vendor_valid"]:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Vendor is not valid for approval. " + " ".join(validation_state["validation_issues"]),
+        )
+
+    vendor.status = "approved"
+    vendor.is_active = True
+    db.commit()
+    vendor = _get_vendor_by_id(db, vendor_id)
+
+    if vendor.user_id:
+        _sync_profile_status(vendor.user_id, "approved")
+
+    return _serialize_vendor(vendor)
+
+
+def reject_vendor_profile(db: Session, vendor_id: str) -> dict:
+    vendor = _get_vendor_by_id(db, vendor_id)
+    vendor.status = "rejected"
+    vendor.is_active = False
+    db.commit()
+    vendor = _get_vendor_by_id(db, vendor_id)
+
+    if vendor.user_id:
+        _sync_profile_status(vendor.user_id, "rejected")
+
+    return _serialize_vendor(vendor)

@@ -1,0 +1,88 @@
+from datetime import datetime
+from typing import Literal
+from uuid import UUID
+
+from pydantic import BaseModel, Field
+
+
+AssessmentType = Literal["initial", "monthly", "insidental"]
+VendorEvaluationStatus = Literal["Good", "Average", "Poor"]
+
+
+class EvaluationCriteriaResponse(BaseModel):
+    criteria_id: UUID
+    criteria_code: str
+    criteria_name: str
+    ahp_weight: float
+    description: str | None = None
+    scoring_guidance: str | None = None
+
+
+class VendorEvaluationItemCreate(BaseModel):
+    criteria_id: UUID
+    poin: int = Field(..., ge=0, le=30)
+    ada_bukti: bool = False
+    tindak_lanjut: str | None = Field(default=None, max_length=500)
+
+
+class VendorEvaluationCreate(BaseModel):
+    evaluation_period: str = Field(..., pattern=r"^\d{4}-\d{2}$")
+    assessment_type: AssessmentType
+    items: list[VendorEvaluationItemCreate] = Field(..., min_length=1)
+
+
+class VendorEvaluationItemResponse(BaseModel):
+    criteria_id: UUID
+    criteria_name: str
+    ahp_weight: float
+    poin: float
+    ada_bukti: bool
+    tindak_lanjut: str | None = None
+    normalized_score: float
+    weighted_score: float
+
+
+class VendorEvaluationResponse(BaseModel):
+    performance_id: UUID
+    vendor_id: str
+    vendor_name: str
+    evaluated_by: str | None = None
+    evaluation_period: str | None = None
+    assessment_type: str | None = None
+    total_score: float
+    weighted_total_score: float
+    status: VendorEvaluationStatus
+    risk_level: str
+    ml_prediction: Literal["Good", "Average", "Poor"] | None = None
+    feedback: str
+    recommendation: str
+    decision_guidance: str
+    created_at: datetime
+    items: list[VendorEvaluationItemResponse] = Field(default_factory=list)
+
+
+class VendorPublicEvaluationResponse(BaseModel):
+    evaluation_status: str
+    performance_category: VendorEvaluationStatus | None = None
+    ml_prediction_category: VendorEvaluationStatus | None = None
+    insight: str
+    recommendation: str
+    decision_note: str
+    evaluation_period: str | None = None
+    assessment_type: str | None = None
+    updated_at: datetime | None = None
+
+
+class VendorEvaluationRankingResponse(BaseModel):
+    ranking: int
+    performance_id: UUID
+    vendor_id: str
+    vendor_name: str
+    evaluation_period: str | None = None
+    total_score: float
+    weighted_total_score: float
+    status: VendorEvaluationStatus
+    risk_level: str
+    recommendation: str
+    ml_prediction: Literal["Good", "Average", "Poor"] | None = None
+    created_at: datetime

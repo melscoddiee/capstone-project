@@ -1,4 +1,11 @@
+import { useState } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
+
+import logo from "../../assets/images/logo.jpg"
+import { useAuth } from "../../context/AuthContext"
+import { supabase } from "../../lib/supabase"
+import { getEffectiveRole, getRoleLabel } from "../../utils/authFlow"
+import DashboardIcon from "./DashboardIcon"
 
 export default function PortalLayout({
   brand = "Waste4Change",
@@ -8,28 +15,159 @@ export default function PortalLayout({
 }) {
   const navigate = useNavigate()
   const location = useLocation()
+  const { user } = useAuth()
+  const [collapsed, setCollapsed] = useState(false)
+  const [hovering, setHovering] = useState(false)
+  const role = getEffectiveRole(user)
+  const visibleMenu = menu.filter((item) => item.path)
+  const displayName = user?.full_name || user?.username || user?.company_name || brand
+  const expanded = !collapsed || hovering
+  const initials = displayName
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((item) => item.charAt(0))
+    .join("")
+    .toUpperCase()
+
+  async function handleLogout() {
+    await supabase.auth.signOut()
+    navigate("/login", { replace: true })
+  }
 
   return (
-    <div className="min-h-screen bg-[#F4F7FB] text-slate-900">
-      <div className="mx-auto flex min-h-screen max-w-[1600px] flex-col lg:flex-row">
-        <aside className="w-full border-b border-slate-200 bg-white px-5 py-6 shadow-sm lg:min-h-screen lg:w-72 lg:border-b-0 lg:border-r">
-          <div className="flex items-center gap-4">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-teal-600 text-2xl font-bold text-white shadow-lg shadow-teal-100">
-              w
-            </div>
-            <div>
-              <p className="text-3xl font-semibold leading-none text-lime-600">
-                waste4
-              </p>
-              <p className="mt-1 text-3xl font-semibold leading-none text-lime-600">
-                change
-              </p>
-            </div>
+    <div className="min-h-screen bg-[#f5f7fb] text-slate-900 lg:flex">
+      <aside
+        onMouseEnter={() => setHovering(true)}
+        onMouseLeave={() => setHovering(false)}
+        className={`hidden border-r border-teal-700/20 bg-[#1F6F78] px-4 py-5 text-white shadow-xl shadow-slate-200/70 transition-all duration-300 ease-out lg:flex lg:min-h-screen lg:flex-col ${
+          expanded ? "w-72" : "w-20"
+        }`}
+      >
+        <div className={`flex items-center gap-3 ${expanded ? "justify-between" : "justify-center"}`}>
+          <div className="flex min-w-0 items-center gap-3">
+            <img src={logo} alt="Waste4Change" className="h-11 w-11 rounded-lg object-cover" />
+            {expanded ? (
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold">{brand}</p>
+                <p className="text-xs text-white/65">{accountLabel}</p>
+              </div>
+            ) : null}
           </div>
 
-          <div className="mt-8 flex gap-3 overflow-x-auto pb-2 lg:hidden">
-            {menu.map((item) => {
-              const active = item.path && location.pathname === item.path
+          {expanded ? (
+            <button
+              type="button"
+              onClick={() => setCollapsed((current) => !current)}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 text-white/80 transition hover:bg-white/10 hover:text-white"
+              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            >
+              <DashboardIcon name={collapsed ? "chevronRight" : "menu"} className="h-4 w-4" />
+            </button>
+          ) : (
+            <button type="button" onClick={() => setCollapsed(false)} className="sr-only">
+              Expand sidebar
+            </button>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => navigate(-1)}
+          className={`mt-6 inline-flex items-center rounded-lg border border-white/15 px-3 py-2 text-sm font-semibold text-white/85 transition hover:bg-white/10 hover:text-white ${
+            expanded ? "w-full justify-start gap-3" : "w-11 justify-center"
+          }`}
+          title="Back"
+        >
+          <DashboardIcon name="arrowLeft" className="h-4 w-4" />
+          {expanded ? <span>Back</span> : null}
+        </button>
+
+        <div className="mt-8 flex-1 space-y-2 overflow-y-auto">
+          {expanded ? (
+            <p className="mb-2 px-3 text-xs font-semibold uppercase tracking-wide text-white/55">
+              Workspace
+            </p>
+          ) : null}
+
+          {visibleMenu.map((item) => {
+            const active = location.pathname === item.path
+
+            return (
+              <button
+                key={item.label}
+                type="button"
+                disabled={!item.path}
+                onClick={() => item.path && navigate(item.path)}
+                title={item.label}
+                className={`flex w-full items-center rounded-lg px-3 py-3 text-left text-[15px] font-medium transition ${
+                  expanded ? "gap-3" : "justify-center"
+                } ${
+                  active
+                    ? "bg-white text-[#1F6F78] shadow-lg shadow-black/10"
+                    : "text-white/85 hover:bg-white/10 hover:text-white"
+                }`}
+              >
+                <DashboardIcon name={item.icon || "dashboard"} className="h-5 w-5" />
+                {expanded ? <span className="truncate">{item.label}</span> : null}
+              </button>
+            )
+          })}
+        </div>
+
+        <div className={`mt-6 rounded-lg border border-white/15 bg-white/10 ${expanded ? "p-4" : "p-2"}`}>
+          <div className={`flex items-center ${expanded ? "gap-3" : "justify-center"}`}>
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-sm font-semibold text-[#1F6F78]">
+              {initials || "U"}
+            </div>
+            {expanded ? (
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold">{displayName}</p>
+                <p className="mt-1 text-xs font-semibold uppercase text-white/70">
+                  {getRoleLabel(role)}
+                </p>
+              </div>
+            ) : null}
+          </div>
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            className={`mt-4 inline-flex w-full items-center justify-center rounded-lg bg-white px-3 py-2 text-sm font-semibold text-[#1F6F78] transition hover:bg-teal-50 ${
+              expanded ? "gap-2" : ""
+            }`}
+            title="Logout"
+          >
+            <DashboardIcon name="logout" className="h-4 w-4" />
+            {expanded ? <span>Logout</span> : null}
+          </button>
+        </div>
+      </aside>
+
+      <main className="min-w-0 flex-1">
+        <div className="border-b border-slate-200 bg-white px-4 py-4 shadow-sm lg:hidden">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <img src={logo} alt="Waste4Change" className="h-10 w-10 rounded-lg object-cover" />
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-slate-900">{brand}</p>
+                <p className="truncate text-xs text-slate-400">{accountLabel}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate(-1)}
+              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-600"
+              aria-label="Go back"
+            >
+              <DashboardIcon name="arrowLeft" className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
+            {visibleMenu.map((item) => {
+              const active = location.pathname === item.path
 
               return (
                 <button
@@ -37,76 +175,30 @@ export default function PortalLayout({
                   type="button"
                   disabled={!item.path}
                   onClick={() => item.path && navigate(item.path)}
-                  className={`whitespace-nowrap rounded-2xl px-4 py-2 text-sm font-medium transition ${
+                  className={`inline-flex items-center gap-2 whitespace-nowrap rounded-lg px-4 py-2 text-sm font-medium transition ${
                     active
                       ? "bg-teal-600 text-white"
-                      : item.path
-                      ? "bg-teal-50 text-teal-700"
-                      : "bg-slate-100 text-slate-400"
+                      : "bg-teal-50 text-teal-700 hover:bg-teal-100"
                   }`}
                 >
+                  <DashboardIcon name={item.icon || "dashboard"} className="h-4 w-4" />
                   {item.label}
                 </button>
               )
             })}
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white"
+            >
+              <DashboardIcon name="logout" className="h-4 w-4" />
+              Logout
+            </button>
           </div>
+        </div>
 
-          <div className="mt-10 hidden space-y-2 lg:block">
-            {menu.map((item) => {
-              const active = item.path && location.pathname === item.path
-
-              return (
-                <button
-                  key={item.label}
-                  type="button"
-                  disabled={!item.path}
-                  onClick={() => item.path && navigate(item.path)}
-                  className={`flex w-full items-center justify-between rounded-2xl px-4 py-3 text-left text-[15px] font-medium transition ${
-                    active
-                      ? "bg-teal-600 text-white shadow-lg shadow-teal-100"
-                      : item.path
-                      ? "text-slate-600 hover:bg-slate-50"
-                      : "cursor-not-allowed text-slate-400"
-                  }`}
-                >
-                  <span>{item.label}</span>
-                  {!item.path && (
-                    <span className={`rounded-full px-2 py-0.5 text-[11px] ${
-                      active ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"
-                    }`}>
-                      Soon
-                    </span>
-                  )}
-                </button>
-              )
-            })}
-          </div>
-        </aside>
-
-        <main className="min-w-0 flex-1">
-          <div className="border-b border-slate-200 bg-white px-5 py-4 shadow-sm">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="hidden h-12 w-full max-w-xs items-center rounded-2xl border border-slate-200 bg-slate-50 px-4 text-sm text-slate-400 md:flex">
-                Search portal
-              </div>
-
-              <div className="flex items-center justify-between gap-4 sm:ml-auto">
-                <div className="text-right">
-                  <p className="text-xl font-semibold text-slate-900">{brand}</p>
-                  <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
-                    {accountLabel}
-                  </p>
-                </div>
-                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-teal-50 text-sm font-semibold text-teal-700">
-                  {brand.slice(0, 2).toUpperCase()}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="p-5 lg:p-8">{children}</div>
-        </main>
-      </div>
+        <div className="p-4 sm:p-6 lg:p-8">{children}</div>
+      </main>
     </div>
   )
 }

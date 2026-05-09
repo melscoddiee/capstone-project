@@ -1,122 +1,184 @@
-import { useAuth } from "../../context/AuthContext"
-import PortalLayout from "../../components/layout/PortalLayout"
+import { useEffect, useState } from "react"
+import { useNavigate } from "react-router-dom"
 
-const VENDOR_MENU = [
-  { label: "Dashboard", path: "/vendor/dashboard" },
-  { label: "Vendor Profile" },
-  { label: "Document Upload" },
-  { label: "Evaluation Results" },
-  { label: "Analytics" },
-  { label: "Notifications" },
-]
-
-function MetricCard({ title, value, badge, accent }) {
-  return (
-    <div className="rounded-[28px] bg-white p-6 shadow-sm ring-1 ring-slate-100">
-        <div className="flex items-start justify-between gap-4">
-        <div className={`flex h-14 w-14 items-center justify-center rounded-2xl text-2xl font-semibold ${accent}`}>
-          +
-        </div>
-        <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-amber-600">
-          {badge}
-        </span>
-      </div>
-      <p className="mt-6 text-sm font-semibold uppercase tracking-wide text-slate-400">{title}</p>
-      <p className="mt-3 text-4xl font-semibold text-slate-900">{value}</p>
-    </div>
-  )
-}
+import CompanyForm from "./CompanyForm"
+import {
+  clearVendorToken,
+  createCompany,
+  getCompany,
+  getProfile,
+  getVendorToken,
+} from "../../services/vendorService"
+import "./vendor.css"
 
 export default function VendorDashboard() {
-  const { user } = useAuth()
+  const navigate = useNavigate()
+  const [loading, setLoading] = useState(true)
+  const [submittingCompany, setSubmittingCompany] = useState(false)
+  const [error, setError] = useState("")
+  const [vendor, setVendor] = useState(null)
+  const [company, setCompany] = useState(null)
+
+  useEffect(() => {
+    document.body.classList.add("vendor-auth-body")
+
+    const token = getVendorToken()
+    if (!token) {
+      navigate("/vendor/login")
+      return () => {
+        document.body.classList.remove("vendor-auth-body")
+      }
+    }
+
+    let isMounted = true
+
+    async function loadDashboard() {
+      setLoading(true)
+      setError("")
+
+      try {
+        const [vendorData, companyData] = await Promise.all([
+          getProfile(token),
+          getCompany(token),
+        ])
+
+        if (!isMounted) {
+          return
+        }
+
+        setVendor(vendorData)
+        setCompany(companyData)
+      } catch (loadError) {
+        if (!isMounted) {
+          return
+        }
+
+        const nextMessage =
+          loadError.message === "Something went wrong. Please try again."
+            ? ""
+            : loadError.message
+
+        setError(nextMessage)
+
+        if (loadError.message.toLowerCase().includes("token")) {
+          clearVendorToken()
+          navigate("/vendor/login")
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false)
+        }
+      }
+    }
+
+    loadDashboard()
+
+    return () => {
+      isMounted = false
+      document.body.classList.remove("vendor-auth-body")
+    }
+  }, [navigate])
+
+  async function handleCreateCompany(data) {
+    const token = getVendorToken()
+    if (!token) {
+      clearVendorToken()
+      navigate("/vendor/login")
+      throw new Error("Session expired. Please log in again.")
+    }
+
+    setSubmittingCompany(true)
+    setError("")
+
+    try {
+      const companyData = await createCompany(token, data)
+      setCompany(companyData)
+      return companyData
+    } catch (submitError) {
+      setError(submitError.message)
+      throw submitError
+    } finally {
+      setSubmittingCompany(false)
+    }
+  }
+
+  function handleLogout() {
+    clearVendorToken()
+    navigate("/vendor/login")
+  }
 
   return (
-    <PortalLayout
-      brand="Waste4Change Operations"
-      accountLabel="Manager Account"
-      menu={VENDOR_MENU}
-    >
-      <div className="grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
-        <div className="space-y-6">
-          <div className="rounded-[32px] bg-white p-8 shadow-sm ring-1 ring-slate-100">
-            <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-              <div>
-                <p className="text-sm font-semibold uppercase tracking-[0.18em] text-slate-400">
-                  Vendor Portal
-                </p>
-                <h1 className="mt-3 text-4xl font-semibold leading-tight text-slate-900">
-                  Welcome back,
-                  <br />
-                  {user?.company_name || user?.full_name || "Vendor Partner"}!
-                </h1>
-                <p className="mt-4 max-w-xl text-lg text-slate-500">
-                  Here&apos;s an overview of your vendor account, document submission progress, and recent evaluation readiness.
-                </p>
-              </div>
-
-              <div className="rounded-[28px] border border-emerald-100 bg-emerald-50 px-6 py-5 text-center">
-                <p className="text-sm font-semibold uppercase tracking-wide text-emerald-600">
-                  Account
-                </p>
-                <p className="mt-1 text-2xl font-semibold text-emerald-700">Verified</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="grid gap-5 md:grid-cols-3">
-            <MetricCard
-              title="Documents Submitted"
-              value="8 / 10"
-              badge="Pending Review"
-              accent="bg-teal-50 text-teal-600"
-            />
-            <MetricCard
-              title="Compliance Score"
-              value="94 / 100"
-              badge="Verified"
-              accent="bg-lime-50 text-lime-600"
-            />
-            <MetricCard
-              title="Latest Evaluation"
-              value="Grade A"
-              badge="Excellent"
-              accent="bg-blue-50 text-blue-600"
-            />
-          </div>
+    <main className="vendor-dashboard">
+      <section className="vendor-dashboard__hero">
+        <div>
+          <span className="vendor-eyebrow">Vendor Workspace</span>
+          <h1>Operational dashboard</h1>
+          <p>View your vendor account, manage company details, and keep onboarding on track.</p>
         </div>
 
-        <div className="space-y-6">
-          <div className="rounded-[32px] bg-white p-6 shadow-sm ring-1 ring-slate-100">
-            <p className="text-lg font-semibold text-slate-900">Account Snapshot</p>
-            <div className="mt-5 space-y-3 text-sm text-slate-600">
-              <div className="flex items-center justify-between rounded-2xl bg-slate-50 px-4 py-3">
-                <span>Company Name</span>
-                <span className="font-medium text-slate-900">{user?.company_name || "-"}</span>
-              </div>
-              <div className="flex items-center justify-between rounded-2xl bg-slate-50 px-4 py-3">
-                <span>Username</span>
-                <span className="font-medium text-slate-900">@{user?.username || "-"}</span>
-              </div>
-              <div className="flex items-center justify-between rounded-2xl bg-slate-50 px-4 py-3">
-                <span>Site Coverage</span>
-                <span className="font-medium capitalize text-slate-900">{user?.site || "-"}</span>
-              </div>
-            </div>
-          </div>
+        <button className="vendor-button vendor-button--ghost" type="button" onClick={handleLogout}>
+          Logout
+        </button>
+      </section>
 
-          <div className="rounded-[32px] bg-white p-6 shadow-sm ring-1 ring-slate-100">
-            <p className="text-lg font-semibold text-slate-900">Next Steps</p>
-            <div className="mt-5 space-y-3">
-              <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4 text-sm text-slate-600">
-                Complete any missing company compliance documents before the next evaluation cycle.
-              </div>
-              <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4 text-sm text-slate-600">
-                Review the evaluation summary and prepare updated supporting documents for procurement review.
-              </div>
-            </div>
-          </div>
+      {loading ? (
+        <div className="vendor-state-card">
+          <div className="vendor-spinner" />
+          <p>Loading your vendor dashboard...</p>
         </div>
-      </div>
-    </PortalLayout>
+      ) : (
+        <div className="vendor-dashboard__grid">
+          <section className="vendor-panel">
+            <h2>Vendor Profile</h2>
+            {vendor ? (
+              <dl className="vendor-details">
+                <div>
+                  <dt>Name</dt>
+                  <dd>{vendor.name}</dd>
+                </div>
+                <div>
+                  <dt>Email</dt>
+                  <dd>{vendor.email}</dd>
+                </div>
+                <div>
+                  <dt>Phone</dt>
+                  <dd>{vendor.phone}</dd>
+                </div>
+                <div>
+                  <dt>Status</dt>
+                  <dd>{vendor.is_active ? "Active" : "Inactive"}</dd>
+                </div>
+              </dl>
+            ) : (
+              <p className="vendor-feedback vendor-feedback--error">Vendor profile could not be loaded.</p>
+            )}
+          </section>
+
+          <section className="vendor-panel">
+            <h2>Company</h2>
+            {company ? (
+              <dl className="vendor-details">
+                <div>
+                  <dt>Company Name</dt>
+                  <dd>{company.company_name}</dd>
+                </div>
+                <div>
+                  <dt>Address</dt>
+                  <dd>{company.address}</dd>
+                </div>
+                <div>
+                  <dt>City</dt>
+                  <dd>{company.city}</dd>
+                </div>
+              </dl>
+            ) : (
+              <CompanyForm onSubmit={handleCreateCompany} submitting={submittingCompany} />
+            )}
+          </section>
+        </div>
+      )}
+
+      {error ? <p className="vendor-feedback vendor-feedback--error">{error}</p> : null}
+    </main>
   )
 }
