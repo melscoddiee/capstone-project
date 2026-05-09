@@ -2,8 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import AdminLayout from "../../components/layout/AdminLayout"
 import ClusterOverviewMap from "../../components/maps/ClusterOverviewMap"
+import Button from "../../components/ui/Button"
+import DatePicker from "../../components/ui/DatePicker"
 import ErrorAlert from "../../components/ui/ErrorAlert"
 import { usePreferences } from "../../hooks/usePreferences"
+import { getTodayInJakartaDate } from "../../lib/date"
 import { getPickupJobs } from "../../lib/pickupApi"
 import {
   getOptimizationRunByServiceDate,
@@ -53,7 +56,7 @@ function buildFocusServiceDate({ latestRun, monitoringDates, pickupRows }) {
     .filter(Boolean)
     .sort((left, right) => right.localeCompare(left))
 
-  return candidates[0] || new Date().toISOString().slice(0, 10)
+  return candidates[0] || getTodayInJakartaDate()
 }
 
 function compareByPriority(left, right) {
@@ -304,6 +307,206 @@ function ActivityIcon() {
   )
 }
 
+function CloseIcon() {
+  return (
+    <svg viewBox="0 0 20 20" className="h-5 w-5" aria-hidden="true">
+      <path
+        d="M5.22 5.22a.75.75 0 0 1 1.06 0L10 8.94l3.72-3.72a.75.75 0 1 1 1.06 1.06L11.06 10l3.72 3.72a.75.75 0 1 1-1.06 1.06L10 11.06l-3.72 3.72a.75.75 0 1 1-1.06-1.06L8.94 10 5.22 6.28a.75.75 0 0 1 0-1.06Z"
+        fill="currentColor"
+      />
+    </svg>
+  )
+}
+
+function DetailMetric({ label, value, tone = "slate" }) {
+  const toneClass = {
+    teal: "bg-teal-50 text-teal-700 ring-teal-100",
+    sky: "bg-sky-50 text-sky-700 ring-sky-100",
+    amber: "bg-amber-50 text-amber-700 ring-amber-100",
+    emerald: "bg-emerald-50 text-emerald-700 ring-emerald-100",
+    rose: "bg-rose-50 text-rose-700 ring-rose-100",
+    slate: "bg-slate-50 text-slate-700 ring-slate-100",
+  }
+
+  return (
+    <div className={`rounded-2xl p-4 ring-1 ${toneClass[tone] || toneClass.slate}`}>
+      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] opacity-70">{label}</p>
+      <p className="mt-2 text-2xl font-semibold leading-none">{value}</p>
+    </div>
+  )
+}
+
+function PreviewBreakdownBar({ segments = [] }) {
+  const visibleSegments = segments.filter((segment) => segment.value > 0)
+  const total = visibleSegments.reduce((sum, segment) => sum + segment.value, 0)
+
+  if (total === 0) {
+    return <div className="h-3 rounded-full bg-slate-100" />
+  }
+
+  return (
+    <div className="flex h-3 overflow-hidden rounded-full bg-slate-100">
+      {visibleSegments.map((segment) => (
+        <div
+          key={`${segment.label}-${segment.value}`}
+          className={segment.colorClass}
+          style={{ width: `${(segment.value / total) * 100}%` }}
+        />
+      ))}
+    </div>
+  )
+}
+
+function InsightPreviewDialog({ preview, onClose }) {
+  if (!preview) return null
+
+  return (
+    <div
+      className="fixed inset-0 z-[2000] flex items-center justify-center bg-slate-900/35 px-4 py-8 backdrop-blur-[2px]"
+      onClick={onClose}
+    >
+      <div
+        className="max-h-[86vh] w-full max-w-4xl overflow-y-auto rounded-[32px] bg-white p-6 shadow-[0_28px_80px_rgba(15,23,42,0.22)]"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex items-start gap-4">
+            <IconFrame tone={preview.tone}>{preview.icon}</IconFrame>
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
+                {preview.eyebrow}
+              </p>
+              <h2 className="mt-2 text-2xl font-semibold text-slate-900">{preview.title}</h2>
+              <p className="mt-2 max-w-xl text-sm leading-6 text-slate-500">
+                {preview.description}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-slate-200 text-slate-400 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-600"
+            aria-label={preview.closeLabel}
+          >
+            <CloseIcon />
+          </button>
+        </div>
+
+        <div className="mt-6 grid gap-3 sm:grid-cols-3">
+          {preview.metrics.map((metric) => (
+            <DetailMetric
+              key={`${preview.key}-${metric.label}`}
+              label={metric.label}
+              value={metric.value}
+              tone={metric.tone || preview.tone}
+            />
+          ))}
+        </div>
+
+        {preview.chart ? (
+          <div className="mt-6 rounded-[24px] border border-slate-200 bg-slate-50 p-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <p className="text-sm font-semibold text-slate-900">{preview.chart.title}</p>
+                {preview.chart.description ? (
+                  <p className="mt-1 text-xs leading-5 text-slate-500">
+                    {preview.chart.description}
+                  </p>
+                ) : null}
+              </div>
+              {preview.chart.highlight ? (
+                <StatusPill
+                  label={preview.chart.highlight.label}
+                  tone={preview.chart.highlight.tone || preview.tone}
+                />
+              ) : null}
+            </div>
+
+            <div className="mt-4">
+              <PreviewBreakdownBar segments={preview.chart.segments} />
+            </div>
+
+            <div className="mt-4 grid gap-3 sm:grid-cols-3">
+              {preview.chart.segments.map((segment) => (
+                <div
+                  key={`${preview.key}-${segment.label}`}
+                  className="rounded-2xl bg-white px-4 py-3 ring-1 ring-slate-100"
+                >
+                  <div className="flex items-center gap-2">
+                    <span className={`h-2.5 w-2.5 rounded-full ${segment.colorClass}`} />
+                    <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">
+                      {segment.label}
+                    </p>
+                  </div>
+                  <p className="mt-2 text-xl font-semibold text-slate-900">
+                    {segment.value}
+                  </p>
+                  {segment.note ? (
+                    <p className="mt-1 text-xs text-slate-500">{segment.note}</p>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        {preview.items?.length ? (
+          <div className="mt-6 rounded-[24px] border border-slate-200 bg-slate-50 p-4">
+            <p className="text-sm font-semibold text-slate-900">{preview.listTitle}</p>
+            <div className="mt-3 space-y-3">
+              {preview.items.map((item) => (
+                <div
+                  key={`${preview.key}-${item.title}-${item.meta || ""}`}
+                  className="rounded-2xl bg-white px-4 py-3 ring-1 ring-slate-100"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-slate-900">{item.title}</p>
+                      {item.subtitle ? (
+                        <p className="mt-1 text-xs leading-5 text-slate-500">{item.subtitle}</p>
+                      ) : null}
+                    </div>
+                    {item.meta ? (
+                      <span className="whitespace-nowrap text-xs font-medium text-slate-400">
+                        {item.meta}
+                      </span>
+                    ) : null}
+                  </div>
+
+                  {typeof item.barValue === "number" ? (
+                    <div className="mt-3">
+                      <MiniBar
+                        value={item.barValue}
+                        colorClass={item.colorClass || "bg-teal-500"}
+                      />
+                    </div>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-[18px] border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50"
+          >
+            {preview.cancelLabel}
+          </button>
+          <div className="sm:w-56">
+            <Button onClick={preview.onContinue} className="rounded-[18px] bg-teal-600 text-white hover:!bg-teal-700">
+              {preview.actionLabel}
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export default function AdminDashboard() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -313,11 +516,13 @@ export default function AdminDashboard() {
   const [optimizationStatus, setOptimizationStatus] = useState(null)
   const [latestRun, setLatestRun] = useState(null)
   const [selectedDashboardDate, setSelectedDashboardDate] = useState(
-    searchParams.get("date") || ""
+    searchParams.get("date") || getTodayInJakartaDate()
   )
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState("")
+  const [activeInsightPreview, setActiveInsightPreview] = useState(null)
+  const [mapMode, setMapMode] = useState("optimization")
 
   const loadDashboard = useCallback(async ({ silent = false } = {}) => {
     if (silent) {
@@ -375,15 +580,6 @@ export default function AdminDashboard() {
 
     if (!selectedDashboardDate && fallbackDate) {
       setSelectedDashboardDate(fallbackDate)
-      return
-    }
-
-    if (
-      selectedDashboardDate &&
-      availableServiceDates.length > 0 &&
-      !availableServiceDates.includes(selectedDashboardDate)
-    ) {
-      setSelectedDashboardDate(availableServiceDates[0])
     }
   }, [
     availableServiceDates,
@@ -432,23 +628,27 @@ export default function AdminDashboard() {
   }, [selectedDashboardDate])
 
   const focusServiceDate = useMemo(
-    () => selectedDashboardDate || availableServiceDates[0] || new Date().toISOString().slice(0, 10),
+    () => selectedDashboardDate || availableServiceDates[0] || getTodayInJakartaDate(),
     [availableServiceDates, selectedDashboardDate]
   )
 
   const scopedPickupRows = useMemo(() => {
-    const filtered = pickupRows.filter(
-      (row) => normalizeDate(row.service_date) === focusServiceDate
-    )
-    return filtered.length > 0 ? filtered : pickupRows
+    return pickupRows.filter((row) => normalizeDate(row.service_date) === focusServiceDate)
   }, [focusServiceDate, pickupRows])
 
   const allRoutes = useMemo(() => monitoringPayload?.routes || [], [monitoringPayload?.routes])
 
   const scopedRoutes = useMemo(() => {
-    const filtered = allRoutes.filter((route) => route.service_date === focusServiceDate)
-    return filtered.length > 0 ? filtered : allRoutes
+    return allRoutes.filter((route) => route.service_date === focusServiceDate)
   }, [allRoutes, focusServiceDate])
+
+  const hasDataForSelectedDate = useMemo(
+    () =>
+      scopedPickupRows.length > 0 ||
+      scopedRoutes.length > 0 ||
+      Boolean(latestRun?.run_id),
+    [latestRun?.run_id, scopedPickupRows.length, scopedRoutes.length]
+  )
 
   const latestRunClusters = useMemo(() => latestRun?.clusters || [], [latestRun])
   const latestRunRoutes = useMemo(() => latestRun?.routes || [], [latestRun])
@@ -697,6 +897,384 @@ export default function AdminDashboard() {
     openMonitoringBoard()
   }
 
+  function openInsightPreview(preview) {
+    setActiveInsightPreview(preview)
+  }
+
+  function buildContinueAction(action) {
+    return () => {
+      setActiveInsightPreview(null)
+      action?.()
+    }
+  }
+
+  function openNeedsAttentionPreview() {
+    openInsightPreview({
+      key: "attention",
+      tone: attentionItems.length > 0 ? "amber" : "emerald",
+      icon: <AlertIcon />,
+      eyebrow: t("dashboard.attention", "Needs Attention"),
+      title: t("dashboard.attention_preview_title", "Operational blockers"),
+      description: t(
+        "dashboard.attention_preview_desc",
+        "Review the active blockers first so the operations team knows what needs intervention before dispatch."
+      ),
+      metrics: [
+        {
+          label: t("dashboard.pending_driver_short", "Pending Driver"),
+          value: pendingDriverCount,
+          tone: "amber",
+        },
+        {
+          label: t("dashboard.unassigned_short", "Unassigned"),
+          value: unassignedDriverCount,
+          tone: "sky",
+        },
+        {
+          label: t("dashboard.urgent_short", "Urgent"),
+          value: highPriorityWaitingCount,
+          tone: "rose",
+        },
+      ],
+      chart: {
+        title: t("dashboard.preview_breakdown", "Operational breakdown"),
+        description: t(
+          "dashboard.attention_chart_desc",
+          "See which blocker bucket is currently taking the most operational attention."
+        ),
+        highlight:
+          attentionItems.length > 0
+            ? {
+                label: t("dashboard.attention", "Needs Attention"),
+                tone: "amber",
+              }
+            : {
+                label: t("status.completed", "Completed"),
+                tone: "emerald",
+              },
+        segments: [
+          {
+            label: t("dashboard.pending_driver_short", "Pending Driver"),
+            value: pendingDriverCount,
+            colorClass: "bg-amber-400",
+          },
+          {
+            label: t("dashboard.unassigned_short", "Unassigned"),
+            value: unassignedDriverCount,
+            colorClass: "bg-sky-400",
+          },
+          {
+            label: t("dashboard.urgent_short", "Urgent"),
+            value: highPriorityWaitingCount,
+            colorClass: "bg-rose-400",
+          },
+        ],
+      },
+      listTitle: t("dashboard.attention_list_title", "Current blockers"),
+      items:
+        attentionItems.length > 0
+          ? attentionItems.map((item) => ({
+              title: item.title,
+              subtitle: item.description,
+            }))
+          : [
+              {
+                title: t("dashboard.no_attention", "No urgent blockers detected right now. The current board looks operationally healthy."),
+                subtitle: formatDateOnly(focusServiceDate, language),
+              },
+            ],
+      actionLabel: t("dashboard.open_route_board", "Open Route Board"),
+      cancelLabel: t("admin.cancel", "Cancel"),
+      closeLabel: t("pickup.close_alert", "Close alert"),
+      onContinue: buildContinueAction(openNeedsAttentionDetail),
+    })
+  }
+
+  function openRunSnapshotPreview() {
+    openInsightPreview({
+      key: "snapshot",
+      tone: "sky",
+      icon: <RunIcon />,
+      eyebrow: t("dashboard.snapshot_title", "Run Snapshot"),
+      title: latestRun?.run_code || t("dashboard.no_latest_run_short", "No run yet"),
+      description: t(
+        "dashboard.snapshot_preview_desc",
+        "Open the latest optimization workspace to review cluster output, route generation, and dispatch readiness for the selected date."
+      ),
+      metrics: [
+        {
+          label: t("dashboard.total_jobs", "Total Jobs"),
+          value: latestRun?.total_jobs || 0,
+          tone: "sky",
+        },
+        {
+          label: t("dashboard.total_clusters", "Total Clusters"),
+          value: latestRun?.total_clusters || 0,
+          tone: "teal",
+        },
+        {
+          label: t("dashboard.total_routes", "Total Routes"),
+          value: latestRun?.total_routes || 0,
+          tone: "emerald",
+        },
+      ],
+      listTitle: t("dashboard.run_context", "Run context"),
+      items: [
+        {
+          title: formatDateOnly(focusServiceDate, language),
+          subtitle: t("dashboard.service_date", "Service Date"),
+        },
+        {
+          title: t(
+            `status.${latestRun?.status || "idle"}`,
+            latestRun?.status || "-"
+          ),
+          subtitle: t("dashboard.latest_run", "Latest Run"),
+        },
+      ],
+      actionLabel: t("dashboard.open_route_optimization", "Open Route Optimization"),
+      cancelLabel: t("admin.cancel", "Cancel"),
+      closeLabel: t("pickup.close_alert", "Close alert"),
+      onContinue: buildContinueAction(openRouteOptimizationDetail),
+    })
+  }
+
+  function openRoutePulsePreview() {
+    openInsightPreview({
+      key: "pulse",
+      tone: "teal",
+      icon: <PulseIcon />,
+      eyebrow: t("dashboard.route_pulse", "Route Pulse"),
+      title: t("dashboard.route_pulse_preview_title", "Live route progress"),
+      description: t(
+        "dashboard.route_pulse_preview_desc",
+        "Open the route monitoring board to follow active routes, completion progress, and the next route that needs review."
+      ),
+      metrics: [
+        { label: t("dashboard.live_short", "Live"), value: inProgressCount, tone: "teal" },
+        { label: t("dashboard.done_short", "Done"), value: completedRouteCount, tone: "emerald" },
+        { label: t("dashboard.total_short", "Total"), value: scopedRoutes.length, tone: "slate" },
+      ],
+      chart: {
+        title: t("dashboard.preview_breakdown", "Operational breakdown"),
+        description: t(
+          "dashboard.route_chart_desc",
+          "Track live execution, completed routes, and the routes that are still waiting for progress."
+        ),
+        highlight: {
+          label: `${routeCompletionRatio}% ${t("dashboard.done_short", "Done")}`,
+          tone: "teal",
+        },
+        segments: [
+          {
+            label: t("dashboard.live_short", "Live"),
+            value: inProgressCount,
+            colorClass: "bg-teal-500",
+          },
+          {
+            label: t("dashboard.done_short", "Done"),
+            value: completedRouteCount,
+            colorClass: "bg-emerald-400",
+          },
+          {
+            label: t("dashboard.remaining_short", "Remaining"),
+            value: Math.max(scopedRoutes.length - inProgressCount - completedRouteCount, 0),
+            colorClass: "bg-slate-300",
+          },
+        ],
+      },
+      listTitle: t("dashboard.route_preview_list", "Top route focus"),
+      items: routePulse.slice(0, 3).map((route) => ({
+        title: route.route_code,
+        subtitle: route.vehicle_code || "-",
+        meta: route.updated_at
+          ? new Date(route.updated_at).toLocaleTimeString(language === "id" ? "id-ID" : "en-US", {
+              hour: "2-digit",
+              minute: "2-digit",
+            })
+          : "",
+      })),
+      actionLabel: t("dashboard.open_route_board", "Open Route Board"),
+      cancelLabel: t("admin.cancel", "Cancel"),
+      closeLabel: t("pickup.close_alert", "Close alert"),
+      onContinue: buildContinueAction(() =>
+        openMonitoringBoard({ status: inProgressCount > 0 ? "in_progress" : "" })
+      ),
+    })
+  }
+
+  function openVehicleUtilizationPreview() {
+    openInsightPreview({
+      key: "vehicle",
+      tone: "emerald",
+      icon: <VehicleIcon />,
+      eyebrow: t("dashboard.vehicle_load", "Vehicle Utilization"),
+      title: t("dashboard.vehicle_preview_title", "Vehicle load overview"),
+      description: t(
+        "dashboard.vehicle_preview_desc",
+        "Open route optimization to review capacity balance, cluster assignment, and the vehicles carrying the highest estimated load."
+      ),
+      metrics: [
+        { label: t("dashboard.kpi_active_vehicles", "Active Vehicles"), value: activeVehicleCount, tone: "emerald" },
+        { label: t("dashboard.total_clusters", "Total Clusters"), value: latestRunClusters.length, tone: "sky" },
+        { label: t("dashboard.total_routes", "Total Routes"), value: latestRunRoutes.length, tone: "teal" },
+      ],
+      chart: {
+        title: t("dashboard.preview_breakdown", "Load spread"),
+        description: t(
+          "dashboard.vehicle_chart_desc",
+          "Use the highest estimated capacity rows as a quick balance check before dispatch or rerun."
+        ),
+        highlight: compactVehicleRows[0]
+          ? {
+              label: `${Math.round(compactVehicleRows[0].estimated_capacity_usage || 0)}% ${compactVehicleRows[0].vehicle_code}`,
+              tone: "emerald",
+            }
+          : null,
+        segments: compactVehicleRows.map((cluster, index) => ({
+          label: cluster.vehicle_code,
+          value: Math.max(Math.round(cluster.estimated_capacity_usage || 0), 0),
+          colorClass:
+            index === 0 ? "bg-teal-500" : index === 1 ? "bg-emerald-400" : "bg-sky-400",
+        })),
+      },
+      listTitle: t("dashboard.vehicle_preview_list", "Highest load vehicles"),
+      items: compactVehicleRows.map((cluster) => ({
+        title: cluster.vehicle_code,
+        subtitle: cluster.cluster_code || cluster.area_label || "-",
+        meta: `${Math.round(cluster.estimated_capacity_usage || 0)}%`,
+        barValue: Math.round(cluster.estimated_capacity_usage || 0),
+        colorClass: "bg-teal-500",
+      })),
+      actionLabel: t("dashboard.open_route_optimization", "Open Route Optimization"),
+      cancelLabel: t("admin.cancel", "Cancel"),
+      closeLabel: t("pickup.close_alert", "Close alert"),
+      onContinue: buildContinueAction(openRouteOptimizationDetail),
+    })
+  }
+
+  function openAreaMixPreview() {
+    openInsightPreview({
+      key: "area",
+      tone: "rose",
+      icon: <AreaIcon />,
+      eyebrow: t("dashboard.area_mix", "Area Mix"),
+      title: t("dashboard.area_preview_title", "Pickup concentration"),
+      description: t(
+        "dashboard.area_preview_desc",
+        "Open the pickup board to review service areas with the highest activity and narrow the table to the busiest pickup concentration."
+      ),
+      metrics: [
+        { label: t("dashboard.top_area", "Top Area"), value: areaDistribution[0]?.[0] || "-", tone: "rose" },
+        { label: t("dashboard.total_jobs", "Total Jobs"), value: scopedPickupRows.length, tone: "teal" },
+        { label: t("dashboard.area_count", "Areas"), value: areaDistribution.length, tone: "amber" },
+      ],
+      chart: {
+        title: t("dashboard.preview_breakdown", "Area share"),
+        description: t(
+          "dashboard.area_chart_desc",
+          "See which service area is carrying the heaviest pickup concentration for the selected date."
+        ),
+        highlight: areaDistribution[0]
+          ? {
+              label: `${areaDistribution[0][0]} · ${areaDistribution[0][1]}`,
+              tone: "rose",
+            }
+          : null,
+        segments: areaDistribution.slice(0, 3).map(([area, total], index) => ({
+          label: area,
+          value: total,
+          colorClass:
+            index === 0 ? "bg-rose-500" : index === 1 ? "bg-amber-400" : "bg-sky-400",
+        })),
+      },
+      listTitle: t("dashboard.area_preview_list", "Most active areas"),
+      items: areaDistribution.slice(0, 3).map(([area, total]) => ({
+        title: area,
+        subtitle: formatDateOnly(focusServiceDate, language),
+        meta: String(total),
+        barValue:
+          areaDistribution[0]?.[1] ? Math.round((total / areaDistribution[0][1]) * 100) : 0,
+        colorClass:
+          area === areaDistribution[0]?.[0]
+            ? "bg-rose-500"
+            : area === areaDistribution[1]?.[0]
+              ? "bg-amber-400"
+              : "bg-sky-400",
+      })),
+      actionLabel: t("dashboard.open_pickup_board", "Open Pickup Board"),
+      cancelLabel: t("admin.cancel", "Cancel"),
+      closeLabel: t("pickup.close_alert", "Close alert"),
+      onContinue: buildContinueAction(() =>
+        openPickupBoard({ query: areaDistribution[0]?.[0] || "" })
+      ),
+    })
+  }
+
+  function openRecentUpdatesPreview() {
+    openInsightPreview({
+      key: "recent",
+      tone: "slate",
+      icon: <ActivityIcon />,
+      eyebrow: t("dashboard.recent_updates", "Recent Route Updates"),
+      title: t("dashboard.recent_preview_title", "Latest route activity"),
+      description: t(
+        "dashboard.recent_preview_desc",
+        "Open the monitoring board to review the most recently updated routes and continue from the freshest operational state."
+      ),
+      metrics: [
+        { label: t("dashboard.total_routes", "Total Routes"), value: scopedRoutes.length, tone: "slate" },
+        { label: t("dashboard.live_short", "Live"), value: inProgressCount, tone: "teal" },
+        { label: t("dashboard.done_short", "Done"), value: completedRouteCount, tone: "emerald" },
+      ],
+      chart: {
+        title: t("dashboard.preview_breakdown", "Update cadence"),
+        description: t(
+          "dashboard.recent_chart_desc",
+          "Use the recent activity list to jump into the freshest routes before scanning the full board."
+        ),
+        highlight: compactRecentUpdates[0]
+          ? {
+              label: compactRecentUpdates[0].route_code,
+              tone: "slate",
+            }
+          : null,
+        segments: [
+          {
+            label: t("dashboard.live_short", "Live"),
+            value: inProgressCount,
+            colorClass: "bg-teal-500",
+          },
+          {
+            label: t("dashboard.done_short", "Done"),
+            value: completedRouteCount,
+            colorClass: "bg-emerald-400",
+          },
+          {
+            label: t("dashboard.updated_short", "Updated"),
+            value: compactRecentUpdates.length,
+            colorClass: "bg-slate-400",
+          },
+        ],
+      },
+      listTitle: t("dashboard.recent_preview_list", "Recent route updates"),
+      items: compactRecentUpdates.map((route) => ({
+        title: route.route_code,
+        subtitle: route.vehicle_code || "-",
+        meta: route.updated_at
+          ? new Date(route.updated_at).toLocaleTimeString(language === "id" ? "id-ID" : "en-US", {
+              hour: "2-digit",
+              minute: "2-digit",
+            })
+          : "",
+      })),
+      actionLabel: t("dashboard.open_route_board", "Open Route Board"),
+      cancelLabel: t("admin.cancel", "Cancel"),
+      closeLabel: t("pickup.close_alert", "Close alert"),
+      onContinue: buildContinueAction(() => openMonitoringBoard()),
+    })
+  }
+
   const pickupBoardRows = useMemo(
     () =>
       [...scopedPickupRows]
@@ -717,9 +1295,61 @@ export default function AdminDashboard() {
           }
           return compareByPriority(left, right)
         })
-        .slice(0, 8),
+        .slice(0, 12),
     [scopedPickupRows]
   )
+
+  const liveRouteMarkersCount = useMemo(
+    () =>
+      scopedRoutes.filter(
+        (route) =>
+          route.latest_location?.latitude != null && route.latest_location?.longitude != null
+      ).length,
+    [scopedRoutes]
+  )
+
+  const mapSummaryCards = useMemo(() => {
+    if (mapMode === "activity") {
+      return [
+        {
+          label: t("dashboard.live_short", "Live"),
+          value: inProgressCount,
+        },
+        {
+          label: t("dashboard.updated_short", "Updated"),
+          value: liveRouteMarkersCount,
+        },
+        {
+          label: t("dashboard.done_short", "Done"),
+          value: completedRouteCount,
+        },
+      ]
+    }
+
+    return [
+      {
+        label: t("dashboard.total_clusters", "Total Clusters"),
+        value: latestRunClusters.length,
+      },
+      {
+        label: t("dashboard.kpi_pickups", "Pickup Jobs Today"),
+        value: scopedPickupRows.length,
+      },
+      {
+        label: t("dashboard.kpi_active_vehicles", "Active Vehicles"),
+        value: activeVehicleCount,
+      },
+    ]
+  }, [
+    activeVehicleCount,
+    completedRouteCount,
+    inProgressCount,
+    latestRunClusters.length,
+    liveRouteMarkersCount,
+    mapMode,
+    scopedPickupRows.length,
+    t,
+  ])
 
   const kpiCards = useMemo(
     () => [
@@ -732,7 +1362,7 @@ export default function AdminDashboard() {
       },
       {
         label: t("dashboard.kpi_need_routing", "Need Routing"),
-        value: optimizationStatus?.pending_jobs ?? waitingPickupCount,
+        value: waitingPickupCount,
         hint: t("status.waiting", "waiting"),
         accent: "amber",
         icon: <AlertIcon />,
@@ -767,7 +1397,6 @@ export default function AdminDashboard() {
       completedStops,
       latestRunRoutes.length,
       latestRun,
-      optimizationStatus?.pending_jobs,
       scopedPickupRows.length,
       scopedRoutes.length,
       t,
@@ -804,17 +1433,11 @@ export default function AdminDashboard() {
             <div className="flex flex-wrap items-center gap-3">
               <label className="min-w-[190px]">
                 <span className="sr-only">{t("dashboard.service_date", "Service Date")}</span>
-                <select
+                <DatePicker
                   value={selectedDashboardDate}
                   onChange={(event) => setSelectedDashboardDate(event.target.value)}
-                  className="h-11 w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
-                >
-                  {availableServiceDates.map((serviceDate) => (
-                    <option key={serviceDate} value={serviceDate}>
-                      {formatDateOnly(serviceDate, language)}
-                    </option>
-                  ))}
-                </select>
+                  className="h-11 w-full rounded-2xl px-4 text-sm font-medium"
+                />
               </label>
               <IconButton onClick={() => loadDashboard({ silent: true })} tone="secondary">
                 {refreshing
@@ -834,8 +1457,41 @@ export default function AdminDashboard() {
           onClose={() => setError("")}
         />
 
+        {!loading && !hasDataForSelectedDate ? (
+          <div className="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4 text-sm text-amber-700 md:flex-row md:items-center md:justify-between">
+            <div>
+              <p className="font-semibold">
+                {t(
+                  "dashboard.no_data_for_date",
+                  "No operational data is available for the selected date."
+                )}
+              </p>
+              <p className="mt-1 text-xs leading-5 text-amber-700/90">
+                {t(
+                  "dashboard.no_data_for_date_desc",
+                  "Try another service date or refresh after jobs and routes have been generated for this day."
+                )}
+              </p>
+            </div>
+            {availableServiceDates[0] ? (
+              <button
+                type="button"
+                onClick={() => setSelectedDashboardDate(availableServiceDates[0])}
+                className="rounded-xl border border-amber-300 bg-white px-4 py-2 text-sm font-semibold text-amber-700 transition hover:bg-amber-100"
+              >
+                {t("dashboard.use_latest_date", "Use latest available date")}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+
+        <InsightPreviewDialog
+          preview={activeInsightPreview}
+          onClose={() => setActiveInsightPreview(null)}
+        />
+
         {loading ? (
-          <div className="rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-700">
+          <div className="rounded-2xl border border-sky-400 bg-sky-50 px-4 py-3 text-sm text-sky-700">
             {t("dashboard.loading", "Loading dashboard data...")}
           </div>
         ) : null}
@@ -858,7 +1514,7 @@ export default function AdminDashboard() {
             title={t("dashboard.attention", "Needs Attention")}
             icon={<AlertIcon />}
             tone={attentionItems.length > 0 ? "amber" : "emerald"}
-            action={openNeedsAttentionDetail}
+            action={openNeedsAttentionPreview}
           >
             <div className="flex items-end justify-between gap-3">
               <div>
@@ -910,34 +1566,34 @@ export default function AdminDashboard() {
             title={t("dashboard.snapshot_title", "Run Snapshot")}
             icon={<RunIcon />}
             tone="sky"
-            action={openRouteOptimizationDetail}
+            action={openRunSnapshotPreview}
           >
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-3">
                 <p className="truncate text-sm font-semibold text-slate-900">
-                  {optimizationStatus?.latest_run?.run_code || "-"}
+                  {latestRun?.run_code || "-"}
                 </p>
-                {optimizationStatus?.latest_run?.status ? (
-                  <RunStatusBadge value={optimizationStatus.latest_run.status} t={t} />
+                {latestRun?.status ? (
+                  <RunStatusBadge value={latestRun.status} t={t} />
                 ) : null}
               </div>
               <div className="grid grid-cols-3 gap-2 text-center">
                 <div className="rounded-2xl bg-slate-50 px-2 py-2">
                   <p className="text-[11px] text-slate-400">J</p>
                   <p className="text-sm font-semibold text-slate-900">
-                    {optimizationStatus?.latest_run?.total_jobs || 0}
+                    {latestRun?.total_jobs || 0}
                   </p>
                 </div>
                 <div className="rounded-2xl bg-slate-50 px-2 py-2">
                   <p className="text-[11px] text-slate-400">C</p>
                   <p className="text-sm font-semibold text-slate-900">
-                    {optimizationStatus?.latest_run?.total_clusters || 0}
+                    {latestRun?.total_clusters || 0}
                   </p>
                 </div>
                 <div className="rounded-2xl bg-slate-50 px-2 py-2">
                   <p className="text-[11px] text-slate-400">R</p>
                   <p className="text-sm font-semibold text-slate-900">
-                    {optimizationStatus?.latest_run?.total_routes || 0}
+                    {latestRun?.total_routes || 0}
                   </p>
                 </div>
               </div>
@@ -948,7 +1604,7 @@ export default function AdminDashboard() {
             title={t("dashboard.route_pulse", "Route Pulse")}
             icon={<PulseIcon />}
             tone="teal"
-            action={() => openMonitoringBoard({ status: inProgressCount > 0 ? "in_progress" : "" })}
+            action={openRoutePulsePreview}
           >
             <div className="space-y-3">
               <div className="flex items-center gap-4">
@@ -988,7 +1644,7 @@ export default function AdminDashboard() {
             title={t("dashboard.vehicle_load", "Vehicle Utilization")}
             icon={<VehicleIcon />}
             tone="emerald"
-            action={openRouteOptimizationDetail}
+            action={openVehicleUtilizationPreview}
           >
             <div className="space-y-3">
               {compactVehicleRows.length === 0 ? (
@@ -1031,7 +1687,7 @@ export default function AdminDashboard() {
             title={t("dashboard.area_mix", "Area Mix")}
             icon={<AreaIcon />}
             tone="rose"
-            action={() => openPickupBoard({ query: areaDistribution[0]?.[0] || "" })}
+            action={openAreaMixPreview}
           >
             <div className="space-y-3">
               {areaDistribution.slice(0, 3).length === 0 ? (
@@ -1069,7 +1725,7 @@ export default function AdminDashboard() {
             title={t("dashboard.recent_updates", "Recent Route Updates")}
             icon={<ActivityIcon />}
             tone="slate"
-            action={() => openMonitoringBoard()}
+            action={openRecentUpdatesPreview}
           >
             <div className="space-y-3">
               {compactRecentUpdates.length === 0 ? (
@@ -1103,15 +1759,71 @@ export default function AdminDashboard() {
         </section>
 
         <section className="rounded-[30px] bg-white p-6 shadow-[0_18px_50px_rgba(15,23,42,0.06)] ring-1 ring-slate-200/80">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-3">
-              <IconFrame tone="teal">
-                <AreaIcon />
-              </IconFrame>
-              <h2 className="text-xl font-semibold text-slate-900">
-                {t("dashboard.map_title", "Cluster & Route Coverage")}
-              </h2>
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex items-center gap-3">
+                <IconFrame tone="teal">
+                  <AreaIcon />
+                </IconFrame>
+                <div>
+                  <h2 className="text-xl font-semibold text-slate-900">
+                    {mapMode === "activity"
+                      ? t("dashboard.map_mode_activity", "Route Execution History")
+                      : t("dashboard.map_mode_optimization", "Optimization Runs")}
+                  </h2>
+                  <p className="text-sm text-slate-500">
+                    {mapMode === "activity"
+                      ? t(
+                          "dashboard.map_mode_activity_desc",
+                          "Watch active route signals, recent location updates, and execution status on one live map."
+                        )
+                      : t(
+                          "dashboard.map_mode_optimization_desc",
+                          "Review cluster spread, pickup coverage, and depot context from the latest optimization result."
+                        )}
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-[22px] bg-slate-100 p-1">
+                <div className="grid grid-cols-2 gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setMapMode("optimization")}
+                    className={`rounded-[18px] px-4 py-2.5 text-sm font-semibold transition ${
+                      mapMode === "optimization"
+                        ? "bg-teal-600 text-white shadow-sm"
+                        : "text-slate-600 hover:bg-white hover:text-slate-900"
+                    }`}
+                  >
+                    {t("dashboard.map_mode_optimization", "Optimization Runs")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMapMode("activity")}
+                    className={`rounded-[18px] px-4 py-2.5 text-sm font-semibold transition ${
+                      mapMode === "activity"
+                        ? "bg-teal-600 text-white shadow-sm"
+                        : "text-slate-600 hover:bg-white hover:text-slate-900"
+                    }`}
+                  >
+                    {t("dashboard.map_mode_activity", "Route Execution History")}
+                  </button>
+                </div>
+              </div>
             </div>
+
+            <div className="grid gap-3 sm:grid-cols-3">
+              {mapSummaryCards.map((item) => (
+                <div key={item.label} className="rounded-[22px] border border-slate-200 bg-slate-50 px-4 py-3">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+                    {item.label}
+                  </p>
+                  <p className="mt-2 text-2xl font-semibold text-slate-900">{item.value}</p>
+                </div>
+              ))}
+            </div>
+
             <div className="flex flex-wrap gap-2">
               <IconButton onClick={() => navigate("/admin/monitoring")} tone="secondary">
                 {t("dashboard.open_route_board", "Open Route Board")}
@@ -1119,6 +1831,11 @@ export default function AdminDashboard() {
               <IconButton onClick={() => openPickupBoard()} tone="secondary">
                 {t("dashboard.open_pickup_board", "Open Pickup Board")}
               </IconButton>
+              {mapMode === "optimization" ? (
+                <IconButton onClick={openRouteOptimizationDetail} tone="secondary">
+                  {t("dashboard.open_route_optimization", "Open Route Optimization")}
+                </IconButton>
+              ) : null}
             </div>
           </div>
 
@@ -1126,89 +1843,125 @@ export default function AdminDashboard() {
             <ClusterOverviewMap
               jobs={scopedPickupRows}
               run={latestRun}
+              routes={scopedRoutes}
+              mode={mapMode === "activity" ? "activity" : "coverage"}
               heightClass="h-[380px] w-full lg:h-[500px]"
             />
           </div>
         </section>
 
         <section className="rounded-[30px] bg-white p-6 shadow-[0_18px_50px_rgba(15,23,42,0.06)] ring-1 ring-slate-200/80">
-          <div className="mb-5 flex items-center justify-between gap-3">
+          <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
               <IconFrame tone="sky">
                 <PickupIcon />
               </IconFrame>
-              <h2 className="text-xl font-semibold text-slate-900">
-                {t("dashboard.pickup_board_title", "Pickup Action Board")}
-              </h2>
+              <div>
+                <h2 className="text-xl font-semibold text-slate-900">
+                  {t("dashboard.pickup_board_title", "Pickup Action Board")}
+                </h2>
+                <p className="text-sm text-slate-500">
+                  {t(
+                    "dashboard.pickup_queue_desc",
+                    "Keep the queue compact: review the next pickup jobs that still need routing attention, then scroll for more."
+                  )}
+                </p>
+              </div>
             </div>
-            <IconButton onClick={() => openPickupBoard()} tone="secondary">
-              {t("dashboard.open_pickup_board", "Open Pickup Board")}
-            </IconButton>
+            <div className="flex items-center gap-3">
+              <StatusPill
+                label={t("dashboard.pickup_queue_count", "{count} rows in focus", {
+                  count: pickupBoardRows.length,
+                })}
+                tone="sky"
+              />
+              <IconButton onClick={() => openPickupBoard()} tone="secondary">
+                {t("dashboard.open_pickup_board", "Open Pickup Board")}
+              </IconButton>
+            </div>
           </div>
 
-          <div className="overflow-hidden rounded-[24px] border border-slate-200">
-            <div className="overflow-x-auto">
-              <table className="min-w-full text-left text-sm">
-                <thead className="bg-slate-50 text-slate-500">
-                  <tr>
-                    <th className="px-4 py-3 font-medium">{t("pickup.column_job_code", "Job Code")}</th>
-                    <th className="px-4 py-3 font-medium">{t("pickup.column_location", "Location")}</th>
-                    <th className="px-4 py-3 font-medium">{t("pickup.column_bags", "Bags")}</th>
-                    <th className="px-4 py-3 font-medium">{t("pickup.column_priority", "Priority")}</th>
-                    <th className="px-4 py-3 font-medium">{t("monitoring.col_status", "Status")}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200 bg-white">
-                  {pickupBoardRows.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="px-4 py-10 text-center text-sm text-slate-500">
-                        {t("dashboard.pickup_empty", "No pickup rows are available for the selected dashboard scope.")}
-                      </td>
-                    </tr>
-                  ) : (
-                    pickupBoardRows.map((row) => (
-                      <tr key={row.job_code} className="hover:bg-slate-50">
-                        <td className="px-4 py-3 font-semibold text-slate-900">{row.job_code}</td>
-                        <td className="px-4 py-3">
-                          <p className="font-medium text-slate-900">{row.node_name || row.node_code || "-"}</p>
-                          <p className="text-xs text-slate-500">{row.service_area || "-"}</p>
-                        </td>
-                        <td className="px-4 py-3 text-slate-700">{row.estimated_bag_count || 0}</td>
-                        <td className="px-4 py-3">
-                          <StatusPill
-                            label={t(`priority.${row.priority}`, row.priority || "-")}
-                            tone={
-                              row.priority === "urgent"
-                                ? "rose"
-                                : row.priority === "high"
-                                  ? "amber"
-                                  : row.priority === "normal"
-                                    ? "teal"
-                                    : "slate"
-                            }
-                          />
-                        </td>
-                        <td className="px-4 py-3">
-                          <StatusPill
-                            label={t(`status.${row.optimization_status}`, row.optimization_status || "-")}
-                            tone={
-                              row.optimization_status === "waiting"
-                                ? "amber"
-                                : row.optimization_status === "processing"
-                                  ? "sky"
-                                  : row.optimization_status === "optimized"
-                                    ? "emerald"
-                                    : "slate"
-                            }
-                          />
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+          {pickupBoardRows.length === 0 ? (
+            <div className="rounded-[24px] border border-slate-200 bg-slate-50 px-4 py-10 text-center text-sm text-slate-500">
+              {t("dashboard.pickup_empty", "No pickup rows are available for the selected dashboard scope.")}
             </div>
-          </div>
+          ) : (
+            <div className="max-h-[430px] space-y-3 overflow-y-auto pr-1">
+              {pickupBoardRows.map((row) => (
+                <button
+                  key={row.job_code}
+                  type="button"
+                  onClick={() => openPickupBoard({ query: row.job_code })}
+                  className="w-full rounded-[24px] border border-slate-200 bg-white px-4 py-4 text-left transition hover:border-teal-200 hover:bg-teal-50/40"
+                >
+                  <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm font-semibold text-slate-900">{row.job_code}</p>
+                        <StatusPill
+                          label={t(`status.${row.optimization_status}`, row.optimization_status || "-")}
+                          tone={
+                            row.optimization_status === "waiting"
+                              ? "amber"
+                              : row.optimization_status === "processing"
+                                ? "sky"
+                                : row.optimization_status === "optimized"
+                                  ? "emerald"
+                                  : "slate"
+                          }
+                        />
+                        <StatusPill
+                          label={t(`priority.${row.priority}`, row.priority || "-")}
+                          tone={
+                            row.priority === "urgent"
+                              ? "rose"
+                              : row.priority === "high"
+                                ? "amber"
+                                : row.priority === "normal"
+                                  ? "teal"
+                                  : "slate"
+                          }
+                        />
+                      </div>
+                      <p className="mt-2 truncate text-sm font-medium text-slate-800">
+                        {row.node_name || row.node_code || "-"}
+                      </p>
+                      <p className="mt-1 truncate text-xs text-slate-500">
+                        {row.location || row.service_area || "-"}
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-3 text-left lg:min-w-[280px] lg:text-right">
+                      <div>
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+                          {t("route_opt.area", "Area")}
+                        </p>
+                        <p className="mt-1 text-sm font-semibold text-slate-900">
+                          {row.service_area || "-"}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+                          {t("pickup.column_bags", "Bags")}
+                        </p>
+                        <p className="mt-1 text-sm font-semibold text-slate-900">
+                          {row.estimated_bag_count || 0}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+                          {t("pickup.service_date", "Service Date")}
+                        </p>
+                        <p className="mt-1 text-sm font-semibold text-slate-900">
+                          {formatDateOnly(normalizeDate(row.service_date), language)}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
         </section>
       </div>
     </AdminLayout>

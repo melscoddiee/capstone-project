@@ -15,6 +15,10 @@ const routeOptimizationEn = {
   "route_opt.no_active_run": "No active run",
   "route_opt.scheduler": "Scheduler",
   "route_opt.syncing": "Synchronizing the pickup batch, active run, and latest map summary.",
+  "route_opt.loading_saved_title": "Loading saved result",
+  "route_opt.loading_saved_description":
+    "The system is checking whether this service date already has cluster and route outputs.",
+  "route_opt.loading_saved_short": "Loading saved cluster and route results for this date...",
   "route_opt.batch_ready": "This batch is operationally ready.",
   "route_opt.step_service_date": "Step 1",
   "route_opt.select_service_date": "Select Service Date",

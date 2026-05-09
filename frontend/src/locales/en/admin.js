@@ -66,6 +66,10 @@ const adminEn = {
   "pickup.title": "Pick Up Data",
   "pickup.subtitle": "Pickup queue for batching, review, and route optimization.",
   "pickup.service_date": "Service Date",
+  "pickup.step_1": "Step 1",
+  "pickup.step_2": "Step 2",
+  "pickup.step_3": "Step 3",
+  "pickup.step_4": "Step 4",
   "pickup.service_date_desc":
     "Set the batch date, or switch to all activity.",
   "pickup.scope_date": "Selected Date",
@@ -150,6 +154,10 @@ const adminEn = {
   "dashboard.loading": "Loading dashboard data...",
   "dashboard.load_error": "Failed to load operational dashboard.",
   "dashboard.service_date": "Service Date",
+  "dashboard.no_data_for_date": "No operational data is available for the selected date.",
+  "dashboard.no_data_for_date_desc":
+    "Try another service date or refresh after jobs and routes have been generated for this day.",
+  "dashboard.use_latest_date": "Use latest available date",
   "dashboard.status_chip_live": "Live operations",
   "dashboard.status_chip_idle": "Operational snapshot",
   "dashboard.open_route_optimization": "Open Route Optimization",
@@ -189,12 +197,25 @@ const adminEn = {
     "{count} high-priority pickups still need handling",
   "dashboard.attention_priority_pickups_desc":
     "Keep these jobs visible so the team can move them into routing without delay.",
+  "dashboard.attention_preview_title": "Operational blockers",
+  "dashboard.attention_preview_desc":
+    "Review the active blockers first so the operations team knows what needs intervention before dispatch.",
+  "dashboard.attention_list_title": "Current blockers",
   "dashboard.map_title": "Cluster & Route Coverage",
   "dashboard.map_desc":
     "Use the map as the main orientation layer. It keeps clusters, pickup spread, and depot context visible before you drill into route detail.",
+  "dashboard.map_mode_optimization": "Optimization Runs",
+  "dashboard.map_mode_activity": "Route Execution History",
+  "dashboard.map_mode_optimization_desc":
+    "Review cluster spread, pickup coverage, and depot context from the latest optimization result.",
+  "dashboard.map_mode_activity_desc":
+    "Watch active route signals, recent location updates, and execution status on one live map.",
   "dashboard.pickup_board_title": "Pickup Action Board",
   "dashboard.pickup_board_desc":
     "Keep the table focused on jobs that are still moving through routing, not rows that are already done.",
+  "dashboard.pickup_queue_desc":
+    "Keep the queue compact: review the next pickup jobs that still need routing attention, then scroll for more.",
+  "dashboard.pickup_queue_count": "{count} rows in focus",
   "dashboard.pickup_empty":
     "No pickup rows are available for the selected dashboard scope.",
   "dashboard.snapshot_title": "Run Snapshot",
@@ -210,24 +231,65 @@ const adminEn = {
   "dashboard.finished_at": "Finished At",
   "dashboard.no_latest_run":
     "There is no optimization run snapshot yet. Generate pickups and start a route run to populate this panel.",
+  "dashboard.no_latest_run_short": "No run yet",
+  "dashboard.snapshot_preview_desc":
+    "Open the latest optimization workspace to review cluster output, route generation, and dispatch readiness for the selected date.",
+  "dashboard.run_context": "Run context",
   "dashboard.route_pulse": "Route Pulse",
   "dashboard.route_pulse_desc":
     "Keep the most urgent routes visible without opening the full monitoring board first.",
+  "dashboard.route_pulse_preview_title": "Live route progress",
+  "dashboard.route_pulse_preview_desc":
+    "Open the route monitoring board to follow active routes, completion progress, and the next route that needs review.",
+  "dashboard.route_preview_list": "Top route focus",
   "dashboard.next_stop": "Next Stop",
+  "dashboard.live_short": "Live",
+  "dashboard.done_short": "Done",
+  "dashboard.total_short": "Total",
+  "dashboard.remaining_short": "Remaining",
+  "dashboard.updated_short": "Updated",
+  "dashboard.preview_breakdown": "Operational breakdown",
+  "dashboard.attention_chart_desc":
+    "See which blocker bucket is currently taking the most operational attention.",
+  "dashboard.route_chart_desc":
+    "Track live execution, completed routes, and the routes that are still waiting for progress.",
   "dashboard.vehicle_load": "Vehicle Utilization",
   "dashboard.vehicle_load_desc":
     "Use load distribution as a quick balance check before you rerun clustering or adjust a route.",
+  "dashboard.vehicle_preview_title": "Vehicle load overview",
+  "dashboard.vehicle_preview_desc":
+    "Open route optimization to review capacity balance, cluster assignment, and the vehicles carrying the highest estimated load.",
+  "dashboard.vehicle_preview_list": "Highest load vehicles",
+  "dashboard.vehicle_chart_desc":
+    "Use the highest estimated capacity rows as a quick balance check before dispatch or rerun.",
   "dashboard.no_vehicle_load":
     "Vehicle capacity usage will appear here after clustering has been generated.",
   "dashboard.area_mix": "Area Mix",
   "dashboard.area_mix_desc":
     "Keep the busiest service areas visible so the team can spot concentration before the queue becomes too noisy.",
+  "dashboard.area_preview_title": "Pickup concentration",
+  "dashboard.area_preview_desc":
+    "Open the pickup board to review service areas with the highest activity and narrow the table to the busiest pickup concentration.",
+  "dashboard.area_preview_list": "Most active areas",
+  "dashboard.area_chart_desc":
+    "See which service area is carrying the heaviest pickup concentration for the selected date.",
+  "dashboard.top_area": "Top Area",
+  "dashboard.area_count": "Areas",
   "dashboard.unassigned_area": "Unassigned",
   "dashboard.recent_updates": "Recent Route Updates",
   "dashboard.recent_updates_desc":
     "Use route updates as a lightweight activity feed instead of forcing the team to scan the whole board.",
+  "dashboard.recent_preview_title": "Latest route activity",
+  "dashboard.recent_preview_desc":
+    "Open the monitoring board to review the most recently updated routes and continue from the freshest operational state.",
+  "dashboard.recent_preview_list": "Recent route updates",
+  "dashboard.recent_chart_desc":
+    "Use the recent activity list to jump into the freshest routes before scanning the full board.",
   "dashboard.no_recent_updates":
     "Recent route updates will appear here once routes start moving through the day.",
+  "dashboard.pending_driver_short": "Pending Driver",
+  "dashboard.unassigned_short": "Unassigned",
+  "dashboard.urgent_short": "Urgent",
   "dashboard.updated_at": "Updated",
   "route_detail.title": "Route Detail",
   "route_detail.subtitle":

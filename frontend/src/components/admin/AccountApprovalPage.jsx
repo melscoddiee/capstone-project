@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom"
 import AdminLayout from "../layout/AdminLayout"
 import Input from "../ui/Input"
 import Select from "../ui/Select"
+import DatePicker from "../ui/DatePicker"
 import AddAccountModal from "./AddAccountModal"
 import AccountActionMenu from "./AccountActionMenu"
 import { applyAccountAction, getAccountsByRole } from "../../lib/adminApi"
@@ -53,6 +54,7 @@ export default function AccountApprovalPage({
   LayoutComponent = AdminLayout,
   detailBasePath = "/admin/account",
 }) {
+  const WrapperLayout = LayoutComponent
   const navigate = useNavigate()
   const [users, setUsers] = useState([])
   const [loading, setLoading] = useState(true)
@@ -160,7 +162,7 @@ export default function AccountApprovalPage({
   }
 
   return (
-    <LayoutComponent>
+    <WrapperLayout>
       <div>
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
@@ -224,8 +226,7 @@ export default function AccountApprovalPage({
               onChange={(e) => handleFilterChange("phone", e.target.value)}
               className="rounded-xl border-gray-200 px-3 py-2.5 text-sm"
             />
-            <Input
-              type="date"
+            <DatePicker
               value={filters.created_at}
               onChange={(e) => handleFilterChange("created_at", e.target.value)}
               className="rounded-xl border-gray-200 px-3 py-2.5 text-sm"
@@ -336,6 +337,6 @@ export default function AccountApprovalPage({
           defaultRole={requestedRole}
         />
       </div>
-    </LayoutComponent>
+    </WrapperLayout>
   )
 }

@@ -3,10 +3,13 @@ import { useNavigate, useSearchParams } from "react-router-dom"
 import AdminLayout from "../../components/layout/AdminLayout"
 import ClusterOverviewMap from "../../components/maps/ClusterOverviewMap"
 import Button from "../../components/ui/Button"
+import ConfirmDialog from "../../components/ui/ConfirmDialog"
+import DatePicker from "../../components/ui/DatePicker"
 import ErrorAlert from "../../components/ui/ErrorAlert"
 import Input from "../../components/ui/Input"
 import Select from "../../components/ui/Select"
 import { usePreferences } from "../../hooks/usePreferences"
+import { getTodayInJakartaDate } from "../../lib/date"
 import { getPickupJobs, resetPickupBatch, validatePickupBatch } from "../../lib/pickupApi"
 import { getVehicles } from "../../lib/resourceApi"
 import {
@@ -145,6 +148,20 @@ function ResultProcessingNotice({ title, description, tone = "teal" }) {
       <div>
         <p className="font-semibold">{title}</p>
         <p className="mt-1 leading-6 opacity-90">{description}</p>
+      </div>
+    </div>
+  )
+}
+
+function InlineLoadingBanner({ title, description }) {
+  return (
+    <div className="rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-sky-700 shadow-sm">
+      <div className="flex items-start gap-3">
+        <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-sky-300 border-t-sky-600" />
+        <div>
+          <p className="text-sm font-semibold">{title}</p>
+          <p className="mt-1 text-sm leading-6 text-sky-700/90">{description}</p>
+        </div>
       </div>
     </div>
   )
@@ -672,17 +689,23 @@ export default function RouteOptimizationPage() {
   const [error, setError] = useState("")
   const [success, setSuccess] = useState("")
   const [availableVehicles, setAvailableVehicles] = useState([])
-  const [selectedServiceDate, setSelectedServiceDate] = useState(searchParams.get("date") || "")
+  const [selectedServiceDate, setSelectedServiceDate] = useState(
+    searchParams.get("date") || getTodayInJakartaDate()
+  )
   const [currentRun, setCurrentRun] = useState(null)
   const [selectedRunId, setSelectedRunId] = useState(searchParams.get("run") || "")
   const [actionLoading, setActionLoading] = useState("")
   const [adjustingCluster, setAdjustingCluster] = useState(null)
+  const [confirmAction, setConfirmAction] = useState("")
+  const [isDateHydrating, setIsDateHydrating] = useState(false)
+  const [highlightedResult, setHighlightedResult] = useState("")
   const persistedRunId = searchParams.get("run")
   const isActiveRun = ["queued", "clustering", "optimizing"].includes(currentRun?.status || "")
   const hasHydratedPersistedRunRef = useRef(false)
   const clusterResultRef = useRef(null)
   const routeResultRef = useRef(null)
   const lastAutoFocusKeyRef = useRef("")
+  const suppressAutoFocusRef = useRef(false)
 
   const scrollToSection = useCallback((ref) => {
     window.requestAnimationFrame(() => {
@@ -799,10 +822,14 @@ export default function RouteOptimizationPage() {
       currentRun?.run_id === selectedRunId &&
       currentRun?.service_date === selectedServiceDate
     ) {
+      setIsDateHydrating(false)
       return undefined
     }
 
     let cancelled = false
+    let resolvedRun = null
+
+    setIsDateHydrating(true)
 
     const hydrateRunForSelectedDate = async () => {
       try {
@@ -816,6 +843,7 @@ export default function RouteOptimizationPage() {
           if (cancelled) return
 
           if (explicitRun?.service_date === selectedServiceDate) {
+            resolvedRun = explicitRun
             setCurrentRun(explicitRun || null)
             return
           }
@@ -826,6 +854,7 @@ export default function RouteOptimizationPage() {
 
         const runForDate = await getOptimizationRunByServiceDate(selectedServiceDate)
         if (cancelled) return
+        resolvedRun = runForDate || null
         setCurrentRun(runForDate || null)
         setSelectedRunId(runForDate?.run_id || "")
       } catch (err) {
@@ -837,6 +866,13 @@ export default function RouteOptimizationPage() {
               "Failed to load the saved optimization run for the selected service date."
             )
         )
+      } finally {
+        if (!cancelled) {
+          setIsDateHydrating(false)
+          if (!resolvedRun || !["clustered", "success"].includes(resolvedRun.status || "")) {
+            suppressAutoFocusRef.current = false
+          }
+        }
       }
     }
 
@@ -870,7 +906,31 @@ export default function RouteOptimizationPage() {
   }, [currentRun?.run_id, isActiveRun])
 
   useEffect(() => {
+    if (!highlightedResult) return undefined
+
+    const timeoutId = window.setTimeout(() => {
+      setHighlightedResult("")
+    }, 1800)
+
+    return () => window.clearTimeout(timeoutId)
+  }, [highlightedResult])
+
+  useEffect(() => {
     if (!currentRun?.run_id) return
+
+    if (
+      suppressAutoFocusRef.current &&
+      currentRun?.service_date === selectedServiceDate &&
+      ["clustered", "success"].includes(currentRun.status || "")
+    ) {
+      suppressAutoFocusRef.current = false
+      const target = currentRun.status === "success" ? "route" : "cluster"
+      setHighlightedResult(target)
+      window.setTimeout(() => {
+        scrollToSection(target === "route" ? routeResultRef : clusterResultRef)
+      }, 180)
+      return
+    }
 
     if (currentRun.status === "clustered" && (currentRun.clusters || []).length > 0) {
       const focusKey = `${currentRun.run_id}:clustered:${currentRun.total_clusters}`
@@ -892,9 +952,11 @@ export default function RouteOptimizationPage() {
     currentRun?.clusters,
     currentRun?.routes,
     currentRun?.run_id,
+    currentRun?.service_date,
     currentRun?.status,
     currentRun?.total_clusters,
     currentRun?.total_routes,
+    selectedServiceDate,
     scrollToSection,
   ])
 
@@ -917,11 +979,6 @@ export default function RouteOptimizationPage() {
       setSearchParams(nextParams, { replace: true })
     }
   }, [currentRun?.run_id, searchParams, selectedRunId, selectedServiceDate, setSearchParams])
-
-  const serviceDateOptions = useMemo(
-    () => [...new Set(pickupJobs.map((item) => item.service_date).filter(Boolean))].sort(),
-    [pickupJobs]
-  )
 
   const batchJobs = useMemo(
     () => pickupJobs.filter((item) => item.service_date === selectedServiceDate),
@@ -1118,14 +1175,11 @@ export default function RouteOptimizationPage() {
       return
     }
 
-    const confirmed = window.confirm(
-      t(
-        "route_opt.confirm_reset_batch",
-        "Reset all pickup jobs for {serviceDate} to waiting so the batch can be optimized again?",
-        { serviceDate: selectedServiceDate }
-      )
-    )
-    if (!confirmed) return
+    setConfirmAction("reset")
+  }
+
+  async function confirmResetBatch() {
+    setConfirmAction("")
 
     setActionLoading("reset")
     setError("")
@@ -1174,14 +1228,11 @@ export default function RouteOptimizationPage() {
       return
     }
 
-    const confirmed = window.confirm(
-      t(
-        "route_opt.confirm_validate_batch",
-        "Validate all draft pickup jobs for {serviceDate} so the batch is ready for operations review?",
-        { serviceDate: selectedServiceDate }
-      )
-    )
-    if (!confirmed) return
+    setConfirmAction("validate")
+  }
+
+  async function confirmValidateBatch() {
+    setConfirmAction("")
 
     setActionLoading("validate")
     setError("")
@@ -1287,6 +1338,48 @@ export default function RouteOptimizationPage() {
           onClose={() => setError("")}
         />
 
+        <ConfirmDialog
+          open={confirmAction === "reset" || confirmAction === "validate"}
+          title={
+            confirmAction === "reset"
+              ? t("route_opt.reset_batch", "Reset Batch")
+              : t("route_opt.validate_batch", "Validate Batch")
+          }
+          message={
+            confirmAction === "reset"
+              ? t(
+                  "route_opt.confirm_reset_batch",
+                  "Reset all pickup jobs for {serviceDate} to waiting so the batch can be optimized again?",
+                  { serviceDate: selectedServiceDate }
+                )
+              : t(
+                  "route_opt.confirm_validate_batch",
+                  "Validate all draft pickup jobs for {serviceDate} so the batch is ready for operations review?",
+                  { serviceDate: selectedServiceDate }
+                )
+          }
+          confirmLabel={
+            confirmAction === "reset"
+              ? t("route_opt.reset_batch", "Reset Batch")
+              : t("route_opt.validate_batch", "Validate Batch")
+          }
+          cancelLabel={t("admin.cancel", "Cancel")}
+          loading={actionLoading === "reset" || actionLoading === "validate"}
+          onConfirm={() => {
+            if (confirmAction === "reset") {
+              void confirmResetBatch()
+              return
+            }
+            void confirmValidateBatch()
+          }}
+          onClose={() => {
+            if (!actionLoading) {
+              setConfirmAction("")
+            }
+          }}
+          tone={confirmAction === "reset" ? "slate" : "teal"}
+        />
+
         {success && (
           <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
             {success}
@@ -1300,6 +1393,16 @@ export default function RouteOptimizationPage() {
               "Synchronizing the pickup batch, active run, and latest map summary."
             )}
           </div>
+        )}
+
+        {isDateHydrating && !loading && (
+          <InlineLoadingBanner
+            title={t("route_opt.loading_saved_title", "Loading saved result")}
+            description={t(
+              "route_opt.loading_saved_description",
+              "The system is checking whether this service date already has cluster and route outputs."
+            )}
+          />
         )}
 
         <SectionCard
@@ -1347,23 +1450,26 @@ export default function RouteOptimizationPage() {
               </p>
               <label className="mt-2 block text-lg font-semibold text-slate-900">{t("route_opt.select_service_date", "Select Service Date")}</label>
               <div className="mt-4">
-                <input
-                  type="date"
-                  list="route-service-date-options"
+                <DatePicker
                   value={selectedServiceDate}
                   onChange={(event) => {
+                    suppressAutoFocusRef.current = true
+                    setIsDateHydrating(true)
                     setSelectedServiceDate(event.target.value)
                     setSelectedRunId("")
                     setCurrentRun(null)
                   }}
-                  className="route-date-input w-full rounded-[20px] border border-teal-200 bg-white px-4 py-4 text-lg font-semibold text-slate-900 shadow-sm outline-none transition focus:border-teal-500 focus:ring-4 focus:ring-teal-100"
+                  className="route-date-input w-full rounded-[20px] border-teal-200 px-4 py-4 text-lg font-semibold text-slate-900 shadow-sm"
                 />
-                <datalist id="route-service-date-options">
-                  {serviceDateOptions.map((option) => (
-                    <option key={option} value={option} />
-                  ))}
-                </datalist>
               </div>
+              {isDateHydrating && (
+                <p className="mt-3 text-sm text-sky-700">
+                  {t(
+                    "route_opt.loading_saved_short",
+                    "Loading saved cluster and route results for this date..."
+                  )}
+                </p>
+              )}
               {/* <p className="mt-4 text-sm leading-6 text-slate-600">
                 {t(
                   "route_opt.select_service_date_help",
@@ -1602,7 +1708,14 @@ export default function RouteOptimizationPage() {
                 description={clusterProcessingDescription}
               />
             )}
-            <div ref={clusterResultRef} className="scroll-mt-24 max-h-[520px] overflow-auto rounded-2xl border border-slate-100">
+            <div
+              ref={clusterResultRef}
+              className={`scroll-mt-24 max-h-[520px] overflow-auto rounded-2xl border transition-all duration-500 ${
+                highlightedResult === "cluster"
+                  ? "border-teal-300 ring-4 ring-teal-100"
+                  : "border-slate-100"
+              }`}
+            >
               <table className="w-full min-w-[520px] text-left text-sm">
                 <thead className="sticky top-0 bg-slate-50 text-slate-500">
                   <tr>
@@ -1690,7 +1803,14 @@ export default function RouteOptimizationPage() {
                 description={routeProcessingDescription}
               />
             )}
-            <div ref={routeResultRef} className="scroll-mt-24 max-h-[520px] overflow-auto rounded-2xl border border-slate-100">
+            <div
+              ref={routeResultRef}
+              className={`scroll-mt-24 max-h-[520px] overflow-auto rounded-2xl border transition-all duration-500 ${
+                highlightedResult === "route"
+                  ? "border-teal-300 ring-4 ring-teal-100"
+                  : "border-slate-100"
+              }`}
+            >
               <table className="w-full min-w-[760px] text-left text-sm">
                 <thead className="sticky top-0 bg-slate-50 text-slate-500">
                   <tr>

@@ -4,6 +4,7 @@ import { supabase } from "../../lib/supabase"
 import { useAuth } from "../../hooks/useAuth"
 import UploadBox from "../../components/ui/UploadBox"
 import Button from "../../components/ui/Button"
+import NoticeBanner from "../../components/ui/NoticeBanner"
 import PortalLayout from "../../components/layout/PortalLayout"
 import ProcurementLayout from "../../components/layout/ProcurementLayout"
 import routeImage from "../../assets/images/route.jpg"
@@ -35,6 +36,7 @@ export default function CompleteProfile() {
   const navigate = useNavigate()
   const { user, refreshUser } = useAuth()
   const [loading, setLoading] = useState(false)
+  const [feedback, setFeedback] = useState({ tone: "", message: "" })
   const [files, setFiles] = useState({
     simFile: null,
     licenseFile: null,
@@ -121,6 +123,7 @@ export default function CompleteProfile() {
 
   const handleSubmit = async () => {
     setLoading(true)
+    setFeedback({ tone: "", message: "" })
 
     try {
       const missingFile = requiredDocuments.find(({ key }) => !files[key])
@@ -162,7 +165,10 @@ export default function CompleteProfile() {
       await refreshUser()
       navigate("/waiting-approval")
     } catch (err) {
-      alert(err.message)
+      setFeedback({
+        tone: "error",
+        message: err.message || "Failed to submit onboarding documents.",
+      })
     } finally {
       setLoading(false)
     }
@@ -214,6 +220,12 @@ export default function CompleteProfile() {
             <p className="mt-2 text-sm text-slate-500">
               Submit your employee ID or assignment letter to unlock the procurement portal.
             </p>
+            <NoticeBanner
+              message={feedback.message}
+              tone={feedback.tone || "info"}
+              onClose={() => setFeedback({ tone: "", message: "" })}
+              className="mt-4"
+            />
             {uploadGrid}
             <div className="mt-6 max-w-xs">
               <Button onClick={handleSubmit} loading={loading}>
@@ -283,6 +295,12 @@ export default function CompleteProfile() {
 
           <div className="rounded-[32px] bg-white p-6 shadow-sm ring-1 ring-slate-100">
             <p className="text-lg font-semibold text-slate-800">Required Documents</p>
+            <NoticeBanner
+              message={feedback.message}
+              tone={feedback.tone || "info"}
+              onClose={() => setFeedback({ tone: "", message: "" })}
+              className="mt-4"
+            />
             {uploadGrid}
             <div className="mt-6 max-w-xs">
               <Button onClick={handleSubmit} loading={loading}>

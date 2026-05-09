@@ -4,6 +4,7 @@ import AdminLayout from "../../components/layout/AdminLayout"
 import Button from "../../components/ui/Button"
 import ErrorAlert from "../../components/ui/ErrorAlert"
 import Input from "../../components/ui/Input"
+import Select from "../../components/ui/Select"
 import { usePreferences } from "../../hooks/usePreferences"
 import { getRouteHistory } from "../../lib/routeApi"
 
@@ -174,10 +175,10 @@ export default function RouteHistoryPage() {
                 <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
                   {t("history.service_date", "Service Date")}
                 </label>
-                <select
+                <Select
                   value={selectedServiceDate}
                   onChange={(event) => setSelectedServiceDate(event.target.value)}
-                  className="h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                  className="h-12 w-full rounded-2xl px-4 text-sm"
                 >
                   <option value="">{t("history.all_dates", "All Available Dates")}</option>
                   {availableServiceDates.map((serviceDate) => (
@@ -185,7 +186,7 @@ export default function RouteHistoryPage() {
                       {serviceDate}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
               <div className="flex items-end">
                 <Button onClick={() => loadHistory({ silent: true })} loading={refreshing}>

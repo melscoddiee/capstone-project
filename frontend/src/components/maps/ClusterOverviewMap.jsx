@@ -1,5 +1,11 @@
 import { CircleMarker, MapContainer, Marker, Popup, TileLayer } from "react-leaflet"
-import { MAP_COLORS, createBadgeIcon, createDepotIcon, hasValidCoordinates } from "./mapUtils"
+import {
+  MAP_COLORS,
+  createBadgeIcon,
+  createDepotIcon,
+  createPinIcon,
+  hasValidCoordinates,
+} from "./mapUtils"
 import MapAutoFit from "./MapAutoFit"
 
 function buildClusterLayers(run, jobs) {
@@ -67,21 +73,80 @@ function buildClusterLayers(run, jobs) {
   return { points, centroids, depot: depotPoint }
 }
 
+function getRouteTone(routeStatus) {
+  switch (routeStatus) {
+    case "in_progress":
+      return { color: "#0f766e", label: "Live" }
+    case "completed":
+      return { color: "#16a34a", label: "Done" }
+    case "pending_driver_confirmation":
+      return { color: "#d97706", label: "Pending" }
+    case "confirmed":
+      return { color: "#2563eb", label: "Confirmed" }
+    default:
+      return { color: "#64748b", label: "Route" }
+  }
+}
+
+function buildRouteMarkers(routes) {
+  return (routes || [])
+    .filter((route) =>
+      hasValidCoordinates(route.latest_location?.latitude, route.latest_location?.longitude)
+    )
+    .map((route, index) => {
+      const tone = getRouteTone(route.route_status)
+      return {
+        key: route.route_id || `${route.route_code}-${index}`,
+        lat: route.latest_location.latitude,
+        lng: route.latest_location.longitude,
+        routeCode: route.route_code || "-",
+        vehicleCode: route.vehicle_code || "-",
+        driverName: route.driver_name || "-",
+        status: route.route_status || "-",
+        completedStops: route.completed_stops || 0,
+        totalStops: route.total_stops || 0,
+        updatedAt: route.latest_location?.recorded_at || route.updated_at || "",
+        color: tone.color,
+        toneLabel: tone.label,
+        label: String(route.route_code || `R${index + 1}`).replace("RTE-", ""),
+      }
+    })
+}
+
 export default function ClusterOverviewMap({
   jobs,
   run,
+  routes = [],
+  mode = "coverage",
   heightClass = "h-[500px] w-full lg:h-[620px]",
   containerClass = "",
 }) {
   const { points, centroids, depot } = buildClusterLayers(run, jobs)
+  const routeMarkers = buildRouteMarkers(routes)
+  const statusCounts = routeMarkers.reduce(
+    (accumulator, route) => {
+      if (route.status === "in_progress") accumulator.live += 1
+      else if (route.status === "completed") accumulator.done += 1
+      else accumulator.pending += 1
+      return accumulator
+    },
+    { live: 0, done: 0, pending: 0 }
+  )
+
+  const showingCoverage = mode !== "activity"
+  const visiblePoints = showingCoverage ? points : []
+  const visibleCentroids = showingCoverage ? centroids : centroids
+  const visibleRouteMarkers = showingCoverage ? [] : routeMarkers
+
   const boundsPoints = [
-    ...points.map((point) => [point.lat, point.lng]),
-    ...centroids.map((point) => [point.lat, point.lng]),
+    ...visiblePoints.map((point) => [point.lat, point.lng]),
+    ...visibleCentroids.map((point) => [point.lat, point.lng]),
+    ...visibleRouteMarkers.map((point) => [point.lat, point.lng]),
     ...(depot ? [[depot.lat, depot.lng]] : []),
   ]
 
   return (
-    <div className={`overflow-hidden rounded-[28px] border border-slate-200 ${containerClass}`}>
+    <div className={`relative overflow-hidden rounded-[28px] border border-slate-200 ${containerClass}`}>
       <MapContainer
         center={[-8.65, 115.14]}
         zoom={12}
@@ -99,7 +164,7 @@ export default function ClusterOverviewMap({
 
         <MapAutoFit points={boundsPoints} />
 
-        {points.map((point) => (
+        {visiblePoints.map((point) => (
           <CircleMarker
             key={point.key}
             center={[point.lat, point.lng]}
@@ -122,7 +187,7 @@ export default function ClusterOverviewMap({
           </CircleMarker>
         ))}
 
-        {centroids.map((point) => (
+        {visibleCentroids.map((point) => (
           <Marker
             key={point.key}
             position={[point.lat, point.lng]}
@@ -134,6 +199,26 @@ export default function ClusterOverviewMap({
                 <p className="text-sm text-slate-600">Cluster: {point.label}</p>
                 <p className="text-sm text-slate-600">Vehicle: {point.vehicleCode}</p>
                 <p className="text-sm text-slate-600">Jobs: {point.totalJobs}</p>
+              </div>
+            </Popup>
+          </Marker>
+        ))}
+
+        {visibleRouteMarkers.map((route) => (
+          <Marker
+            key={route.key}
+            position={[route.lat, route.lng]}
+            icon={createPinIcon(route.label, route.color, 38)}
+          >
+            <Popup>
+              <div className="space-y-1">
+                <p className="font-semibold text-slate-900">{route.routeCode}</p>
+                <p className="text-sm text-slate-600">Vehicle: {route.vehicleCode}</p>
+                <p className="text-sm text-slate-600">Driver: {route.driverName}</p>
+                <p className="text-sm text-slate-600">Status: {route.toneLabel}</p>
+                <p className="text-sm text-slate-600">
+                  Stops: {route.completedStops}/{route.totalStops}
+                </p>
               </div>
             </Popup>
           </Marker>
@@ -154,6 +239,53 @@ export default function ClusterOverviewMap({
           </Marker>
         ) : null}
       </MapContainer>
+
+      <div className="pointer-events-none absolute left-4 top-4 z-[500] max-w-[220px] rounded-2xl bg-white/92 p-3 shadow-[0_12px_28px_rgba(15,23,42,0.12)] backdrop-blur">
+        {showingCoverage ? (
+          <div className="space-y-2 text-xs text-slate-600">
+            <p className="font-semibold text-slate-900">Coverage View</p>
+            <div className="flex items-center gap-2">
+              <span className="h-2.5 w-2.5 rounded-full bg-teal-600" />
+              <span>Pickup stops</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="h-2.5 w-2.5 rounded-full bg-sky-500" />
+              <span>Cluster centroids</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="inline-flex rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-semibold text-white">
+                DEPOT
+              </span>
+              <span>Primary depot</span>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-2 text-xs text-slate-600">
+            <p className="font-semibold text-slate-900">Live Route View</p>
+            <div className="flex items-center justify-between gap-3">
+              <span className="flex items-center gap-2">
+                <span className="h-2.5 w-2.5 rounded-full bg-teal-600" />
+                Live
+              </span>
+              <span className="font-semibold text-slate-900">{statusCounts.live}</span>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <span className="flex items-center gap-2">
+                <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
+                Pending
+              </span>
+              <span className="font-semibold text-slate-900">{statusCounts.pending}</span>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <span className="flex items-center gap-2">
+                <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
+                Done
+              </span>
+              <span className="font-semibold text-slate-900">{statusCounts.done}</span>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   )
 }

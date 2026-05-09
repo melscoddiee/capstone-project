@@ -1,0 +1,261 @@
+import { useEffect, useMemo, useRef, useState } from "react"
+import Select from "./Select"
+import { usePreferences } from "../../hooks/usePreferences"
+import { formatIsoDateForDisplay, getTodayInJakartaDate } from "../../lib/date"
+
+const DAY_LABELS = {
+  en: ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"],
+  id: ["Mg", "Sn", "Sl", "Rb", "Km", "Jm", "Sb"],
+}
+
+function ChevronButton({ direction = "left", onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="inline-flex h-7 w-7 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-500 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
+    >
+      <svg
+        viewBox="0 0 20 20"
+        className={`h-5 w-5 ${direction === "right" ? "rotate-180" : ""}`}
+        aria-hidden="true"
+      >
+        <path
+          d="M11.78 4.97a.75.75 0 0 1 0 1.06L7.81 10l3.97 3.97a.75.75 0 1 1-1.06 1.06l-4.5-4.5a.75.75 0 0 1 0-1.06l4.5-4.5a.75.75 0 0 1 1.06 0Z"
+          fill="currentColor"
+        />
+      </svg>
+    </button>
+  )
+}
+
+function CalendarIcon() {
+  return (
+    <svg viewBox="0 0 20 20" className="h-5 w-5" aria-hidden="true">
+      <path
+        d="M6 2.75a.75.75 0 0 1 1.5 0V4h5V2.75a.75.75 0 0 1 1.5 0V4h.75A2.25 2.25 0 0 1 17 6.25v8.5A2.25 2.25 0 0 1 14.75 17h-9.5A2.25 2.25 0 0 1 3 14.75v-8.5A2.25 2.25 0 0 1 5.25 4H6V2.75ZM4.5 8v6.75c0 .41.34.75.75.75h9.5c.41 0 .75-.34.75-.75V8h-11Z"
+        fill="currentColor"
+      />
+    </svg>
+  )
+}
+
+function toUtcDate(value) {
+  if (!value) return null
+  const [year, month, day] = String(value).split("-").map(Number)
+  if (!year || !month || !day) return null
+  return new Date(Date.UTC(year, month - 1, day))
+}
+
+function toIsoDate(date) {
+  if (!date) return ""
+  return [
+    date.getUTCFullYear(),
+    String(date.getUTCMonth() + 1).padStart(2, "0"),
+    String(date.getUTCDate()).padStart(2, "0"),
+  ].join("-")
+}
+
+function startOfMonth(date) {
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1))
+}
+
+function addMonths(date, amount) {
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + amount, 1))
+}
+
+function buildCalendarDays(monthDate) {
+  const firstDay = startOfMonth(monthDate)
+  const startOffset = firstDay.getUTCDay()
+  const startDate = new Date(Date.UTC(firstDay.getUTCFullYear(), firstDay.getUTCMonth(), 1 - startOffset))
+
+  return Array.from({ length: 42 }, (_, index) => {
+    const day = new Date(startDate)
+    day.setUTCDate(startDate.getUTCDate() + index)
+    return day
+  })
+}
+
+function buildYearOptions(anchorYear) {
+  const startYear = Math.max(1900, anchorYear - 75)
+  const endYear = anchorYear + 75
+
+  return Array.from({ length: endYear - startYear + 1 }, (_, index) => startYear + index)
+}
+
+export default function DatePicker({
+  value,
+  onChange,
+  className = "",
+  placeholder = "dd/mm/yyyy",
+  disabled = false,
+  name,
+}) {
+  const { language } = usePreferences()
+  const [open, setOpen] = useState(false)
+  const containerRef = useRef(null)
+  const selectedDate = useMemo(() => toUtcDate(value), [value])
+  const todayIso = getTodayInJakartaDate()
+  const todayDate = useMemo(() => toUtcDate(todayIso), [todayIso])
+  const baseMonth = useMemo(
+    () => startOfMonth(selectedDate || todayDate || toUtcDate(getTodayInJakartaDate())),
+    [selectedDate, todayDate]
+  )
+  const [visibleMonth, setVisibleMonth] = useState(baseMonth)
+  const days = useMemo(() => buildCalendarDays(visibleMonth), [visibleMonth])
+  const dayLabels = DAY_LABELS[language] || DAY_LABELS.en
+  const monthFormatter = useMemo(
+    () =>
+      new Intl.DateTimeFormat(language === "id" ? "id-ID" : "en-US", {
+        month: "long",
+        year: "numeric",
+        timeZone: "UTC",
+      }),
+    [language]
+  )
+  const monthOptions = useMemo(
+    () =>
+      Array.from({ length: 12 }, (_, index) =>
+        new Intl.DateTimeFormat(language === "id" ? "id-ID" : "en-US", {
+          month: "long",
+          timeZone: "UTC",
+        }).format(new Date(Date.UTC(2026, index, 1)))
+      ),
+    [language]
+  )
+  const yearOptions = useMemo(
+    () => buildYearOptions((selectedDate || todayDate || visibleMonth).getUTCFullYear()),
+    [selectedDate, todayDate, visibleMonth]
+  )
+
+  useEffect(() => {
+    function handlePointerDown(event) {
+      if (!containerRef.current?.contains(event.target)) {
+        setOpen(false)
+      }
+    }
+
+    window.addEventListener("mousedown", handlePointerDown)
+    return () => window.removeEventListener("mousedown", handlePointerDown)
+  }, [])
+
+  function selectDate(nextDate) {
+    onChange?.({
+      target: {
+        value: toIsoDate(nextDate),
+        name,
+      },
+    })
+    setOpen(false)
+  }
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => {
+          setVisibleMonth(baseMonth)
+          setOpen((current) => !current)
+        }}
+        className={`flex w-full items-center justify-between gap-3 rounded-[4px] border border-slate-200 bg-white px-4 py-2.5 text-left text-sm font-medium text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
+      >
+        <span className={value ? "text-slate-900" : "text-slate-400"}>
+          {value ? formatIsoDateForDisplay(value) : placeholder}
+        </span>
+        <span className="text-teal-500">
+          <CalendarIcon />
+        </span>
+      </button>
+
+      {open && !disabled ? (
+        <div className="absolute left-0 top-[calc(100%+8px)] z-50 w-[360px] max-w-[calc(100vw-2rem)] rounded-[24px] border border-slate-200 bg-white p-4 shadow-[0_24px_60px_rgba(15,23,42,0.16)]">
+          <div className="flex items-center gap-2">
+            <ChevronButton onClick={() => setVisibleMonth((current) => addMonths(current, -1))} />
+            <div className="grid flex-1 grid-cols-[1fr_110px] gap-2">
+              <Select
+                value={String(visibleMonth.getUTCMonth())}
+                onChange={(event) =>
+                  setVisibleMonth(
+                    new Date(
+                      Date.UTC(
+                        visibleMonth.getUTCFullYear(),
+                        Number(event.target.value),
+                        1
+                      )
+                    )
+                  )
+                }
+                className="rounded-2xl px-3 py-2 text-sm font-semibold"
+              >
+                {monthOptions.map((month, index) => (
+                  <option key={month} value={String(index)}>
+                    {month}
+                  </option>
+                ))}
+              </Select>
+              <Select
+                value={String(visibleMonth.getUTCFullYear())}
+                onChange={(event) =>
+                  setVisibleMonth(
+                    new Date(
+                      Date.UTC(
+                        Number(event.target.value),
+                        visibleMonth.getUTCMonth(),
+                        1
+                      )
+                    )
+                  )
+                }
+                className="rounded-2xl px-3 py-2 text-sm font-semibold"
+              >
+                {yearOptions.map((year) => (
+                  <option key={year} value={String(year)}>
+                    {year}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <ChevronButton direction="right" onClick={() => setVisibleMonth((current) => addMonths(current, 1))} />
+          </div>
+
+          <p className="mt-4 text-center text-sm font-semibold text-slate-900">
+            {monthFormatter.format(visibleMonth)}
+          </p>
+
+          <div className="mt-4 grid grid-cols-7 gap-y-2.5 text-center text-sm">
+            {dayLabels.map((label) => (
+              <span key={label} className="text-slate-500">
+                {label}
+              </span>
+            ))}
+
+            {days.map((day) => {
+              const iso = toIsoDate(day)
+              const inMonth = day.getUTCMonth() === visibleMonth.getUTCMonth()
+              const isSelected = value === iso
+              const isToday = todayDate && iso === toIsoDate(todayDate)
+
+              return (
+                <button
+                  key={iso}
+                  type="button"
+                  onClick={() => selectDate(day)}
+                  className={`mx-auto flex h-9 w-9 items-center justify-center rounded-xl text-sm transition ${
+                    isSelected
+                      ? "bg-teal-500 font-semibold text-white"
+                      : inMonth
+                        ? "text-teal-600 hover:bg-teal-50"
+                        : "text-teal-200 hover:bg-slate-50"
+                  } ${isToday && !isSelected ? "border border-teal-200" : ""}`}
+                >
+                  {day.getUTCDate()}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  )
+}

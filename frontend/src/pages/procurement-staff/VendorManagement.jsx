@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react"
 import ProcurementLayout from "../../components/layout/ProcurementLayout"
+import Select from "../../components/ui/Select"
 import { procurementVendors } from "../../data/procurementMockData"
 
 function StatusPill({ value, tone = "slate" }) {
@@ -101,17 +102,17 @@ export default function VendorManagement() {
               placeholder="Search vendor name, ID, or category"
               className="rounded-2xl border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-400"
             />
-            <select
+            <Select
               value={siteFilter}
               onChange={(event) => setSiteFilter(event.target.value)}
-              className="rounded-2xl border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-400"
+              className="rounded-2xl px-4 py-3 text-sm"
             >
               <option value="all">All Sites</option>
               <option value="Bali">Bali</option>
               <option value="Jakarta">Jakarta</option>
               <option value="Bandung">Bandung</option>
               <option value="Surabaya">Surabaya</option>
-            </select>
+            </Select>
           </div>
         </div>
 
