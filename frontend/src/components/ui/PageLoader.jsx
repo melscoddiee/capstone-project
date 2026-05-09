@@ -1,8 +1,15 @@
 export default function PageLoader({ message = "Loading..." }) {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-100 px-6">
-      <div className="bg-white px-6 py-5 rounded-2xl shadow text-center">
-        <p className="text-teal-700 font-semibold">{message}</p>
+    <div className="flex min-h-screen items-center justify-center bg-[#f5f7fb] px-6">
+      <div className="w-full max-w-sm rounded-lg border border-slate-100 bg-white p-6 shadow-sm">
+        <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
+          <div className="h-5 w-5 animate-spin rounded-full border-2 border-teal-200 border-t-teal-700" />
+        </div>
+        <p className="mt-4 text-center text-sm font-semibold text-slate-800">{message}</p>
+        <div className="mt-5 space-y-2">
+          <div className="h-3 animate-pulse rounded bg-slate-100" />
+          <div className="h-3 w-4/5 animate-pulse rounded bg-slate-100" />
+        </div>
       </div>
     </div>
   )

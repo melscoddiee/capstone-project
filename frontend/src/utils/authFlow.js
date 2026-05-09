@@ -35,6 +35,10 @@ export function getPendingRoute(profile) {
 
   if (profile.role === "admin") return "/admin"
 
+  if (getEffectiveRole(profile) === "vendor" && profile.status !== APPROVAL_STATUS.APPROVED) {
+    return "/vendor/setup"
+  }
+
   if (profile.status === APPROVAL_STATUS.DRAFT) return "/onboarding"
   if (profile.status === APPROVAL_STATUS.SUBMITTED) return "/waiting-approval"
   if (profile.status === APPROVAL_STATUS.APPROVED) return getApprovedRoute(profile)

@@ -28,3 +28,10 @@ dist-ssr
 .env.*.local
 .env.docker
 !.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.python-version
