@@ -3,7 +3,15 @@ from typing import Literal, Optional
 from pydantic import BaseModel, EmailStr, Field
 
 
-RoleType = Literal["admin", "driver", "vendor", "procurement"]
+RoleType = Literal[
+    "super_admin",
+    "admin_operational",
+    "driver",
+    "vendor",
+    "procurement_staff",
+    "admin",
+    "procurement",
+]
 SiteType = Literal["ecobali", "jakarta", "surabaya", "all"]
 AccountActionType = Literal["accept", "reject", "hold"]
 

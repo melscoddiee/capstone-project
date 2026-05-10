@@ -7,7 +7,7 @@ import NoticeBanner from "../../components/ui/NoticeBanner"
 import truckImage from "../../assets/images/truck.jpg"
 import { useAuth } from "../../hooks/useAuth"
 import { usePreferences } from "../../hooks/usePreferences"
-import { getPendingRoute } from "../../utils/authFlow"
+import { getPendingRoute, normalizeRole } from "../../utils/authFlow"
 
 const ROLE_COPY = {
   driver: {
@@ -19,6 +19,10 @@ const ROLE_COPY = {
     subtitle: "Please enter your details to login.",
   },
   procurement: {
+    title: "Welcome Procurement Team!",
+    subtitle: "Please enter your details to login.",
+  },
+  procurement_staff: {
     title: "Welcome Procurement Team!",
     subtitle: "Please enter your details to login.",
   },
@@ -147,9 +151,10 @@ export default function Login() {
 
       if (profileError) throw profileError
 
-      const userRole = profile.role || profile.requested_role
+      const userRole = normalizeRole(profile.role || profile.requested_role)
+      const normalizedRoleHint = roleHint === "admin" ? "admin" : normalizeRole(roleHint)
 
-      if (roleHint && roleHint !== "admin" && userRole !== roleHint) {
+      if (normalizedRoleHint && normalizedRoleHint !== "admin" && userRole !== normalizedRoleHint) {
         throw new Error(
           t("login.error_role_mismatch", "This account is registered as {role}.", {
             role: userRole || t("login.other_role", "another role"),
@@ -157,7 +162,7 @@ export default function Login() {
         )
       }
 
-      if (roleHint === "admin" && profile.role !== "admin") {
+      if (normalizedRoleHint === "admin" && !["super_admin", "admin_operational"].includes(userRole || "")) {
         throw new Error(t("login.error_not_admin", "This account is not an admin account."))
       }
 

@@ -5,7 +5,7 @@ export default function VendorSelectionProcurementAccount() {
   return (
     <AccountApprovalPage
       title="Procurement Staff Approval Requests"
-      requestedRole="procurement"
+      requestedRole="procurement_staff"
       roleLabel="Procurement Staff"
       LayoutComponent={VendorSelectionLayout}
       detailBasePath="/admin/vendor/account"

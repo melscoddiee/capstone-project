@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Body, Depends, HTTPException
 
 from app.api.auth import get_current_user
+from app.core.rbac import has_assigned_role
 from app.services.resource_service import (
     create_depot,
     create_pickup_node,
@@ -31,7 +32,7 @@ router = APIRouter()
 
 
 def admin_only(user=Depends(get_current_user)):
-    if user.get("role") != "admin":
+    if not has_assigned_role(user, "super_admin", "admin_operational"):
         raise HTTPException(status_code=403, detail="Forbidden")
     return user
 

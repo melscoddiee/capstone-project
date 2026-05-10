@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from typing import Optional
 
 from app.api.auth import get_current_user
+from app.core.rbac import has_assigned_role
 from app.schemas.route import AdjustClusterRequest, AssignDriverRequest, OptimizationRunRequest
 from app.services.optimization_service import (
     adjust_cluster,
@@ -24,7 +25,7 @@ router = APIRouter()
 
 
 def operations_only(user=Depends(get_current_user)):
-    if user.get("role") not in {"admin", "procurement"}:
+    if not has_assigned_role(user, "super_admin", "admin_operational"):
         raise HTTPException(status_code=403, detail="Forbidden")
     return user
 

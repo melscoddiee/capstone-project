@@ -4,7 +4,7 @@ export default function ProcurementAccount() {
   return (
     <AccountApprovalPage
       title="Procurement Staff Approval Requests"
-      requestedRole="procurement"
+      requestedRole="procurement_staff"
       roleLabel="Procurement Staff"
       documents={[
         {

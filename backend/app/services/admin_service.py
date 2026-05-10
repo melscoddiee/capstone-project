@@ -3,11 +3,12 @@ from datetime import datetime, timezone
 from fastapi import HTTPException
 from supabase_auth.errors import AuthApiError
 
+from app.core.rbac import expand_role_aliases, normalize_role
 from app.core.supabase_client import supabase_admin
 from app.schemas.admin import AdminCreateUserRequest
 
 
-ALLOWED_ROLES = {"admin", "driver", "vendor", "procurement"}
+ALLOWED_ROLES = {"super_admin", "admin_operational", "driver", "vendor", "procurement_staff"}
 ALLOWED_ACTIONS = {"accept", "reject", "hold"}
 
 
@@ -45,6 +46,10 @@ def _ensure_unique_profile_fields(email: str, username: str, exclude_user_id: st
 
 
 def create_user_by_admin(payload: AdminCreateUserRequest, created_by: str):
+    normalized_role = normalize_role(payload.role)
+    if normalized_role not in ALLOWED_ROLES:
+        raise HTTPException(status_code=400, detail="Invalid role")
+
     _ensure_unique_profile_fields(payload.email, payload.username)
 
     try:
@@ -55,7 +60,7 @@ def create_user_by_admin(payload: AdminCreateUserRequest, created_by: str):
                 "email_confirm": True,
                 "user_metadata": {
                     "created_by_admin": True,
-                    "requested_role": payload.role,
+                    "requested_role": normalized_role,
                 },
             }
         )
@@ -80,8 +85,8 @@ def create_user_by_admin(payload: AdminCreateUserRequest, created_by: str):
         "full_name": payload.full_name,
         "email": payload.email,
         "phone": payload.phone,
-        "role": payload.role,
-        "requested_role": payload.role,
+        "role": normalized_role,
+        "requested_role": normalized_role,
         "site": payload.site,
         "status": "approved",
     }
@@ -103,7 +108,8 @@ def create_user_by_admin(payload: AdminCreateUserRequest, created_by: str):
 
 
 def approve_user_by_admin(user_id: str, role: str):
-    if role not in ALLOWED_ROLES:
+    normalized_role = normalize_role(role)
+    if normalized_role not in ALLOWED_ROLES:
         raise HTTPException(status_code=400, detail="Invalid role")
 
     existing_profile = _get_profile_by_id(user_id)
@@ -112,8 +118,8 @@ def approve_user_by_admin(user_id: str, role: str):
         supabase_admin.table("profiles")
         .update(
             {
-                "role": role,
-                "requested_role": role,
+                "role": normalized_role,
+                "requested_role": normalized_role,
                 "status": "approved",
             }
         )
@@ -132,7 +138,8 @@ def approve_user_by_admin(user_id: str, role: str):
 
 
 def apply_account_action(user_id: str, role: str, action: str, reason: str | None, reviewer_id: str):
-    if role not in ALLOWED_ROLES:
+    normalized_role = normalize_role(role)
+    if normalized_role not in ALLOWED_ROLES:
         raise HTTPException(status_code=400, detail="Invalid role")
 
     if action not in ALLOWED_ACTIONS:
@@ -150,8 +157,8 @@ def apply_account_action(user_id: str, role: str, action: str, reason: str | Non
     }
 
     if action == "accept":
-        update_payload["role"] = role
-        update_payload["requested_role"] = role
+        update_payload["role"] = normalized_role
+        update_payload["requested_role"] = normalized_role
         update_payload["status"] = "approved"
     elif action == "reject":
         update_payload["status"] = "rejected"
@@ -176,18 +183,31 @@ def apply_account_action(user_id: str, role: str, action: str, reason: str | Non
 
 
 def list_accounts(role: str):
-    if role not in ALLOWED_ROLES:
+    normalized_role = normalize_role(role)
+    if normalized_role not in ALLOWED_ROLES:
         raise HTTPException(status_code=400, detail="Invalid role")
 
-    query = supabase_admin.table("profiles").select("*")
+    role_aliases = list(expand_role_aliases(normalized_role))
+    requested_role_result = (
+        supabase_admin.table("profiles")
+        .select("*")
+        .in_("requested_role", role_aliases)
+        .execute()
+    )
+    assigned_role_result = (
+        supabase_admin.table("profiles")
+        .select("*")
+        .in_("role", role_aliases)
+        .execute()
+    )
 
-    if role == "admin":
-        query = query.eq("role", "admin")
-    else:
-        query = query.eq("requested_role", role)
+    merged_profiles: dict[str, dict] = {}
+    for profile in (requested_role_result.data or []) + (assigned_role_result.data or []):
+        profile_id = profile.get("id")
+        if profile_id:
+            merged_profiles[profile_id] = profile
 
-    result = query.execute()
-    return result.data or []
+    return list(merged_profiles.values())
 
 
 def get_account_detail(user_id: str):

@@ -29,12 +29,14 @@ dist-ssr
 .env.docker
 !.env.example
 
-# Python cache
+# Python
 __pycache__/
 *.py[cod]
+*.pyo
+*.pyd
+.python-version
 
 # OSRM prepared dataset and local extracts
 osrm-data/
 
 n8n-data/
-__pycache__/

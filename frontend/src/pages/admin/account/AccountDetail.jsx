@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { useNavigate, useParams } from "react-router-dom"
-import AdminLayout from "../../../components/layout/AdminLayout"
+import AccountManagementLayout from "../../../components/layout/AccountManagementLayout"
 import Input from "../../../components/ui/Input"
 import Button from "../../../components/ui/Button"
 import { supabase } from "../../../lib/supabase"
@@ -55,7 +55,7 @@ function getDocumentCandidates(filePath, folder) {
 }
 
 export default function AccountDetail({
-  LayoutComponent = AdminLayout,
+  LayoutComponent = AccountManagementLayout,
   backPathBase = "/admin/account",
 }) {
   const navigate = useNavigate()
@@ -76,7 +76,7 @@ export default function AccountDetail({
         { label: "Safety Certification", column: "safety_url", folder: "vendor" },
       ]
     }
-    if (role === "procurement") {
+    if (role === "procurement_staff") {
       return [{ label: "Employee ID", column: "employee_card_url", folder: "procurement" }]
     }
     return []
