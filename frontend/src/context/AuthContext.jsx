@@ -8,6 +8,7 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true)
   const mountedRef = useRef(true)
   const fetchInFlightRef = useRef(null)
+  const userRef = useRef(null)
 
   const isTransientAuthLockError = (error) => {
     const message = String(error?.message || error || "")
@@ -38,6 +39,7 @@ export function AuthProvider({ children }) {
     const profile = await loadProfile(session?.user || null)
 
     if (mountedRef.current) {
+      userRef.current = profile
       setUser(profile)
       setLoading(false)
     }
@@ -61,12 +63,13 @@ export function AuthProvider({ children }) {
         return await syncProfileFromSession(data.session || null)
       } catch (err) {
         if (isTransientAuthLockError(err)) {
-          return user
+          return userRef.current
         }
 
         console.error("GET USER ERROR:", err)
         if (mountedRef.current) {
           setApiAccessToken(null)
+          userRef.current = null
           setUser(null)
         }
         return null
@@ -80,7 +83,7 @@ export function AuthProvider({ children }) {
 
     fetchInFlightRef.current = request
     return request
-  }, [syncProfileFromSession, user])
+  }, [syncProfileFromSession])
 
   const setAuthenticatedUser = useCallback((profile, accessToken) => {
     if (!mountedRef.current) {
@@ -89,6 +92,7 @@ export function AuthProvider({ children }) {
 
     fetchInFlightRef.current = null
     setApiAccessToken(accessToken || null)
+    userRef.current = profile || null
     setUser(profile || null)
     setLoading(false)
   }, [])
@@ -107,6 +111,7 @@ export function AuthProvider({ children }) {
         if (event === "SIGNED_OUT") {
           fetchInFlightRef.current = null
           setApiAccessToken(null)
+          userRef.current = null
           setUser(null)
           setLoading(false)
           return
@@ -131,10 +136,9 @@ export function AuthProvider({ children }) {
     }
   }, [getUser, syncProfileFromSession])
 
-  // 🔥 INI YANG PENTING BANGET
-  const refreshUser = async () => {
+  const refreshUser = useCallback(async () => {
     await getUser()
-  }
+  }, [getUser])
 
   return (
     <AuthContext.Provider value={{ user, loading, refreshUser, setAuthenticatedUser }}>
@@ -143,4 +147,4 @@ export function AuthProvider({ children }) {
   )
 }
 
-
+export { useAuth } from "../hooks/useAuth"

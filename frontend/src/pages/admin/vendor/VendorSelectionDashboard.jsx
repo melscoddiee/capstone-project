@@ -75,7 +75,7 @@ export default function VendorSelectionDashboard() {
             title="Procurement Staff Accounts"
             description="Keep procurement user access separate so internal reviewers can be approved and monitored from the same vendor-focused workspace."
             actionLabel="Open Procurement Accounts"
-            onClick={() => navigate("/admin/vendor/account/procurement")}
+            onClick={() => navigate("/admin/vendor/account/procurement_staff")}
           />
         </section>
 
@@ -95,7 +95,7 @@ export default function VendorSelectionDashboard() {
             />
             <FlowItem
               step="2"
-              title="Admin reviews inside the vendor selection workspace"
+              title="Super admin governs the vendor selection workspace"
               description="The sidebar in this module only exposes Vendor and Procurement Staff accounts to keep the scope focused."
             />
             <FlowItem

@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
 import logo from "../../assets/images/logo.jpg"
+import { useAuth } from "../../context/AuthContext"
 import { usePreferences } from "../../hooks/usePreferences"
+import { getEffectiveRole } from "../../utils/authFlow"
 
 const SECTION_STORAGE_KEY = "admin-sidebar-sections"
 
@@ -9,7 +11,18 @@ function SidebarCollapseIcon() {
   return (
     <svg viewBox="0 0 20 20" aria-hidden="true" className="h-4 w-4">
       <path
-        d="M4 4.75A1.75 1.75 0 0 1 5.75 3h8.5A1.75 1.75 0 0 1 16 4.75v10.5A1.75 1.75 0 0 1 14.25 17h-8.5A1.75 1.75 0 0 1 4 15.25zm4 0a.25.25 0 0 0-.25-.25h-2a.25.25 0 0 0-.25.25v10.5c0 .138.112.25.25.25h2a.25.25 0 0 0 .25-.25zm4.78 5.78 1.72-1.72a.75.75 0 1 0-1.06-1.06l-2.25 2.25a.75.75 0 0 0 0 1.06l2.25 2.25a.75.75 0 1 0 1.06-1.06l-1.72-1.72h-2.03a.75.75 0 0 1 0-1.5z"
+        d="M3.5 5.25A.75.75 0 0 1 4.25 4.5h11.5a.75.75 0 0 1 0 1.5H4.25a.75.75 0 0 1-.75-.75Zm0 4.75a.75.75 0 0 1 .75-.75h11.5a.75.75 0 0 1 0 1.5H4.25A.75.75 0 0 1 3.5 10Zm0 4.75a.75.75 0 0 1 .75-.75h11.5a.75.75 0 0 1 0 1.5H4.25a.75.75 0 0 1-.75-.75Z"
+        fill="currentColor"
+      />
+    </svg>
+  )
+}
+
+function SidebarOpenIcon() {
+  return (
+    <svg viewBox="0 0 20 20" aria-hidden="true" className="h-4 w-4">
+      <path
+        d="M3.5 5.25A.75.75 0 0 1 4.25 4.5h11.5a.75.75 0 0 1 0 1.5H4.25a.75.75 0 0 1-.75-.75Zm0 4.75a.75.75 0 0 1 .75-.75h11.5a.75.75 0 0 1 0 1.5H4.25A.75.75 0 0 1 3.5 10Zm0 4.75a.75.75 0 0 1 .75-.75h11.5a.75.75 0 0 1 0 1.5H4.25a.75.75 0 0 1-.75-.75Z"
         fill="currentColor"
       />
     </svg>
@@ -36,7 +49,6 @@ function buildDefaultSections() {
     operations: true,
     resources: true,
     reports: true,
-    account_management: true,
     settings: true,
   }
 }
@@ -46,14 +58,20 @@ export default function Sidebar({ collapsed = false, onToggle }) {
   const location = useLocation()
   const menuRef = useRef(null)
   const { t } = usePreferences()
+  const { user } = useAuth()
   const [hoverOpen, setHoverOpen] = useState(false)
   const isExpanded = !collapsed || hoverOpen
+  const role = getEffectiveRole(user)
+  const isSuperAdmin = role === "super_admin"
 
   const standaloneItems = useMemo(
-    () => [
-      { title: t("admin.menu_dashboard", "Dashboard"), path: "/admin/dashboard" },
-    ],
-    [t]
+    () =>
+      [
+        isSuperAdmin ? { title: "Module Options", path: "/admin" } : null,
+        { title: t("admin.menu_dashboard", "Dashboard"), path: "/admin/dashboard" },
+        !isSuperAdmin ? { title: "Account Management", path: "/admin/account" } : null,
+      ].filter(Boolean),
+    [isSuperAdmin, t]
   )
 
   const sections = useMemo(
@@ -88,25 +106,17 @@ export default function Sidebar({ collapsed = false, onToggle }) {
         ],
       },
       {
-        key: "account_management",
-        title: t("admin.section_account_management", "Account Management"),
-        items: [
-          { title: t("admin.menu_admin", "Admin"), path: "/admin/account/admin" },
-          { title: t("admin.menu_driver", "Driver"), path: "/admin/account/driver" },
-          { title: t("admin.menu_vendor", "Vendor"), path: "/admin/account/vendor" },
-          { title: t("admin.menu_procurement_staff", "Procurement Staff"), path: "/admin/account/procurement" },
-        ],
-      },
-      {
         key: "settings",
         title: t("admin.section_settings", "Settings"),
         items: [
-          { title: t("admin.menu_profile", "Profile"), path: "/admin/settings/profile" },
+          { title: t("admin.menu_profile", "Profile"), path: "/admin/profile" },
         ],
       },
     ],
     [t]
   )
+
+  const visibleSections = useMemo(() => sections, [sections])
 
   const [sectionState, setSectionState] = useState(() => {
     if (typeof window === "undefined") return buildDefaultSections()
@@ -229,7 +239,7 @@ export default function Sidebar({ collapsed = false, onToggle }) {
             {standaloneItems.map(renderMenuItem)}
           </div>
 
-          {sections.map((section) => {
+          {visibleSections.map((section) => {
             const isOpen = sectionState[section.key]
 
             return (

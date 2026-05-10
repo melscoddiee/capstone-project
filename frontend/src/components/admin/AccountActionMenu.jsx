@@ -1,13 +1,32 @@
 import { useEffect, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 import Button from "../ui/Button"
 
-export default function AccountActionMenu({ disabled, role, onAction }) {
+const DEFAULT_LABELS = {
+  accept: "Accept",
+  hold: "Hold",
+  reject: "Reject",
+  holdReason: "Reason for hold",
+  rejectReason: "Reason for reject",
+  reasonPlaceholder: "Write the reason for this action",
+  save: "Save Action",
+}
+
+export default function AccountActionMenu({
+  disabled,
+  role,
+  onAction,
+  labels = DEFAULT_LABELS,
+  buildPayload,
+}) {
   const [open, setOpen] = useState(false)
   const [reasonMode, setReasonMode] = useState("")
   const [reason, setReason] = useState("")
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
   const containerRef = useRef(null)
+  const triggerRef = useRef(null)
+  const [menuStyle, setMenuStyle] = useState(null)
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -28,6 +47,59 @@ export default function AccountActionMenu({ disabled, role, onAction }) {
     setError("")
   }
 
+  useEffect(() => {
+    if (!open) return undefined
+
+    const updatePosition = () => {
+      const rect = triggerRef.current?.getBoundingClientRect()
+      if (!rect) return
+
+      const menuWidth = reasonMode ? 320 : 192
+      const estimatedHeight = reasonMode ? 260 : 156
+      const gap = 8
+      const viewportPadding = 12
+      const openUp =
+        window.innerHeight - rect.bottom < estimatedHeight + gap && rect.top > estimatedHeight
+
+      const top = openUp
+        ? Math.max(viewportPadding, rect.top - estimatedHeight - gap)
+        : Math.min(window.innerHeight - estimatedHeight - viewportPadding, rect.bottom + gap)
+      const left = Math.min(
+        Math.max(viewportPadding, rect.right - menuWidth),
+        window.innerWidth - menuWidth - viewportPadding
+      )
+
+      setMenuStyle({
+        position: "fixed",
+        top,
+        left,
+        width: menuWidth,
+        zIndex: 80,
+      })
+    }
+
+    updatePosition()
+    window.addEventListener("resize", updatePosition)
+    window.addEventListener("scroll", updatePosition, true)
+
+    return () => {
+      window.removeEventListener("resize", updatePosition)
+      window.removeEventListener("scroll", updatePosition, true)
+    }
+  }, [open, reasonMode])
+
+  const getPayload = (action, nextReason) => {
+    if (buildPayload) {
+      return buildPayload(action, nextReason)
+    }
+
+    return {
+      role,
+      action,
+      reason: nextReason,
+    }
+  }
+
   const submitAction = async (payload) => {
     setLoading(true)
     setError("")
@@ -44,6 +116,7 @@ export default function AccountActionMenu({ disabled, role, onAction }) {
   return (
     <div ref={containerRef} className="relative">
       <button
+        ref={triggerRef}
         type="button"
         disabled={disabled}
         onClick={() => setOpen((prev) => !prev)}
@@ -57,81 +130,78 @@ export default function AccountActionMenu({ disabled, role, onAction }) {
         :
       </button>
 
-      {open && (
-        <div className="absolute right-0 z-30 mt-2 w-48 rounded-2xl border border-gray-100 bg-white p-2 shadow-xl">
-          {!reasonMode ? (
-            <>
-              <button
-                type="button"
-                onClick={() => submitAction({ role, action: "accept", reason: null })}
-                className="block w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-gray-700 hover:bg-gray-50"
-              >
-                Accept
-              </button>
-              <button
-                type="button"
-                onClick={() => setReasonMode("hold")}
-                className="block w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-amber-700 hover:bg-amber-50"
-              >
-                Hold
-              </button>
-              <button
-                type="button"
-                onClick={() => setReasonMode("reject")}
-                className="block w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-rose-700 hover:bg-rose-50"
-              >
-                Reject
-              </button>
-            </>
-          ) : (
-            <div className="p-2">
-              <p className="text-sm font-medium text-gray-900">
-                {reasonMode === "hold" ? "Reason for hold" : "Reason for reject"}
-              </p>
-
-              <textarea
-                rows={3}
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-                className="mt-3 w-full rounded-xl border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-300"
-                placeholder="Write the reason for this action"
-              />
-
-              {error && <p className="mt-2 text-xs text-red-600">{error}</p>}
-
-              <div className="mt-3 flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setReasonMode("")
-                    setReason("")
-                    setError("")
-                  }}
-                  className="rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-600 hover:bg-gray-50"
-                >
-                  Back
-                </button>
-
-                <div className="flex-1">
-                  <Button
-                    className="py-2.5 text-sm"
-                    onClick={() =>
-                      submitAction({
-                        role,
-                        action: reasonMode,
-                        reason,
-                      })
-                    }
-                    loading={loading}
+      {open && menuStyle
+        ? createPortal(
+            <div style={menuStyle} className="rounded-2xl border border-gray-100 bg-white p-2 shadow-xl">
+              {!reasonMode ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => submitAction(getPayload("accept", null))}
+                    className="block w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-gray-700 hover:bg-gray-50"
                   >
-                    Save Action
-                  </Button>
+                    {labels.accept}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setReasonMode("hold")}
+                    className="block w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-amber-700 hover:bg-amber-50"
+                  >
+                    {labels.hold}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setReasonMode("reject")}
+                    className="block w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-rose-700 hover:bg-rose-50"
+                  >
+                    {labels.reject}
+                  </button>
+                </>
+              ) : (
+                <div className="p-2">
+                  <p className="text-sm font-medium text-gray-900">
+                    {reasonMode === "hold" ? labels.holdReason : labels.rejectReason}
+                  </p>
+
+                  <textarea
+                    rows={3}
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                    className="mt-3 w-full rounded-xl border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-300"
+                    placeholder={labels.reasonPlaceholder}
+                  />
+
+                  {error && <p className="mt-2 text-xs text-red-600">{error}</p>}
+
+                  <div className="mt-3 flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setReasonMode("")
+                        setReason("")
+                        setError("")
+                      }}
+                      className="rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-600 hover:bg-gray-50"
+                    >
+                      Back
+                    </button>
+
+                    <div className="flex-1">
+                      <Button
+                        className="py-2.5 text-sm"
+                        onClick={() => submitAction(getPayload(reasonMode, reason))}
+                        loading={loading}
+                      >
+                        {labels.save}
+                      </Button>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
+              )}
+            </div>,
+            document.body
+          )
+        : null}
     </div>
   )
 }

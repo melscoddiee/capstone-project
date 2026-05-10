@@ -6,3 +6,8 @@ python-dotenv
 pyjwt
 supabase
 email-validator
+bcrypt
+pandas
+openpyxl
+joblib
+scikit-learn

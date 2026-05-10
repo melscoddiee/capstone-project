@@ -13,7 +13,7 @@ export default function WaitingApproval() {
   const { t } = usePreferences()
   const role = getEffectiveRole(user)
   const isVendor = role === "vendor"
-  const isProcurement = role === "procurement"
+  const isProcurement = role === "procurement_staff"
   const roleLabel = t(`role.${role || "user"}`, getRoleLabel(role))
   const driverMenu = [
     {

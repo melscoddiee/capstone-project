@@ -16,8 +16,8 @@ const MENU = [
   },
   {
     title: "Procurement Staff",
-    path: "/admin/vendor/account/procurement",
-    isActive: (pathname) => pathname.startsWith("/admin/vendor/account/procurement"),
+    path: "/admin/vendor/account/procurement_staff",
+    isActive: (pathname) => pathname.startsWith("/admin/vendor/account/procurement_staff"),
   },
 ]
 

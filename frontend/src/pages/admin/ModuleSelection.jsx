@@ -1,70 +1,106 @@
+import { useEffect } from "react"
 import { useNavigate } from "react-router-dom"
-import truckImage from "../../assets/images/truck.jpg"
-import routeImage from "../../assets/images/route.jpg"
 
-export default function ModuleOptions() {
+import routeImage from "../../assets/images/route.jpg"
+import vendorImage from "../../assets/images/vendor-module.png"
+import accountImage from "../../assets/images/acc-module.png"
+import truckImage from "../../assets/images/truck.jpg"
+import { useAuth } from "../../context/AuthContext"
+import { getEffectiveRole } from "../../utils/authFlow"
+
+function ShieldIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="h-10 w-10">
+      <path
+        fill="currentColor"
+        d="M12 2.5 4.5 5.7v5.66c0 4.69 2.96 8.98 7.5 10.14 4.54-1.16 7.5-5.45 7.5-10.14V5.7zm3.53 7.52-4.1 4.1a.75.75 0 0 1-1.06 0l-1.9-1.9a.75.75 0 1 1 1.06-1.06l1.37 1.37 3.57-3.57a.75.75 0 1 1 1.06 1.06"
+      />
+    </svg>
+  )
+}
+
+// function AccountManagementArtwork() {
+//   return (
+//     <div className="mt-8 h-56 rounded-[24px] bg-[linear-gradient(180deg,#eef9fb_0%,#f8fcfd_100%)] p-5 text-left">
+//       <div className="grid grid-cols-2 gap-3">
+//         {["Super Admin", "Admin Ops", "Driver", "Vendor"].map((label) => (
+//           <div
+//             key={label}
+//             className="rounded-2xl border border-[#cfe7ea] bg-white/80 px-3 py-2 text-sm font-medium text-[#2F7F8E]"
+//           >
+//             {label}
+//           </div>
+//         ))}
+//       </div>
+
+  
+//     </div>
+//   )
+// }
+
+function ModuleCard({ title, image, artwork, onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="group rounded-[30px] bg-white p-6 text-center shadow-[0_14px_30px_rgba(15,23,42,0.16)] transition hover:-translate-y-1 hover:shadow-[0_18px_36px_rgba(15,23,42,0.22)]"
+    >
+      <p className="text-xl font-semibold uppercase tracking-tight text-[#2F7F8E]">{title}</p>
+      {artwork || (
+        <img
+          src={image}
+          alt={title}
+          className="mx-auto mt-8 h-50 w-full rounded-[24px] object-cover transition group-hover:scale-[1.02]"
+        />
+      )}
+    </button>
+  )
+}
+
+export default function ModuleSelection() {
   const navigate = useNavigate()
+  const { user } = useAuth()
+  const role = getEffectiveRole(user)
+
+  useEffect(() => {
+    if (role === "admin_operational") {
+      navigate("/admin/dashboard", { replace: true })
+    }
+  }, [navigate, role])
+
+  if (role !== "super_admin") {
+    return null
+  }
 
   return (
-    <div className="min-h-screen bg-[#F5F7F8] flex flex-col items-center justify-center px-6">
-
-      {/* TITLE */}
-      <h1 className="text-4xl md:text-5xl font-semibold text-teal-700 text-center">
-        Logistic Management System
-      </h1>
-
-      <p className="text-gray-500 mt-2 mb-12 text-center">
-        Select Module to start
-      </p>
-
-      {/* CARDS */}
-      <div className="grid md:grid-cols-2 gap-10 w-full max-w-5xl">
-
-        {/* ROUTE CARD */}
-        <div
-          onClick={() => navigate("/admin/dashboard")}
-          className="group bg-white rounded-3xl p-8 cursor-pointer shadow-lg 
-          transition-all duration-300 hover:scale-105 hover:shadow-l hover:ring-2 hover:ring-teal-500"
-        >
-          <h2 className="text-center text-teal-700 font-semibold text-lg mb-6">
-            ROUTE OPTIMIZATION
-          </h2>
-
-          <img
-            src={routeImage}
-            alt="route"
-            className="mx-auto w-72 transition-transform duration-300 group-hover:scale-110"
-          />
-
-          {/* Hover label */}
-          <p className="text-center text-teal-600 font-medium mt-4 opacity-0 group-hover:opacity-100 transition">
-            ✓ Select Module
-          </p>
+    <div className="min-h-screen bg-[#f5f7fb] px-4 py-8 text-slate-900 sm:px-6 lg:px-8">
+      {/* <div className="mx-auto max-w-7xl rounded-[36px] bg-white px-6 py-14 shadow-[0_28px_70px_rgba(15,23,42,0.08)] ring-1 ring-slate-100 sm:px-10 lg:px-14 lg:py-20"> */}
+        <div className="text-center">
+          <h1 className="mx-auto max-w-4xl text-5xl font-semibold leading-tight text-[#2F7F8E] sm:text-6xl">
+            Smart Logistic Management System
+          </h1>
+          <p className="mt-4 text-2xl text-[#2F7F8E]">Select Module to start</p>
         </div>
 
-        {/* VENDOR CARD */}
-        <div
-          onClick={() => navigate("/admin/vendor")}
-          className="group bg-white rounded-3xl p-8 cursor-pointer shadow-lg 
-          transition-all duration-300 hover:scale-105 hover:shadow-l hover:ring-2 hover:ring-teal-500"
-        >
-          <h2 className="text-center text-teal-700 font-semibold text-lg mb-6">
-            VENDOR SELECTION
-          </h2>
-
-          <img
-            src={truckImage}
-            alt="vendor"
-            className="mx-auto w-72 transition-transform duration-300 group-hover:scale-110"
+        <div className="mx-auto mt-14 grid max-w-6xl gap-8 lg:grid-cols-3">
+          <ModuleCard
+            title="Route Optimization"
+            image={routeImage}
+            onClick={() => navigate("/admin/dashboard")}
           />
-
-          {/* Hover label */}
-          <p className="text-center text-teal-600 font-medium mt-4 opacity-0 group-hover:opacity-100 transition">
-            ✓ Select Module
-          </p>
+          <ModuleCard
+            title="Vendor Selection"
+            image={vendorImage}
+            onClick={() => navigate("/procurement/dashboard")}
+          />
+          <ModuleCard
+            title="Account Management"
+            image={accountImage}
+            // artwork={<AccountManagementArtwork />}
+            onClick={() => navigate("/admin/account")}
+          />
         </div>
-
-      </div>
+      
     </div>
   )
 }

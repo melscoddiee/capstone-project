@@ -25,6 +25,9 @@ html[data-font-scale="large"] {
 body,
 #root {
   min-height: 100vh;
+  font-family: "Inter", "Segoe UI", Roboto, Arial, sans-serif;
+  color: #0f172a;
+  background: #f5f7fb;
 }
 
 @layer components {
