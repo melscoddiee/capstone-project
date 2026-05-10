@@ -1,14 +1,14 @@
+import { useEffect, useState } from "react"
+
 import ProcurementLayout from "../../components/layout/ProcurementLayout"
-import { vendorEvaluationResults } from "../../data/procurementMockData"
+import { getVendorEvaluationRanking } from "../../lib/vendorsApi"
 
 function RecommendationBadge({ value }) {
   const styles = {
-    "Priority 1": "bg-lime-50 text-lime-700",
-    "Priority 2": "bg-emerald-50 text-emerald-700",
-    "Priority 3": "bg-sky-50 text-sky-700",
-    "Manual Review": "bg-amber-50 text-amber-700",
-    Conditional: "bg-violet-50 text-violet-700",
-    Hold: "bg-rose-50 text-rose-700",
+    "Recommend renewal": "bg-emerald-50 text-emerald-700",
+    "Conditional renewal with monthly review": "bg-amber-50 text-amber-700",
+    "Hold the vendor for corrective action review before future procurement consideration.": "bg-rose-50 text-rose-700",
+    "Proceed with caution and review weaker KPI areas before making the final decision.": "bg-violet-50 text-violet-700",
   }
 
   return (
@@ -19,6 +19,43 @@ function RecommendationBadge({ value }) {
 }
 
 export default function VendorRecommendations() {
+  const [results, setResults] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState("")
+
+  useEffect(() => {
+    let active = true
+
+    async function loadResults() {
+      try {
+        setLoading(true)
+        const data = await getVendorEvaluationRanking()
+        if (!active) {
+          return
+        }
+        setResults(data)
+        setError("")
+      } catch (err) {
+        if (!active) {
+          return
+        }
+        setError(err instanceof Error ? err.message : "Failed to load vendor recommendations.")
+      } finally {
+        if (active) {
+          setLoading(false)
+        }
+      }
+    }
+
+    loadResults()
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const topVendor = results[0]
+  const reviewNeededCount = results.filter((item) => item.risk_level !== "low").length
+
   return (
     <ProcurementLayout>
       <div className="space-y-6">
@@ -32,21 +69,22 @@ export default function VendorRecommendations() {
         <section className="grid gap-4 md:grid-cols-3">
           <div className="rounded-[28px] bg-white p-5 shadow-sm ring-1 ring-slate-100">
             <p className="text-sm text-slate-400">Top Vendor</p>
-            <p className="mt-2 text-3xl font-semibold text-slate-900">{vendorEvaluationResults[0].vendorName}</p>
+            <p className="mt-2 text-3xl font-semibold text-slate-900">{topVendor?.vendor_name || "-"}</p>
           </div>
           <div className="rounded-[28px] bg-white p-5 shadow-sm ring-1 ring-slate-100">
-            <p className="text-sm text-slate-400">Final Score</p>
-            <p className="mt-2 text-3xl font-semibold text-teal-700">{vendorEvaluationResults[0].finalScore}</p>
+            <p className="text-sm text-slate-400">Top AHP Score</p>
+            <p className="mt-2 text-3xl font-semibold text-teal-700">{topVendor?.ahp_score ?? "-"}</p>
           </div>
           <div className="rounded-[28px] bg-white p-5 shadow-sm ring-1 ring-slate-100">
             <p className="text-sm text-slate-400">Review Needed</p>
-            <p className="mt-2 text-3xl font-semibold text-amber-600">
-              {vendorEvaluationResults.filter((item) => item.recommendation === "Manual Review").length}
-            </p>
+            <p className="mt-2 text-3xl font-semibold text-amber-600">{reviewNeededCount}</p>
           </div>
         </section>
 
         <section className="overflow-hidden rounded-[32px] bg-white shadow-sm ring-1 ring-slate-100">
+          {error ? (
+            <div className="border-b border-rose-100 bg-rose-50 px-6 py-4 text-sm text-rose-700">{error}</div>
+          ) : null}
           <div className="overflow-auto">
             <table className="min-w-[980px] w-full text-left">
               <thead className="bg-slate-50 text-sm text-slate-500">
@@ -54,26 +92,42 @@ export default function VendorRecommendations() {
                   <th className="px-6 py-4 font-semibold">Rank</th>
                   <th className="px-6 py-4 font-semibold">Vendor</th>
                   <th className="px-6 py-4 font-semibold">AHP Score</th>
-                  <th className="px-6 py-4 font-semibold">RF Risk</th>
-                  <th className="px-6 py-4 font-semibold">XGBoost Confidence</th>
-                  <th className="px-6 py-4 font-semibold">Final Score</th>
+                  <th className="px-6 py-4 font-semibold">ML Category</th>
+                  <th className="px-6 py-4 font-semibold">ML Probability</th>
+                  <th className="px-6 py-4 font-semibold">Criteria Version</th>
                   <th className="px-6 py-4 font-semibold">Recommendation</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-sm text-slate-700">
-                {vendorEvaluationResults.map((item, index) => (
-                  <tr key={item.vendorId}>
-                    <td className="px-6 py-4 font-semibold text-slate-900">#{index + 1}</td>
+                {loading ? (
+                  <tr>
+                    <td className="px-6 py-8 text-sm text-slate-500" colSpan={7}>
+                      Loading procurement recommendation data...
+                    </td>
+                  </tr>
+                ) : null}
+                {!loading && results.length === 0 ? (
+                  <tr>
+                    <td className="px-6 py-8 text-sm text-slate-500" colSpan={7}>
+                      No published vendor evaluation results yet.
+                    </td>
+                  </tr>
+                ) : null}
+                {results.map((item) => (
+                  <tr key={item.performance_id}>
+                    <td className="px-6 py-4 font-semibold text-slate-900">#{item.ranking}</td>
                     <td className="px-6 py-4">
                       <div>
-                        <p className="font-semibold text-slate-900">{item.vendorName}</p>
-                        <p className="text-xs text-slate-400">{item.vendorId}</p>
+                        <p className="font-semibold text-slate-900">{item.vendor_name}</p>
+                        <p className="text-xs text-slate-400">{item.vendor_id}</p>
                       </div>
                     </td>
-                    <td className="px-6 py-4">{item.ahpScore}</td>
-                    <td className="px-6 py-4">{item.randomForestRisk}</td>
-                    <td className="px-6 py-4">{(item.xgboostScore * 100).toFixed(0)}%</td>
-                    <td className="px-6 py-4 font-semibold text-teal-700">{item.finalScore}</td>
+                    <td className="px-6 py-4">{item.ahp_score ?? item.total_score}</td>
+                    <td className="px-6 py-4">{item.ml_prediction || item.status}</td>
+                    <td className="px-6 py-4">
+                      {typeof item.ml_probability === "number" ? `${(item.ml_probability * 100).toFixed(0)}%` : "-"}
+                    </td>
+                    <td className="px-6 py-4">{item.criteria_version || "-"}</td>
                     <td className="px-6 py-4">
                       <RecommendationBadge value={item.recommendation} />
                     </td>

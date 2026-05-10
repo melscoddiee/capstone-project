@@ -40,6 +40,14 @@ const ICONS = {
       <path d="M9 16h4" />
     </>
   ),
+  calendar: (
+    <>
+      <path d="M8 2v4" />
+      <path d="M16 2v4" />
+      <rect width="18" height="18" x="3" y="4" rx="2" />
+      <path d="M3 10h18" />
+    </>
+  ),
   check: (
     <>
       <path d="M20 6 9 17l-5-5" />
@@ -74,6 +82,12 @@ const ICONS = {
       <path d="M8 17h6" />
     </>
   ),
+  home: (
+    <>
+      <path d="M3 11.5 12 4l9 7.5" />
+      <path d="M5 10.5V20h5v-5h4v5h5v-9.5" />
+    </>
+  ),
   filter: (
     <>
       <path d="M3 5h18" />
@@ -94,6 +108,13 @@ const ICONS = {
       <path d="M12 8h.01" />
     </>
   ),
+  layers: (
+    <>
+      <path d="m12 3 9 4.5-9 4.5-9-4.5L12 3Z" />
+      <path d="m3 12 9 4.5 9-4.5" />
+      <path d="m3 16.5 9 4.5 9-4.5" />
+    </>
+  ),
   logout: (
     <>
       <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
@@ -101,11 +122,41 @@ const ICONS = {
       <path d="M21 12H9" />
     </>
   ),
+  map: (
+    <>
+      <path d="M9 18 15 6" />
+      <path d="M9 6h6" />
+      <path d="M9 18h6" />
+      <path d="M3 6.5 9 3v15l-6 3v-15.5Z" />
+      <path d="m15 6 6-3v15.5l-6 2.5V6Z" />
+    </>
+  ),
+  more: (
+    <>
+      <circle cx="12" cy="5" r="1.5" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none" />
+    </>
+  ),
   menu: (
     <>
       <path d="M4 6h16" />
       <path d="M4 12h16" />
       <path d="M4 18h16" />
+    </>
+  ),
+  pin: (
+    <>
+      <path d="M12 21s6-5.3 6-11a6 6 0 1 0-12 0c0 5.7 6 11 6 11Z" />
+      <circle cx="12" cy="10" r="2.5" />
+    </>
+  ),
+  route: (
+    <>
+      <circle cx="6" cy="18" r="2" />
+      <path d="M8 18h4a4 4 0 0 0 4-4V8" />
+      <path d="M16 8h-2" />
+      <circle cx="18" cy="6" r="2" />
     </>
   ),
   search: (
@@ -153,6 +204,14 @@ const ICONS = {
       <circle cx="9" cy="7" r="4" />
       <path d="M22 21v-2a4 4 0 0 0-3-3.9" />
       <path d="M16 3.1a4 4 0 0 1 0 7.8" />
+    </>
+  ),
+  truck: (
+    <>
+      <path d="M10 17h4V5H2v12h2" />
+      <path d="M14 8h4l4 4v5h-2" />
+      <circle cx="7" cy="17" r="2" />
+      <circle cx="17" cy="17" r="2" />
     </>
   ),
   x: (

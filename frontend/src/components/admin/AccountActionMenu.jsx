@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import Button from "../ui/Button"
+import DashboardIcon from "../layout/DashboardIcon"
 
 const DEFAULT_LABELS = {
   accept: "Accept",
@@ -18,6 +19,8 @@ export default function AccountActionMenu({
   onAction,
   labels = DEFAULT_LABELS,
   buildPayload,
+  acceptDisabled = false,
+  acceptHelper = "",
 }) {
   const [open, setOpen] = useState(false)
   const [reasonMode, setReasonMode] = useState("")
@@ -127,7 +130,7 @@ export default function AccountActionMenu({
         }`}
         aria-label="Account actions"
       >
-        :
+        <DashboardIcon name="more" className="h-5 w-5" />
       </button>
 
       {open && menuStyle
@@ -137,11 +140,25 @@ export default function AccountActionMenu({
                 <>
                   <button
                     type="button"
-                    onClick={() => submitAction(getPayload("accept", null))}
-                    className="block w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-gray-700 hover:bg-gray-50"
+                    onClick={() => {
+                      if (acceptDisabled) {
+                        return
+                      }
+                      submitAction(getPayload("accept", null))
+                    }}
+                    aria-disabled={acceptDisabled}
+                    title={acceptDisabled ? acceptHelper : labels.accept}
+                    className={`block w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium ${
+                      acceptDisabled
+                        ? "cursor-not-allowed text-gray-300"
+                        : "text-gray-700 hover:bg-gray-50"
+                    }`}
                   >
                     {labels.accept}
                   </button>
+                  {acceptDisabled && acceptHelper ? (
+                    <p className="px-3 pb-2 pt-1 text-xs leading-5 text-slate-400">{acceptHelper}</p>
+                  ) : null}
                   <button
                     type="button"
                     onClick={() => setReasonMode("hold")}

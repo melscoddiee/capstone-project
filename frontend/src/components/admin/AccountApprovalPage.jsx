@@ -1,5 +1,12 @@
 import { useEffect, useMemo, useState } from "react"
 import { useNavigate } from "react-router-dom"
+import {
+  ApprovalErrorBanner,
+  ApprovalFiltersCard,
+  ApprovalMetricCard,
+  ApprovalPageHeader,
+  ApprovalTableCard,
+} from "./ApprovalWorkspace"
 import AccountManagementLayout from "../layout/AccountManagementLayout"
 import { useAuth } from "../../context/AuthContext"
 import Input from "../ui/Input"
@@ -36,15 +43,6 @@ function StatusBadge({ status }) {
     >
       {status || "-"}
     </span>
-  )
-}
-
-function StatCard({ label, value }) {
-  return (
-    <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-gray-100">
-      <p className="text-sm text-gray-500">{label}</p>
-      <p className="mt-2 text-3xl font-semibold text-teal-700">{value}</p>
-    </div>
   )
 }
 
@@ -205,46 +203,46 @@ export default function AccountApprovalPage({
 
   return (
     <WrapperLayout>
-      <div>
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold text-gray-900">{title}</h1>
-            <p className="mt-1 text-sm text-gray-500">
-              {mode === "admin"
-                ? "Manage internal admin-side accounts and review the complete account details."
-                : "Review submitted accounts, manage approval status, and inspect details before decision."}
-            </p>
-          </div>
+      <div className="mx-auto max-w-[1440px] space-y-6">
+        <ApprovalPageHeader
+          eyebrow={`${roleLabel} Approval`}
+          title={title}
+          description={
+            mode === "admin"
+              ? "Manage internal admin-side accounts and review complete account details before updating status."
+              : "Review submitted accounts, manage approval status, and inspect details before making a decision."
+          }
+          action={
+            <div className="flex flex-wrap gap-3">
+              {canCreateAccounts ? (
+                <button
+                  type="button"
+                  onClick={() => setShowAddModal(true)}
+                  className="rounded-xl bg-teal-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-teal-700"
+                >
+                  Add {roleLabel}
+                </button>
+              ) : null}
 
-          <div className="flex flex-wrap gap-3">
-            {canCreateAccounts ? (
               <button
                 type="button"
-                onClick={() => setShowAddModal(true)}
-                className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700"
+                onClick={fetchUsers}
+                className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
               >
-                + Add {roleLabel}
+                Refresh Data
               </button>
-            ) : null}
+            </div>
+          }
+        />
 
-            <button
-              type="button"
-              onClick={fetchUsers}
-              className="rounded-xl border border-teal-200 px-4 py-2 text-sm font-medium text-teal-700 hover:bg-teal-50"
-            >
-              Refresh Data
-            </button>
-          </div>
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          <ApprovalMetricCard label="Total Requests" value={summary.total} helper="All approval records for this role" icon="users" tone="teal" />
+          <ApprovalMetricCard label="Submitted" value={summary.submitted} helper="Waiting for review decision" icon="clock" tone="amber" />
+          <ApprovalMetricCard label="Approved" value={summary.approved} helper="Already approved accounts" icon="check" tone="emerald" />
+          <ApprovalMetricCard label="Draft" value={summary.draft} helper="Still incomplete or not submitted" icon="file" tone="slate" />
         </div>
 
-        <div className="mt-6 grid gap-4 md:grid-cols-4">
-          <StatCard label="Total Requests" value={summary.total} />
-          <StatCard label="Submitted" value={summary.submitted} />
-          <StatCard label="Approved" value={summary.approved} />
-          <StatCard label="Draft" value={summary.draft} />
-        </div>
-
-        <div className="mt-6 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-gray-100">
+        <ApprovalFiltersCard>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-6">
             <Input
               placeholder={`Cari ID ${roleLabel}`}
@@ -287,15 +285,11 @@ export default function AccountApprovalPage({
               ))}
             </Select>
           </div>
-        </div>
+        </ApprovalFiltersCard>
 
-        {error && (
-          <div className="mt-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-            {error}
-          </div>
-        )}
+        <ApprovalErrorBanner message={error} />
 
-        <div className="mt-6 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-gray-100">
+        <ApprovalTableCard>
           <div className="relative max-h-[560px] overflow-auto">
             <table className="min-w-[1140px] w-full text-left">
               <thead className="sticky top-0 z-30 bg-gray-50 text-sm text-gray-500 shadow-[inset_0_-1px_0_0_rgb(229,231,235)]">
@@ -373,7 +367,7 @@ export default function AccountApprovalPage({
               </tbody>
             </table>
           </div>
-        </div>
+        </ApprovalTableCard>
 
         {canCreateAccounts ? (
           <AddAccountModal

@@ -1,0 +1,367 @@
+notification_id,vendor_id,notification_type,title,body,status,created_at,related_evaluation_id
+NTF-00001,V001,evaluation_published,Evaluation result published for 2025-04,AHP score 84.54 and ML risk low_risk are available for review.,delivered,2025-05-02T16:00:00Z,EVAL-00002
+NTF-00002,V001,evaluation_published,Evaluation result published for 2025-05,AHP score 87.26 and ML risk low_risk are available for review.,delivered,2025-06-02T16:00:00Z,EVAL-00003
+NTF-00003,V001,evaluation_published,Evaluation result published for 2025-06,AHP score 87.66 and ML risk low_risk are available for review.,delivered,2025-07-02T16:00:00Z,EVAL-00004
+NTF-00004,V001,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-06.,delivered,2025-06-30T22:00:00Z,EVAL-00004
+NTF-00005,V001,evaluation_published,Evaluation result published for 2025-07,AHP score 89.77 and ML risk low_risk are available for review.,delivered,2025-08-02T16:00:00Z,EVAL-00005
+NTF-00006,V001,evaluation_published,Evaluation result published for 2025-08,AHP score 87.53 and ML risk low_risk are available for review.,delivered,2025-09-02T16:00:00Z,EVAL-00006
+NTF-00007,V001,evaluation_published,Evaluation result published for 2025-09,AHP score 85.96 and ML risk low_risk are available for review.,delivered,2025-10-02T16:00:00Z,EVAL-00007
+NTF-00008,V001,evaluation_published,Evaluation result published for 2025-10,AHP score 88.54 and ML risk low_risk are available for review.,delivered,2025-11-02T16:00:00Z,EVAL-00008
+NTF-00009,V001,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-10.,delivered,2025-10-31T22:00:00Z,EVAL-00008
+NTF-00010,V001,evaluation_published,Evaluation result published for 2025-11,AHP score 88.44 and ML risk low_risk are available for review.,delivered,2025-12-02T16:00:00Z,EVAL-00009
+NTF-00011,V001,evaluation_published,Evaluation result published for 2025-12,AHP score 84.97 and ML risk low_risk are available for review.,delivered,2026-01-02T16:00:00Z,EVAL-00010
+NTF-00012,V001,evaluation_published,Evaluation result published for 2026-01,AHP score 86.48 and ML risk low_risk are available for review.,delivered,2026-02-02T16:00:00Z,EVAL-00011
+NTF-00013,V001,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2026-01.,delivered,2026-01-31T22:00:00Z,EVAL-00011
+NTF-00014,V001,evaluation_published,Evaluation result published for 2026-02,AHP score 87.63 and ML risk low_risk are available for review.,delivered,2026-03-02T16:00:00Z,EVAL-00012
+NTF-00015,V001,evaluation_published,Evaluation result published for 2026-03,AHP score 89.35 and ML risk low_risk are available for review.,delivered,2026-04-02T16:00:00Z,EVAL-00013
+NTF-00016,V001,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2026-03.,delivered,2026-03-31T22:00:00Z,EVAL-00013
+NTF-00017,V002,evaluation_published,Evaluation result published for 2025-04,AHP score 84.57 and ML risk low_risk are available for review.,delivered,2025-05-02T16:00:00Z,EVAL-00015
+NTF-00018,V002,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-04.,delivered,2025-04-30T22:00:00Z,EVAL-00015
+NTF-00019,V002,evaluation_published,Evaluation result published for 2025-05,AHP score 83.98 and ML risk low_risk are available for review.,delivered,2025-06-02T16:00:00Z,EVAL-00016
+NTF-00020,V002,evaluation_published,Evaluation result published for 2025-06,AHP score 84.57 and ML risk low_risk are available for review.,delivered,2025-07-02T16:00:00Z,EVAL-00017
+NTF-00021,V002,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-06.,delivered,2025-06-30T22:00:00Z,EVAL-00017
+NTF-00022,V002,evaluation_published,Evaluation result published for 2025-07,AHP score 86.29 and ML risk low_risk are available for review.,delivered,2025-08-02T16:00:00Z,EVAL-00018
+NTF-00023,V002,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-07.,delivered,2025-07-31T22:00:00Z,EVAL-00018
+NTF-00024,V002,evaluation_published,Evaluation result published for 2025-08,AHP score 89.93 and ML risk low_risk are available for review.,delivered,2025-09-02T16:00:00Z,EVAL-00019
+NTF-00025,V002,evaluation_published,Evaluation result published for 2025-09,AHP score 89.28 and ML risk low_risk are available for review.,delivered,2025-10-02T16:00:00Z,EVAL-00020
+NTF-00026,V002,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-09.,delivered,2025-09-30T22:00:00Z,EVAL-00020
+NTF-00027,V002,evaluation_published,Evaluation result published for 2025-10,AHP score 89.21 and ML risk low_risk are available for review.,delivered,2025-11-02T16:00:00Z,EVAL-00021
+NTF-00028,V002,evaluation_published,Evaluation result published for 2025-11,AHP score 88.47 and ML risk low_risk are available for review.,delivered,2025-12-02T16:00:00Z,EVAL-00022
+NTF-00029,V002,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-11.,delivered,2025-11-30T22:00:00Z,EVAL-00022
+NTF-00030,V002,evaluation_published,Evaluation result published for 2025-12,AHP score 87.9 and ML risk low_risk are available for review.,delivered,2026-01-02T16:00:00Z,EVAL-00023
+NTF-00031,V002,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-12.,delivered,2025-12-31T22:00:00Z,EVAL-00023
+NTF-00032,V002,evaluation_published,Evaluation result published for 2026-01,AHP score 90.38 and ML risk low_risk are available for review.,delivered,2026-02-02T16:00:00Z,EVAL-00024
+NTF-00033,V002,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2026-01.,delivered,2026-01-31T22:00:00Z,EVAL-00024
+NTF-00034,V002,evaluation_published,Evaluation result published for 2026-02,AHP score 91.38 and ML risk low_risk are available for review.,delivered,2026-03-02T16:00:00Z,EVAL-00025
+NTF-00035,V002,evaluation_published,Evaluation result published for 2026-03,AHP score 90.26 and ML risk low_risk are available for review.,delivered,2026-04-02T16:00:00Z,EVAL-00026
+NTF-00036,V003,evaluation_published,Evaluation result published for 2025-04,AHP score 85.38 and ML risk low_risk are available for review.,delivered,2025-05-02T16:00:00Z,EVAL-00028
+NTF-00037,V003,evaluation_published,Evaluation result published for 2025-05,AHP score 88.16 and ML risk low_risk are available for review.,delivered,2025-06-02T16:00:00Z,EVAL-00029
+NTF-00038,V003,evaluation_published,Evaluation result published for 2025-06,AHP score 88.24 and ML risk low_risk are available for review.,delivered,2025-07-02T16:00:00Z,EVAL-00030
+NTF-00039,V003,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-06.,delivered,2025-06-30T22:00:00Z,EVAL-00030
+NTF-00040,V003,evaluation_published,Evaluation result published for 2025-07,AHP score 85.82 and ML risk low_risk are available for review.,delivered,2025-08-02T16:00:00Z,EVAL-00031
+NTF-00041,V003,evaluation_published,Evaluation result published for 2025-08,AHP score 90.75 and ML risk low_risk are available for review.,delivered,2025-09-02T16:00:00Z,EVAL-00032
+NTF-00042,V003,evaluation_published,Evaluation result published for 2025-09,AHP score 88.94 and ML risk low_risk are available for review.,delivered,2025-10-02T16:00:00Z,EVAL-00033
+NTF-00043,V003,evaluation_published,Evaluation result published for 2025-10,AHP score 87.63 and ML risk low_risk are available for review.,delivered,2025-11-02T16:00:00Z,EVAL-00034
+NTF-00044,V003,evaluation_published,Evaluation result published for 2025-11,AHP score 87.68 and ML risk low_risk are available for review.,delivered,2025-12-02T16:00:00Z,EVAL-00035
+NTF-00045,V003,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-11.,delivered,2025-11-30T22:00:00Z,EVAL-00035
+NTF-00046,V003,evaluation_published,Evaluation result published for 2025-12,AHP score 87.5 and ML risk low_risk are available for review.,delivered,2026-01-02T16:00:00Z,EVAL-00036
+NTF-00047,V003,evaluation_published,Evaluation result published for 2026-01,AHP score 87.46 and ML risk low_risk are available for review.,delivered,2026-02-02T16:00:00Z,EVAL-00037
+NTF-00048,V003,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2026-01.,delivered,2026-01-31T22:00:00Z,EVAL-00037
+NTF-00049,V003,evaluation_published,Evaluation result published for 2026-02,AHP score 85.81 and ML risk low_risk are available for review.,delivered,2026-03-02T16:00:00Z,EVAL-00038
+NTF-00050,V003,evaluation_published,Evaluation result published for 2026-03,AHP score 91.83 and ML risk low_risk are available for review.,delivered,2026-04-02T16:00:00Z,EVAL-00039
+NTF-00051,V004,evaluation_published,Evaluation result published for 2025-04,AHP score 81.48 and ML risk low_risk are available for review.,delivered,2025-05-02T16:00:00Z,EVAL-00041
+NTF-00052,V004,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-04.,delivered,2025-04-30T22:00:00Z,EVAL-00041
+NTF-00053,V004,evaluation_published,Evaluation result published for 2025-05,AHP score 84.03 and ML risk low_risk are available for review.,delivered,2025-06-02T16:00:00Z,EVAL-00042
+NTF-00054,V004,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-05.,delivered,2025-05-31T22:00:00Z,EVAL-00042
+NTF-00055,V004,evaluation_published,Evaluation result published for 2025-06,AHP score 85.42 and ML risk low_risk are available for review.,delivered,2025-07-02T16:00:00Z,EVAL-00043
+NTF-00056,V004,evaluation_published,Evaluation result published for 2025-07,AHP score 86.62 and ML risk low_risk are available for review.,delivered,2025-08-02T16:00:00Z,EVAL-00044
+NTF-00057,V004,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-07.,delivered,2025-07-31T22:00:00Z,EVAL-00044
+NTF-00058,V004,evaluation_published,Evaluation result published for 2025-08,AHP score 86.3 and ML risk low_risk are available for review.,delivered,2025-09-02T16:00:00Z,EVAL-00045
+NTF-00059,V004,evaluation_published,Evaluation result published for 2025-09,AHP score 88.97 and ML risk low_risk are available for review.,delivered,2025-10-02T16:00:00Z,EVAL-00046
+NTF-00060,V004,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-09.,delivered,2025-09-30T22:00:00Z,EVAL-00046
+NTF-00061,V004,evaluation_published,Evaluation result published for 2025-10,AHP score 90.06 and ML risk low_risk are available for review.,delivered,2025-11-02T16:00:00Z,EVAL-00047
+NTF-00062,V004,evaluation_published,Evaluation result published for 2025-11,AHP score 88.44 and ML risk low_risk are available for review.,delivered,2025-12-02T16:00:00Z,EVAL-00048
+NTF-00063,V004,evaluation_published,Evaluation result published for 2025-12,AHP score 89.13 and ML risk low_risk are available for review.,delivered,2026-01-02T16:00:00Z,EVAL-00049
+NTF-00064,V004,evaluation_published,Evaluation result published for 2026-01,AHP score 89.05 and ML risk low_risk are available for review.,delivered,2026-02-02T16:00:00Z,EVAL-00050
+NTF-00065,V004,evaluation_published,Evaluation result published for 2026-02,AHP score 89.23 and ML risk low_risk are available for review.,delivered,2026-03-02T16:00:00Z,EVAL-00051
+NTF-00066,V004,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2026-02.,delivered,2026-02-28T22:00:00Z,EVAL-00051
+NTF-00067,V004,evaluation_published,Evaluation result published for 2026-03,AHP score 90.77 and ML risk low_risk are available for review.,delivered,2026-04-02T16:00:00Z,EVAL-00052
+NTF-00068,V005,evaluation_published,Evaluation result published for 2025-04,AHP score 87.32 and ML risk low_risk are available for review.,delivered,2025-05-02T16:00:00Z,EVAL-00054
+NTF-00069,V005,evaluation_published,Evaluation result published for 2025-05,AHP score 81.09 and ML risk low_risk are available for review.,delivered,2025-06-02T16:00:00Z,EVAL-00055
+NTF-00070,V005,evaluation_published,Evaluation result published for 2025-06,AHP score 88.4 and ML risk low_risk are available for review.,delivered,2025-07-02T16:00:00Z,EVAL-00056
+NTF-00071,V005,evaluation_published,Evaluation result published for 2025-07,AHP score 86.04 and ML risk low_risk are available for review.,delivered,2025-08-02T16:00:00Z,EVAL-00057
+NTF-00072,V005,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-07.,delivered,2025-07-31T22:00:00Z,EVAL-00057
+NTF-00073,V005,evaluation_published,Evaluation result published for 2025-08,AHP score 83.78 and ML risk low_risk are available for review.,delivered,2025-09-02T16:00:00Z,EVAL-00058
+NTF-00074,V005,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-08.,delivered,2025-08-31T22:00:00Z,EVAL-00058
+NTF-00075,V005,evaluation_published,Evaluation result published for 2025-09,AHP score 85.58 and ML risk low_risk are available for review.,delivered,2025-10-02T16:00:00Z,EVAL-00059
+NTF-00076,V005,evaluation_published,Evaluation result published for 2025-10,AHP score 88.85 and ML risk low_risk are available for review.,delivered,2025-11-02T16:00:00Z,EVAL-00060
+NTF-00077,V005,evaluation_published,Evaluation result published for 2025-11,AHP score 85.62 and ML risk low_risk are available for review.,delivered,2025-12-02T16:00:00Z,EVAL-00061
+NTF-00078,V005,evaluation_published,Evaluation result published for 2025-12,AHP score 86.77 and ML risk low_risk are available for review.,delivered,2026-01-02T16:00:00Z,EVAL-00062
+NTF-00079,V005,evaluation_published,Evaluation result published for 2026-01,AHP score 86.23 and ML risk low_risk are available for review.,delivered,2026-02-02T16:00:00Z,EVAL-00063
+NTF-00080,V005,evaluation_published,Evaluation result published for 2026-02,AHP score 85.16 and ML risk low_risk are available for review.,delivered,2026-03-02T16:00:00Z,EVAL-00064
+NTF-00081,V005,evaluation_published,Evaluation result published for 2026-03,AHP score 90.48 and ML risk low_risk are available for review.,delivered,2026-04-02T16:00:00Z,EVAL-00065
+NTF-00082,V006,evaluation_published,Evaluation result published for 2025-04,AHP score 88.53 and ML risk low_risk are available for review.,delivered,2025-05-02T16:00:00Z,EVAL-00067
+NTF-00083,V006,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-04.,delivered,2025-04-30T22:00:00Z,EVAL-00067
+NTF-00084,V006,evaluation_published,Evaluation result published for 2025-05,AHP score 84.44 and ML risk low_risk are available for review.,delivered,2025-06-02T16:00:00Z,EVAL-00068
+NTF-00085,V006,evaluation_published,Evaluation result published for 2025-06,AHP score 87.61 and ML risk low_risk are available for review.,delivered,2025-07-02T16:00:00Z,EVAL-00069
+NTF-00086,V006,evaluation_published,Evaluation result published for 2025-07,AHP score 86.59 and ML risk low_risk are available for review.,delivered,2025-08-02T16:00:00Z,EVAL-00070
+NTF-00087,V006,evaluation_published,Evaluation result published for 2025-08,AHP score 88.2 and ML risk low_risk are available for review.,delivered,2025-09-02T16:00:00Z,EVAL-00071
+NTF-00088,V006,evaluation_published,Evaluation result published for 2025-09,AHP score 86.31 and ML risk low_risk are available for review.,delivered,2025-10-02T16:00:00Z,EVAL-00072
+NTF-00089,V006,evaluation_published,Evaluation result published for 2025-10,AHP score 85.86 and ML risk low_risk are available for review.,delivered,2025-11-02T16:00:00Z,EVAL-00073
+NTF-00090,V006,evaluation_published,Evaluation result published for 2025-11,AHP score 85.63 and ML risk low_risk are available for review.,delivered,2025-12-02T16:00:00Z,EVAL-00074
+NTF-00091,V006,evaluation_published,Evaluation result published for 2025-12,AHP score 87.83 and ML risk low_risk are available for review.,delivered,2026-01-02T16:00:00Z,EVAL-00075
+NTF-00092,V006,evaluation_published,Evaluation result published for 2026-01,AHP score 86.94 and ML risk low_risk are available for review.,delivered,2026-02-02T16:00:00Z,EVAL-00076
+NTF-00093,V006,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2026-01.,delivered,2026-01-31T22:00:00Z,EVAL-00076
+NTF-00094,V006,evaluation_published,Evaluation result published for 2026-02,AHP score 86.39 and ML risk low_risk are available for review.,delivered,2026-03-02T16:00:00Z,EVAL-00077
+NTF-00095,V006,evaluation_published,Evaluation result published for 2026-03,AHP score 91.07 and ML risk low_risk are available for review.,delivered,2026-04-02T16:00:00Z,EVAL-00078
+NTF-00096,V007,evaluation_published,Evaluation result published for 2025-04,AHP score 74.13 and ML risk low_risk are available for review.,delivered,2025-05-02T16:00:00Z,EVAL-00080
+NTF-00097,V007,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-04.,delivered,2025-04-30T22:00:00Z,EVAL-00080
+NTF-00098,V007,evaluation_published,Evaluation result published for 2025-05,AHP score 72.66 and ML risk low_risk are available for review.,delivered,2025-06-02T16:00:00Z,EVAL-00081
+NTF-00099,V007,evaluation_published,Evaluation result published for 2025-06,AHP score 74.54 and ML risk low_risk are available for review.,delivered,2025-07-02T16:00:00Z,EVAL-00082
+NTF-00100,V007,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-06.,delivered,2025-06-30T22:00:00Z,EVAL-00082
+NTF-00101,V007,evaluation_published,Evaluation result published for 2025-07,AHP score 69.75 and ML risk low_risk are available for review.,delivered,2025-08-02T16:00:00Z,EVAL-00083
+NTF-00102,V007,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-07.,delivered,2025-07-31T22:00:00Z,EVAL-00083
+NTF-00103,V007,evaluation_published,Evaluation result published for 2025-08,AHP score 71.37 and ML risk low_risk are available for review.,delivered,2025-09-02T16:00:00Z,EVAL-00084
+NTF-00104,V007,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-08.,delivered,2025-08-31T22:00:00Z,EVAL-00084
+NTF-00105,V007,evaluation_published,Evaluation result published for 2025-09,AHP score 75.03 and ML risk low_risk are available for review.,delivered,2025-10-02T16:00:00Z,EVAL-00085
+NTF-00106,V007,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-09.,delivered,2025-09-30T22:00:00Z,EVAL-00085
+NTF-00107,V007,evaluation_published,Evaluation result published for 2025-10,AHP score 70.25 and ML risk low_risk are available for review.,delivered,2025-11-02T16:00:00Z,EVAL-00086
+NTF-00108,V007,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-10.,delivered,2025-10-31T22:00:00Z,EVAL-00086
+NTF-00109,V007,evaluation_published,Evaluation result published for 2025-11,AHP score 69.49 and ML risk low_risk are available for review.,delivered,2025-12-02T16:00:00Z,EVAL-00087
+NTF-00110,V007,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-11.,delivered,2025-11-30T22:00:00Z,EVAL-00087
+NTF-00111,V007,evaluation_published,Evaluation result published for 2025-12,AHP score 72.16 and ML risk low_risk are available for review.,delivered,2026-01-02T16:00:00Z,EVAL-00088
+NTF-00112,V007,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-12.,delivered,2025-12-31T22:00:00Z,EVAL-00088
+NTF-00113,V007,evaluation_published,Evaluation result published for 2026-01,AHP score 68.32 and ML risk low_risk are available for review.,delivered,2026-02-02T16:00:00Z,EVAL-00089
+NTF-00114,V007,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2026-01.,delivered,2026-01-31T22:00:00Z,EVAL-00089
+NTF-00115,V007,evaluation_published,Evaluation result published for 2026-02,AHP score 73.59 and ML risk low_risk are available for review.,delivered,2026-03-02T16:00:00Z,EVAL-00090
+NTF-00116,V007,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2026-02.,delivered,2026-02-28T22:00:00Z,EVAL-00090
+NTF-00117,V007,evaluation_published,Evaluation result published for 2026-03,AHP score 69.5 and ML risk low_risk are available for review.,delivered,2026-04-02T16:00:00Z,EVAL-00091
+NTF-00118,V007,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2026-03.,delivered,2026-03-31T22:00:00Z,EVAL-00091
+NTF-00119,V008,evaluation_published,Evaluation result published for 2025-04,AHP score 73.47 and ML risk low_risk are available for review.,delivered,2025-05-02T16:00:00Z,EVAL-00093
+NTF-00120,V008,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-04.,delivered,2025-04-30T22:00:00Z,EVAL-00093
+NTF-00121,V008,evaluation_published,Evaluation result published for 2025-05,AHP score 79.11 and ML risk low_risk are available for review.,delivered,2025-06-02T16:00:00Z,EVAL-00094
+NTF-00122,V008,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-05.,delivered,2025-05-31T22:00:00Z,EVAL-00094
+NTF-00123,V008,evaluation_published,Evaluation result published for 2025-06,AHP score 76.4 and ML risk low_risk are available for review.,delivered,2025-07-02T16:00:00Z,EVAL-00095
+NTF-00124,V008,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-06.,delivered,2025-06-30T22:00:00Z,EVAL-00095
+NTF-00125,V008,evaluation_published,Evaluation result published for 2025-07,AHP score 74.86 and ML risk low_risk are available for review.,delivered,2025-08-02T16:00:00Z,EVAL-00096
+NTF-00126,V008,evaluation_published,Evaluation result published for 2025-08,AHP score 73.66 and ML risk low_risk are available for review.,delivered,2025-09-02T16:00:00Z,EVAL-00097
+NTF-00127,V008,evaluation_published,Evaluation result published for 2025-09,AHP score 74.72 and ML risk low_risk are available for review.,delivered,2025-10-02T16:00:00Z,EVAL-00098
+NTF-00128,V008,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-09.,delivered,2025-09-30T22:00:00Z,EVAL-00098
+NTF-00129,V008,evaluation_published,Evaluation result published for 2025-10,AHP score 78.6 and ML risk low_risk are available for review.,delivered,2025-11-02T16:00:00Z,EVAL-00099
+NTF-00130,V008,evaluation_published,Evaluation result published for 2025-11,AHP score 74.09 and ML risk low_risk are available for review.,delivered,2025-12-02T16:00:00Z,EVAL-00100
+NTF-00131,V008,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-11.,delivered,2025-11-30T22:00:00Z,EVAL-00100
+NTF-00132,V008,evaluation_published,Evaluation result published for 2025-12,AHP score 74.7 and ML risk low_risk are available for review.,delivered,2026-01-02T16:00:00Z,EVAL-00101
+NTF-00133,V008,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-12.,delivered,2025-12-31T22:00:00Z,EVAL-00101
+NTF-00134,V008,evaluation_published,Evaluation result published for 2026-01,AHP score 73.37 and ML risk low_risk are available for review.,delivered,2026-02-02T16:00:00Z,EVAL-00102
+NTF-00135,V008,evaluation_published,Evaluation result published for 2026-02,AHP score 74.52 and ML risk low_risk are available for review.,delivered,2026-03-02T16:00:00Z,EVAL-00103
+NTF-00136,V008,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2026-02.,delivered,2026-02-28T22:00:00Z,EVAL-00103
+NTF-00137,V008,evaluation_published,Evaluation result published for 2026-03,AHP score 72.26 and ML risk low_risk are available for review.,delivered,2026-04-02T16:00:00Z,EVAL-00104
+NTF-00138,V009,evaluation_published,Evaluation result published for 2025-04,AHP score 76.8 and ML risk low_risk are available for review.,delivered,2025-05-02T16:00:00Z,EVAL-00106
+NTF-00139,V009,evaluation_published,Evaluation result published for 2025-05,AHP score 71.5 and ML risk low_risk are available for review.,delivered,2025-06-02T16:00:00Z,EVAL-00107
+NTF-00140,V009,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-05.,delivered,2025-05-31T22:00:00Z,EVAL-00107
+NTF-00141,V009,evaluation_published,Evaluation result published for 2025-06,AHP score 73.43 and ML risk low_risk are available for review.,delivered,2025-07-02T16:00:00Z,EVAL-00108
+NTF-00142,V009,evaluation_published,Evaluation result published for 2025-07,AHP score 72.82 and ML risk low_risk are available for review.,delivered,2025-08-02T16:00:00Z,EVAL-00109
+NTF-00143,V009,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-07.,delivered,2025-07-31T22:00:00Z,EVAL-00109
+NTF-00144,V009,evaluation_published,Evaluation result published for 2025-08,AHP score 72.4 and ML risk low_risk are available for review.,delivered,2025-09-02T16:00:00Z,EVAL-00110
+NTF-00145,V009,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-08.,delivered,2025-08-31T22:00:00Z,EVAL-00110
+NTF-00146,V009,evaluation_published,Evaluation result published for 2025-09,AHP score 75.75 and ML risk low_risk are available for review.,delivered,2025-10-02T16:00:00Z,EVAL-00111
+NTF-00147,V009,evaluation_published,Evaluation result published for 2025-10,AHP score 72.85 and ML risk low_risk are available for review.,delivered,2025-11-02T16:00:00Z,EVAL-00112
+NTF-00148,V009,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-10.,delivered,2025-10-31T22:00:00Z,EVAL-00112
+NTF-00149,V009,evaluation_published,Evaluation result published for 2025-11,AHP score 75.25 and ML risk low_risk are available for review.,delivered,2025-12-02T16:00:00Z,EVAL-00113
+NTF-00150,V009,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-11.,delivered,2025-11-30T22:00:00Z,EVAL-00113
+NTF-00151,V009,evaluation_published,Evaluation result published for 2025-12,AHP score 70.64 and ML risk low_risk are available for review.,delivered,2026-01-02T16:00:00Z,EVAL-00114
+NTF-00152,V009,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-12.,delivered,2025-12-31T22:00:00Z,EVAL-00114
+NTF-00153,V009,evaluation_published,Evaluation result published for 2026-01,AHP score 76.63 and ML risk low_risk are available for review.,delivered,2026-02-02T16:00:00Z,EVAL-00115
+NTF-00154,V009,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2026-01.,delivered,2026-01-31T22:00:00Z,EVAL-00115
+NTF-00155,V009,evaluation_published,Evaluation result published for 2026-02,AHP score 71.8 and ML risk low_risk are available for review.,delivered,2026-03-02T16:00:00Z,EVAL-00116
+NTF-00156,V009,evaluation_published,Evaluation result published for 2026-03,AHP score 73.2 and ML risk low_risk are available for review.,delivered,2026-04-02T16:00:00Z,EVAL-00117
+NTF-00157,V010,evaluation_published,Evaluation result published for 2025-04,AHP score 74.55 and ML risk low_risk are available for review.,delivered,2025-05-02T16:00:00Z,EVAL-00119
+NTF-00158,V010,evaluation_published,Evaluation result published for 2025-05,AHP score 72.94 and ML risk low_risk are available for review.,delivered,2025-06-02T16:00:00Z,EVAL-00120
+NTF-00159,V010,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-05.,delivered,2025-05-31T22:00:00Z,EVAL-00120
+NTF-00160,V010,evaluation_published,Evaluation result published for 2025-06,AHP score 77.17 and ML risk low_risk are available for review.,delivered,2025-07-02T16:00:00Z,EVAL-00121
+NTF-00161,V010,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-06.,delivered,2025-06-30T22:00:00Z,EVAL-00121
+NTF-00162,V010,evaluation_published,Evaluation result published for 2025-07,AHP score 73.32 and ML risk low_risk are available for review.,delivered,2025-08-02T16:00:00Z,EVAL-00122
+NTF-00163,V010,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-07.,delivered,2025-07-31T22:00:00Z,EVAL-00122
+NTF-00164,V010,evaluation_published,Evaluation result published for 2025-08,AHP score 74.92 and ML risk low_risk are available for review.,delivered,2025-09-02T16:00:00Z,EVAL-00123
+NTF-00165,V010,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-08.,delivered,2025-08-31T22:00:00Z,EVAL-00123
+NTF-00166,V010,evaluation_published,Evaluation result published for 2025-09,AHP score 78.33 and ML risk low_risk are available for review.,delivered,2025-10-02T16:00:00Z,EVAL-00124
+NTF-00167,V010,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-09.,delivered,2025-09-30T22:00:00Z,EVAL-00124
+NTF-00168,V010,evaluation_published,Evaluation result published for 2025-10,AHP score 78.05 and ML risk low_risk are available for review.,delivered,2025-11-02T16:00:00Z,EVAL-00125
+NTF-00169,V010,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-10.,delivered,2025-10-31T22:00:00Z,EVAL-00125
+NTF-00170,V010,evaluation_published,Evaluation result published for 2025-11,AHP score 74.33 and ML risk low_risk are available for review.,delivered,2025-12-02T16:00:00Z,EVAL-00126
+NTF-00171,V010,evaluation_published,Evaluation result published for 2025-12,AHP score 76.79 and ML risk low_risk are available for review.,delivered,2026-01-02T16:00:00Z,EVAL-00127
+NTF-00172,V010,evaluation_published,Evaluation result published for 2026-01,AHP score 71.58 and ML risk low_risk are available for review.,delivered,2026-02-02T16:00:00Z,EVAL-00128
+NTF-00173,V010,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2026-01.,delivered,2026-01-31T22:00:00Z,EVAL-00128
+NTF-00174,V010,evaluation_published,Evaluation result published for 2026-02,AHP score 72.18 and ML risk low_risk are available for review.,delivered,2026-03-02T16:00:00Z,EVAL-00129
+NTF-00175,V010,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2026-02.,delivered,2026-02-28T22:00:00Z,EVAL-00129
+NTF-00176,V010,evaluation_published,Evaluation result published for 2026-03,AHP score 75.59 and ML risk low_risk are available for review.,delivered,2026-04-02T16:00:00Z,EVAL-00130
+NTF-00177,V010,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2026-03.,delivered,2026-03-31T22:00:00Z,EVAL-00130
+NTF-00178,V011,evaluation_published,Evaluation result published for 2025-04,AHP score 74.72 and ML risk low_risk are available for review.,delivered,2025-05-02T16:00:00Z,EVAL-00132
+NTF-00179,V011,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-04.,delivered,2025-04-30T22:00:00Z,EVAL-00132
+NTF-00180,V011,evaluation_published,Evaluation result published for 2025-05,AHP score 73.09 and ML risk low_risk are available for review.,delivered,2025-06-02T16:00:00Z,EVAL-00133
+NTF-00181,V011,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-05.,delivered,2025-05-31T22:00:00Z,EVAL-00133
+NTF-00182,V011,evaluation_published,Evaluation result published for 2025-06,AHP score 73.75 and ML risk low_risk are available for review.,delivered,2025-07-02T16:00:00Z,EVAL-00134
+NTF-00183,V011,evaluation_published,Evaluation result published for 2025-07,AHP score 75.88 and ML risk low_risk are available for review.,delivered,2025-08-02T16:00:00Z,EVAL-00135
+NTF-00184,V011,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-07.,delivered,2025-07-31T22:00:00Z,EVAL-00135
+NTF-00185,V011,evaluation_published,Evaluation result published for 2025-08,AHP score 76.58 and ML risk low_risk are available for review.,delivered,2025-09-02T16:00:00Z,EVAL-00136
+NTF-00186,V011,evaluation_published,Evaluation result published for 2025-09,AHP score 75.04 and ML risk low_risk are available for review.,delivered,2025-10-02T16:00:00Z,EVAL-00137
+NTF-00187,V011,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-09.,delivered,2025-09-30T22:00:00Z,EVAL-00137
+NTF-00188,V011,evaluation_published,Evaluation result published for 2025-10,AHP score 76.64 and ML risk low_risk are available for review.,delivered,2025-11-02T16:00:00Z,EVAL-00138
+NTF-00189,V011,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-10.,delivered,2025-10-31T22:00:00Z,EVAL-00138
+NTF-00190,V011,evaluation_published,Evaluation result published for 2025-11,AHP score 71.17 and ML risk low_risk are available for review.,delivered,2025-12-02T16:00:00Z,EVAL-00139
+NTF-00191,V011,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-11.,delivered,2025-11-30T22:00:00Z,EVAL-00139
+NTF-00192,V011,evaluation_published,Evaluation result published for 2025-12,AHP score 71.98 and ML risk low_risk are available for review.,delivered,2026-01-02T16:00:00Z,EVAL-00140
+NTF-00193,V011,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-12.,delivered,2025-12-31T22:00:00Z,EVAL-00140
+NTF-00194,V011,evaluation_published,Evaluation result published for 2026-01,AHP score 70.09 and ML risk low_risk are available for review.,delivered,2026-02-02T16:00:00Z,EVAL-00141
+NTF-00195,V011,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2026-01.,delivered,2026-01-31T22:00:00Z,EVAL-00141
+NTF-00196,V011,evaluation_published,Evaluation result published for 2026-02,AHP score 71.55 and ML risk low_risk are available for review.,delivered,2026-03-02T16:00:00Z,EVAL-00142
+NTF-00197,V011,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2026-02.,delivered,2026-02-28T22:00:00Z,EVAL-00142
+NTF-00198,V011,evaluation_published,Evaluation result published for 2026-03,AHP score 68.8 and ML risk low_risk are available for review.,delivered,2026-04-02T16:00:00Z,EVAL-00143
+NTF-00199,V011,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2026-03.,delivered,2026-03-31T22:00:00Z,EVAL-00143
+NTF-00200,V012,evaluation_published,Evaluation result published for 2025-04,AHP score 73.21 and ML risk low_risk are available for review.,delivered,2025-05-02T16:00:00Z,EVAL-00145
+NTF-00201,V012,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-04.,delivered,2025-04-30T22:00:00Z,EVAL-00145
+NTF-00202,V012,evaluation_published,Evaluation result published for 2025-05,AHP score 75.05 and ML risk low_risk are available for review.,delivered,2025-06-02T16:00:00Z,EVAL-00146
+NTF-00203,V012,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-05.,delivered,2025-05-31T22:00:00Z,EVAL-00146
+NTF-00204,V012,evaluation_published,Evaluation result published for 2025-06,AHP score 77.83 and ML risk low_risk are available for review.,delivered,2025-07-02T16:00:00Z,EVAL-00147
+NTF-00205,V012,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-06.,delivered,2025-06-30T22:00:00Z,EVAL-00147
+NTF-00206,V012,evaluation_published,Evaluation result published for 2025-07,AHP score 75.3 and ML risk low_risk are available for review.,delivered,2025-08-02T16:00:00Z,EVAL-00148
+NTF-00207,V012,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-07.,delivered,2025-07-31T22:00:00Z,EVAL-00148
+NTF-00208,V012,evaluation_published,Evaluation result published for 2025-08,AHP score 75.54 and ML risk low_risk are available for review.,delivered,2025-09-02T16:00:00Z,EVAL-00149
+NTF-00209,V012,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-08.,delivered,2025-08-31T22:00:00Z,EVAL-00149
+NTF-00210,V012,evaluation_published,Evaluation result published for 2025-09,AHP score 78.43 and ML risk low_risk are available for review.,delivered,2025-10-02T16:00:00Z,EVAL-00150
+NTF-00211,V012,evaluation_published,Evaluation result published for 2025-10,AHP score 80.05 and ML risk low_risk are available for review.,delivered,2025-11-02T16:00:00Z,EVAL-00151
+NTF-00212,V012,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-10.,delivered,2025-10-31T22:00:00Z,EVAL-00151
+NTF-00213,V012,evaluation_published,Evaluation result published for 2025-11,AHP score 75.54 and ML risk low_risk are available for review.,delivered,2025-12-02T16:00:00Z,EVAL-00152
+NTF-00214,V012,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-11.,delivered,2025-11-30T22:00:00Z,EVAL-00152
+NTF-00215,V012,evaluation_published,Evaluation result published for 2025-12,AHP score 76.14 and ML risk low_risk are available for review.,delivered,2026-01-02T16:00:00Z,EVAL-00153
+NTF-00216,V012,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-12.,delivered,2025-12-31T22:00:00Z,EVAL-00153
+NTF-00217,V012,evaluation_published,Evaluation result published for 2026-01,AHP score 76.77 and ML risk low_risk are available for review.,delivered,2026-02-02T16:00:00Z,EVAL-00154
+NTF-00218,V012,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2026-01.,delivered,2026-01-31T22:00:00Z,EVAL-00154
+NTF-00219,V012,evaluation_published,Evaluation result published for 2026-02,AHP score 78.34 and ML risk low_risk are available for review.,delivered,2026-03-02T16:00:00Z,EVAL-00155
+NTF-00220,V012,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2026-02.,delivered,2026-02-28T22:00:00Z,EVAL-00155
+NTF-00221,V012,evaluation_published,Evaluation result published for 2026-03,AHP score 79.69 and ML risk low_risk are available for review.,delivered,2026-04-02T16:00:00Z,EVAL-00156
+NTF-00222,V012,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2026-03.,delivered,2026-03-31T22:00:00Z,EVAL-00156
+NTF-00223,V013,evaluation_published,Evaluation result published for 2025-04,AHP score 59.3 and ML risk low_risk are available for review.,delivered,2025-05-02T16:00:00Z,EVAL-00158
+NTF-00224,V013,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2025-04.,delivered,2025-04-30T22:00:00Z,EVAL-00158
+NTF-00225,V013,evaluation_published,Evaluation result published for 2025-05,AHP score 66.21 and ML risk low_risk are available for review.,delivered,2025-06-02T16:00:00Z,EVAL-00159
+NTF-00226,V013,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-05.,delivered,2025-05-31T22:00:00Z,EVAL-00159
+NTF-00227,V013,evaluation_published,Evaluation result published for 2025-06,AHP score 66.51 and ML risk low_risk are available for review.,delivered,2025-07-02T16:00:00Z,EVAL-00160
+NTF-00228,V013,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-06.,delivered,2025-06-30T22:00:00Z,EVAL-00160
+NTF-00229,V013,evaluation_published,Evaluation result published for 2025-07,AHP score 64.55 and ML risk low_risk are available for review.,delivered,2025-08-02T16:00:00Z,EVAL-00161
+NTF-00230,V013,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-07.,delivered,2025-07-31T22:00:00Z,EVAL-00161
+NTF-00231,V013,evaluation_published,Evaluation result published for 2025-08,AHP score 62.9 and ML risk low_risk are available for review.,delivered,2025-09-02T16:00:00Z,EVAL-00162
+NTF-00232,V013,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-08.,delivered,2025-08-31T22:00:00Z,EVAL-00162
+NTF-00233,V013,evaluation_published,Evaluation result published for 2025-09,AHP score 63.98 and ML risk low_risk are available for review.,delivered,2025-10-02T16:00:00Z,EVAL-00163
+NTF-00234,V013,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2025-09.,delivered,2025-09-30T22:00:00Z,EVAL-00163
+NTF-00235,V013,evaluation_published,Evaluation result published for 2025-10,AHP score 64.7 and ML risk low_risk are available for review.,delivered,2025-11-02T16:00:00Z,EVAL-00164
+NTF-00236,V013,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2025-10.,delivered,2025-10-31T22:00:00Z,EVAL-00164
+NTF-00237,V013,evaluation_published,Evaluation result published for 2025-11,AHP score 67.3 and ML risk low_risk are available for review.,delivered,2025-12-02T16:00:00Z,EVAL-00165
+NTF-00238,V013,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-11.,delivered,2025-11-30T22:00:00Z,EVAL-00165
+NTF-00239,V013,evaluation_published,Evaluation result published for 2025-12,AHP score 61.99 and ML risk low_risk are available for review.,delivered,2026-01-02T16:00:00Z,EVAL-00166
+NTF-00240,V013,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2025-12.,delivered,2025-12-31T22:00:00Z,EVAL-00166
+NTF-00241,V013,evaluation_published,Evaluation result published for 2026-01,AHP score 62.71 and ML risk low_risk are available for review.,delivered,2026-02-02T16:00:00Z,EVAL-00167
+NTF-00242,V013,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2026-01.,delivered,2026-01-31T22:00:00Z,EVAL-00167
+NTF-00243,V013,evaluation_published,Evaluation result published for 2026-02,AHP score 62.32 and ML risk low_risk are available for review.,delivered,2026-03-02T16:00:00Z,EVAL-00168
+NTF-00244,V013,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2026-02.,delivered,2026-02-28T22:00:00Z,EVAL-00168
+NTF-00245,V013,evaluation_published,Evaluation result published for 2026-03,AHP score 60.58 and ML risk low_risk are available for review.,delivered,2026-04-02T16:00:00Z,EVAL-00169
+NTF-00246,V013,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2026-03.,delivered,2026-03-31T22:00:00Z,EVAL-00169
+NTF-00247,V014,evaluation_published,Evaluation result published for 2025-04,AHP score 66.52 and ML risk low_risk are available for review.,delivered,2025-05-02T16:00:00Z,EVAL-00171
+NTF-00248,V014,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2025-04.,delivered,2025-04-30T22:00:00Z,EVAL-00171
+NTF-00249,V014,evaluation_published,Evaluation result published for 2025-05,AHP score 59.46 and ML risk low_risk are available for review.,delivered,2025-06-02T16:00:00Z,EVAL-00172
+NTF-00250,V014,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-05.,delivered,2025-05-31T22:00:00Z,EVAL-00172
+NTF-00251,V014,evaluation_published,Evaluation result published for 2025-06,AHP score 62.01 and ML risk low_risk are available for review.,delivered,2025-07-02T16:00:00Z,EVAL-00173
+NTF-00252,V014,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2025-06.,delivered,2025-06-30T22:00:00Z,EVAL-00173
+NTF-00253,V014,evaluation_published,Evaluation result published for 2025-07,AHP score 62.24 and ML risk low_risk are available for review.,delivered,2025-08-02T16:00:00Z,EVAL-00174
+NTF-00254,V014,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-07.,delivered,2025-07-31T22:00:00Z,EVAL-00174
+NTF-00255,V014,evaluation_published,Evaluation result published for 2025-08,AHP score 61.2 and ML risk low_risk are available for review.,delivered,2025-09-02T16:00:00Z,EVAL-00175
+NTF-00256,V014,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2025-08.,delivered,2025-08-31T22:00:00Z,EVAL-00175
+NTF-00257,V014,evaluation_published,Evaluation result published for 2025-09,AHP score 63.24 and ML risk low_risk are available for review.,delivered,2025-10-02T16:00:00Z,EVAL-00176
+NTF-00258,V014,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2025-09.,delivered,2025-09-30T22:00:00Z,EVAL-00176
+NTF-00259,V014,evaluation_published,Evaluation result published for 2025-10,AHP score 57.84 and ML risk low_risk are available for review.,delivered,2025-11-02T16:00:00Z,EVAL-00177
+NTF-00260,V014,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2025-10.,delivered,2025-10-31T22:00:00Z,EVAL-00177
+NTF-00261,V014,evaluation_published,Evaluation result published for 2025-11,AHP score 57.74 and ML risk low_risk are available for review.,delivered,2025-12-02T16:00:00Z,EVAL-00178
+NTF-00262,V014,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-11.,delivered,2025-11-30T22:00:00Z,EVAL-00178
+NTF-00263,V014,evaluation_published,Evaluation result published for 2025-12,AHP score 56.48 and ML risk low_risk are available for review.,delivered,2026-01-02T16:00:00Z,EVAL-00179
+NTF-00264,V014,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2025-12.,delivered,2025-12-31T22:00:00Z,EVAL-00179
+NTF-00265,V014,evaluation_published,Evaluation result published for 2026-01,AHP score 53.01 and ML risk low_risk are available for review.,delivered,2026-02-02T16:00:00Z,EVAL-00180
+NTF-00266,V014,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2026-01.,delivered,2026-01-31T22:00:00Z,EVAL-00180
+NTF-00267,V014,evaluation_published,Evaluation result published for 2026-02,AHP score 52.44 and ML risk low_risk are available for review.,delivered,2026-03-02T16:00:00Z,EVAL-00181
+NTF-00268,V014,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2026-02.,delivered,2026-02-28T22:00:00Z,EVAL-00181
+NTF-00269,V014,evaluation_published,Evaluation result published for 2026-03,AHP score 50.18 and ML risk low_risk are available for review.,delivered,2026-04-02T16:00:00Z,EVAL-00182
+NTF-00270,V014,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2026-03.,delivered,2026-03-31T22:00:00Z,EVAL-00182
+NTF-00271,V015,evaluation_published,Evaluation result published for 2025-04,AHP score 63.33 and ML risk low_risk are available for review.,delivered,2025-05-02T16:00:00Z,EVAL-00184
+NTF-00272,V015,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2025-04.,delivered,2025-04-30T22:00:00Z,EVAL-00184
+NTF-00273,V015,evaluation_published,Evaluation result published for 2025-05,AHP score 64.05 and ML risk low_risk are available for review.,delivered,2025-06-02T16:00:00Z,EVAL-00185
+NTF-00274,V015,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2025-05.,delivered,2025-05-31T22:00:00Z,EVAL-00185
+NTF-00275,V015,evaluation_published,Evaluation result published for 2025-06,AHP score 62.7 and ML risk low_risk are available for review.,delivered,2025-07-02T16:00:00Z,EVAL-00186
+NTF-00276,V015,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-06.,delivered,2025-06-30T22:00:00Z,EVAL-00186
+NTF-00277,V015,evaluation_published,Evaluation result published for 2025-07,AHP score 60.76 and ML risk low_risk are available for review.,delivered,2025-08-02T16:00:00Z,EVAL-00187
+NTF-00278,V015,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2025-07.,delivered,2025-07-31T22:00:00Z,EVAL-00187
+NTF-00279,V015,evaluation_published,Evaluation result published for 2025-08,AHP score 60.97 and ML risk low_risk are available for review.,delivered,2025-09-02T16:00:00Z,EVAL-00188
+NTF-00280,V015,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2025-08.,delivered,2025-08-31T22:00:00Z,EVAL-00188
+NTF-00281,V015,evaluation_published,Evaluation result published for 2025-09,AHP score 62.71 and ML risk low_risk are available for review.,delivered,2025-10-02T16:00:00Z,EVAL-00189
+NTF-00282,V015,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-09.,delivered,2025-09-30T22:00:00Z,EVAL-00189
+NTF-00283,V015,evaluation_published,Evaluation result published for 2025-10,AHP score 56.0 and ML risk low_risk are available for review.,delivered,2025-11-02T16:00:00Z,EVAL-00190
+NTF-00284,V015,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2025-10.,delivered,2025-10-31T22:00:00Z,EVAL-00190
+NTF-00285,V015,evaluation_published,Evaluation result published for 2025-11,AHP score 57.38 and ML risk low_risk are available for review.,delivered,2025-12-02T16:00:00Z,EVAL-00191
+NTF-00286,V015,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2025-11.,delivered,2025-11-30T22:00:00Z,EVAL-00191
+NTF-00287,V015,evaluation_published,Evaluation result published for 2025-12,AHP score 56.37 and ML risk low_risk are available for review.,delivered,2026-01-02T16:00:00Z,EVAL-00192
+NTF-00288,V015,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2025-12.,delivered,2025-12-31T22:00:00Z,EVAL-00192
+NTF-00289,V015,evaluation_published,Evaluation result published for 2026-01,AHP score 52.41 and ML risk low_risk are available for review.,delivered,2026-02-02T16:00:00Z,EVAL-00193
+NTF-00290,V015,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2026-01.,delivered,2026-01-31T22:00:00Z,EVAL-00193
+NTF-00291,V015,evaluation_published,Evaluation result published for 2026-02,AHP score 48.3 and ML risk low_risk are available for review.,delivered,2026-03-02T16:00:00Z,EVAL-00194
+NTF-00292,V015,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2026-02.,delivered,2026-02-28T22:00:00Z,EVAL-00194
+NTF-00293,V015,evaluation_published,Evaluation result published for 2026-03,AHP score 47.92 and ML risk low_risk are available for review.,delivered,2026-04-02T16:00:00Z,EVAL-00195
+NTF-00294,V015,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2026-03.,delivered,2026-03-31T22:00:00Z,EVAL-00195
+NTF-00295,V016,evaluation_published,Evaluation result published for 2025-04,AHP score 62.42 and ML risk low_risk are available for review.,delivered,2025-05-02T16:00:00Z,EVAL-00197
+NTF-00296,V016,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2025-04.,delivered,2025-04-30T22:00:00Z,EVAL-00197
+NTF-00297,V016,evaluation_published,Evaluation result published for 2025-05,AHP score 62.78 and ML risk low_risk are available for review.,delivered,2025-06-02T16:00:00Z,EVAL-00198
+NTF-00298,V016,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-05.,delivered,2025-05-31T22:00:00Z,EVAL-00198
+NTF-00299,V016,evaluation_published,Evaluation result published for 2025-06,AHP score 65.0 and ML risk low_risk are available for review.,delivered,2025-07-02T16:00:00Z,EVAL-00199
+NTF-00300,V016,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2025-06.,delivered,2025-06-30T22:00:00Z,EVAL-00199
+NTF-00301,V016,evaluation_published,Evaluation result published for 2025-07,AHP score 59.56 and ML risk low_risk are available for review.,delivered,2025-08-02T16:00:00Z,EVAL-00200
+NTF-00302,V016,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2025-07.,delivered,2025-07-31T22:00:00Z,EVAL-00200
+NTF-00303,V016,evaluation_published,Evaluation result published for 2025-08,AHP score 61.73 and ML risk low_risk are available for review.,delivered,2025-09-02T16:00:00Z,EVAL-00201
+NTF-00304,V016,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2025-08.,delivered,2025-08-31T22:00:00Z,EVAL-00201
+NTF-00305,V016,evaluation_published,Evaluation result published for 2025-09,AHP score 59.23 and ML risk low_risk are available for review.,delivered,2025-10-02T16:00:00Z,EVAL-00202
+NTF-00306,V016,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-09.,delivered,2025-09-30T22:00:00Z,EVAL-00202
+NTF-00307,V016,evaluation_published,Evaluation result published for 2025-10,AHP score 57.88 and ML risk low_risk are available for review.,delivered,2025-11-02T16:00:00Z,EVAL-00203
+NTF-00308,V016,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2025-10.,delivered,2025-10-31T22:00:00Z,EVAL-00203
+NTF-00309,V016,evaluation_published,Evaluation result published for 2025-11,AHP score 58.14 and ML risk low_risk are available for review.,delivered,2025-12-02T16:00:00Z,EVAL-00204
+NTF-00310,V016,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-11.,delivered,2025-11-30T22:00:00Z,EVAL-00204
+NTF-00311,V016,evaluation_published,Evaluation result published for 2025-12,AHP score 56.59 and ML risk low_risk are available for review.,delivered,2026-01-02T16:00:00Z,EVAL-00205
+NTF-00312,V016,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2025-12.,delivered,2025-12-31T22:00:00Z,EVAL-00205
+NTF-00313,V016,evaluation_published,Evaluation result published for 2026-01,AHP score 52.79 and ML risk low_risk are available for review.,delivered,2026-02-02T16:00:00Z,EVAL-00206
+NTF-00314,V016,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2026-01.,delivered,2026-01-31T22:00:00Z,EVAL-00206
+NTF-00315,V016,evaluation_published,Evaluation result published for 2026-02,AHP score 52.6 and ML risk low_risk are available for review.,delivered,2026-03-02T16:00:00Z,EVAL-00207
+NTF-00316,V016,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2026-02.,delivered,2026-02-28T22:00:00Z,EVAL-00207
+NTF-00317,V016,evaluation_published,Evaluation result published for 2026-03,AHP score 55.38 and ML risk low_risk are available for review.,delivered,2026-04-02T16:00:00Z,EVAL-00208
+NTF-00318,V016,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2026-03.,delivered,2026-03-31T22:00:00Z,EVAL-00208
+NTF-00319,V017,evaluation_published,Evaluation result published for 2025-04,AHP score 51.76 and ML risk low_risk are available for review.,delivered,2025-05-02T16:00:00Z,EVAL-00210
+NTF-00320,V017,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2025-04.,delivered,2025-04-30T22:00:00Z,EVAL-00210
+NTF-00321,V017,evaluation_published,Evaluation result published for 2025-05,AHP score 52.11 and ML risk low_risk are available for review.,delivered,2025-06-02T16:00:00Z,EVAL-00211
+NTF-00322,V017,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2025-05.,delivered,2025-05-31T22:00:00Z,EVAL-00211
+NTF-00323,V017,evaluation_published,Evaluation result published for 2025-06,AHP score 51.09 and ML risk low_risk are available for review.,delivered,2025-07-02T16:00:00Z,EVAL-00212
+NTF-00324,V017,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2025-06.,delivered,2025-06-30T22:00:00Z,EVAL-00212
+NTF-00325,V017,evaluation_published,Evaluation result published for 2025-07,AHP score 54.5 and ML risk low_risk are available for review.,delivered,2025-08-02T16:00:00Z,EVAL-00213
+NTF-00326,V017,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-07.,delivered,2025-07-31T22:00:00Z,EVAL-00213
+NTF-00327,V017,evaluation_published,Evaluation result published for 2025-08,AHP score 52.09 and ML risk low_risk are available for review.,delivered,2025-09-02T16:00:00Z,EVAL-00214
+NTF-00328,V017,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2025-08.,delivered,2025-08-31T22:00:00Z,EVAL-00214
+NTF-00329,V017,evaluation_published,Evaluation result published for 2025-09,AHP score 48.9 and ML risk low_risk are available for review.,delivered,2025-10-02T16:00:00Z,EVAL-00215
+NTF-00330,V017,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2025-09.,delivered,2025-09-30T22:00:00Z,EVAL-00215
+NTF-00331,V017,evaluation_published,Evaluation result published for 2025-10,AHP score 45.83 and ML risk medium_risk are available for review.,delivered,2025-11-02T16:00:00Z,EVAL-00216
+NTF-00332,V017,document_follow_up,Document follow-up required,3 document issue(s) detected in period 2025-10.,delivered,2025-10-31T22:00:00Z,EVAL-00216
+NTF-00333,V017,evaluation_published,Evaluation result published for 2025-11,AHP score 48.11 and ML risk low_risk are available for review.,delivered,2025-12-02T16:00:00Z,EVAL-00217
+NTF-00334,V017,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2025-11.,delivered,2025-11-30T22:00:00Z,EVAL-00217
+NTF-00335,V017,evaluation_published,Evaluation result published for 2025-12,AHP score 42.97 and ML risk low_risk are available for review.,delivered,2026-01-02T16:00:00Z,EVAL-00218
+NTF-00336,V017,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2025-12.,delivered,2025-12-31T22:00:00Z,EVAL-00218
+NTF-00337,V017,evaluation_published,Evaluation result published for 2026-01,AHP score 45.52 and ML risk low_risk are available for review.,delivered,2026-02-02T16:00:00Z,EVAL-00219
+NTF-00338,V017,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2026-01.,delivered,2026-01-31T22:00:00Z,EVAL-00219
+NTF-00339,V017,evaluation_published,Evaluation result published for 2026-02,AHP score 43.3 and ML risk low_risk are available for review.,delivered,2026-03-02T16:00:00Z,EVAL-00220
+NTF-00340,V017,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2026-02.,delivered,2026-02-28T22:00:00Z,EVAL-00220
+NTF-00341,V017,evaluation_published,Evaluation result published for 2026-03,AHP score 40.02 and ML risk medium_risk are available for review.,delivered,2026-04-02T16:00:00Z,EVAL-00221
+NTF-00342,V017,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2026-03.,delivered,2026-03-31T22:00:00Z,EVAL-00221
+NTF-00343,V018,evaluation_published,Evaluation result published for 2025-04,AHP score 55.53 and ML risk low_risk are available for review.,delivered,2025-05-02T16:00:00Z,EVAL-00223
+NTF-00344,V018,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2025-04.,delivered,2025-04-30T22:00:00Z,EVAL-00223
+NTF-00345,V018,evaluation_published,Evaluation result published for 2025-05,AHP score 56.98 and ML risk low_risk are available for review.,delivered,2025-06-02T16:00:00Z,EVAL-00224
+NTF-00346,V018,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-05.,delivered,2025-05-31T22:00:00Z,EVAL-00224
+NTF-00347,V018,evaluation_published,Evaluation result published for 2025-06,AHP score 57.96 and ML risk low_risk are available for review.,delivered,2025-07-02T16:00:00Z,EVAL-00225
+NTF-00348,V018,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-06.,delivered,2025-06-30T22:00:00Z,EVAL-00225
+NTF-00349,V018,evaluation_published,Evaluation result published for 2025-07,AHP score 57.38 and ML risk low_risk are available for review.,delivered,2025-08-02T16:00:00Z,EVAL-00226
+NTF-00350,V018,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2025-07.,delivered,2025-07-31T22:00:00Z,EVAL-00226
+NTF-00351,V018,evaluation_published,Evaluation result published for 2025-08,AHP score 53.49 and ML risk medium_risk are available for review.,delivered,2025-09-02T16:00:00Z,EVAL-00227
+NTF-00352,V018,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2025-08.,delivered,2025-08-31T22:00:00Z,EVAL-00227
+NTF-00353,V018,evaluation_published,Evaluation result published for 2025-09,AHP score 53.33 and ML risk low_risk are available for review.,delivered,2025-10-02T16:00:00Z,EVAL-00228
+NTF-00354,V018,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2025-09.,delivered,2025-09-30T22:00:00Z,EVAL-00228
+NTF-00355,V018,evaluation_published,Evaluation result published for 2025-10,AHP score 51.17 and ML risk low_risk are available for review.,delivered,2025-11-02T16:00:00Z,EVAL-00229
+NTF-00356,V018,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2025-10.,delivered,2025-10-31T22:00:00Z,EVAL-00229
+NTF-00357,V018,evaluation_published,Evaluation result published for 2025-11,AHP score 54.26 and ML risk low_risk are available for review.,delivered,2025-12-02T16:00:00Z,EVAL-00230
+NTF-00358,V018,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2025-11.,delivered,2025-11-30T22:00:00Z,EVAL-00230
+NTF-00359,V018,evaluation_published,Evaluation result published for 2025-12,AHP score 52.3 and ML risk low_risk are available for review.,delivered,2026-01-02T16:00:00Z,EVAL-00231
+NTF-00360,V018,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2025-12.,delivered,2025-12-31T22:00:00Z,EVAL-00231
+NTF-00361,V018,evaluation_published,Evaluation result published for 2026-01,AHP score 53.18 and ML risk low_risk are available for review.,delivered,2026-02-02T16:00:00Z,EVAL-00232
+NTF-00362,V018,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2026-01.,delivered,2026-01-31T22:00:00Z,EVAL-00232
+NTF-00363,V018,evaluation_published,Evaluation result published for 2026-02,AHP score 52.8 and ML risk low_risk are available for review.,delivered,2026-03-02T16:00:00Z,EVAL-00233
+NTF-00364,V018,document_follow_up,Document follow-up required,2 document issue(s) detected in period 2026-02.,delivered,2026-02-28T22:00:00Z,EVAL-00233
+NTF-00365,V018,evaluation_published,Evaluation result published for 2026-03,AHP score 51.66 and ML risk low_risk are available for review.,delivered,2026-04-02T16:00:00Z,EVAL-00234
+NTF-00366,V018,document_follow_up,Document follow-up required,1 document issue(s) detected in period 2026-03.,delivered,2026-03-31T22:00:00Z,EVAL-00234

@@ -1,7 +1,7 @@
 from datetime import datetime
 import uuid
 
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import declarative_base, relationship
 
@@ -26,6 +26,9 @@ class Vendor(Base):
     tax_number = Column(String(100), nullable=True)
     certification_details = Column(Text, nullable=True)
     project_history = Column(Text, nullable=True)
+    review_note = Column(Text, nullable=True)
+    reviewed_by = Column(String(36), nullable=True)
+    reviewed_at = Column(DateTime, nullable=True)
     is_active = Column(Boolean, nullable=False, default=True, server_default="true")
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
 
@@ -101,6 +104,10 @@ class VendorDocument(Base):
     document_type = Column(String(20), nullable=False)
     file_url = Column(Text, nullable=False)
     status = Column(String(20), nullable=False, default="pending", server_default="pending")
+    evidence_status = Column(String(30), nullable=True)
+    reject_reason = Column(Text, nullable=True)
+    expiry_date = Column(DateTime, nullable=True)
+    resubmission_count = Column(Integer, nullable=False, default=0, server_default="0")
     reviewed_by = Column(String(36), nullable=True)
     reviewed_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)

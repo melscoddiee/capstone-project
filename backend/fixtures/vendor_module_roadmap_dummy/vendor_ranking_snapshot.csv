@@ -1,0 +1,19 @@
+ranking,evaluation_period,vendor_id,ahp_score,ahp_status,ml_prediction_label,ml_probability,recommendation,current_vendor_status
+1,2026-03,V003,91.83,Good,low_risk,0.1181,Recommend renewal,approved
+2,2026-03,V006,91.07,Good,low_risk,0.1764,Recommend renewal,approved
+3,2026-03,V004,90.77,Good,low_risk,0.0568,Recommend renewal,approved
+4,2026-03,V005,90.48,Good,low_risk,0.0907,Recommend renewal,approved
+5,2026-03,V002,90.26,Good,low_risk,0.1115,Recommend renewal,approved
+6,2026-03,V001,89.35,Good,low_risk,0.1858,Recommend renewal,approved
+7,2026-03,V012,79.69,Average,low_risk,0.1722,Recommend renewal,approved
+8,2026-03,V010,75.59,Average,low_risk,0.2448,Recommend renewal,approved
+9,2026-03,V009,73.2,Average,low_risk,0.2379,Conditional renewal with monthly review,approved
+10,2026-03,V008,72.26,Average,low_risk,0.2095,Conditional renewal with monthly review,approved
+11,2026-03,V007,69.5,Average,low_risk,0.2138,Conditional renewal with monthly review,approved
+12,2026-03,V011,68.8,Average,low_risk,0.2562,Conditional renewal with monthly review,approved
+13,2026-03,V013,60.58,Poor,low_risk,0.3356,Conditional renewal with monthly review,on_hold
+14,2026-03,V016,55.38,Poor,low_risk,0.3731,Hold and require corrective action,on_hold
+15,2026-03,V018,51.66,Poor,low_risk,0.3922,Reject and request vendor replacement,rejected
+16,2026-03,V014,50.18,Poor,low_risk,0.3831,Hold and require corrective action,on_hold
+17,2026-03,V015,47.92,Poor,low_risk,0.3479,Hold and require corrective action,on_hold
+18,2026-03,V017,40.02,Poor,medium_risk,0.5344,Reject and request vendor replacement,rejected

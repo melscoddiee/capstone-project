@@ -41,3 +41,19 @@ export function getVendorDocumentSummary(vendor) {
     uploadedRequiredCount,
   }
 }
+
+export function getVendorApprovalReadiness(vendor) {
+  const { verifiedRequiredCount, uploadedRequiredCount } = getVendorDocumentSummary(vendor)
+  const hasAllRequiredUploaded = uploadedRequiredCount === REQUIRED_VENDOR_DOCUMENTS.length
+  const hasAllRequiredVerified = verifiedRequiredCount === REQUIRED_VENDOR_DOCUMENTS.length
+  const profileReady = Boolean(vendor?.profile_complete)
+
+  return {
+    profileReady,
+    hasAllRequiredUploaded,
+    hasAllRequiredVerified,
+    isReadyForApproval: profileReady && hasAllRequiredUploaded && hasAllRequiredVerified,
+    uploadedRequiredCount,
+    verifiedRequiredCount,
+  }
+}

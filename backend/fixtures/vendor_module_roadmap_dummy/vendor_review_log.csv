@@ -1,0 +1,414 @@
+review_id,vendor_id,entity_type,entity_id,related_document_type,action,from_status,to_status,reviewer_id,reviewer_role,review_note,reject_reason,created_at
+RVW-00001,V001,document,DOC-V001-01,SIUP,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-01-16T00:00:00Z
+RVW-00002,V001,document,DOC-V001-02,NPWP,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-01-17T00:00:00Z
+RVW-00003,V001,document,DOC-V001-03,CERTIFICATION,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-01-18T00:00:00Z
+RVW-00004,V001,document,DOC-V001-04,PROJECT_HISTORY,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-01-19T00:00:00Z
+RVW-00005,V001,document,DOC-V001-05,KTP,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-01-20T00:00:00Z
+RVW-00006,V001,document,DOC-V001-06,KIR,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-01-21T00:00:00Z
+RVW-00007,V001,document,DOC-V001-07,STNK,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-01-22T00:00:00Z
+RVW-00008,V001,document,DOC-V001-08,SOP,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-01-23T00:00:00Z
+RVW-00009,V001,document,DOC-V001-09,SUPPORTING,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-01-24T00:00:00Z
+RVW-00010,V001,profile,vendor-user-001,,approved,submitted,approved,proc-002,procurement_staff,Vendor profile approved after readiness review.,,2025-02-02T00:00:00Z
+RVW-00011,V002,document,DOC-V002-01,SIUP,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-01-19T00:00:00Z
+RVW-00012,V002,document,DOC-V002-02,NPWP,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-01-20T00:00:00Z
+RVW-00013,V002,document,DOC-V002-03,CERTIFICATION,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-01-21T00:00:00Z
+RVW-00014,V002,document,DOC-V002-04,PROJECT_HISTORY,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-01-22T00:00:00Z
+RVW-00015,V002,document,DOC-V002-05,KTP,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-01-23T00:00:00Z
+RVW-00016,V002,document,DOC-V002-06,KIR,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-01-24T00:00:00Z
+RVW-00017,V002,document,DOC-V002-07,STNK,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-01-25T00:00:00Z
+RVW-00018,V002,document,DOC-V002-08,SOP,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-01-26T00:00:00Z
+RVW-00019,V002,document,DOC-V002-09,SUPPORTING,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-01-27T00:00:00Z
+RVW-00020,V002,profile,vendor-user-002,,approved,submitted,approved,admin-001,super_admin,Vendor profile approved after readiness review.,,2025-02-05T00:00:00Z
+RVW-00021,V003,document,DOC-V003-01,SIUP,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-01-22T00:00:00Z
+RVW-00022,V003,document,DOC-V003-02,NPWP,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-01-23T00:00:00Z
+RVW-00023,V003,document,DOC-V003-03,CERTIFICATION,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-01-24T00:00:00Z
+RVW-00024,V003,document,DOC-V003-04,PROJECT_HISTORY,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-01-25T00:00:00Z
+RVW-00025,V003,document,DOC-V003-05,KTP,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-01-26T00:00:00Z
+RVW-00026,V003,document,DOC-V003-06,KIR,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-01-27T00:00:00Z
+RVW-00027,V003,document,DOC-V003-07,STNK,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-01-28T00:00:00Z
+RVW-00028,V003,document,DOC-V003-08,SOP,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-01-29T00:00:00Z
+RVW-00029,V003,document,DOC-V003-09,SUPPORTING,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-01-30T00:00:00Z
+RVW-00030,V003,profile,vendor-user-003,,approved,submitted,approved,proc-001,procurement_staff,Vendor profile approved after readiness review.,,2025-02-08T00:00:00Z
+RVW-00031,V004,document,DOC-V004-01,SIUP,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-01-25T00:00:00Z
+RVW-00032,V004,document,DOC-V004-02,NPWP,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-01-26T00:00:00Z
+RVW-00033,V004,document,DOC-V004-03,CERTIFICATION,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-01-27T00:00:00Z
+RVW-00034,V004,document,DOC-V004-04,PROJECT_HISTORY,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-01-28T00:00:00Z
+RVW-00035,V004,document,DOC-V004-05,KTP,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-01-29T00:00:00Z
+RVW-00036,V004,document,DOC-V004-06,KIR,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-01-30T00:00:00Z
+RVW-00037,V004,document,DOC-V004-07,STNK,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-01-31T00:00:00Z
+RVW-00038,V004,document,DOC-V004-08,SOP,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-02-01T00:00:00Z
+RVW-00039,V004,document,DOC-V004-09,SUPPORTING,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-02-02T00:00:00Z
+RVW-00040,V004,profile,vendor-user-004,,approved,submitted,approved,proc-002,procurement_staff,Vendor profile approved after readiness review.,,2025-02-11T00:00:00Z
+RVW-00041,V005,document,DOC-V005-01,SIUP,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-01-28T00:00:00Z
+RVW-00042,V005,document,DOC-V005-02,NPWP,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-01-29T00:00:00Z
+RVW-00043,V005,document,DOC-V005-03,CERTIFICATION,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-01-30T00:00:00Z
+RVW-00044,V005,document,DOC-V005-04,PROJECT_HISTORY,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-01-31T00:00:00Z
+RVW-00045,V005,document,DOC-V005-05,KTP,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-02-01T00:00:00Z
+RVW-00046,V005,document,DOC-V005-06,KIR,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-02-02T00:00:00Z
+RVW-00047,V005,document,DOC-V005-07,STNK,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-02-03T00:00:00Z
+RVW-00048,V005,document,DOC-V005-08,SOP,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-02-04T00:00:00Z
+RVW-00049,V005,document,DOC-V005-09,SUPPORTING,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-02-05T00:00:00Z
+RVW-00050,V005,profile,vendor-user-005,,approved,submitted,approved,admin-001,super_admin,Vendor profile approved after readiness review.,,2025-02-14T00:00:00Z
+RVW-00051,V006,document,DOC-V006-01,SIUP,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-01-31T00:00:00Z
+RVW-00052,V006,document,DOC-V006-02,NPWP,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-02-01T00:00:00Z
+RVW-00053,V006,document,DOC-V006-03,CERTIFICATION,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-02-02T00:00:00Z
+RVW-00054,V006,document,DOC-V006-04,PROJECT_HISTORY,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-02-03T00:00:00Z
+RVW-00055,V006,document,DOC-V006-05,KTP,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-02-04T00:00:00Z
+RVW-00056,V006,document,DOC-V006-06,KIR,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-02-05T00:00:00Z
+RVW-00057,V006,document,DOC-V006-07,STNK,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-02-06T00:00:00Z
+RVW-00058,V006,document,DOC-V006-08,SOP,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-02-07T00:00:00Z
+RVW-00059,V006,document,DOC-V006-09,SUPPORTING,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-02-08T00:00:00Z
+RVW-00060,V006,profile,vendor-user-006,,approved,submitted,approved,proc-001,procurement_staff,Vendor profile approved after readiness review.,,2025-02-17T00:00:00Z
+RVW-00061,V007,document,DOC-V007-01,SIUP,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-02-03T00:00:00Z
+RVW-00062,V007,document,DOC-V007-02,NPWP,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-02-04T00:00:00Z
+RVW-00063,V007,document,DOC-V007-03,CERTIFICATION,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-02-05T00:00:00Z
+RVW-00064,V007,document,DOC-V007-04,PROJECT_HISTORY,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-02-06T00:00:00Z
+RVW-00065,V007,document,DOC-V007-05,KTP,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-02-07T00:00:00Z
+RVW-00066,V007,document,DOC-V007-06,KIR,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-02-08T00:00:00Z
+RVW-00067,V007,document,DOC-V007-07,STNK,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-02-09T00:00:00Z
+RVW-00068,V007,document,DOC-V007-08,SOP,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-02-10T00:00:00Z
+RVW-00069,V007,document,DOC-V007-09,SUPPORTING,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-02-11T00:00:00Z
+RVW-00070,V007,profile,vendor-user-007,,approved,submitted,approved,proc-002,procurement_staff,Vendor profile approved after readiness review.,,2025-02-20T00:00:00Z
+RVW-00071,V008,document,DOC-V008-01,SIUP,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-02-06T00:00:00Z
+RVW-00072,V008,document,DOC-V008-02,NPWP,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-02-07T00:00:00Z
+RVW-00073,V008,document,DOC-V008-03,CERTIFICATION,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-02-08T00:00:00Z
+RVW-00074,V008,document,DOC-V008-04,PROJECT_HISTORY,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-02-09T00:00:00Z
+RVW-00075,V008,document,DOC-V008-05,KTP,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-02-10T00:00:00Z
+RVW-00076,V008,document,DOC-V008-06,KIR,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-02-11T00:00:00Z
+RVW-00077,V008,document,DOC-V008-07,STNK,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-02-12T00:00:00Z
+RVW-00078,V008,document,DOC-V008-08,SOP,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-02-13T00:00:00Z
+RVW-00079,V008,document,DOC-V008-09,SUPPORTING,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-02-14T00:00:00Z
+RVW-00080,V008,profile,vendor-user-008,,approved,submitted,approved,admin-001,super_admin,Vendor profile approved after readiness review.,,2025-02-23T00:00:00Z
+RVW-00081,V009,document,DOC-V009-01,SIUP,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-02-09T00:00:00Z
+RVW-00082,V009,document,DOC-V009-02,NPWP,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-02-10T00:00:00Z
+RVW-00083,V009,document,DOC-V009-03,CERTIFICATION,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-02-11T00:00:00Z
+RVW-00084,V009,document,DOC-V009-04,PROJECT_HISTORY,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-02-12T00:00:00Z
+RVW-00085,V009,document,DOC-V009-05,KTP,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-02-13T00:00:00Z
+RVW-00086,V009,document,DOC-V009-06,KIR,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-02-14T00:00:00Z
+RVW-00087,V009,document,DOC-V009-07,STNK,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-02-15T00:00:00Z
+RVW-00088,V009,document,DOC-V009-08,SOP,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-02-16T00:00:00Z
+RVW-00089,V009,document,DOC-V009-09,SUPPORTING,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-02-17T00:00:00Z
+RVW-00090,V009,profile,vendor-user-009,,approved,submitted,approved,proc-001,procurement_staff,Vendor profile approved after readiness review.,,2025-02-26T00:00:00Z
+RVW-00091,V010,document,DOC-V010-01,SIUP,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-02-12T00:00:00Z
+RVW-00092,V010,document,DOC-V010-02,NPWP,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-02-13T00:00:00Z
+RVW-00093,V010,document,DOC-V010-03,CERTIFICATION,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-02-14T00:00:00Z
+RVW-00094,V010,document,DOC-V010-04,PROJECT_HISTORY,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-02-15T00:00:00Z
+RVW-00095,V010,document,DOC-V010-05,KTP,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-02-16T00:00:00Z
+RVW-00096,V010,document,DOC-V010-06,KIR,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-02-17T00:00:00Z
+RVW-00097,V010,document,DOC-V010-07,STNK,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-02-18T00:00:00Z
+RVW-00098,V010,document,DOC-V010-08,SOP,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-02-19T00:00:00Z
+RVW-00099,V010,document,DOC-V010-09,SUPPORTING,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-02-20T00:00:00Z
+RVW-00100,V010,profile,vendor-user-010,,approved,submitted,approved,proc-002,procurement_staff,Vendor profile approved after readiness review.,,2025-03-01T00:00:00Z
+RVW-00101,V011,document,DOC-V011-01,SIUP,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-02-15T00:00:00Z
+RVW-00102,V011,document,DOC-V011-02,NPWP,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-02-16T00:00:00Z
+RVW-00103,V011,document,DOC-V011-03,CERTIFICATION,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-02-17T00:00:00Z
+RVW-00104,V011,document,DOC-V011-04,PROJECT_HISTORY,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-02-18T00:00:00Z
+RVW-00105,V011,document,DOC-V011-05,KTP,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-02-19T00:00:00Z
+RVW-00106,V011,document,DOC-V011-06,KIR,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-02-20T00:00:00Z
+RVW-00107,V011,document,DOC-V011-07,STNK,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-02-21T00:00:00Z
+RVW-00108,V011,document,DOC-V011-08,SOP,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-02-22T00:00:00Z
+RVW-00109,V011,document,DOC-V011-09,SUPPORTING,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-02-23T00:00:00Z
+RVW-00110,V011,profile,vendor-user-011,,approved,submitted,approved,admin-001,super_admin,Vendor profile approved after readiness review.,,2025-03-04T00:00:00Z
+RVW-00111,V012,document,DOC-V012-01,SIUP,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-02-18T00:00:00Z
+RVW-00112,V012,document,DOC-V012-02,NPWP,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-02-19T00:00:00Z
+RVW-00113,V012,document,DOC-V012-03,CERTIFICATION,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-02-20T00:00:00Z
+RVW-00114,V012,document,DOC-V012-04,PROJECT_HISTORY,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-02-21T00:00:00Z
+RVW-00115,V012,document,DOC-V012-05,KTP,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-02-22T00:00:00Z
+RVW-00116,V012,document,DOC-V012-06,KIR,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-02-23T00:00:00Z
+RVW-00117,V012,document,DOC-V012-07,STNK,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-02-24T00:00:00Z
+RVW-00118,V012,document,DOC-V012-08,SOP,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-02-25T00:00:00Z
+RVW-00119,V012,document,DOC-V012-09,SUPPORTING,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-02-26T00:00:00Z
+RVW-00120,V012,profile,vendor-user-012,,approved,submitted,approved,proc-001,procurement_staff,Vendor profile approved after readiness review.,,2025-03-07T00:00:00Z
+RVW-00121,V013,document,DOC-V013-01,SIUP,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-02-21T00:00:00Z
+RVW-00122,V013,document,DOC-V013-02,NPWP,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-02-22T00:00:00Z
+RVW-00123,V013,document,DOC-V013-04,PROJECT_HISTORY,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-02-24T00:00:00Z
+RVW-00124,V013,document,DOC-V013-05,KTP,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-02-25T00:00:00Z
+RVW-00125,V013,document,DOC-V013-06,KIR,rejected,pending,rejected,proc-002,procurement_staff,Document reviewed during onboarding validation.,Document expired or missing stamped signature.,2025-02-26T00:00:00Z
+RVW-00126,V013,document,DOC-V013-07,STNK,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-02-27T00:00:00Z
+RVW-00127,V013,document,DOC-V013-08,SOP,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-02-28T00:00:00Z
+RVW-00128,V013,document,DOC-V013-09,SUPPORTING,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-03-01T00:00:00Z
+RVW-00129,V013,profile,vendor-user-013,,on_hold,submitted,on_hold,proc-002,procurement_staff,Vendor profile placed on hold pending document correction.,,2025-03-10T00:00:00Z
+RVW-00130,V014,document,DOC-V014-01,SIUP,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-02-24T00:00:00Z
+RVW-00131,V014,document,DOC-V014-02,NPWP,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-02-25T00:00:00Z
+RVW-00132,V014,document,DOC-V014-04,PROJECT_HISTORY,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-02-27T00:00:00Z
+RVW-00133,V014,document,DOC-V014-05,KTP,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-02-28T00:00:00Z
+RVW-00134,V014,document,DOC-V014-06,KIR,rejected,pending,rejected,admin-001,super_admin,Document reviewed during onboarding validation.,Document expired or missing stamped signature.,2025-03-01T00:00:00Z
+RVW-00135,V014,document,DOC-V014-07,STNK,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-03-02T00:00:00Z
+RVW-00136,V014,document,DOC-V014-08,SOP,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-03-03T00:00:00Z
+RVW-00137,V014,document,DOC-V014-09,SUPPORTING,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-03-04T00:00:00Z
+RVW-00138,V014,profile,vendor-user-014,,on_hold,submitted,on_hold,admin-001,super_admin,Vendor profile placed on hold pending document correction.,,2025-03-13T00:00:00Z
+RVW-00139,V015,document,DOC-V015-01,SIUP,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-02-27T00:00:00Z
+RVW-00140,V015,document,DOC-V015-02,NPWP,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-02-28T00:00:00Z
+RVW-00141,V015,document,DOC-V015-04,PROJECT_HISTORY,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-03-02T00:00:00Z
+RVW-00142,V015,document,DOC-V015-05,KTP,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-03-03T00:00:00Z
+RVW-00143,V015,document,DOC-V015-06,KIR,rejected,pending,rejected,proc-001,procurement_staff,Document reviewed during onboarding validation.,Document expired or missing stamped signature.,2025-03-04T00:00:00Z
+RVW-00144,V015,document,DOC-V015-07,STNK,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-03-05T00:00:00Z
+RVW-00145,V015,document,DOC-V015-08,SOP,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-03-06T00:00:00Z
+RVW-00146,V015,document,DOC-V015-09,SUPPORTING,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-03-07T00:00:00Z
+RVW-00147,V015,profile,vendor-user-015,,on_hold,submitted,on_hold,proc-001,procurement_staff,Vendor profile placed on hold pending document correction.,,2025-03-16T00:00:00Z
+RVW-00148,V016,document,DOC-V016-01,SIUP,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-03-02T00:00:00Z
+RVW-00149,V016,document,DOC-V016-02,NPWP,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-03-03T00:00:00Z
+RVW-00150,V016,document,DOC-V016-04,PROJECT_HISTORY,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-03-05T00:00:00Z
+RVW-00151,V016,document,DOC-V016-05,KTP,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-03-06T00:00:00Z
+RVW-00152,V016,document,DOC-V016-06,KIR,rejected,pending,rejected,proc-002,procurement_staff,Document reviewed during onboarding validation.,Document expired or missing stamped signature.,2025-03-07T00:00:00Z
+RVW-00153,V016,document,DOC-V016-07,STNK,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-03-08T00:00:00Z
+RVW-00154,V016,document,DOC-V016-08,SOP,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-03-09T00:00:00Z
+RVW-00155,V016,document,DOC-V016-09,SUPPORTING,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-03-10T00:00:00Z
+RVW-00156,V016,profile,vendor-user-016,,on_hold,submitted,on_hold,proc-002,procurement_staff,Vendor profile placed on hold pending document correction.,,2025-03-19T00:00:00Z
+RVW-00157,V017,document,DOC-V017-01,SIUP,rejected,pending,rejected,proc-001,procurement_staff,Document reviewed during onboarding validation.,Critical legal document is invalid for the current review cycle.,2025-03-05T00:00:00Z
+RVW-00158,V017,document,DOC-V017-02,NPWP,rejected,pending,rejected,proc-002,procurement_staff,Document reviewed during onboarding validation.,Critical legal document is invalid for the current review cycle.,2025-03-06T00:00:00Z
+RVW-00159,V017,document,DOC-V017-03,CERTIFICATION,rejected,pending,rejected,admin-001,super_admin,Document reviewed during onboarding validation.,Critical legal document is invalid for the current review cycle.,2025-03-07T00:00:00Z
+RVW-00160,V017,document,DOC-V017-04,PROJECT_HISTORY,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-03-08T00:00:00Z
+RVW-00161,V017,document,DOC-V017-05,KTP,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-03-09T00:00:00Z
+RVW-00162,V017,document,DOC-V017-06,KIR,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-03-10T00:00:00Z
+RVW-00163,V017,document,DOC-V017-07,STNK,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-03-11T00:00:00Z
+RVW-00164,V017,document,DOC-V017-08,SOP,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-03-12T00:00:00Z
+RVW-00165,V017,document,DOC-V017-09,SUPPORTING,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-03-13T00:00:00Z
+RVW-00166,V017,profile,vendor-user-017,,rejected,submitted,rejected,admin-001,super_admin,Vendor profile rejected due to repeated compliance gaps.,Rejected after repeated failed resubmission.,2025-03-22T00:00:00Z
+RVW-00167,V018,document,DOC-V018-01,SIUP,rejected,pending,rejected,proc-002,procurement_staff,Document reviewed during onboarding validation.,Critical legal document is invalid for the current review cycle.,2025-03-08T00:00:00Z
+RVW-00168,V018,document,DOC-V018-02,NPWP,rejected,pending,rejected,admin-001,super_admin,Document reviewed during onboarding validation.,Critical legal document is invalid for the current review cycle.,2025-03-09T00:00:00Z
+RVW-00169,V018,document,DOC-V018-03,CERTIFICATION,rejected,pending,rejected,proc-001,procurement_staff,Document reviewed during onboarding validation.,Critical legal document is invalid for the current review cycle.,2025-03-10T00:00:00Z
+RVW-00170,V018,document,DOC-V018-04,PROJECT_HISTORY,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-03-11T00:00:00Z
+RVW-00171,V018,document,DOC-V018-05,KTP,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-03-12T00:00:00Z
+RVW-00172,V018,document,DOC-V018-06,KIR,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-03-13T00:00:00Z
+RVW-00173,V018,document,DOC-V018-07,STNK,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-03-14T00:00:00Z
+RVW-00174,V018,document,DOC-V018-08,SOP,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-03-15T00:00:00Z
+RVW-00175,V018,document,DOC-V018-09,SUPPORTING,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-03-16T00:00:00Z
+RVW-00176,V018,profile,vendor-user-018,,rejected,submitted,rejected,proc-001,procurement_staff,Vendor profile rejected due to repeated compliance gaps.,Rejected after repeated failed resubmission.,2025-03-25T00:00:00Z
+RVW-00177,V019,document,DOC-V019-01,SIUP,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-03-11T00:00:00Z
+RVW-00178,V019,document,DOC-V019-02,NPWP,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-03-12T00:00:00Z
+RVW-00179,V019,document,DOC-V019-03,CERTIFICATION,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-03-13T00:00:00Z
+RVW-00180,V019,document,DOC-V019-06,KIR,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-03-16T00:00:00Z
+RVW-00181,V019,document,DOC-V019-07,STNK,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-03-17T00:00:00Z
+RVW-00182,V019,document,DOC-V019-08,SOP,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-03-18T00:00:00Z
+RVW-00183,V019,profile,vendor-user-019,,pending,submitted,pending,proc-002,procurement_staff,Vendor profile is waiting procurement review.,,2025-03-28T00:00:00Z
+RVW-00184,V020,document,DOC-V020-01,SIUP,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-03-14T00:00:00Z
+RVW-00185,V020,document,DOC-V020-02,NPWP,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-03-15T00:00:00Z
+RVW-00186,V020,document,DOC-V020-03,CERTIFICATION,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-03-16T00:00:00Z
+RVW-00187,V020,document,DOC-V020-06,KIR,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-03-19T00:00:00Z
+RVW-00188,V020,document,DOC-V020-07,STNK,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-03-20T00:00:00Z
+RVW-00189,V020,document,DOC-V020-08,SOP,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-03-21T00:00:00Z
+RVW-00190,V020,profile,vendor-user-020,,pending,submitted,pending,admin-001,super_admin,Vendor profile is waiting procurement review.,,2025-03-31T00:00:00Z
+RVW-00191,V021,document,DOC-V021-01,SIUP,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-03-17T00:00:00Z
+RVW-00192,V021,document,DOC-V021-02,NPWP,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-03-18T00:00:00Z
+RVW-00193,V021,document,DOC-V021-03,CERTIFICATION,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-03-19T00:00:00Z
+RVW-00194,V021,document,DOC-V021-06,KIR,approved,pending,approved,proc-001,procurement_staff,Document reviewed during onboarding validation.,,2025-03-22T00:00:00Z
+RVW-00195,V021,document,DOC-V021-07,STNK,approved,pending,approved,proc-002,procurement_staff,Document reviewed during onboarding validation.,,2025-03-23T00:00:00Z
+RVW-00196,V021,document,DOC-V021-08,SOP,approved,pending,approved,admin-001,super_admin,Document reviewed during onboarding validation.,,2025-03-24T00:00:00Z
+RVW-00197,V021,profile,vendor-user-021,,pending,submitted,pending,proc-001,procurement_staff,Vendor profile is waiting procurement review.,,2025-04-03T00:00:00Z
+RVW-00198,V001,evaluation,EVAL-00002,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-05-02T16:00:00Z
+RVW-00199,V001,evaluation,EVAL-00003,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-06-02T16:00:00Z
+RVW-00200,V001,evaluation,EVAL-00004,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-07-02T16:00:00Z
+RVW-00201,V001,evaluation,EVAL-00005,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-08-02T16:00:00Z
+RVW-00202,V001,evaluation,EVAL-00006,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-09-02T16:00:00Z
+RVW-00203,V001,evaluation,EVAL-00007,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-10-02T16:00:00Z
+RVW-00204,V001,evaluation,EVAL-00008,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-11-02T16:00:00Z
+RVW-00205,V001,evaluation,EVAL-00009,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-12-02T16:00:00Z
+RVW-00206,V001,evaluation,EVAL-00010,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-01-02T16:00:00Z
+RVW-00207,V001,evaluation,EVAL-00011,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-02-02T16:00:00Z
+RVW-00208,V001,evaluation,EVAL-00012,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2026-03-02T16:00:00Z
+RVW-00209,V001,evaluation,EVAL-00013,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-04-02T16:00:00Z
+RVW-00210,V002,evaluation,EVAL-00015,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-05-02T16:00:00Z
+RVW-00211,V002,evaluation,EVAL-00016,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-06-02T16:00:00Z
+RVW-00212,V002,evaluation,EVAL-00017,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-07-02T16:00:00Z
+RVW-00213,V002,evaluation,EVAL-00018,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-08-02T16:00:00Z
+RVW-00214,V002,evaluation,EVAL-00019,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-09-02T16:00:00Z
+RVW-00215,V002,evaluation,EVAL-00020,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-10-02T16:00:00Z
+RVW-00216,V002,evaluation,EVAL-00021,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-11-02T16:00:00Z
+RVW-00217,V002,evaluation,EVAL-00022,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-12-02T16:00:00Z
+RVW-00218,V002,evaluation,EVAL-00023,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-01-02T16:00:00Z
+RVW-00219,V002,evaluation,EVAL-00024,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-02-02T16:00:00Z
+RVW-00220,V002,evaluation,EVAL-00025,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2026-03-02T16:00:00Z
+RVW-00221,V002,evaluation,EVAL-00026,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-04-02T16:00:00Z
+RVW-00222,V003,evaluation,EVAL-00028,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-05-02T16:00:00Z
+RVW-00223,V003,evaluation,EVAL-00029,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-06-02T16:00:00Z
+RVW-00224,V003,evaluation,EVAL-00030,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-07-02T16:00:00Z
+RVW-00225,V003,evaluation,EVAL-00031,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-08-02T16:00:00Z
+RVW-00226,V003,evaluation,EVAL-00032,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-09-02T16:00:00Z
+RVW-00227,V003,evaluation,EVAL-00033,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-10-02T16:00:00Z
+RVW-00228,V003,evaluation,EVAL-00034,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-11-02T16:00:00Z
+RVW-00229,V003,evaluation,EVAL-00035,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-12-02T16:00:00Z
+RVW-00230,V003,evaluation,EVAL-00036,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-01-02T16:00:00Z
+RVW-00231,V003,evaluation,EVAL-00037,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-02-02T16:00:00Z
+RVW-00232,V003,evaluation,EVAL-00038,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2026-03-02T16:00:00Z
+RVW-00233,V003,evaluation,EVAL-00039,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-04-02T16:00:00Z
+RVW-00234,V004,evaluation,EVAL-00041,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-05-02T16:00:00Z
+RVW-00235,V004,evaluation,EVAL-00042,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-06-02T16:00:00Z
+RVW-00236,V004,evaluation,EVAL-00043,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-07-02T16:00:00Z
+RVW-00237,V004,evaluation,EVAL-00044,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-08-02T16:00:00Z
+RVW-00238,V004,evaluation,EVAL-00045,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-09-02T16:00:00Z
+RVW-00239,V004,evaluation,EVAL-00046,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-10-02T16:00:00Z
+RVW-00240,V004,evaluation,EVAL-00047,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-11-02T16:00:00Z
+RVW-00241,V004,evaluation,EVAL-00048,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-12-02T16:00:00Z
+RVW-00242,V004,evaluation,EVAL-00049,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-01-02T16:00:00Z
+RVW-00243,V004,evaluation,EVAL-00050,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-02-02T16:00:00Z
+RVW-00244,V004,evaluation,EVAL-00051,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2026-03-02T16:00:00Z
+RVW-00245,V004,evaluation,EVAL-00052,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-04-02T16:00:00Z
+RVW-00246,V005,evaluation,EVAL-00054,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-05-02T16:00:00Z
+RVW-00247,V005,evaluation,EVAL-00055,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-06-02T16:00:00Z
+RVW-00248,V005,evaluation,EVAL-00056,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-07-02T16:00:00Z
+RVW-00249,V005,evaluation,EVAL-00057,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-08-02T16:00:00Z
+RVW-00250,V005,evaluation,EVAL-00058,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-09-02T16:00:00Z
+RVW-00251,V005,evaluation,EVAL-00059,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-10-02T16:00:00Z
+RVW-00252,V005,evaluation,EVAL-00060,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-11-02T16:00:00Z
+RVW-00253,V005,evaluation,EVAL-00061,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-12-02T16:00:00Z
+RVW-00254,V005,evaluation,EVAL-00062,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-01-02T16:00:00Z
+RVW-00255,V005,evaluation,EVAL-00063,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-02-02T16:00:00Z
+RVW-00256,V005,evaluation,EVAL-00064,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2026-03-02T16:00:00Z
+RVW-00257,V005,evaluation,EVAL-00065,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-04-02T16:00:00Z
+RVW-00258,V006,evaluation,EVAL-00067,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-05-02T16:00:00Z
+RVW-00259,V006,evaluation,EVAL-00068,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-06-02T16:00:00Z
+RVW-00260,V006,evaluation,EVAL-00069,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-07-02T16:00:00Z
+RVW-00261,V006,evaluation,EVAL-00070,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-08-02T16:00:00Z
+RVW-00262,V006,evaluation,EVAL-00071,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-09-02T16:00:00Z
+RVW-00263,V006,evaluation,EVAL-00072,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-10-02T16:00:00Z
+RVW-00264,V006,evaluation,EVAL-00073,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-11-02T16:00:00Z
+RVW-00265,V006,evaluation,EVAL-00074,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-12-02T16:00:00Z
+RVW-00266,V006,evaluation,EVAL-00075,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-01-02T16:00:00Z
+RVW-00267,V006,evaluation,EVAL-00076,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-02-02T16:00:00Z
+RVW-00268,V006,evaluation,EVAL-00077,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2026-03-02T16:00:00Z
+RVW-00269,V006,evaluation,EVAL-00078,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-04-02T16:00:00Z
+RVW-00270,V007,evaluation,EVAL-00080,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-05-02T16:00:00Z
+RVW-00271,V007,evaluation,EVAL-00081,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-06-02T16:00:00Z
+RVW-00272,V007,evaluation,EVAL-00082,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-07-02T16:00:00Z
+RVW-00273,V007,evaluation,EVAL-00083,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-08-02T16:00:00Z
+RVW-00274,V007,evaluation,EVAL-00084,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-09-02T16:00:00Z
+RVW-00275,V007,evaluation,EVAL-00085,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-10-02T16:00:00Z
+RVW-00276,V007,evaluation,EVAL-00086,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-11-02T16:00:00Z
+RVW-00277,V007,evaluation,EVAL-00087,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-12-02T16:00:00Z
+RVW-00278,V007,evaluation,EVAL-00088,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-01-02T16:00:00Z
+RVW-00279,V007,evaluation,EVAL-00089,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-02-02T16:00:00Z
+RVW-00280,V007,evaluation,EVAL-00090,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2026-03-02T16:00:00Z
+RVW-00281,V007,evaluation,EVAL-00091,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-04-02T16:00:00Z
+RVW-00282,V008,evaluation,EVAL-00093,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-05-02T16:00:00Z
+RVW-00283,V008,evaluation,EVAL-00094,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-06-02T16:00:00Z
+RVW-00284,V008,evaluation,EVAL-00095,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-07-02T16:00:00Z
+RVW-00285,V008,evaluation,EVAL-00096,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-08-02T16:00:00Z
+RVW-00286,V008,evaluation,EVAL-00097,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-09-02T16:00:00Z
+RVW-00287,V008,evaluation,EVAL-00098,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-10-02T16:00:00Z
+RVW-00288,V008,evaluation,EVAL-00099,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-11-02T16:00:00Z
+RVW-00289,V008,evaluation,EVAL-00100,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-12-02T16:00:00Z
+RVW-00290,V008,evaluation,EVAL-00101,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-01-02T16:00:00Z
+RVW-00291,V008,evaluation,EVAL-00102,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-02-02T16:00:00Z
+RVW-00292,V008,evaluation,EVAL-00103,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2026-03-02T16:00:00Z
+RVW-00293,V008,evaluation,EVAL-00104,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-04-02T16:00:00Z
+RVW-00294,V009,evaluation,EVAL-00106,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-05-02T16:00:00Z
+RVW-00295,V009,evaluation,EVAL-00107,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-06-02T16:00:00Z
+RVW-00296,V009,evaluation,EVAL-00108,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-07-02T16:00:00Z
+RVW-00297,V009,evaluation,EVAL-00109,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-08-02T16:00:00Z
+RVW-00298,V009,evaluation,EVAL-00110,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-09-02T16:00:00Z
+RVW-00299,V009,evaluation,EVAL-00111,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-10-02T16:00:00Z
+RVW-00300,V009,evaluation,EVAL-00112,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-11-02T16:00:00Z
+RVW-00301,V009,evaluation,EVAL-00113,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-12-02T16:00:00Z
+RVW-00302,V009,evaluation,EVAL-00114,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-01-02T16:00:00Z
+RVW-00303,V009,evaluation,EVAL-00115,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-02-02T16:00:00Z
+RVW-00304,V009,evaluation,EVAL-00116,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2026-03-02T16:00:00Z
+RVW-00305,V009,evaluation,EVAL-00117,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-04-02T16:00:00Z
+RVW-00306,V010,evaluation,EVAL-00119,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-05-02T16:00:00Z
+RVW-00307,V010,evaluation,EVAL-00120,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-06-02T16:00:00Z
+RVW-00308,V010,evaluation,EVAL-00121,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-07-02T16:00:00Z
+RVW-00309,V010,evaluation,EVAL-00122,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-08-02T16:00:00Z
+RVW-00310,V010,evaluation,EVAL-00123,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-09-02T16:00:00Z
+RVW-00311,V010,evaluation,EVAL-00124,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-10-02T16:00:00Z
+RVW-00312,V010,evaluation,EVAL-00125,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-11-02T16:00:00Z
+RVW-00313,V010,evaluation,EVAL-00126,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-12-02T16:00:00Z
+RVW-00314,V010,evaluation,EVAL-00127,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-01-02T16:00:00Z
+RVW-00315,V010,evaluation,EVAL-00128,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-02-02T16:00:00Z
+RVW-00316,V010,evaluation,EVAL-00129,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2026-03-02T16:00:00Z
+RVW-00317,V010,evaluation,EVAL-00130,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-04-02T16:00:00Z
+RVW-00318,V011,evaluation,EVAL-00132,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-05-02T16:00:00Z
+RVW-00319,V011,evaluation,EVAL-00133,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-06-02T16:00:00Z
+RVW-00320,V011,evaluation,EVAL-00134,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-07-02T16:00:00Z
+RVW-00321,V011,evaluation,EVAL-00135,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-08-02T16:00:00Z
+RVW-00322,V011,evaluation,EVAL-00136,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-09-02T16:00:00Z
+RVW-00323,V011,evaluation,EVAL-00137,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-10-02T16:00:00Z
+RVW-00324,V011,evaluation,EVAL-00138,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-11-02T16:00:00Z
+RVW-00325,V011,evaluation,EVAL-00139,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-12-02T16:00:00Z
+RVW-00326,V011,evaluation,EVAL-00140,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-01-02T16:00:00Z
+RVW-00327,V011,evaluation,EVAL-00141,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-02-02T16:00:00Z
+RVW-00328,V011,evaluation,EVAL-00142,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2026-03-02T16:00:00Z
+RVW-00329,V011,evaluation,EVAL-00143,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-04-02T16:00:00Z
+RVW-00330,V012,evaluation,EVAL-00145,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-05-02T16:00:00Z
+RVW-00331,V012,evaluation,EVAL-00146,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-06-02T16:00:00Z
+RVW-00332,V012,evaluation,EVAL-00147,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-07-02T16:00:00Z
+RVW-00333,V012,evaluation,EVAL-00148,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-08-02T16:00:00Z
+RVW-00334,V012,evaluation,EVAL-00149,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-09-02T16:00:00Z
+RVW-00335,V012,evaluation,EVAL-00150,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-10-02T16:00:00Z
+RVW-00336,V012,evaluation,EVAL-00151,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-11-02T16:00:00Z
+RVW-00337,V012,evaluation,EVAL-00152,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-12-02T16:00:00Z
+RVW-00338,V012,evaluation,EVAL-00153,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-01-02T16:00:00Z
+RVW-00339,V012,evaluation,EVAL-00154,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-02-02T16:00:00Z
+RVW-00340,V012,evaluation,EVAL-00155,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2026-03-02T16:00:00Z
+RVW-00341,V012,evaluation,EVAL-00156,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-04-02T16:00:00Z
+RVW-00342,V013,evaluation,EVAL-00158,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-05-02T16:00:00Z
+RVW-00343,V013,evaluation,EVAL-00159,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-06-02T16:00:00Z
+RVW-00344,V013,evaluation,EVAL-00160,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-07-02T16:00:00Z
+RVW-00345,V013,evaluation,EVAL-00161,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-08-02T16:00:00Z
+RVW-00346,V013,evaluation,EVAL-00162,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-09-02T16:00:00Z
+RVW-00347,V013,evaluation,EVAL-00163,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-10-02T16:00:00Z
+RVW-00348,V013,evaluation,EVAL-00164,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-11-02T16:00:00Z
+RVW-00349,V013,evaluation,EVAL-00165,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-12-02T16:00:00Z
+RVW-00350,V013,evaluation,EVAL-00166,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-01-02T16:00:00Z
+RVW-00351,V013,evaluation,EVAL-00167,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-02-02T16:00:00Z
+RVW-00352,V013,evaluation,EVAL-00168,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2026-03-02T16:00:00Z
+RVW-00353,V013,evaluation,EVAL-00169,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-04-02T16:00:00Z
+RVW-00354,V014,evaluation,EVAL-00171,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-05-02T16:00:00Z
+RVW-00355,V014,evaluation,EVAL-00172,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-06-02T16:00:00Z
+RVW-00356,V014,evaluation,EVAL-00173,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-07-02T16:00:00Z
+RVW-00357,V014,evaluation,EVAL-00174,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-08-02T16:00:00Z
+RVW-00358,V014,evaluation,EVAL-00175,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-09-02T16:00:00Z
+RVW-00359,V014,evaluation,EVAL-00176,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-10-02T16:00:00Z
+RVW-00360,V014,evaluation,EVAL-00177,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-11-02T16:00:00Z
+RVW-00361,V014,evaluation,EVAL-00178,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-12-02T16:00:00Z
+RVW-00362,V014,evaluation,EVAL-00179,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-01-02T16:00:00Z
+RVW-00363,V014,evaluation,EVAL-00180,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-02-02T16:00:00Z
+RVW-00364,V014,evaluation,EVAL-00181,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2026-03-02T16:00:00Z
+RVW-00365,V014,evaluation,EVAL-00182,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-04-02T16:00:00Z
+RVW-00366,V015,evaluation,EVAL-00184,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-05-02T16:00:00Z
+RVW-00367,V015,evaluation,EVAL-00185,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-06-02T16:00:00Z
+RVW-00368,V015,evaluation,EVAL-00186,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-07-02T16:00:00Z
+RVW-00369,V015,evaluation,EVAL-00187,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-08-02T16:00:00Z
+RVW-00370,V015,evaluation,EVAL-00188,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-09-02T16:00:00Z
+RVW-00371,V015,evaluation,EVAL-00189,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-10-02T16:00:00Z
+RVW-00372,V015,evaluation,EVAL-00190,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-11-02T16:00:00Z
+RVW-00373,V015,evaluation,EVAL-00191,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-12-02T16:00:00Z
+RVW-00374,V015,evaluation,EVAL-00192,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-01-02T16:00:00Z
+RVW-00375,V015,evaluation,EVAL-00193,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-02-02T16:00:00Z
+RVW-00376,V015,evaluation,EVAL-00194,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2026-03-02T16:00:00Z
+RVW-00377,V015,evaluation,EVAL-00195,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-04-02T16:00:00Z
+RVW-00378,V016,evaluation,EVAL-00197,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-05-02T16:00:00Z
+RVW-00379,V016,evaluation,EVAL-00198,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-06-02T16:00:00Z
+RVW-00380,V016,evaluation,EVAL-00199,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-07-02T16:00:00Z
+RVW-00381,V016,evaluation,EVAL-00200,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-08-02T16:00:00Z
+RVW-00382,V016,evaluation,EVAL-00201,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-09-02T16:00:00Z
+RVW-00383,V016,evaluation,EVAL-00202,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-10-02T16:00:00Z
+RVW-00384,V016,evaluation,EVAL-00203,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-11-02T16:00:00Z
+RVW-00385,V016,evaluation,EVAL-00204,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-12-02T16:00:00Z
+RVW-00386,V016,evaluation,EVAL-00205,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-01-02T16:00:00Z
+RVW-00387,V016,evaluation,EVAL-00206,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-02-02T16:00:00Z
+RVW-00388,V016,evaluation,EVAL-00207,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2026-03-02T16:00:00Z
+RVW-00389,V016,evaluation,EVAL-00208,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-04-02T16:00:00Z
+RVW-00390,V017,evaluation,EVAL-00210,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-05-02T16:00:00Z
+RVW-00391,V017,evaluation,EVAL-00211,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-06-02T16:00:00Z
+RVW-00392,V017,evaluation,EVAL-00212,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-07-02T16:00:00Z
+RVW-00393,V017,evaluation,EVAL-00213,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-08-02T16:00:00Z
+RVW-00394,V017,evaluation,EVAL-00214,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-09-02T16:00:00Z
+RVW-00395,V017,evaluation,EVAL-00215,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-10-02T16:00:00Z
+RVW-00396,V017,evaluation,EVAL-00216,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-11-02T16:00:00Z
+RVW-00397,V017,evaluation,EVAL-00217,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-12-02T16:00:00Z
+RVW-00398,V017,evaluation,EVAL-00218,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-01-02T16:00:00Z
+RVW-00399,V017,evaluation,EVAL-00219,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-02-02T16:00:00Z
+RVW-00400,V017,evaluation,EVAL-00220,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2026-03-02T16:00:00Z
+RVW-00401,V017,evaluation,EVAL-00221,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-04-02T16:00:00Z
+RVW-00402,V018,evaluation,EVAL-00223,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-05-02T16:00:00Z
+RVW-00403,V018,evaluation,EVAL-00224,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-06-02T16:00:00Z
+RVW-00404,V018,evaluation,EVAL-00225,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-07-02T16:00:00Z
+RVW-00405,V018,evaluation,EVAL-00226,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-08-02T16:00:00Z
+RVW-00406,V018,evaluation,EVAL-00227,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-09-02T16:00:00Z
+RVW-00407,V018,evaluation,EVAL-00228,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-10-02T16:00:00Z
+RVW-00408,V018,evaluation,EVAL-00229,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2025-11-02T16:00:00Z
+RVW-00409,V018,evaluation,EVAL-00230,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2025-12-02T16:00:00Z
+RVW-00410,V018,evaluation,EVAL-00231,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-01-02T16:00:00Z
+RVW-00411,V018,evaluation,EVAL-00232,,published,draft,published,proc-002,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-02-02T16:00:00Z
+RVW-00412,V018,evaluation,EVAL-00233,,published,draft,published,admin-001,super_admin,Evaluation reviewed and published with evidence summary.,,2026-03-02T16:00:00Z
+RVW-00413,V018,evaluation,EVAL-00234,,published,draft,published,proc-001,procurement_staff,Evaluation reviewed and published with evidence summary.,,2026-04-02T16:00:00Z

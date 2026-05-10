@@ -16,6 +16,7 @@ dependencies = [
   "openpyxl",
   "joblib",
   "scikit-learn",
+  "xgboost",
 ]
 
 [tool.uv]

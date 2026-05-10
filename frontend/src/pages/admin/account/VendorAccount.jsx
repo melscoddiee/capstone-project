@@ -3,7 +3,13 @@ import { useNavigate } from "react-router-dom"
 
 import AccountActionMenu from "../../../components/admin/AccountActionMenu"
 import {
-  VendorMetricCard,
+  ApprovalErrorBanner,
+  ApprovalFiltersCard,
+  ApprovalMetricCard,
+  ApprovalPageHeader,
+  ApprovalTableCard,
+} from "../../../components/admin/ApprovalWorkspace"
+import {
   VendorStatusBadge,
 } from "../../../components/admin/VendorReviewPanel"
 import {
@@ -13,7 +19,6 @@ import {
   getVendorName,
   normalizeVendorDocumentStatus,
 } from "../../../components/admin/vendorReviewUtils"
-import DashboardIcon from "../../../components/layout/DashboardIcon"
 import AccountManagementLayout from "../../../components/layout/AccountManagementLayout"
 import { listVendors, reviewVendor } from "../../../lib/vendorsApi"
 
@@ -108,52 +113,39 @@ export default function VendorAccount() {
 
   return (
     <AccountManagementLayout>
-      <div className="space-y-6">
-        <section className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm sm:p-8">
-          <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-            <div>
-              <p className="text-sm font-semibold uppercase tracking-wide text-teal-600">
-                Vendor Verification
-              </p>
-              <h1 className="mt-3 text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
-                Vendor approval requests
-              </h1>
-              <p className="mt-4 max-w-3xl text-base leading-7 text-slate-500">
-                Review submitted vendor profiles, inspect document completeness, and approve only when business readiness requirements are satisfied.
-              </p>
-            </div>
-
+      <div className="mx-auto max-w-[1440px] space-y-6">
+        <ApprovalPageHeader
+          eyebrow="Vendor Verification"
+          title="Vendor approval requests"
+          description="Review submitted vendor profiles, inspect document completeness, and approve only when business readiness requirements are satisfied."
+          action={
             <button
               type="button"
               onClick={loadVendors}
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
+              className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
             >
-              <DashboardIcon name="activity" className="h-4 w-4" />
-              Refresh
+              Refresh Data
             </button>
-          </div>
-        </section>
+          }
+        />
 
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
-          <VendorMetricCard label="Total Vendors" value={summary.total} helper="All vendor profiles" icon="building" tone="teal" />
-          <VendorMetricCard label="Pending" value={summary.pending} helper="Waiting for approval decision" icon="clock" tone="amber" />
-          <VendorMetricCard label="On Hold" value={summary.onHold} helper="Need follow-up or revision" icon="shield" tone="violet" />
-          <VendorMetricCard label="Docs Verified" value={summary.verified} helper="Required documents verified" icon="shield" tone="emerald" />
-          <VendorMetricCard label="Approved" value={summary.approved} helper="Can proceed to evaluation" icon="check" tone="emerald" />
-          <VendorMetricCard label="Rejected" value={summary.rejected} helper="Rejected vendor submissions" icon="x" tone="rose" />
+          <ApprovalMetricCard label="Total Vendors" value={summary.total} helper="All vendor profiles" icon="building" tone="teal" />
+          <ApprovalMetricCard label="Pending" value={summary.pending} helper="Waiting for approval decision" icon="clock" tone="amber" />
+          <ApprovalMetricCard label="On Hold" value={summary.onHold} helper="Need follow-up or revision" icon="shield" tone="violet" />
+          <ApprovalMetricCard label="Docs Verified" value={summary.verified} helper="Required documents verified" icon="shield" tone="emerald" />
+          <ApprovalMetricCard label="Approved" value={summary.approved} helper="Can proceed to evaluation" icon="check" tone="emerald" />
+          <ApprovalMetricCard label="Rejected" value={summary.rejected} helper="Rejected vendor submissions" icon="x" tone="rose" />
         </div>
 
-        <section className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
+        <ApprovalFiltersCard>
           <div className="grid gap-3 lg:grid-cols-[1fr_220px_220px]">
-            <div className="flex h-11 items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4">
-              <DashboardIcon name="search" className="h-4 w-4 text-slate-400" />
-              <input
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search vendor, contact, or email"
-                className="w-full bg-transparent text-sm text-slate-700 outline-none placeholder:text-slate-400"
-              />
-            </div>
+            <input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search vendor, contact, or email"
+              className="h-11 rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm text-slate-700 outline-none placeholder:text-slate-400 focus:border-teal-500"
+            />
 
             <select
               value={statusFilter}
@@ -179,15 +171,11 @@ export default function VendorAccount() {
               <option value="rejected">Rejected</option>
             </select>
           </div>
-        </section>
+        </ApprovalFiltersCard>
 
-        {error ? (
-          <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-            {error}
-          </div>
-        ) : null}
+        <ApprovalErrorBanner message={error} />
 
-        <section className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
+        <ApprovalTableCard>
           {loading ? (
             <div className="space-y-4 p-6">
               {Array.from({ length: 4 }).map((_, index) => (
@@ -276,7 +264,7 @@ export default function VendorAccount() {
               No vendors match the selected review filters.
             </div>
           )}
-        </section>
+        </ApprovalTableCard>
       </div>
     </AccountManagementLayout>
   )

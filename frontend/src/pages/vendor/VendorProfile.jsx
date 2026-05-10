@@ -226,12 +226,55 @@ function StatusBadge({ status }) {
     pending: "bg-amber-50 text-amber-700 ring-amber-200",
     approved: "bg-emerald-50 text-emerald-700 ring-emerald-200",
     rejected: "bg-rose-50 text-rose-700 ring-rose-200",
+    on_hold: "bg-violet-50 text-violet-700 ring-violet-200",
   }
 
   return (
     <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold capitalize ring-1 ${styles[status] || styles.pending}`}>
       {status || "pending"}
     </span>
+  )
+}
+
+const JOURNEY_STEPS = [
+  ["profile", "Profile"],
+  ["documents", "Documents"],
+  ["review", "Review"],
+  ["evaluation", "Evaluation"],
+  ["result", "Result"],
+]
+
+function JourneySteps({ currentStep }) {
+  const activeIndex = Math.max(
+    0,
+    JOURNEY_STEPS.findIndex(([step]) => step === currentStep)
+  )
+
+  return (
+    <div className="grid gap-3 md:grid-cols-5">
+      {JOURNEY_STEPS.map(([step, label], index) => {
+        const isActive = index === activeIndex
+        const isDone = index < activeIndex
+
+        return (
+          <div
+            key={step}
+            className={`rounded-lg border px-4 py-3 ${
+              isActive
+                ? "border-teal-200 bg-teal-50"
+                : isDone
+                  ? "border-emerald-200 bg-emerald-50"
+                  : "border-slate-200 bg-white"
+            }`}
+          >
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Step {index + 1}</p>
+            <p className={`mt-2 text-sm font-semibold ${isActive ? "text-teal-700" : isDone ? "text-emerald-700" : "text-slate-700"}`}>
+              {label}
+            </p>
+          </div>
+        )
+      })}
+    </div>
   )
 }
 
@@ -374,6 +417,52 @@ export default function VendorProfile() {
           </div>
         ) : (
           <div className="space-y-6">
+            <section className="rounded-lg bg-white p-6 shadow-sm ring-1 ring-slate-100">
+              <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                <div>
+                  <p className="text-sm font-semibold uppercase text-slate-400">Unified Journey</p>
+                  <p className="mt-2 text-xl font-semibold text-slate-900">
+                    Current step: {vendor?.current_journey_step || "profile"}
+                  </p>
+                  <p className="mt-2 text-sm leading-6 text-slate-500">
+                    This page now follows the unified `/vendors/*` flow and shares the same readiness state with procurement and admin review.
+                  </p>
+                </div>
+                {vendor?.review_note ? (
+                  <div className="max-w-xl rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+                    <span className="font-semibold text-slate-900">Latest review note:</span> {vendor.review_note}
+                  </div>
+                ) : null}
+              </div>
+              <div className="mt-5">
+                <JourneySteps currentStep={vendor?.current_journey_step} />
+              </div>
+            </section>
+
+            {vendor?.review_history?.length ? (
+              <section className="rounded-lg bg-white p-6 shadow-sm ring-1 ring-slate-100">
+                <div className="flex items-center gap-3">
+                  <DashboardIcon name="bell" className="h-5 w-5 text-teal-700" />
+                  <p className="text-xl font-semibold text-slate-900">Recent Review Activity</p>
+                </div>
+                <div className="mt-5 space-y-3">
+                  {vendor.review_history.slice(0, 3).map((item) => (
+                    <div key={item.review_id} className="rounded-lg border border-slate-100 bg-slate-50 px-4 py-3">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <p className="font-semibold text-slate-900">{item.entity_type} • {item.action}</p>
+                        <p className="text-xs uppercase text-slate-400">
+                          {item.created_at ? new Date(item.created_at).toLocaleDateString("id-ID") : "-"}
+                        </p>
+                      </div>
+                      <p className="mt-2 text-sm text-slate-500">
+                        {item.review_note || item.reject_reason || "No reviewer note yet."}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            ) : null}
+
             <form onSubmit={handleSave} className="space-y-6">
               <section className="rounded-lg bg-white p-6 shadow-sm ring-1 ring-slate-100">
               <div className="flex items-center gap-3">

@@ -109,6 +109,10 @@ class VendorDocumentResponse(BaseModel):
     document_type: VendorDocumentType
     file_url: str
     status: VendorDocumentStatus
+    evidence_status: str | None = None
+    reject_reason: str | None = None
+    expiry_date: datetime | None = None
+    resubmission_count: int = 0
     reviewed_by: str | None = None
     reviewed_at: datetime | None = None
     created_at: datetime
@@ -123,12 +127,33 @@ class VendorEvaluationSummaryResponse(BaseModel):
     performance_id: UUID
     evaluation_period: str | None = None
     assessment_type: str | None = None
+    criteria_version: str | None = None
+    ahp_score: float | None = None
     total_score: float
     weighted_total_score: float
     status: Literal["Good", "Average", "Poor"]
     risk_level: str
     recommendation: str
     ml_prediction: str | None = None
+    ml_target: str | None = None
+    ml_probability: float | None = None
+    ml_model_version: str | None = None
+    ml_explanation: str | None = None
+    decision_note: str | None = None
+    created_at: datetime
+
+
+class VendorReviewLogResponse(BaseModel):
+    review_id: UUID
+    entity_type: str
+    entity_id: str
+    action: str
+    from_status: str | None = None
+    to_status: str | None = None
+    reviewer_id: str | None = None
+    review_note: str | None = None
+    reject_reason: str | None = None
+    evidence_status: str | None = None
     created_at: datetime
 
 
@@ -149,6 +174,7 @@ class VendorProfileResponse(BaseModel):
     certification_details: str | None = None
     project_history: str | None = None
     review_note: str | None = None
+    reviewed_by: str | None = None
     reviewed_at: datetime | None = None
     capability: VendorCapabilityResponse | None = None
     documents: list[VendorDocumentResponse] = Field(default_factory=list)
@@ -159,6 +185,8 @@ class VendorProfileResponse(BaseModel):
     ready_for_evaluation: bool = False
     document_status: str = "missing"
     validation_issues: list[str] = Field(default_factory=list)
+    current_journey_step: str = "profile"
+    review_history: list[VendorReviewLogResponse] = Field(default_factory=list)
     latest_evaluation: VendorEvaluationSummaryResponse | None = None
     evaluation_history: list[VendorEvaluationSummaryResponse] = Field(default_factory=list)
 

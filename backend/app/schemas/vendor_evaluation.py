@@ -13,6 +13,8 @@ class EvaluationCriteriaResponse(BaseModel):
     criteria_id: UUID
     criteria_code: str
     criteria_name: str
+    criteria_version: str | None = None
+    criteria_domain: str | None = None
     ahp_weight: float
     description: str | None = None
     scoring_guidance: str | None = None
@@ -34,9 +36,12 @@ class VendorEvaluationCreate(BaseModel):
 class VendorEvaluationItemResponse(BaseModel):
     criteria_id: UUID
     criteria_name: str
+    criteria_code: str | None = None
+    criteria_domain: str | None = None
     ahp_weight: float
     poin: float
     ada_bukti: bool
+    evidence_status: str | None = None
     tindak_lanjut: str | None = None
     normalized_score: float
     weighted_score: float
@@ -49,14 +54,21 @@ class VendorEvaluationResponse(BaseModel):
     evaluated_by: str | None = None
     evaluation_period: str | None = None
     assessment_type: str | None = None
+    criteria_version: str | None = None
+    ahp_score: float | None = None
     total_score: float
     weighted_total_score: float
     status: VendorEvaluationStatus
     risk_level: str
     ml_prediction: Literal["Good", "Average", "Poor"] | None = None
+    ml_target: str | None = None
+    ml_probability: float | None = None
+    ml_model_version: str | None = None
+    ml_explanation: str | None = None
     feedback: str
     recommendation: str
     decision_guidance: str
+    decision_note: str | None = None
     created_at: datetime
     items: list[VendorEvaluationItemResponse] = Field(default_factory=list)
 
@@ -79,10 +91,15 @@ class VendorEvaluationRankingResponse(BaseModel):
     vendor_id: str
     vendor_name: str
     evaluation_period: str | None = None
+    criteria_version: str | None = None
+    ahp_score: float | None = None
     total_score: float
     weighted_total_score: float
     status: VendorEvaluationStatus
     risk_level: str
     recommendation: str
     ml_prediction: Literal["Good", "Average", "Poor"] | None = None
+    ml_target: str | None = None
+    ml_probability: float | None = None
+    ml_model_version: str | None = None
     created_at: datetime

@@ -8,7 +8,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.supabase_client import supabase_admin
-from app.models.procurement import VendorPerformance
+from app.models.procurement import VendorPerformance, VendorReviewLog
 from app.models.vendor import Company, Vendor, VendorCapability, VendorDocument
 from app.schemas.vendor import (
     CompanyCreate,
@@ -129,6 +129,10 @@ def _serialize_document(document: VendorDocument) -> dict:
         "document_type": document.document_type,
         "file_url": document.file_url,
         "status": document_status,
+        "evidence_status": document.evidence_status,
+        "reject_reason": document.reject_reason,
+        "expiry_date": document.expiry_date,
+        "resubmission_count": int(document.resubmission_count or 0),
         "reviewed_by": document.reviewed_by,
         "reviewed_at": document.reviewed_at,
         "created_at": document.created_at,
@@ -159,12 +163,19 @@ def _serialize_evaluation_summary(performance: VendorPerformance) -> dict:
         "performance_id": performance.id,
         "evaluation_period": performance.evaluation_period,
         "assessment_type": performance.assessment_type,
+        "criteria_version": performance.criteria_version,
+        "ahp_score": round(float(performance.ahp_score or total_score), 2),
         "total_score": total_score,
         "weighted_total_score": round(weighted_total_score, 4),
         "status": status_label,
         "risk_level": performance.risk_level,
         "recommendation": performance.recommendation,
         "ml_prediction": performance.ml_prediction,
+        "ml_target": performance.ml_target,
+        "ml_probability": None if performance.ml_probability is None else round(float(performance.ml_probability), 4),
+        "ml_model_version": performance.ml_model_version,
+        "ml_explanation": performance.ml_explanation,
+        "decision_note": performance.decision_note,
         "created_at": performance.created_at,
     }
 
@@ -181,6 +192,75 @@ def _attach_evaluation_history(db: Session, serialized_vendor: dict, vendor_id: 
     serialized_vendor["latest_evaluation"] = history[0] if history else None
     serialized_vendor["evaluation_history"] = history
     return serialized_vendor
+
+
+def _serialize_review_log(log: VendorReviewLog) -> dict:
+    return {
+        "review_id": log.id,
+        "entity_type": log.entity_type,
+        "entity_id": log.entity_id,
+        "action": log.action,
+        "from_status": log.from_status,
+        "to_status": log.to_status,
+        "reviewer_id": log.reviewer_id,
+        "review_note": log.review_note,
+        "reject_reason": log.reject_reason,
+        "evidence_status": log.evidence_status,
+        "created_at": log.created_at,
+    }
+
+
+def _attach_review_history(db: Session, serialized_vendor: dict, vendor_id: str) -> dict:
+    logs = (
+        db.query(VendorReviewLog)
+        .filter(VendorReviewLog.vendor_id == vendor_id)
+        .order_by(VendorReviewLog.created_at.desc(), VendorReviewLog.id.desc())
+        .all()
+    )
+    serialized_vendor["review_history"] = [_serialize_review_log(log) for log in logs]
+    return serialized_vendor
+
+
+def _current_journey_step(vendor: Vendor, validation_state: dict, latest_evaluation: dict | None = None) -> str:
+    if not validation_state["profile_complete"]:
+        return "profile"
+    if not validation_state["required_documents_uploaded"]:
+        return "documents"
+    if vendor.status in {"pending", "on_hold", "rejected"}:
+        return "review"
+    if vendor.status == "approved" and not latest_evaluation:
+        return "evaluation"
+    return "result"
+
+
+def _log_review_event(
+    db: Session,
+    *,
+    vendor_id: str,
+    entity_type: str,
+    entity_id: str,
+    action: str,
+    from_status: str | None = None,
+    to_status: str | None = None,
+    reviewer_id: str | None = None,
+    review_note: str | None = None,
+    reject_reason: str | None = None,
+    evidence_status: str | None = None,
+) -> None:
+    db.add(
+        VendorReviewLog(
+            vendor_id=vendor_id,
+            entity_type=entity_type,
+            entity_id=entity_id,
+            action=action,
+            from_status=from_status,
+            to_status=to_status,
+            reviewer_id=reviewer_id,
+            review_note=review_note,
+            reject_reason=reject_reason,
+            evidence_status=evidence_status,
+        )
+    )
 
 
 def get_vendor_validation_state(vendor: Vendor) -> dict:
@@ -294,10 +374,13 @@ def _serialize_vendor(vendor: Vendor) -> dict:
         "tax_number": vendor.tax_number,
         "certification_details": vendor.certification_details,
         "project_history": vendor.project_history,
-        "review_note": (profile or {}).get("review_note"),
-        "reviewed_at": (profile or {}).get("reviewed_at"),
+        "review_note": vendor.review_note or (profile or {}).get("review_note"),
+        "reviewed_by": vendor.reviewed_by,
+        "reviewed_at": vendor.reviewed_at or (profile or {}).get("reviewed_at"),
         "capability": _serialize_capability(vendor.capability),
         "documents": [_serialize_document(document) for document in sorted_documents],
+        "current_journey_step": _current_journey_step(vendor, validation_state),
+        "review_history": [],
         **validation_state,
     }
 
@@ -517,8 +600,13 @@ def get_vendor_profile_by_user_id(db: Session, user_id: str) -> dict:
     vendor = _get_or_create_vendor_for_user(db, profile)
     db.commit()
     vendor = _get_vendor_by_id(db, str(vendor.id))
-
-    return _serialize_vendor(vendor)
+    serialized_vendor = _attach_evaluation_history(db, _serialize_vendor(vendor), str(vendor.id))
+    serialized_vendor["current_journey_step"] = _current_journey_step(
+        vendor,
+        get_vendor_validation_state(vendor),
+        serialized_vendor.get("latest_evaluation"),
+    )
+    return _attach_review_history(db, serialized_vendor, str(vendor.id))
 
 
 def list_vendor_profiles(db: Session, status_filter: str | None = None) -> list[dict]:
@@ -527,15 +615,27 @@ def list_vendor_profiles(db: Session, status_filter: str | None = None) -> list[
         query = query.filter(Vendor.status == status_filter)
 
     vendors = query.order_by(Vendor.created_at.desc()).all()
-    return [
-        _attach_evaluation_history(db, _serialize_vendor(vendor), str(vendor.id))
-        for vendor in vendors
-    ]
+    serialized_vendors: list[dict] = []
+    for vendor in vendors:
+        serialized_vendor = _attach_evaluation_history(db, _serialize_vendor(vendor), str(vendor.id))
+        serialized_vendor["current_journey_step"] = _current_journey_step(
+            vendor,
+            get_vendor_validation_state(vendor),
+            serialized_vendor.get("latest_evaluation"),
+        )
+        serialized_vendors.append(_attach_review_history(db, serialized_vendor, str(vendor.id)))
+    return serialized_vendors
 
 
 def get_vendor_profile_by_id(db: Session, vendor_id: str) -> dict:
     vendor = _get_vendor_by_id(db, vendor_id)
-    return _attach_evaluation_history(db, _serialize_vendor(vendor), vendor_id)
+    serialized_vendor = _attach_evaluation_history(db, _serialize_vendor(vendor), vendor_id)
+    serialized_vendor["current_journey_step"] = _current_journey_step(
+        vendor,
+        get_vendor_validation_state(vendor),
+        serialized_vendor.get("latest_evaluation"),
+    )
+    return _attach_review_history(db, serialized_vendor, vendor_id)
 
 
 def upload_vendor_document(
@@ -558,23 +658,42 @@ def upload_vendor_document(
     )
 
     if existing_document:
+        previous_status = existing_document.status
         existing_document.file_url = payload.file_url
         existing_document.status = "pending"
+        existing_document.evidence_status = "uploaded"
+        existing_document.reject_reason = None
         existing_document.reviewed_by = None
         existing_document.reviewed_at = None
+        existing_document.resubmission_count = int(existing_document.resubmission_count or 0) + 1
         document = existing_document
     else:
+        previous_status = None
         document = VendorDocument(
             vendor_id=vendor.id,
             document_type=document_type,
             file_url=payload.file_url,
             status="pending",
+            evidence_status="uploaded",
         )
         db.add(document)
 
     if vendor.status != "approved":
         vendor.status = "pending"
         vendor.is_active = False
+
+    _log_review_event(
+        db,
+        vendor_id=str(vendor.id),
+        entity_type="document",
+        entity_id=str(document.id) if document.id else f"{vendor.id}:{document_type}",
+        action="resubmitted" if existing_document else "uploaded",
+        from_status=previous_status,
+        to_status="pending",
+        reviewer_id=current_user["id"],
+        review_note="Vendor uploaded or updated a document.",
+        evidence_status=document.evidence_status,
+    )
 
     db.commit()
     db.refresh(document)
@@ -600,9 +719,25 @@ def approve_vendor_document(db: Session, vendor_id: str, document_id: str, revie
     vendor = _get_vendor_by_id(db, vendor_id)
     document = _get_vendor_document_by_id(vendor, document_id)
 
+    previous_status = document.status
     document.status = "verified"
+    document.evidence_status = "accepted"
+    document.reject_reason = None
     document.reviewed_by = reviewer_user_id
     document.reviewed_at = datetime.utcnow()
+
+    _log_review_event(
+        db,
+        vendor_id=str(vendor.id),
+        entity_type="document",
+        entity_id=str(document.id),
+        action="approved",
+        from_status=previous_status,
+        to_status=document.status,
+        reviewer_id=reviewer_user_id,
+        review_note="Document approved during vendor verification.",
+        evidence_status=document.evidence_status,
+    )
 
     db.commit()
     db.refresh(document)
@@ -614,9 +749,26 @@ def reject_vendor_document(db: Session, vendor_id: str, document_id: str, review
     vendor = _get_vendor_by_id(db, vendor_id)
     document = _get_vendor_document_by_id(vendor, document_id)
 
+    previous_status = document.status
     document.status = "rejected"
+    document.evidence_status = "rejected"
+    document.reject_reason = document.reject_reason or "Document failed verification and requires resubmission."
     document.reviewed_by = reviewer_user_id
     document.reviewed_at = datetime.utcnow()
+
+    _log_review_event(
+        db,
+        vendor_id=str(vendor.id),
+        entity_type="document",
+        entity_id=str(document.id),
+        action="rejected",
+        from_status=previous_status,
+        to_status=document.status,
+        reviewer_id=reviewer_user_id,
+        review_note="Document rejected during vendor verification.",
+        reject_reason=document.reject_reason,
+        evidence_status=document.evidence_status,
+    )
 
     db.commit()
     db.refresh(document)
@@ -633,8 +785,21 @@ def approve_vendor_profile(db: Session, vendor_id: str) -> dict:
             detail="Vendor is not valid for approval. " + " ".join(validation_state["validation_issues"]),
         )
 
+    previous_status = vendor.status
     vendor.status = "approved"
     vendor.is_active = True
+    vendor.review_note = "Vendor profile approved after unified validation."
+    vendor.reviewed_at = datetime.utcnow()
+    _log_review_event(
+        db,
+        vendor_id=str(vendor.id),
+        entity_type="profile",
+        entity_id=str(vendor.id),
+        action="approved",
+        from_status=previous_status,
+        to_status=vendor.status,
+        review_note=vendor.review_note,
+    )
     db.commit()
     vendor = _get_vendor_by_id(db, vendor_id)
 
@@ -646,8 +811,22 @@ def approve_vendor_profile(db: Session, vendor_id: str) -> dict:
 
 def reject_vendor_profile(db: Session, vendor_id: str) -> dict:
     vendor = _get_vendor_by_id(db, vendor_id)
+    previous_status = vendor.status
     vendor.status = "rejected"
     vendor.is_active = False
+    vendor.review_note = "Vendor profile rejected during unified review."
+    vendor.reviewed_at = datetime.utcnow()
+    _log_review_event(
+        db,
+        vendor_id=str(vendor.id),
+        entity_type="profile",
+        entity_id=str(vendor.id),
+        action="rejected",
+        from_status=previous_status,
+        to_status=vendor.status,
+        review_note=vendor.review_note,
+        reject_reason=vendor.review_note,
+    )
     db.commit()
     vendor = _get_vendor_by_id(db, vendor_id)
 
@@ -672,6 +851,7 @@ def review_vendor_profile(
             detail="Reason is required for hold or reject action.",
         )
 
+    previous_status = vendor.status
     if payload.action == "accept":
         validation_state = get_vendor_validation_state(vendor)
         if not validation_state["is_vendor_valid"]:
@@ -681,12 +861,30 @@ def review_vendor_profile(
             )
         vendor.status = "approved"
         vendor.is_active = True
+        vendor.review_note = "Vendor approved from unified review flow."
     elif payload.action == "hold":
         vendor.status = "on_hold"
         vendor.is_active = False
+        vendor.review_note = reason
     else:
         vendor.status = "rejected"
         vendor.is_active = False
+        vendor.review_note = reason
+    vendor.reviewed_by = reviewer_user_id
+    vendor.reviewed_at = datetime.utcnow()
+
+    _log_review_event(
+        db,
+        vendor_id=str(vendor.id),
+        entity_type="profile",
+        entity_id=str(vendor.id),
+        action=vendor.status,
+        from_status=previous_status,
+        to_status=vendor.status,
+        reviewer_id=reviewer_user_id,
+        review_note=vendor.review_note,
+        reject_reason=reason if payload.action in {"hold", "reject"} else None,
+    )
 
     db.commit()
     vendor = _get_vendor_by_id(db, vendor_id)
