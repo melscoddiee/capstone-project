@@ -1,36 +1,88 @@
-import { useEffect, useState } from "react"
-import AccountManagementSidebar, { AccountSidebarOpenButton } from "./AccountManagementSidebar"
+import WorkspaceLayoutShell from "./WorkspaceLayoutShell"
+import { useAuth } from "../../context/AuthContext"
+import { getEffectiveRole } from "../../utils/authFlow"
 
-const SIDEBAR_STORAGE_KEY = "account-sidebar-collapsed"
+function buildAccountMenu(role) {
+  const standaloneItems = [
+    {
+      title: "Dashboard",
+      path: "/admin/account",
+      icon: "dashboard",
+      isActive: (pathname) => pathname === "/admin/account",
+    },
+  ]
+
+  const roleItems = role === "admin_operational"
+    ? [
+        {
+          title: "Driver",
+          path: "/admin/account/driver",
+          icon: "user",
+          isActive: (pathname) => pathname.startsWith("/admin/account/driver"),
+        },
+      ]
+    : [
+        {
+          title: "Super Admin",
+          path: "/admin/account/super_admin",
+          icon: "shield",
+          isActive: (pathname) => pathname.startsWith("/admin/account/super_admin"),
+        },
+        {
+          title: "Admin Operational",
+          path: "/admin/account/admin_operational",
+          icon: "users",
+          isActive: (pathname) => pathname.startsWith("/admin/account/admin_operational"),
+        },
+        {
+          title: "Driver",
+          path: "/admin/account/driver",
+          icon: "user",
+          isActive: (pathname) => pathname.startsWith("/admin/account/driver"),
+        },
+        {
+          title: "Vendor",
+          path: "/admin/account/vendor",
+          icon: "building",
+          isActive: (pathname) => pathname.startsWith("/admin/account/vendor"),
+        },
+        {
+          title: "Procurement Staff",
+          path: "/admin/account/procurement_staff",
+          icon: "clipboard",
+          isActive: (pathname) => pathname.startsWith("/admin/account/procurement_staff"),
+        },
+      ]
+
+  return {
+    standaloneItems,
+    sections: [
+      {
+        key: "accounts",
+        title: "Account Management",
+        items: roleItems,
+      },
+    ],
+  }
+}
 
 export default function AccountManagementLayout({ children }) {
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
-    if (typeof window === "undefined") return false
-    return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === "true"
-  })
-
-  useEffect(() => {
-    if (typeof window === "undefined") return
-    window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(sidebarCollapsed))
-  }, [sidebarCollapsed])
+  const { user } = useAuth()
+  const role = getEffectiveRole(user)
+  const { standaloneItems, sections } = buildAccountMenu(role)
 
   return (
-    <div className="flex min-h-screen bg-slate-100">
-      <AccountManagementSidebar
-        collapsed={sidebarCollapsed}
-        onToggle={() => setSidebarCollapsed((current) => !current)}
-      />
-
-      <div className="min-w-0 flex-1">
-        <main className="min-h-screen p-4 pb-28 lg:p-6 lg:pb-8 xl:p-7 xl:pb-8">
-          {sidebarCollapsed ? (
-            <div className="mb-4 hidden lg:flex">
-              <AccountSidebarOpenButton onClick={() => setSidebarCollapsed(false)} />
-            </div>
-          ) : null}
-          {children}
-        </main>
-      </div>
-    </div>
+    <WorkspaceLayoutShell
+      brand="Route DSS"
+      accountLabel="Account management"
+      standaloneItems={standaloneItems}
+      sections={sections}
+      sectionLabel="Admin"
+      storageKey="account-sidebar-collapsed"
+      sectionStorageKey="account-sidebar-sections"
+      homePath="/admin/account"
+    >
+      {children}
+    </WorkspaceLayoutShell>
   )
 }

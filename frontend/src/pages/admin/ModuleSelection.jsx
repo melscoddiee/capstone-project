@@ -76,10 +76,10 @@ export default function ModuleSelection() {
     <div className="min-h-screen bg-[#f5f7fb] px-4 py-8 text-slate-900 sm:px-6 lg:px-8">
       {/* <div className="mx-auto max-w-7xl rounded-[36px] bg-white px-6 py-14 shadow-[0_28px_70px_rgba(15,23,42,0.08)] ring-1 ring-slate-100 sm:px-10 lg:px-14 lg:py-20"> */}
         <div className="text-center">
-          <h1 className="mx-auto max-w-4xl text-5xl font-semibold leading-tight text-[#2F7F8E] sm:text-6xl">
+          <h1 className="mx-auto max-w-4xl text-5xl font-semibold leading-tight text-teal-700 sm:text-6xl">
             Smart Logistic Management System
           </h1>
-          <p className="mt-4 text-2xl text-[#2F7F8E]">Select Module to start</p>
+          <p className="mt-4 text-2xl text-teal-700">Select Module to start</p>
         </div>
 
         <div className="mx-auto mt-14 grid max-w-6xl gap-8 lg:grid-cols-3">

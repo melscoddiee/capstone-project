@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react"
-import { useNavigate } from "react-router-dom"
 
 import DashboardIcon from "../../components/layout/DashboardIcon"
 import ProcurementLayout from "../../components/layout/ProcurementLayout"
@@ -9,6 +8,8 @@ import {
   getVendorEvaluationRanking,
   listVendors,
 } from "../../lib/vendorsApi"
+
+const DRAFT_STORAGE_PREFIX = "vendor-evaluation-draft"
 
 function getCurrentMonthValue() {
   const now = new Date()
@@ -52,7 +53,7 @@ function getCriterionGroup(criteriaName) {
 
 function groupCriteria(criteria) {
   return criteria.reduce((groups, item) => {
-    const groupName = getCriterionGroup(item.criteria_name)
+    const groupName = item.criteria_domain || getCriterionGroup(item.criteria_name)
     if (!groups[groupName]) {
       groups[groupName] = []
     }
@@ -70,6 +71,50 @@ function defaultGuidance(criteriaName) {
     return "30 = fully compliant and complete, 20 = minor issues, 10 = frequent non-compliance or missing evidence."
   }
   return "30 = consistently strong performance, 20 = acceptable with occasional issues, 10 = frequent issues requiring follow-up."
+}
+
+function getDraftStorageKey(vendorId) {
+  return `${DRAFT_STORAGE_PREFIX}:${vendorId}`
+}
+
+function loadDraft(vendorId) {
+  if (typeof window === "undefined" || !vendorId) {
+    return null
+  }
+
+  try {
+    const raw = window.localStorage.getItem(getDraftStorageKey(vendorId))
+    if (!raw) {
+      return null
+    }
+    return JSON.parse(raw)
+  } catch {
+    return null
+  }
+}
+
+function saveDraft(vendorId, payload) {
+  if (typeof window === "undefined" || !vendorId) {
+    return
+  }
+
+  try {
+    window.localStorage.setItem(getDraftStorageKey(vendorId), JSON.stringify(payload))
+  } catch {
+    // Ignore local draft persistence failure.
+  }
+}
+
+function clearDraft(vendorId) {
+  if (typeof window === "undefined" || !vendorId) {
+    return
+  }
+
+  try {
+    window.localStorage.removeItem(getDraftStorageKey(vendorId))
+  } catch {
+    // Ignore local draft cleanup failure.
+  }
 }
 
 const SCORE_PRESETS = [
@@ -101,6 +146,50 @@ function Badge({ value, type = "status" }) {
     <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold capitalize ring-1 ${styles[value] || "bg-slate-50 text-slate-600 ring-slate-200"}`}>
       {value || "-"}
     </span>
+  )
+}
+
+function LatestEvaluationPanel({ evaluation }) {
+  if (!evaluation) {
+    return (
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <p className="text-sm font-semibold uppercase tracking-wide text-slate-400">
+          Previous result
+        </p>
+        <p className="mt-3 text-sm leading-6 text-slate-500">
+          No previous evaluation yet. The first submission will create the initial AHP and ML reference.
+        </p>
+      </section>
+    )
+  }
+
+  return (
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <p className="text-sm font-semibold uppercase tracking-wide text-slate-400">
+        Previous result
+      </p>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <div className="rounded-lg bg-slate-50 p-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">AHP Score</p>
+          <p className="mt-2 text-xl font-semibold text-slate-950">
+            {evaluation.ahp_score ?? evaluation.total_score ?? "-"}
+          </p>
+          <p className="mt-1 text-sm text-slate-500">Criteria version {evaluation.criteria_version || "-"}</p>
+        </div>
+        <div className="rounded-lg bg-slate-50 p-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">ML Prediction</p>
+          <div className="mt-2">
+            <Badge value={evaluation.ml_prediction || "Pending"} type="category" />
+          </div>
+          <p className="mt-2 text-sm text-slate-500">
+            Probability {evaluation.ml_probability != null ? `${Math.round(Number(evaluation.ml_probability) * 100)}%` : "-"}
+          </p>
+        </div>
+      </div>
+      {evaluation.recommendation ? (
+        <p className="mt-4 text-sm leading-6 text-slate-500">{evaluation.recommendation}</p>
+      ) : null}
+    </section>
   )
 }
 
@@ -149,40 +238,56 @@ function StatStrip({ vendors, rankings }) {
 
 function ScoringGuidelinePanel() {
   return (
-    <aside className="rounded-lg border border-teal-100 bg-teal-50 p-5 text-sm text-teal-800">
+    <aside className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="flex items-center gap-3">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white text-teal-700">
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
           <DashboardIcon name="info" className="h-5 w-5" />
         </div>
         <div>
-          <p className="font-semibold text-teal-950">Scoring guideline</p>
-          <p className="text-xs font-medium uppercase tracking-wide text-teal-700">Use the same scale for every KPI</p>
+          <p className="font-semibold text-slate-950">Scoring scale</p>
+          <p className="text-sm text-slate-500">Use one scale for all KPI items.</p>
         </div>
       </div>
 
-      <div className="mt-5 grid gap-3">
-        <div className="rounded-lg bg-white p-4">
-          <p className="font-semibold text-slate-900">Delivery Performance</p>
-          <p className="mt-1 text-slate-600">30 = always on-time, 20 = occasional delay, 10 = frequent delay.</p>
+      <div className="mt-5 space-y-3">
+        <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-sm font-semibold text-slate-900">30</p>
+            <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+              Strong
+            </span>
+          </div>
+          <p className="mt-2 text-sm leading-6 text-slate-500">
+            Consistently good result with clear evidence.
+          </p>
         </div>
-        <div className="rounded-lg bg-white p-4">
-          <p className="font-semibold text-slate-900">Responsiveness</p>
-          <p className="mt-1 text-slate-600">30 = very responsive, 20 = moderate response, 10 = slow response.</p>
+        <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-sm font-semibold text-slate-900">20</p>
+            <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-700">
+              Acceptable
+            </span>
+          </div>
+          <p className="mt-2 text-sm leading-6 text-slate-500">
+            Meets expectation but still has minor gaps.
+          </p>
         </div>
-        <div className="rounded-lg bg-white p-4">
-          <p className="font-semibold text-slate-900">Compliance</p>
-          <p className="mt-1 text-slate-600">30 = fully compliant, 20 = minor issues, 10 = major issues.</p>
+        <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-sm font-semibold text-slate-900">10</p>
+            <span className="rounded-full bg-rose-100 px-2.5 py-1 text-xs font-semibold text-rose-700">
+              Follow-up
+            </span>
+          </div>
+          <p className="mt-2 text-sm leading-6 text-slate-500">
+            Repeated issue or weak evidence that needs action.
+          </p>
         </div>
       </div>
 
-      <details className="mt-4 rounded-lg bg-white p-4">
-        <summary className="cursor-pointer text-sm font-semibold text-slate-900">
-          General scoring reminder
-        </summary>
-        <p className="mt-3 text-sm leading-6 text-slate-600">
-          Use 30 for consistently strong evidence, 20 for acceptable performance with occasional issues, and 10 for repeated problems requiring follow-up.
-        </p>
-      </details>
+      <div className="mt-4 rounded-2xl border border-sky-100 bg-sky-50 p-4 text-sm leading-6 text-sky-700">
+        KPI-specific guidance is shown inside each section. This panel only explains the shared score scale.
+      </div>
     </aside>
   )
 }
@@ -195,13 +300,17 @@ function EvaluationDrawer({
   submitting,
   success,
   error,
+  draftNotice,
   onClose,
   onSubmit,
   onFormChange,
   onItemChange,
 }) {
   const groupedCriteria = useMemo(() => groupCriteria(criteria), [criteria])
-  const hasEvidence = criteria.some((item) => Boolean(form.items[item.criteria_id]?.ada_bukti))
+  const evidenceCount = criteria.filter((item) => Boolean(form.items[item.criteria_id]?.ada_bukti)).length
+  const hasEvidence = evidenceCount > 0
+  const completionRatio = criteria.length ? Math.round((evidenceCount / criteria.length) * 100) : 0
+  const activeCriteriaVersion = criteria[0]?.criteria_version || vendor?.latest_evaluation?.criteria_version || "-"
 
   if (!vendor) {
     return null
@@ -209,8 +318,8 @@ function EvaluationDrawer({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/50 p-3 backdrop-blur-sm sm:p-5">
-      <div className="ml-auto flex h-full w-full max-w-6xl flex-col overflow-hidden rounded-lg bg-[#f8fafc] shadow-2xl">
-        <div className="border-b border-slate-200 bg-white px-5 py-4 sm:px-7">
+      <div className="ml-auto flex h-full w-full max-w-[1480px] flex-col overflow-hidden rounded-[28px] bg-[#f8fafc] shadow-2xl">
+        <div className="border-b border-slate-200 bg-white px-5 py-5 sm:px-7">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div>
               <div className="flex flex-wrap items-center gap-3">
@@ -219,9 +328,9 @@ function EvaluationDrawer({
                 </p>
                 <Badge value={vendor.ready_for_evaluation ? "ready" : "incomplete"} />
               </div>
-              <h2 className="mt-2 text-2xl font-semibold text-slate-950">{getVendorName(vendor)}</h2>
+              <h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">{getVendorName(vendor)}</h2>
               <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">
-                Score each KPI using the visible guidance. The backend ML prediction and KPI calculation remain unchanged after submission.
+                Score KPI items, attach evidence, then publish the AHP result and ML risk signal.
               </p>
             </div>
 
@@ -252,7 +361,13 @@ function EvaluationDrawer({
                 </div>
               ) : null}
 
-              <section className="rounded-lg border border-slate-100 bg-white p-5 shadow-sm">
+              {draftNotice ? (
+                <div className="rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-700">
+                  {draftNotice}
+                </div>
+              ) : null}
+
+              <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <div className="grid gap-4 md:grid-cols-3">
                   <label className="space-y-2 text-sm font-medium text-slate-700">
                     <span>Evaluation Period</span>
@@ -282,10 +397,35 @@ function EvaluationDrawer({
 
                   <div className="rounded-lg bg-slate-50 px-4 py-3">
                     <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                      Evidence status
+                      Evidence
                     </p>
                     <p className="mt-2 text-sm font-semibold text-slate-900">
-                      {hasEvidence ? "Evidence selected" : "At least one evidence item required"}
+                      {hasEvidence ? "Ready" : "Select at least one item"}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-4 grid gap-4 md:grid-cols-3">
+                  <div className="rounded-lg bg-slate-50 px-4 py-3">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                      Criteria Version
+                    </p>
+                    <p className="mt-2 text-sm font-semibold text-slate-900">{activeCriteriaVersion}</p>
+                  </div>
+                  <div className="rounded-lg bg-slate-50 px-4 py-3">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                      Evidence Coverage
+                    </p>
+                    <p className="mt-2 text-sm font-semibold text-slate-900">
+                      {evidenceCount} / {criteria.length} items
+                    </p>
+                  </div>
+                  <div className="rounded-lg bg-slate-50 px-4 py-3">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                      Draft Sync
+                    </p>
+                    <p className="mt-2 text-sm font-semibold text-slate-900">
+                      Local autosave
                     </p>
                   </div>
                 </div>
@@ -296,6 +436,8 @@ function EvaluationDrawer({
                   </div>
                 ) : null}
               </section>
+
+              <LatestEvaluationPanel evaluation={vendor.latest_evaluation} />
 
               {loading ? (
                 <EmptyState title="Loading criteria" detail="Preparing the AHP KPI checklist." />
@@ -310,7 +452,7 @@ function EvaluationDrawer({
                   <details
                     key={groupName}
                     open={groupIndex < 2}
-                    className="overflow-hidden rounded-lg border border-slate-100 bg-white shadow-sm"
+                    className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
                   >
                     <summary className="flex cursor-pointer list-none items-center justify-between gap-4 border-b border-slate-100 px-5 py-4">
                       <div>
@@ -332,14 +474,24 @@ function EvaluationDrawer({
                               <div className="min-w-0">
                                 <div className="flex flex-wrap items-center gap-3">
                                   <p className="font-semibold text-slate-950">{item.criteria_name}</p>
+                                  {item.criteria_domain ? (
+                                    <span className="rounded-full bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-700 ring-1 ring-sky-100">
+                                      {item.criteria_domain}
+                                    </span>
+                                  ) : null}
                                   <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
                                     Weight {item.ahp_weight}
                                   </span>
+                                  {item.criteria_version ? (
+                                    <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
+                                      {item.criteria_version}
+                                    </span>
+                                  ) : null}
                                 </div>
                                 <p className="mt-2 text-sm leading-6 text-slate-500">
                                   {item.description || "No criteria description available."}
                                 </p>
-                                <div className="mt-3 rounded-lg border border-sky-100 bg-sky-50 px-4 py-3 text-sm leading-6 text-sky-700">
+                                <div className="mt-3 rounded-2xl border border-sky-100 bg-sky-50 px-4 py-3 text-sm leading-6 text-sky-700">
                                   <span className="font-semibold text-sky-900">Guide: </span>
                                   {guidance}
                                 </div>
@@ -411,7 +563,7 @@ function EvaluationDrawer({
 
             <div className="space-y-4 xl:sticky xl:top-0 xl:self-start">
               <ScoringGuidelinePanel />
-              <section className="rounded-lg border border-slate-100 bg-white p-5 shadow-sm">
+              <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <p className="text-sm font-semibold uppercase tracking-wide text-slate-400">
                   Vendor readiness
                 </p>
@@ -428,6 +580,15 @@ function EvaluationDrawer({
                     </div>
                   ))}
                 </div>
+                <div className="mt-4 rounded-lg border border-slate-100 bg-slate-50 px-4 py-3">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                    Evidence completion
+                  </p>
+                  <p className="mt-2 text-base font-semibold text-slate-900">{completionRatio}%</p>
+                  <p className="mt-1 text-sm text-slate-500">
+                    Separate from AHP score, evidence coverage helps reviewers justify the submission.
+                  </p>
+                </div>
               </section>
             </div>
           </div>
@@ -437,7 +598,7 @@ function EvaluationDrawer({
               <p className="text-sm text-slate-500">
                 {hasEvidence
                   ? "Ready to submit once all scores are reviewed."
-                  : "Select evidence on at least one KPI item before submitting."}
+                  : "Select evidence on at least one KPI before submitting."}
               </p>
               <div className="flex flex-wrap gap-3">
                 <button
@@ -471,7 +632,6 @@ function EvaluationDrawer({
 }
 
 export default function VendorEvaluation() {
-  const navigate = useNavigate()
   const [vendors, setVendors] = useState([])
   const [criteria, setCriteria] = useState([])
   const [rankings, setRankings] = useState([])
@@ -480,6 +640,7 @@ export default function VendorEvaluation() {
   const [error, setError] = useState("")
   const [drawerError, setDrawerError] = useState("")
   const [success, setSuccess] = useState("")
+  const [draftNotice, setDraftNotice] = useState("")
   const [activeVendor, setActiveVendor] = useState(null)
   const [search, setSearch] = useState("")
   const [readinessFilter, setReadinessFilter] = useState("all")
@@ -513,6 +674,14 @@ export default function VendorEvaluation() {
     })
   }, [vendors, search, readinessFilter])
 
+  useEffect(() => {
+    if (!activeVendor?.id) {
+      return
+    }
+
+    saveDraft(activeVendor.id, form)
+  }, [activeVendor, form])
+
   async function loadPage() {
     setLoading(true)
     setError("")
@@ -545,10 +714,23 @@ export default function VendorEvaluation() {
     setActiveVendor(vendor)
     setDrawerError("")
     setSuccess("")
-    setForm((current) => ({
-      ...current,
+    const savedDraft = loadDraft(vendor.id)
+    if (savedDraft?.items) {
+      setForm({
+        evaluationPeriod: savedDraft.evaluationPeriod || getCurrentMonthValue(),
+        assessmentType: savedDraft.assessmentType || "monthly",
+        items: buildInitialItems(criteria, savedDraft.items),
+      })
+      setDraftNotice("Draft restored from autosave.")
+      return
+    }
+
+    setDraftNotice("")
+    setForm({
+      evaluationPeriod: getCurrentMonthValue(),
+      assessmentType: "monthly",
       items: buildInitialItems(criteria),
-    }))
+    })
   }
 
   function closeEvaluation() {
@@ -558,6 +740,7 @@ export default function VendorEvaluation() {
     setActiveVendor(null)
     setDrawerError("")
     setSuccess("")
+    setDraftNotice("")
   }
 
   function updateForm(field, value) {
@@ -609,6 +792,8 @@ export default function VendorEvaluation() {
       setVendors(vendorData)
       setRankings(rankingData)
       setSuccess(`Evaluation saved for ${result.vendor_name} with score ${result.total_score}.`)
+      clearDraft(activeVendor.id)
+      setDraftNotice("")
       setForm((current) => ({
         ...current,
         items: buildInitialItems(criteria),
@@ -623,29 +808,16 @@ export default function VendorEvaluation() {
   return (
     <ProcurementLayout>
       <div className="space-y-6">
-        <section className="rounded-lg border border-slate-100 bg-white p-6 shadow-sm sm:p-8">
-          <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-            <div>
-              <p className="text-sm font-semibold uppercase tracking-wide text-teal-600">
-                Vendor Evaluation
-              </p>
-              <h1 className="mt-3 text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
-                Choose a vendor to evaluate
-              </h1>
-              <p className="mt-4 max-w-3xl text-base leading-7 text-slate-500">
-                This page intentionally shows the vendor list only. Open the evaluation workspace when procurement is ready to score KPI criteria.
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => navigate("/procurement/dashboard")}
-              className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
-            >
-              <DashboardIcon name="barChart" className="h-4 w-4" />
-              Back to Dashboard
-            </button>
-          </div>
+        <section>
+          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-teal-600">
+            Vendor Evaluation
+          </p>
+          <h1 className="mt-3 text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
+            Choose a vendor to evaluate
+          </h1>
+          <p className="mt-4 max-w-3xl text-base leading-7 text-slate-500">
+            Procurement submits AHP KPI scoring here, while ML risk prediction is shown separately as a supporting signal after each evaluation is published.
+          </p>
         </section>
 
         {error ? (
@@ -662,7 +834,7 @@ export default function VendorEvaluation() {
               <div>
                 <p className="text-xl font-semibold text-slate-950">Vendor evaluation queue</p>
                 <p className="mt-1 text-sm text-slate-500">
-                  Latest KPI score and ML prediction are shown after a vendor has been evaluated.
+                  Latest AHP score and ML prediction are shown separately after a vendor has been evaluated.
                 </p>
               </div>
 
@@ -748,11 +920,17 @@ export default function VendorEvaluation() {
                         </td>
                         <td className="px-6 py-4">
                           <span className="font-semibold text-slate-950">
-                            {latest?.total_score ?? "-"}
+                            {latest?.ahp_score ?? latest?.total_score ?? "-"}
                           </span>
+                          <p className="mt-1 text-xs text-slate-400">
+                            {latest?.criteria_version || "No criteria version yet"}
+                          </p>
                         </td>
                         <td className="px-6 py-4">
                           <Badge value={latest?.ml_prediction || latest?.status || "Pending"} type="category" />
+                          <p className="mt-1 text-xs text-slate-400">
+                            {latest?.ml_probability != null ? `${Math.round(Number(latest.ml_probability) * 100)}% probability` : "Awaiting first prediction"}
+                          </p>
                         </td>
                         <td className="px-6 py-4">{formatDate(latest?.created_at)}</td>
                         <td className="px-6 py-4 text-right">
@@ -789,6 +967,7 @@ export default function VendorEvaluation() {
         submitting={submitting}
         success={success}
         error={drawerError}
+        draftNotice={draftNotice}
         onClose={closeEvaluation}
         onSubmit={handleSubmit}
         onFormChange={updateForm}

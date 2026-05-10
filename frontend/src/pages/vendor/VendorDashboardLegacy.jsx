@@ -15,6 +15,7 @@ function StatusBadge({ status }) {
     verified: "bg-emerald-50 text-emerald-700 ring-emerald-200",
     pending: "bg-amber-50 text-amber-700 ring-amber-200",
     rejected: "bg-rose-50 text-rose-700 ring-rose-200",
+    on_hold: "bg-violet-50 text-violet-700 ring-violet-200",
     missing: "bg-slate-50 text-slate-600 ring-slate-200",
     complete: "bg-emerald-50 text-emerald-700 ring-emerald-200",
     incomplete: "bg-rose-50 text-rose-700 ring-rose-200",
@@ -128,6 +129,9 @@ function UploadedDocumentsCard({ documents = [], onManage }) {
                 <p className="mt-1 text-xs text-slate-400">
                   Uploaded {document.updated_at ? new Date(document.updated_at).toLocaleDateString("id-ID") : "-"}
                 </p>
+                {document.reject_reason ? (
+                  <p className="mt-2 text-xs text-rose-600">{document.reject_reason}</p>
+                ) : null}
               </div>
               <StatusBadge status={document.status} />
             </div>
@@ -146,6 +150,13 @@ function NotificationPanel({ vendor, performance }) {
   const rejectedCount = (vendor?.documents || []).filter((item) => item.status === "rejected").length
   const pendingCount = (vendor?.documents || []).filter((item) => item.status === "pending").length
   const items = [
+    vendor?.review_note
+      ? {
+          title: "Latest reviewer note",
+          detail: vendor.review_note,
+          tone: vendor?.status === "rejected" ? "rose" : vendor?.status === "on_hold" ? "amber" : "teal",
+        }
+      : null,
     rejectedCount
       ? {
           title: "Document action required",
@@ -209,8 +220,28 @@ function formatDate(value) {
   return new Date(value).toLocaleString("id-ID")
 }
 
+function formatJourneyStep(value) {
+  if (!value) {
+    return "Profile"
+  }
+
+  return String(value)
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, (char) => char.toUpperCase())
+}
+
 function buildActivities(vendor, performance) {
   const activities = []
+
+  ;(vendor?.review_history || []).slice(0, 3).forEach((item) => {
+    activities.push({
+      icon: item.entity_type === "document" ? "file" : item.entity_type === "evaluation" ? "barChart" : "shield",
+      title: `${item.entity_type} ${item.action}`,
+      detail: item.review_note || item.reject_reason || "Workflow state updated through the unified vendor journey.",
+      time: formatDate(item.created_at),
+      tone: item.to_status === "approved" ? "emerald" : item.to_status === "rejected" ? "rose" : item.to_status === "on_hold" ? "amber" : "teal",
+    })
+  })
 
   if (performance?.updated_at) {
     activities.push({
@@ -243,6 +274,42 @@ function buildActivities(vendor, performance) {
   })
 
   return activities.slice(0, 5)
+}
+
+function EvaluationSignalsCard({ evaluation }) {
+  return (
+    <section className="rounded-lg bg-white p-6 shadow-sm ring-1 ring-slate-100">
+      <div className="flex items-center gap-3">
+        <DashboardIcon name="barChart" className="h-5 w-5 text-teal-700" />
+        <p className="text-xl font-semibold text-slate-900">Latest Evaluation Signals</p>
+      </div>
+      <div className="mt-5 grid gap-4 md:grid-cols-2">
+        <div className="rounded-lg border border-slate-100 bg-slate-50 p-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">AHP Score</p>
+          <p className="mt-3 text-2xl font-semibold text-slate-900">
+            {evaluation?.ahp_score ?? evaluation?.total_score ?? "-"}
+          </p>
+          <p className="mt-2 text-sm text-slate-500">
+            Criteria version {evaluation?.criteria_version || "-"}
+          </p>
+        </div>
+        <div className="rounded-lg border border-slate-100 bg-slate-50 p-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">ML Risk Prediction</p>
+          <div className="mt-3">
+            <PerformanceCategoryBadge category={evaluation?.ml_prediction || null} />
+          </div>
+          <p className="mt-2 text-sm text-slate-500">
+            Probability {evaluation?.ml_probability != null ? `${Math.round(Number(evaluation.ml_probability) * 100)}%` : "-"}
+          </p>
+        </div>
+      </div>
+      {evaluation?.decision_note ? (
+        <div className="mt-4 rounded-lg border border-sky-100 bg-sky-50 p-4 text-sm leading-6 text-sky-700">
+          {evaluation.decision_note}
+        </div>
+      ) : null}
+    </section>
+  )
 }
 
 export default function VendorDashboardLegacy() {
@@ -299,43 +366,40 @@ export default function VendorDashboardLegacy() {
     () => buildActivities(vendor, performanceResult),
     [vendor, performanceResult]
   )
-  const pendingDocuments = (vendor?.documents || []).filter((item) => item.status === "pending").length
-  const rejectedDocuments = (vendor?.documents || []).filter((item) => item.status === "rejected").length
   const category = performanceResult?.performance_category || performanceResult?.ml_prediction_category
+  const latestEvaluation = vendor?.latest_evaluation
 
   return (
     <PortalLayout brand="Vendor Workspace" accountLabel="Vendor Dashboard" menu={VENDOR_MENU}>
       <div className="space-y-6">
-        <section className="rounded-lg bg-white p-8 shadow-sm ring-1 ring-slate-100">
-          <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-            <div>
-              <p className="text-sm font-semibold uppercase text-teal-600">Vendor DSS Overview</p>
-              <h1 className="mt-3 text-4xl font-semibold leading-tight text-slate-900">
-                {vendor?.company_name || vendor?.name || "Vendor Dashboard"}
-              </h1>
-              <p className="mt-4 max-w-3xl text-base leading-7 text-slate-500">
-                Track approval readiness, document verification, and summarized DSS performance feedback from one workspace.
-              </p>
-            </div>
+        <section className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <p className="text-sm font-semibold uppercase tracking-[0.2em] text-teal-600">Vendor DSS Overview</p>
+            <h1 className="mt-3 text-4xl font-semibold leading-tight text-slate-900">
+              {vendor?.company_name || vendor?.name || "Vendor Dashboard"}
+            </h1>
+            <p className="mt-4 max-w-3xl text-base leading-7 text-slate-500">
+              Track approval readiness, document verification, and summarized DSS performance feedback from one workspace.
+            </p>
+          </div>
 
-            <div className="flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={() => navigate("/vendor/profile")}
-                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
-              >
-                <DashboardIcon name="building" className="h-4 w-4" />
-                Edit Profile
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate("/vendor/documents")}
-                className="inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-teal-700"
-              >
-                <DashboardIcon name="upload" className="h-4 w-4" />
-                Upload Documents
-              </button>
-            </div>
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={() => navigate("/vendor/profile")}
+              className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
+            >
+              <DashboardIcon name="building" className="h-4 w-4" />
+              Edit Profile
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate("/vendor/documents")}
+              className="inline-flex items-center gap-2 rounded-2xl bg-teal-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-teal-700"
+            >
+              <DashboardIcon name="upload" className="h-4 w-4" />
+              Upload Documents
+            </button>
           </div>
         </section>
 
@@ -357,32 +421,34 @@ export default function VendorDashboardLegacy() {
                 value={<StatusBadge status={vendor?.status || "pending"} />}
                 helper="Admin verifies legal profile and required documents before procurement evaluation."
                 icon="shield"
-                tone={vendor?.status === "approved" ? "emerald" : vendor?.status === "rejected" ? "rose" : "amber"}
+                tone={vendor?.status === "approved" ? "emerald" : vendor?.status === "rejected" ? "rose" : vendor?.status === "on_hold" ? "amber" : "amber"}
               />
               <MetricCard
-                label="Evaluation Readiness"
-                value={<StatusBadge status={vendor?.ready_for_evaluation ? "complete" : "incomplete"} />}
-                helper={vendor?.ready_for_evaluation ? "Ready for procurement evaluation." : "Complete profile and document verification first."}
+                label="Current Step"
+                value={formatJourneyStep(vendor?.current_journey_step)}
+                helper="The vendor portal, admin review, and procurement screens now share one unified journey state."
                 icon="clipboard"
-                tone={vendor?.ready_for_evaluation ? "emerald" : "amber"}
+                tone="teal"
               />
               <MetricCard
-                label="Document Verification"
-                value={<StatusBadge status={vendor?.document_status || "missing"} />}
-                helper={`${pendingDocuments} pending and ${rejectedDocuments} rejected documents require attention.`}
-                icon="file"
-                tone={rejectedDocuments ? "rose" : pendingDocuments ? "amber" : "teal"}
+                label="AHP Score"
+                value={latestEvaluation?.ahp_score ?? latestEvaluation?.total_score ?? "-"}
+                helper={latestEvaluation?.criteria_version ? `Latest weighted business score using criteria version ${latestEvaluation.criteria_version}.` : "AHP score will appear after procurement publishes an evaluation."}
+                icon="activity"
+                tone={latestEvaluation?.status === "Good" ? "emerald" : latestEvaluation?.status === "Poor" ? "rose" : "amber"}
               />
               <MetricCard
                 label="ML Prediction"
                 value={<PerformanceCategoryBadge category={category} />}
-                helper="Only summarized performance feedback is shown to vendors."
+                helper={latestEvaluation?.ml_probability != null ? `Current risk probability is ${Math.round(Number(latestEvaluation.ml_probability) * 100)}%.` : "Only summarized performance feedback is shown to vendors."}
                 icon="barChart"
                 tone={category === "Good" ? "emerald" : category === "Poor" ? "rose" : "amber"}
               />
             </div>
 
             <VendorPerformanceSummary result={performanceResult} />
+
+            <EvaluationSignalsCard evaluation={latestEvaluation} />
 
             <div className="grid gap-6 xl:grid-cols-[0.85fr_1.15fr]">
               <ProfileSummaryCard vendor={vendor} />

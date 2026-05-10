@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router-
 import FloatingChatbot from "../components/chatbot/FloatingChatbot"
 import PageLoader from "../components/ui/PageLoader"
 import { useAuth } from "../hooks/useAuth"
+import { getEffectiveRole } from "../utils/authFlow"
 import ForgotPassword from "../pages/auth/ForgotPassword"
 import Login from "../pages/auth/Login"
 import RegisterDriver from "../pages/auth/RegisterDriver"
@@ -43,6 +44,7 @@ const DriverDashboard = lazy(() => import("../pages/driver/DriverDasboard"))
 
 const ProcurementDashboard = lazy(() => import("../pages/procurement-staff/ProcurementDashboard"))
 const VendorManagement = lazy(() => import("../pages/procurement-staff/VendorManagement"))
+const ProcurementVendorDetail = lazy(() => import("../pages/procurement-staff/ProcurementVendorDetail"))
 const EvaluationCriteria = lazy(() => import("../pages/procurement-staff/EvaluationCriteria"))
 const VendorEvaluation = lazy(() => import("../pages/procurement-staff/VendorEvaluation"))
 const VendorRecommendations = lazy(() => import("../pages/procurement-staff/VendorRecommendations"))
@@ -234,7 +236,11 @@ export default function AppRoutes() {
             path="/admin/account"
             element={
               <ProtectedRoute user={user} loading={loading} allowedRoles={accountManagementRoles}>
-                <AccountManagementDashboard />
+                {getEffectiveRole(user) === "admin_operational" ? (
+                  <Navigate to="/admin/account/driver" replace />
+                ) : (
+                  <AccountManagementDashboard />
+                )}
               </ProtectedRoute>
             }
           />
@@ -438,6 +444,14 @@ export default function AppRoutes() {
             element={
               <ProtectedRoute user={user} loading={loading} allowedRoles={procurementRoles}>
                 <VendorManagement />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/procurement/vendors/:vendorId"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRoles={procurementRoles}>
+                <ProcurementVendorDetail />
               </ProtectedRoute>
             }
           />

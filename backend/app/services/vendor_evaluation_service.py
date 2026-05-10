@@ -1,14 +1,27 @@
 from __future__ import annotations
 
+from datetime import datetime
 from uuid import UUID
 
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.ml.feature_builder import build_feature_payload
 from app.ml.predict import predict_vendor
-from app.models.procurement import EvaluationCriteria, VPEAssessmentItem, VendorPerformance
+from app.models.procurement import (
+    AHPPairwiseComparison,
+    EvaluationCriteria,
+    EvaluationCriteriaVersion,
+    VPEAssessmentItem,
+    VendorPerformance,
+    VendorReviewLog,
+)
 from app.models.vendor import Vendor
 from app.services.vendor_service import is_ready_for_evaluation
+
+
+CURRENT_CRITERIA_VERSION = "2026-Q1"
+ARCHIVED_CRITERIA_VERSION = "2025-H2"
 
 
 def _build_default_criteria() -> list[dict]:
@@ -258,9 +271,140 @@ def _build_default_criteria() -> list[dict]:
 
 DEFAULT_CRITERIA = _build_default_criteria()
 DEFAULT_CRITERIA_CODES = {item["criteria_code"] for item in DEFAULT_CRITERIA}
+DOMAIN_WEIGHTS_BY_VERSION = {
+    ARCHIVED_CRITERIA_VERSION: {
+        "Delivery Performance": 0.24,
+        "Product Quality": 0.20,
+        "Responsiveness": 0.12,
+        "Compliance": 0.16,
+        "Documentation": 0.10,
+        "Communication": 0.08,
+        "Reliability": 0.10,
+    },
+    CURRENT_CRITERIA_VERSION: {
+        "Delivery Performance": 0.22,
+        "Product Quality": 0.18,
+        "Responsiveness": 0.12,
+        "Compliance": 0.20,
+        "Documentation": 0.10,
+        "Communication": 0.08,
+        "Reliability": 0.10,
+    },
+}
 PUNCTUALITY_CODES = {f"CL{index:02d}" for index in range(1, 6)}
 RELIABILITY_CODES = {f"CL{index:02d}" for index in range(6, 15)} | {f"CL{index:02d}" for index in range(23, 31)}
 COMPLIANCE_CODES = {f"CL{index:02d}" for index in range(15, 23)}
+
+
+def _criteria_domain_from_name(criteria_name: str) -> str:
+    if " - " in criteria_name:
+        return criteria_name.split(" - ", 1)[0].strip()
+    return "General"
+
+
+def _default_criteria_versions() -> list[dict]:
+    return [
+        {
+            "version_code": ARCHIVED_CRITERIA_VERSION,
+            "effective_from": "2025-07-01",
+            "effective_to": "2025-12-31",
+            "consistency_ratio": 0.072,
+            "is_active": False,
+        },
+        {
+            "version_code": CURRENT_CRITERIA_VERSION,
+            "effective_from": "2026-01-01",
+            "effective_to": None,
+            "consistency_ratio": 0.058,
+            "is_active": True,
+        },
+    ]
+
+
+def _pairwise_scale(left_weight: float, right_weight: float) -> tuple[float, float]:
+    ratio = max(left_weight, right_weight) / min(left_weight, right_weight)
+    if ratio < 1.15:
+        score = 1
+    elif ratio < 1.4:
+        score = 2
+    elif ratio < 1.8:
+        score = 3
+    elif ratio < 2.4:
+        score = 4
+    elif ratio < 3.0:
+        score = 5
+    elif ratio < 4.0:
+        score = 6
+    elif ratio < 5.0:
+        score = 7
+    elif ratio < 7.0:
+        score = 8
+    else:
+        score = 9
+
+    if left_weight >= right_weight:
+        return float(score), round(1.0 / score, 4)
+    return round(1.0 / score, 4), float(score)
+
+
+def _ensure_default_versions_and_pairwise(db: Session) -> None:
+    existing_versions = {
+        version.version_code: version
+        for version in db.query(EvaluationCriteriaVersion).all()
+    }
+    dirty = False
+
+    for item in _default_criteria_versions():
+        existing = existing_versions.get(item["version_code"])
+        if existing is None:
+            db.add(EvaluationCriteriaVersion(**item))
+            dirty = True
+            continue
+        for key, value in item.items():
+            if getattr(existing, key) != value:
+                setattr(existing, key, value)
+                dirty = True
+
+    existing_pairwise = {
+        (
+            row.criteria_version,
+            row.left_dimension,
+            row.right_dimension,
+        ): row
+        for row in db.query(AHPPairwiseComparison).all()
+    }
+    for version_code, domain_weights in DOMAIN_WEIGHTS_BY_VERSION.items():
+        domains = list(domain_weights.keys())
+        for left_index, left_domain in enumerate(domains):
+            for right_domain in domains[left_index + 1 :]:
+                left_to_right_value, right_to_left_value = _pairwise_scale(
+                    domain_weights[left_domain],
+                    domain_weights[right_domain],
+                )
+                key = (version_code, left_domain, right_domain)
+                existing = existing_pairwise.get(key)
+                if existing is None:
+                    db.add(
+                        AHPPairwiseComparison(
+                            criteria_version=version_code,
+                            left_dimension=left_domain,
+                            right_dimension=right_domain,
+                            left_to_right_value=left_to_right_value,
+                            right_to_left_value=right_to_left_value,
+                        )
+                    )
+                    dirty = True
+                    continue
+                if (
+                    existing.left_to_right_value != left_to_right_value
+                    or existing.right_to_left_value != right_to_left_value
+                ):
+                    existing.left_to_right_value = left_to_right_value
+                    existing.right_to_left_value = right_to_left_value
+                    dirty = True
+
+    if dirty:
+        db.commit()
 
 
 def _get_vendor_or_404(db: Session, vendor_id: str) -> Vendor:
@@ -330,7 +474,7 @@ def _classify_status(total_score: float) -> tuple[str, str, str]:
 def _build_decision_guidance(kpi_status: str, ml_prediction: str | None) -> str:
     if ml_prediction:
         return (
-            f"KPI result is {kpi_status} and Random Forest prediction is {ml_prediction}. "
+            f"KPI result is {kpi_status} and ML risk category is {ml_prediction}. "
             "Use both as decision support; procurement remains the final decision maker."
         )
 
@@ -432,6 +576,8 @@ def _serialize_criteria(criteria: EvaluationCriteria) -> dict:
         "criteria_id": criteria.id,
         "criteria_code": criteria.criteria_code,
         "criteria_name": criteria.criteria_name,
+        "criteria_version": criteria.criteria_version,
+        "criteria_domain": criteria.criteria_domain,
         "ahp_weight": round(_criterion_weight(criteria), 4),
         "description": criteria.description,
         "scoring_guidance": criteria.scoring_guidance,
@@ -442,9 +588,12 @@ def _serialize_assessment_item(item: VPEAssessmentItem) -> dict:
     return {
         "criteria_id": item.criteria_id,
         "criteria_name": item.criteria.criteria_name if item.criteria else "Criteria",
+        "criteria_code": item.criteria.criteria_code if item.criteria else None,
+        "criteria_domain": item.criteria.criteria_domain if item.criteria else None,
         "ahp_weight": round(_criterion_weight(item.criteria), 4) if item.criteria else 0.0,
         "poin": round(float(item.poin), 2),
         "ada_bukti": bool(item.ada_bukti),
+        "evidence_status": item.evidence_status,
         "tindak_lanjut": item.tindak_lanjut,
         "normalized_score": round(float(item.normalized_score), 4),
         "weighted_score": round(float(item.weighted_score), 4),
@@ -468,14 +617,21 @@ def _serialize_performance(performance: VendorPerformance, vendor_name: str) -> 
         "evaluated_by": performance.evaluated_by,
         "evaluation_period": performance.evaluation_period,
         "assessment_type": performance.assessment_type,
+        "criteria_version": performance.criteria_version,
+        "ahp_score": round(float(performance.ahp_score or total_score), 2),
         "total_score": total_score,
         "weighted_total_score": round(weighted_total_score, 4),
         "status": status_label,
         "risk_level": performance.risk_level or risk_level,
         "ml_prediction": ml_prediction,
+        "ml_target": performance.ml_target,
+        "ml_probability": None if performance.ml_probability is None else round(float(performance.ml_probability), 4),
+        "ml_model_version": performance.ml_model_version,
+        "ml_explanation": performance.ml_explanation,
         "feedback": performance.feedback,
         "recommendation": performance.recommendation or recommendation,
         "decision_guidance": _build_decision_guidance(status_label, ml_prediction),
+        "decision_note": performance.decision_note,
         "created_at": performance.created_at,
         "items": [
             _serialize_assessment_item(item)
@@ -488,6 +644,7 @@ def _serialize_performance(performance: VendorPerformance, vendor_name: str) -> 
 
 
 def ensure_default_criteria(db: Session) -> list[EvaluationCriteria]:
+    _ensure_default_versions_and_pairwise(db)
     existing_rows = db.query(EvaluationCriteria).all()
     rows_by_code = {
         row.criteria_code: row
@@ -503,9 +660,17 @@ def ensure_default_criteria(db: Session) -> list[EvaluationCriteria]:
             dirty = True
 
     for item in DEFAULT_CRITERIA:
+        domain = _criteria_domain_from_name(item["criteria_name"])
         existing_row = rows_by_code.get(item["criteria_code"])
         if existing_row is None:
-            db.add(EvaluationCriteria(**item, is_active=True))
+            db.add(
+                EvaluationCriteria(
+                    **item,
+                    criteria_version=CURRENT_CRITERIA_VERSION,
+                    criteria_domain=domain,
+                    is_active=True,
+                )
+            )
             dirty = True
             continue
 
@@ -513,6 +678,13 @@ def ensure_default_criteria(db: Session) -> list[EvaluationCriteria]:
             if getattr(existing_row, key) != value:
                 setattr(existing_row, key, value)
                 dirty = True
+
+        if existing_row.criteria_version != CURRENT_CRITERIA_VERSION:
+            existing_row.criteria_version = CURRENT_CRITERIA_VERSION
+            dirty = True
+        if existing_row.criteria_domain != domain:
+            existing_row.criteria_domain = domain
+            dirty = True
 
         if not existing_row.is_active:
             existing_row.is_active = True
@@ -534,21 +706,41 @@ def list_evaluation_criteria(db: Session) -> list[dict]:
     return [_serialize_criteria(criteria) for criteria in ensure_default_criteria(db)]
 
 
-def _build_ml_payload(criteria_rows: list[EvaluationCriteria], item_map: dict[UUID, dict]) -> dict[str, int]:
-    payload: dict[str, int] = {}
+def _build_ml_payload(
+    db: Session,
+    vendor: Vendor,
+    criteria_rows: list[EvaluationCriteria],
+    item_map: dict[UUID, dict],
+    total_score: float,
+) -> dict[str, float]:
+    previous_performances = (
+        db.query(VendorPerformance)
+        .filter(VendorPerformance.vendor_id == str(vendor.id))
+        .order_by(VendorPerformance.created_at.desc(), VendorPerformance.id.desc())
+        .limit(2)
+        .all()
+    )
+    current_item_points = {
+        criteria.criteria_code: float(item_map[criteria.id]["poin"])
+        for criteria in criteria_rows
+        if criteria.id in item_map and criteria.criteria_code
+    }
+    current_evidence_flags = {
+        criteria.criteria_code: bool(item_map[criteria.id].get("ada_bukti"))
+        for criteria in criteria_rows
+        if criteria.id in item_map and criteria.criteria_code
+    }
+    return build_feature_payload(
+        vendor=vendor,
+        previous_performances=previous_performances,
+        criteria_rows=criteria_rows,
+        current_total_score=total_score,
+        current_item_points=current_item_points,
+        current_evidence_flags=current_evidence_flags,
+    )
 
-    for criteria in criteria_rows:
-        if not criteria.criteria_code or not criteria.criteria_code.startswith("CL"):
-            continue
 
-        item = item_map.get(criteria.id)
-        score = float(item["poin"]) if item else 0.0
-        payload[criteria.criteria_code] = 1 if score >= 20.0 else 0
-
-    return payload
-
-
-def _predict_ml_label(ml_payload: dict[str, int]) -> str:
+def _predict_ml_result(ml_payload: dict[str, float]) -> dict[str, str | float | list[dict]]:
     try:
         result = predict_vendor(ml_payload)
     except ValueError as exc:
@@ -569,7 +761,7 @@ def _predict_ml_label(ml_payload: dict[str, int]) -> str:
             detail="ML prediction returned an invalid label.",
         )
 
-    return label
+    return result
 
 
 def create_vendor_evaluation(db: Session, vendor_id: str, evaluator_user_id: str, payload: dict) -> dict:
@@ -629,6 +821,7 @@ def create_vendor_evaluation(db: Session, vendor_id: str, evaluator_user_id: str
                 assessment_type=payload["assessment_type"],
                 poin=float(item["poin"]),
                 ada_bukti=bool(item.get("ada_bukti", False)),
+                evidence_status="accepted" if bool(item.get("ada_bukti", False)) else "missing",
                 tindak_lanjut=(item.get("tindak_lanjut") or "").strip() or None,
                 normalized_score=round(normalized_score, 4),
                 weighted_score=round(weighted_score, 4),
@@ -638,22 +831,47 @@ def create_vendor_evaluation(db: Session, vendor_id: str, evaluator_user_id: str
     total_score = _normalize_percentage(weighted_total_score * 100.0)
     status_label, risk_level, recommendation = _classify_status(total_score)
     feedback = _generate_feedback(criteria_rows, item_map)
-    ml_prediction = _predict_ml_label(_build_ml_payload(criteria_rows, item_map))
+    ml_result = _predict_ml_result(_build_ml_payload(db, vendor, criteria_rows, item_map, total_score))
+    ml_prediction = str(ml_result["prediction"])
+    ml_probability = float(ml_result["probability"])
+    ml_model_version = str(ml_result.get("model_version") or "")
+    ml_target = str(ml_result.get("target_name") or "hold_next_period")
+    ml_explanation_rows = ml_result.get("explanation") or []
+    ml_explanation = ", ".join(
+        f"{row['feature']}={row['value']}" for row in ml_explanation_rows if isinstance(row, dict)
+    )
+    ml_risk_level = str(ml_result.get("risk_level") or risk_level)
+    decision_note = (
+        f"AHP score is {total_score:.2f}. ML predicts {ml_target} with probability {ml_probability:.2%}. "
+        "Treat ML as forward-looking decision support while procurement keeps final approval authority."
+    )
+    if ml_risk_level == "high":
+        recommendation = "Hold the vendor for corrective action review before future procurement consideration."
+    elif ml_risk_level == "medium" and status_label == "Good":
+        recommendation = "Proceed with caution and review weaker KPI areas before making the final decision."
 
     performance = VendorPerformance(
         vendor_id=str(vendor.id),
         evaluated_by=evaluator_user_id,
         evaluation_period=payload["evaluation_period"],
         assessment_type=payload["assessment_type"],
+        criteria_version=CURRENT_CRITERIA_VERSION,
         weighted_total_score=round(weighted_total_score, 4),
+        ahp_score=total_score,
+        ahp_status=status_label,
         punctuality_score=_derive_category_score(criteria_rows, item_map, PUNCTUALITY_CODES),
         reliability_score=_derive_category_score(criteria_rows, item_map, RELIABILITY_CODES),
         compliance_score=_derive_category_score(criteria_rows, item_map, COMPLIANCE_CODES),
         total_score=total_score,
-        risk_level=risk_level,
+        risk_level=ml_risk_level,
         ml_prediction=ml_prediction,
+        ml_target=ml_target,
+        ml_probability=ml_probability,
+        ml_model_version=ml_model_version,
+        ml_explanation=ml_explanation or None,
         feedback=feedback,
         recommendation=recommendation,
+        decision_note=decision_note,
     )
     db.add(performance)
     db.flush()
@@ -661,6 +879,21 @@ def create_vendor_evaluation(db: Session, vendor_id: str, evaluator_user_id: str
     for item in created_items:
         item.performance_id = performance.id
         db.add(item)
+
+    db.add(
+        VendorReviewLog(
+            vendor_id=str(vendor.id),
+            entity_type="evaluation",
+            entity_id=str(performance.id),
+            action="published",
+            from_status="draft",
+            to_status="published",
+            reviewer_id=evaluator_user_id,
+            review_note="Evaluation completed with AHP and ML decision support.",
+            evidence_status="complete" if any(item.ada_bukti for item in created_items) else "partial",
+            created_at=datetime.utcnow(),
+        )
+    )
 
     db.commit()
     db.refresh(performance)
@@ -737,12 +970,17 @@ def get_vendor_evaluation_rankings(db: Session) -> list[dict]:
             "vendor_id": row["vendor_id"],
             "vendor_name": row["vendor_name"],
             "evaluation_period": row["evaluation_period"],
+            "criteria_version": row["criteria_version"],
+            "ahp_score": row["ahp_score"],
             "total_score": row["total_score"],
             "weighted_total_score": row["weighted_total_score"],
             "status": row["status"],
             "risk_level": row["risk_level"],
             "recommendation": row["recommendation"],
             "ml_prediction": row["ml_prediction"],
+            "ml_target": row["ml_target"],
+            "ml_probability": row["ml_probability"],
+            "ml_model_version": row["ml_model_version"],
             "created_at": row["created_at"],
         }
         for index, row in enumerate(ranked, start=1)

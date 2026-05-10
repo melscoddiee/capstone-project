@@ -1,15 +1,18 @@
 import { useEffect, useMemo, useState } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import AccountManagementLayout from "../../../components/layout/AccountManagementLayout"
+import AdminLayout from "../../../components/layout/AdminLayout"
 import Input from "../../../components/ui/Input"
 import Button from "../../../components/ui/Button"
 import { supabase } from "../../../lib/supabase"
 import AccountActionMenu from "../../../components/admin/AccountActionMenu"
+import { useAuth } from "../../../context/AuthContext"
 import {
   applyAccountAction,
   getAccountDetail as getAccountDetailApi,
   updateAccountDetail as updateAccountDetailApi,
 } from "../../../lib/adminApi"
+import { getEffectiveRole } from "../../../utils/authFlow"
 
 function StatusBadge({ status }) {
   const styles = {
@@ -58,6 +61,8 @@ export default function AccountDetail({
   LayoutComponent = AccountManagementLayout,
   backPathBase = "/admin/account",
 }) {
+  const { user } = useAuth()
+  const currentRole = getEffectiveRole(user)
   const navigate = useNavigate()
   const { role, id } = useParams()
   const [profile, setProfile] = useState(null)
@@ -248,8 +253,11 @@ export default function AccountDetail({
     },
   ]
 
+  const ResolvedLayout =
+    currentRole === "admin_operational" && role === "driver" ? AdminLayout : LayoutComponent
+
   return (
-    <LayoutComponent>
+    <ResolvedLayout>
       <div>
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
@@ -535,6 +543,6 @@ export default function AccountDetail({
           </div>
         )}
       </div>
-    </LayoutComponent>
+    </ResolvedLayout>
   )
 }

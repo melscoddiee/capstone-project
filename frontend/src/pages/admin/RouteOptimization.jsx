@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import AdminLayout from "../../components/layout/AdminLayout"
+import DashboardIcon from "../../components/layout/DashboardIcon"
 import ClusterOverviewMap from "../../components/maps/ClusterOverviewMap"
 import Button from "../../components/ui/Button"
 import ConfirmDialog from "../../components/ui/ConfirmDialog"
@@ -85,19 +86,26 @@ function StatusBadge({ value }) {
   )
 }
 
-function SectionCard({ title, subtitle, children, className = "" }) {
+function SectionCard({ title, subtitle, icon, children, className = "" }) {
   return (
     <div className={`rounded-[28px] bg-white p-6 shadow-[0_18px_50px_rgba(15,23,42,0.06)] ring-1 ring-slate-200/80 ${className}`}>
-      <div className="border-l-4 border-teal-600 pl-4">
-        <h2 className="text-xl font-semibold text-slate-900">{title}</h2>
-        {subtitle ? <p className="mt-1 text-sm text-slate-500">{subtitle}</p> : null}
+      <div className="flex items-start gap-4">
+        {icon ? (
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-teal-50 text-teal-700 ring-1 ring-teal-100">
+            <DashboardIcon name={icon} className="h-5 w-5" />
+          </div>
+        ) : null}
+        <div className="border-l-4 border-teal-600 pl-4">
+          <h2 className="text-xl font-semibold text-slate-900">{title}</h2>
+          {subtitle ? <p className="mt-1 text-sm text-slate-500">{subtitle}</p> : null}
+        </div>
       </div>
       <div className="mt-5">{children}</div>
     </div>
   )
 }
 
-function StatCard({ label, value, hint, tone = "slate" }) {
+function StatCard({ label, value, hint, icon, tone = "slate" }) {
   const tones = {
     slate: "border-slate-200",
     teal: "border-teal-200",
@@ -107,8 +115,17 @@ function StatCard({ label, value, hint, tone = "slate" }) {
 
   return (
     <div className={`rounded-[24px] border bg-white p-5 shadow-sm ${tones[tone] || tones.slate}`}>
-      <p className="text-sm text-slate-500">{label}</p>
-      <p className="mt-2 text-[28px] font-semibold leading-none text-slate-900">{value}</p>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-sm text-slate-500">{label}</p>
+          <p className="mt-2 text-[28px] font-semibold leading-none text-slate-900">{value}</p>
+        </div>
+        {icon ? (
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-slate-50 text-teal-700">
+            <DashboardIcon name={icon} className="h-5 w-5" />
+          </div>
+        ) : null}
+      </div>
       {hint ? <p className="mt-2 text-sm text-slate-500">{hint}</p> : null}
     </div>
   )
@@ -1292,6 +1309,7 @@ export default function RouteOptimizationPage() {
     <AdminLayout>
       <div className="space-y-6">
         <SectionCard
+          icon="route"
           title={t("route_opt.title", "Route Optimization")}
           subtitle={t(
             "route_opt.subtitle",
@@ -1406,6 +1424,7 @@ export default function RouteOptimizationPage() {
         )}
 
         <SectionCard
+          icon="layers"
           title={t("route_opt.workflow_title", "Workflow")}
           subtitle={t(
             "route_opt.workflow_subtitle",
@@ -1494,6 +1513,7 @@ export default function RouteOptimizationPage() {
                     hint={t("route_opt.validated_hint", "{draftCount} draft jobs remaining", {
                       draftCount: draftJobs.length,
                     })}
+                    icon="check"
                     tone="emerald"
                   />
                   <Button
@@ -1521,6 +1541,7 @@ export default function RouteOptimizationPage() {
                   label={t("route_opt.waiting_jobs", "Waiting Jobs")}
                   value={waitingJobs.length}
                   hint={t("route_opt.waiting_hint", "Ready to clustering ")}
+                  icon="layers"
                   tone="teal"
                 />
                 <Button
@@ -1550,6 +1571,7 @@ export default function RouteOptimizationPage() {
                       ? `${currentRun.optimization_summary.total_distance_km} km total distance`
                       : t("route_opt.not_optimized", "Not optimized yet")
                   }
+                  icon="map"
                   tone="amber"
                 />
                 <Button
@@ -1680,6 +1702,7 @@ export default function RouteOptimizationPage() {
           <SectionCard
             className="scroll-mt-24"
             ref={undefined}
+            icon="layers"
             title={t("route_opt.cluster_result_title", "Cluster Result")}
             subtitle={t(
               "route_opt.cluster_result_subtitle",
@@ -1769,6 +1792,7 @@ export default function RouteOptimizationPage() {
 
           <SectionCard
             className="scroll-mt-24"
+            icon="map"
             title={t("route_opt.route_result_title", "Route Result")}
             subtitle={t(
               "route_opt.route_result_subtitle",

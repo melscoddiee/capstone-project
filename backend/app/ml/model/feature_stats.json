@@ -1,0 +1,50 @@
+{
+  "avg_score_3m": {
+    "median": 74.93,
+    "std": 11.66968724
+  },
+  "score_trend_3m": {
+    "median": 0.315,
+    "std": 3.01731159
+  },
+  "doc_rejection_count_3m": {
+    "median": 2.0,
+    "std": 1.80040223
+  },
+  "doc_missing_days": {
+    "median": 10.0,
+    "std": 5.67399834
+  },
+  "approval_cycle_days": {
+    "median": 8.0,
+    "std": 2.46685899
+  },
+  "complaint_count_3m": {
+    "median": 5.0,
+    "std": 2.22167284
+  },
+  "issue_recurrence_rate": {
+    "median": 0.21305,
+    "std": 0.09258658
+  },
+  "late_response_rate": {
+    "median": 0.1343,
+    "std": 0.0581354
+  },
+  "compliance_gap_count": {
+    "median": 1.0,
+    "std": 0.74317536
+  },
+  "site_count_served": {
+    "median": 3.0,
+    "std": 1.34080305
+  },
+  "evaluation_volatility": {
+    "median": 1.36825,
+    "std": 0.68701262
+  },
+  "evidence_completeness_ratio": {
+    "median": 0.858,
+    "std": 0.05994114
+  }
+}

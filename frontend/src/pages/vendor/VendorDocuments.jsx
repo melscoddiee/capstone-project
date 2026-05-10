@@ -17,6 +17,13 @@ const OPTIONAL_DOCUMENTS = ["SUPPORTING"]
 const ALL_DOCUMENTS = [...REQUIRED_DOCUMENTS, ...OPTIONAL_DOCUMENTS]
 const MAX_FILE_SIZE = 5 * 1024 * 1024
 const ACCEPTED_TYPES = ["application/pdf", "image/jpeg", "image/png"]
+const JOURNEY_STEPS = [
+  ["profile", "Profile"],
+  ["documents", "Documents"],
+  ["review", "Review"],
+  ["evaluation", "Evaluation"],
+  ["result", "Result"],
+]
 
 function formatDate(value) {
   if (!value) {
@@ -55,6 +62,50 @@ function StatusBadge({ status }) {
       {normalized || "missing"}
     </span>
   )
+}
+
+function JourneySteps({ currentStep }) {
+  const activeIndex = Math.max(
+    0,
+    JOURNEY_STEPS.findIndex(([step]) => step === currentStep)
+  )
+
+  return (
+    <div className="grid gap-3 md:grid-cols-5">
+      {JOURNEY_STEPS.map(([step, label], index) => {
+        const isActive = index === activeIndex
+        const isDone = index < activeIndex
+
+        return (
+          <div
+            key={step}
+            className={`rounded-lg border px-4 py-3 ${
+              isActive
+                ? "border-teal-200 bg-teal-50"
+                : isDone
+                  ? "border-emerald-200 bg-emerald-50"
+                  : "border-slate-200 bg-white"
+            }`}
+          >
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Step {index + 1}</p>
+            <p className={`mt-2 text-sm font-semibold ${isActive ? "text-teal-700" : isDone ? "text-emerald-700" : "text-slate-700"}`}>
+              {label}
+            </p>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+function formatLabel(value) {
+  if (!value) {
+    return "-"
+  }
+
+  return String(value)
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, (char) => char.toUpperCase())
 }
 
 function DocumentCard({
@@ -106,6 +157,23 @@ function DocumentCard({
             </div>
           </div>
 
+          <div className="mt-3 grid gap-3 text-sm text-slate-500 sm:grid-cols-3">
+            <div className="rounded-lg bg-slate-50 p-3">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Expiry Date</p>
+              <p className="mt-1 font-medium text-slate-700">{formatDate(existingDocument?.expiry_date)}</p>
+            </div>
+            <div className="rounded-lg bg-slate-50 p-3">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Evidence Status</p>
+              <p className="mt-1 font-medium text-slate-700">
+                {formatLabel(existingDocument?.evidence_status)}
+              </p>
+            </div>
+            <div className="rounded-lg bg-slate-50 p-3">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Resubmissions</p>
+              <p className="mt-1 font-medium text-slate-700">{existingDocument?.resubmission_count ?? 0}</p>
+            </div>
+          </div>
+
           <div className="mt-4 text-sm text-slate-500">
             {existingDocument?.file_url ? (
               <a
@@ -124,7 +192,13 @@ function DocumentCard({
 
           {existingDocument?.status === "rejected" ? (
             <p className="mt-3 rounded-lg border border-rose-100 bg-rose-50 px-3 py-2 text-sm text-rose-700">
-              Please replace this file with the corrected document for admin re-verification.
+              {existingDocument?.reject_reason || "Please replace this file with the corrected document for admin re-verification."}
+            </p>
+          ) : null}
+
+          {existingDocument?.reviewed_by || existingDocument?.reviewed_at ? (
+            <p className="mt-3 text-xs font-medium uppercase tracking-wide text-slate-400">
+              Reviewed by {existingDocument?.reviewed_by || "Admin"} on {formatDate(existingDocument?.reviewed_at)}
             </p>
           ) : null}
 
@@ -375,6 +449,28 @@ export default function VendorDocuments() {
           </div>
         ) : (
           <>
+            <section className="rounded-lg bg-white p-6 shadow-sm ring-1 ring-slate-100">
+              <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                <div>
+                  <p className="text-sm font-semibold uppercase text-slate-400">Unified Journey</p>
+                  <p className="mt-2 text-xl font-semibold text-slate-900">
+                    Current step: {vendor?.current_journey_step || "documents"}
+                  </p>
+                  <p className="mt-2 text-sm leading-6 text-slate-500">
+                    Document upload now follows the same `/vendors/*` state used by admin review and procurement evaluation.
+                  </p>
+                </div>
+                {vendor?.review_note ? (
+                  <div className="max-w-xl rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+                    <span className="font-semibold text-slate-900">Latest review note:</span> {vendor.review_note}
+                  </div>
+                ) : null}
+              </div>
+              <div className="mt-5">
+                <JourneySteps currentStep={vendor?.current_journey_step} />
+              </div>
+            </section>
+
             <div className="grid gap-4 md:grid-cols-4">
               {[
                 ["Verified", verifiedCount, "verified"],
@@ -391,6 +487,32 @@ export default function VendorDocuments() {
                 </div>
               ))}
             </div>
+
+            {vendor?.review_history?.length ? (
+              <section className="rounded-lg bg-white p-6 shadow-sm ring-1 ring-slate-100">
+                <div className="flex items-center gap-3">
+                  <DashboardIcon name="bell" className="h-5 w-5 text-teal-700" />
+                  <p className="text-xl font-semibold text-slate-900">Recent Audit Trail</p>
+                </div>
+                <div className="mt-5 space-y-3">
+                  {vendor.review_history.slice(0, 4).map((item) => (
+                    <div key={item.review_id} className="rounded-lg border border-slate-100 bg-slate-50 px-4 py-3">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <p className="font-semibold text-slate-900">
+                          {formatLabel(item.entity_type)} • {formatLabel(item.action)}
+                        </p>
+                        <p className="text-xs uppercase text-slate-400">
+                          {item.created_at ? new Date(item.created_at).toLocaleDateString("id-ID") : "-"}
+                        </p>
+                      </div>
+                      <p className="mt-2 text-sm text-slate-500">
+                        {item.review_note || item.reject_reason || "No reviewer note yet."}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            ) : null}
 
             <section className="space-y-4">
               {ALL_DOCUMENTS.map((documentType) => (
