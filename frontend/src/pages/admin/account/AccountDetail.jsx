@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import AccountManagementLayout from "../../../components/layout/AccountManagementLayout"
 import AdminLayout from "../../../components/layout/AdminLayout"
+import DriverApprovalDetailWorkspace from "../../../components/admin/DriverApprovalDetailWorkspace"
 import Input from "../../../components/ui/Input"
 import Button from "../../../components/ui/Button"
 import { supabase } from "../../../lib/supabase"
@@ -18,6 +19,7 @@ function StatusBadge({ status }) {
   const styles = {
     draft: "bg-amber-100 text-amber-700",
     submitted: "bg-sky-100 text-sky-700",
+    send_back: "bg-amber-100 text-amber-800",
     approved: "bg-emerald-100 text-emerald-700",
     on_hold: "bg-violet-100 text-violet-700",
     rejected: "bg-rose-100 text-rose-700",
@@ -29,7 +31,7 @@ function StatusBadge({ status }) {
         styles[status] || "bg-gray-100 text-gray-600"
       }`}
     >
-      {status || "-"}
+      {status ? String(status).replace(/_/g, " ") : "-"}
     </span>
   )
 }
@@ -71,9 +73,18 @@ export default function AccountDetail({
   const [saving, setSaving] = useState(false)
   const [actionLoading, setActionLoading] = useState(false)
   const [error, setError] = useState("")
+  const [feedback, setFeedback] = useState({ tone: "", message: "" })
 
   const documents = useMemo(() => {
-    if (role === "driver") return [{ label: "SIM", column: "sim_url", folder: "sim" }]
+    if (role === "driver") {
+      return [
+        { label: "KTP", column: "ktp_url", folder: "ktp" },
+        { label: "SIM", column: "sim_url", folder: "sim" },
+        { label: "STNK", column: "stnk_url", folder: "stnk" },
+        { label: "Vehicle Photo", column: "vehicle_photo_url", folder: "vehicle-photo" },
+        { label: "Photo", column: "photo_url", folder: "profile-photo" },
+      ]
+    }
     if (role === "vendor") {
       return [
         { label: "Business License", column: "license_url", folder: "vendor" },
@@ -87,11 +98,7 @@ export default function AccountDetail({
     return []
   }, [role])
 
-  useEffect(() => {
-    fetchProfile()
-  }, [id])
-
-  const fetchProfile = async () => {
+  const fetchProfile = useCallback(async () => {
     setLoading(true)
     setError("")
 
@@ -105,8 +112,22 @@ export default function AccountDetail({
         email: data.email || "",
         phone: data.phone || "",
         site: data.site || "",
+        date_of_birth: data.date_of_birth || "",
+        address: data.address || "",
+        address_province: data.address_province || "",
+        address_city_regency: data.address_city_regency || "",
+        address_district: data.address_district || "",
+        address_detail: data.address_detail || "",
+        emergency_contact_name: data.emergency_contact_name || "",
+        emergency_contact_phone: data.emergency_contact_phone || "",
+        vehicle_name: data.vehicle_name || "",
         plate: data.plate || "",
         vehicle_type: data.vehicle_type || "",
+        fuel_type: data.fuel_type || "",
+        capacity_bag: data.capacity_bag ? String(data.capacity_bag) : "",
+        fuel_efficiency_kmpl: data.fuel_efficiency_kmpl
+          ? String(data.fuel_efficiency_kmpl)
+          : "",
         company_name: data.company_name || "",
         nib: data.nib || "",
         fleet_size: data.fleet_size || "",
@@ -117,7 +138,11 @@ export default function AccountDetail({
     } finally {
       setLoading(false)
     }
-  }
+  }, [id])
+
+  useEffect(() => {
+    void fetchProfile()
+  }, [fetchProfile])
 
   const handleChange = (field, value) => {
     setForm((prev) => ({
@@ -129,13 +154,27 @@ export default function AccountDetail({
   const handleSave = async () => {
     setSaving(true)
     setError("")
+    setFeedback({ tone: "", message: "" })
 
     try {
       const { id: _ignoredId, ...payload } = form
+
+      if (role === "driver") {
+        payload.capacity_bag = payload.capacity_bag ? Number(payload.capacity_bag) : null
+        payload.fuel_efficiency_kmpl = payload.fuel_efficiency_kmpl
+          ? Number(payload.fuel_efficiency_kmpl)
+          : null
+      }
+
       await updateAccountDetailApi(id, payload)
       await fetchProfile()
+      setFeedback({
+        tone: "success",
+        message: "Driver profile detail has been updated successfully.",
+      })
     } catch (err) {
       setError(err.message)
+      setFeedback({ tone: "", message: "" })
     } finally {
       setSaving(false)
     }
@@ -144,12 +183,26 @@ export default function AccountDetail({
   const handleAccountAction = async (payload) => {
     setActionLoading(true)
     setError("")
+    setFeedback({ tone: "", message: "" })
 
     try {
       await applyAccountAction(id, payload)
       await fetchProfile()
+
+      const actionMessages = {
+        accept: "Driver account approved successfully.",
+        send_back: "Driver account has been sent back with a revision note.",
+        reject: "Driver account has been rejected and the message has been saved.",
+        hold: "Driver account has been placed on hold and the message has been saved.",
+      }
+
+      setFeedback({
+        tone: payload.action === "accept" ? "success" : "info",
+        message: actionMessages[payload.action] || "Driver review action applied successfully.",
+      })
     } catch (err) {
       setError(err.message)
+      setFeedback({ tone: "", message: "" })
       throw err
     } finally {
       setActionLoading(false)
@@ -178,13 +231,25 @@ export default function AccountDetail({
     { key: "email", label: "Email" },
     { key: "phone", label: "Phone Number" },
     { key: "site", label: "Site" },
+    { key: "date_of_birth", label: "Date of Birth" },
+    { key: "address", label: "Address" },
+    { key: "address_province", label: "Province" },
+    { key: "address_city_regency", label: "City / Regency" },
+    { key: "address_district", label: "District" },
+    { key: "address_detail", label: "Address Detail" },
+    { key: "emergency_contact_name", label: "Emergency Contact Name" },
+    { key: "emergency_contact_phone", label: "Emergency Contact Phone" },
   ]
 
   const extraFields =
     role === "driver"
       ? [
+          { key: "vehicle_name", label: "Vehicle Name" },
           { key: "plate", label: "Plate Number" },
           { key: "vehicle_type", label: "Vehicle Type" },
+          { key: "fuel_type", label: "Fuel Type" },
+          { key: "capacity_bag", label: "Capacity (Bags)" },
+          { key: "fuel_efficiency_kmpl", label: "Fuel Efficiency (km/L)" },
         ]
       : role === "vendor"
       ? [
@@ -259,49 +324,73 @@ export default function AccountDetail({
   return (
     <ResolvedLayout>
       <div>
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div>
-            <button
-              type="button"
-              onClick={() => navigate(`${backPathBase}/${role}`)}
-              className="text-sm text-teal-600 hover:underline"
-            >
-              ← Back to {role} accounts
-            </button>
-            <h1 className="mt-3 text-3xl font-semibold text-gray-900">
-              Account Detail
-            </h1>
-            <p className="mt-1 text-sm text-gray-500">
-              Review documents, inspect profile data, and update the account when needed.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <div className="w-36">
-              <Button onClick={handleSave} loading={saving}>
-                Save Changes
-              </Button>
-            </div>
-            <AccountActionMenu
-              disabled={actionLoading}
-              role={role}
-              onAction={handleAccountAction}
-            />
-          </div>
-        </div>
-
-        {error && (
-          <div className="mt-6 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-            {error}
-          </div>
-        )}
-
         {loading ? (
           <div className="mt-8 rounded-2xl bg-white p-10 text-center text-gray-400 shadow-sm ring-1 ring-gray-100">
             Loading account detail...
           </div>
+        ) : role === "driver" ? (
+          <div className="space-y-6">
+            {error ? (
+              <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                {error}
+              </div>
+            ) : null}
+            <DriverApprovalDetailWorkspace
+              role={role}
+              profile={profile}
+              form={form}
+              documents={documents}
+              documentStats={documentStats}
+              timeline={timeline}
+              saving={saving}
+              actionLoading={actionLoading}
+              feedback={feedback}
+              onBack={() => navigate(`${backPathBase}/${role}`)}
+              onSave={handleSave}
+              onChange={handleChange}
+              onOpenDocument={handleOpenDocument}
+              onAction={handleAccountAction}
+            />
+          </div>
         ) : (
-          <div className="mt-8 space-y-6">
+          <div className="space-y-6">
+            <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+              <div>
+                <button
+                  type="button"
+                  onClick={() => navigate(`${backPathBase}/${role}`)}
+                  className="text-sm text-teal-600 hover:underline"
+                >
+                  ← Back to {role} accounts
+                </button>
+                <h1 className="mt-3 text-3xl font-semibold text-gray-900">
+                  Account Detail
+                </h1>
+                <p className="mt-1 text-sm text-gray-500">
+                  Review documents, inspect profile data, and update the account when needed.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <div className="w-36">
+                  <Button onClick={handleSave} loading={saving}>
+                    Save Changes
+                  </Button>
+                </div>
+                <AccountActionMenu
+                  disabled={actionLoading}
+                  role={role}
+                  onAction={handleAccountAction}
+                />
+              </div>
+            </div>
+
+            {error && (
+              <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                {error}
+              </div>
+            )}
+
             <div className="grid gap-4 xl:grid-cols-4">
               {infoCards.map((item) => (
                 <div

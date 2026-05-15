@@ -22,6 +22,28 @@ services:
       - ./backend:/app
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 
+  n8n:
+    container_name: n8n
+    image: n8nio/n8n:latest
+    ports:
+      - "5678:5678"
+    env_file:
+      - .env.docker
+    environment:
+      - N8N_HOST=localhost
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - N8N_EDITOR_BASE_URL=http://localhost:5678
+      - WEBHOOK_URL=http://localhost:5678/
+      - GENERIC_TIMEZONE=Asia/Jakarta
+      - TZ=Asia/Jakarta
+      - N8N_SECURE_COOKIE=false
+      - N8N_RESTRICT_FILE_ACCESS_TO=/home/node/.n8n-files;/data/chatbot-knowledge
+    volumes:
+      - ./n8n-data:/home/node/.n8n
+      - ./docs/chatbot-knowledge:/data/chatbot-knowledge:ro
+    restart: unless-stopped
+
   optimization-worker:
     container_name: optimization-worker
     build: ./backend

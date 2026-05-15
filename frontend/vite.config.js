@@ -6,6 +6,18 @@ export default defineConfig({
   plugins: [react()],
   server: {
     host: true,
+    proxy: {
+      "/api": {
+        target: "http://backend:8000",
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api/, ""),
+      },
+      "/n8n": {
+        target: "http://n8n:5678",
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/n8n/, ""),
+      },
+    },
     watch: {
       usePolling: true,
     },

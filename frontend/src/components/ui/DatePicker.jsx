@@ -87,8 +87,11 @@ export default function DatePicker({
   value,
   onChange,
   className = "",
+  containerClassName = "",
   placeholder = "dd/mm/yyyy",
   disabled = false,
+  error = "",
+  hint = "",
   name,
 }) {
   const { language } = usePreferences()
@@ -150,7 +153,7 @@ export default function DatePicker({
   }
 
   return (
-    <div ref={containerRef} className="relative">
+    <div ref={containerRef} className={`relative ${containerClassName}`}>
       <button
         type="button"
         disabled={disabled}
@@ -158,7 +161,11 @@ export default function DatePicker({
           setVisibleMonth(baseMonth)
           setOpen((current) => !current)
         }}
-        className={`flex w-full items-center justify-between gap-3 rounded-[4px] border border-slate-200 bg-white px-4 py-2.5 text-left text-sm font-medium text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
+        className={`flex w-full items-center justify-between gap-3 rounded-[4px] border bg-white px-4 py-2.5 text-left text-sm font-medium text-slate-700 outline-none transition disabled:cursor-not-allowed disabled:opacity-60 ${
+          error
+            ? "border-rose-500 focus:border-rose-500 focus:ring-2 focus:ring-rose-100"
+            : "border-slate-200 focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+        } ${className}`}
       >
         <span className={value ? "text-slate-900" : "text-slate-400"}>
           {value ? formatIsoDateForDisplay(value) : placeholder}
@@ -256,6 +263,9 @@ export default function DatePicker({
           </div>
         </div>
       ) : null}
+
+      {error ? <p className="mt-2 text-sm text-rose-600">{error}</p> : null}
+      {!error && hint ? <p className="mt-2 text-sm text-slate-500">{hint}</p> : null}
     </div>
   )
 }

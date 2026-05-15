@@ -41,7 +41,7 @@ export function WorkspaceSidebarOpenButton({ onClick, className = "" }) {
   )
 }
 
-function WorkspaceSidebarToggleButton({ collapsed, onClick, className = "" }) {
+export function WorkspaceSidebarToggleButton({ collapsed, onClick, className = "" }) {
   return (
     <button
       type="button"
@@ -52,6 +52,40 @@ function WorkspaceSidebarToggleButton({ collapsed, onClick, className = "" }) {
     >
       <SidebarToggleIcon />
     </button>
+  )
+}
+
+export function WorkspaceActionButton({
+  onClick,
+  icon,
+  tone = "teal",
+  title,
+  ariaLabel,
+  className = "",
+}) {
+  const toneClasses =
+    tone === "rose"
+      ? "border-rose-600 bg-rose-600 text-white hover:bg-rose-500"
+      : "border-teal-700 bg-teal-700 text-white hover:bg-teal-600"
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`inline-flex h-11 w-11 items-center justify-center rounded-2xl border shadow-sm transition ${toneClasses} ${className}`}
+      title={title}
+      aria-label={ariaLabel || title}
+    >
+      <DashboardIcon name={icon} className="h-5 w-5" />
+    </button>
+  )
+}
+
+export function WorkspaceActionGroup({ children, className = "" }) {
+  return (
+    <div className={`flex items-center gap-2 rounded-[28px] bg-slate-100/92 px-2 py-2 shadow-sm backdrop-blur-md ${className}`}>
+      {children}
+    </div>
   )
 }
 
@@ -99,7 +133,6 @@ function WorkspaceSidebar({
   sections,
   sectionLabel,
   collapsed,
-  onToggle,
   sectionStorageKey,
   homePath,
 }) {
@@ -269,12 +302,17 @@ function WorkspaceSidebar({
   )
 }
 
-function WorkspaceActions({ homePath, sidebarCollapsed, onToggleSidebar }) {
+function WorkspaceActions({ homePath, sidebarCollapsed, onToggleSidebar, extraActions = null }) {
   const navigate = useNavigate()
+  const location = useLocation()
   const { user } = useAuth()
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false)
   const role = getEffectiveRole(user)
   const showModuleSelection = role === "super_admin" || role === "admin_operational"
+  const isMapHeavyRoute =
+    location.pathname === "/admin/dashboard" ||
+    location.pathname.startsWith("/admin/route") ||
+    location.pathname.startsWith("/admin/monitoring")
 
   async function confirmLogout() {
     await supabase.auth.signOut()
@@ -292,46 +330,42 @@ function WorkspaceActions({ homePath, sidebarCollapsed, onToggleSidebar }) {
 
   return (
     <>
-      <div className="sticky top-0 z-30 mb-6 bg-slate-100/95 py-1 backdrop-blur">
-        <div className="flex items-center justify-between gap-3">
-          <div className="hidden lg:flex">
+      <div className={`${isMapHeavyRoute ? "relative" : "sticky top-4 z-30"} mb-6 py-1`}>
+        <div className="flex items-start justify-between gap-3">
+          <div className="hidden lg:flex pt-1">
             <WorkspaceSidebarToggleButton
               collapsed={sidebarCollapsed}
               onClick={onToggleSidebar}
             />
           </div>
 
-          <div className="ml-auto flex items-center gap-2">
-            {showModuleSelection ? (
-              <button
-                type="button"
-                onClick={() => navigate("/admin")}
-                className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-teal-700 bg-teal-700 text-white shadow-sm transition hover:bg-teal-600"
-                title="Module selection"
-                aria-label="Module selection"
-              >
-                <DashboardIcon name="home" className="h-5 w-5" />
-              </button>
-            ) : null}
-            <button
-              type="button"
-              onClick={handleBack}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-teal-700 bg-teal-700 text-white shadow-sm transition hover:bg-teal-600"
-              title="Go back"
-              aria-label="Go back"
-            >
-              <DashboardIcon name="arrowLeft" className="h-5 w-5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setLogoutDialogOpen(true)}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-rose-600 bg-rose-600 text-white shadow-sm transition hover:bg-rose-500"
-              title="Logout"
-              aria-label="Logout"
-            >
-              <DashboardIcon name="logout" className="h-5 w-5" />
-            </button>
-          </div>
+          <WorkspaceActionGroup className="ml-auto">
+            {extraActions ? <div className="flex items-center gap-2">{extraActions}</div> : null}
+            {extraActions ? <div className="mx-1 h-7 w-px bg-slate-300/80" /> : null}
+            <div className="flex items-center gap-2">
+              {showModuleSelection ? (
+                <WorkspaceActionButton
+                  onClick={() => navigate("/admin")}
+                  title="Module selection"
+                  aria-label="Module selection"
+                  icon="home"
+                />
+              ) : null}
+              <WorkspaceActionButton
+                onClick={handleBack}
+                title="Go back"
+                aria-label="Go back"
+                icon="arrowLeft"
+              />
+              <WorkspaceActionButton
+                onClick={() => setLogoutDialogOpen(true)}
+                title="Logout"
+                aria-label="Logout"
+                icon="logout"
+                tone="rose"
+              />
+            </div>
+          </WorkspaceActionGroup>
         </div>
       </div>
 
@@ -382,9 +416,48 @@ function WorkspaceMobileMenu({ items }) {
   )
 }
 
+function WorkspaceMobileBottomNav({ items }) {
+  const navigate = useNavigate()
+  const location = useLocation()
+
+  if (!items.length) {
+    return null
+  }
+
+  return (
+    <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-slate-300 bg-white/95 px-2 pb-[max(env(safe-area-inset-bottom),0.4rem)] pt-1.5 shadow-[0_-10px_30px_rgba(15,23,42,0.12)] backdrop-blur lg:hidden">
+      <div className="mx-auto grid max-w-lg grid-cols-2 gap-1">
+        {items.map((item) => {
+          const active = isActiveMenuItem(item, location.pathname)
+
+          return (
+            <button
+              key={item.label || item.title}
+              type="button"
+              onClick={() => navigate(item.path)}
+              className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] font-semibold transition ${
+                active
+                  ? "bg-teal-700 text-white"
+                  : "text-slate-500 active:bg-slate-100"
+              }`}
+            >
+              <span
+                className={`flex h-8 w-8 items-center justify-center rounded-full transition ${
+                  active ? "bg-white/18" : "bg-current/10"
+                }`}
+              >
+                <DashboardIcon name={item.icon || "dashboard"} className="h-4 w-4" />
+              </span>
+              <span className="max-w-full truncate">{item.label || item.title}</span>
+            </button>
+          )
+        })}
+      </div>
+    </nav>
+  )
+}
+
 export default function WorkspaceLayoutShell({
-  brand,
-  accountLabel,
   menu = [],
   standaloneItems,
   sections = [],
@@ -392,6 +465,8 @@ export default function WorkspaceLayoutShell({
   storageKey = "workspace-sidebar-collapsed",
   sectionStorageKey,
   homePath,
+  headerActions,
+  mobileNavVariant = "chips",
   children,
 }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
@@ -423,18 +498,22 @@ export default function WorkspaceLayoutShell({
         sections={sections}
         sectionLabel={sectionLabel}
         collapsed={sidebarCollapsed}
-        onToggle={() => setSidebarCollapsed((current) => !current)}
         sectionStorageKey={sectionStorageKey}
         homePath={homePath || navItems[0]?.path || "/"}
       />
 
       <div className="relative min-w-0 flex-1">
-        <WorkspaceMobileMenu items={navItems} />
+        {mobileNavVariant === "bottom" ? (
+          <WorkspaceMobileBottomNav items={navItems} />
+        ) : (
+          <WorkspaceMobileMenu items={navItems} />
+        )}
         <main className="min-h-screen px-4 py-6 pb-28 lg:px-6 lg:py-7 lg:pb-8 xl:px-7 xl:py-8 xl:pb-8">
           <WorkspaceActions
             homePath={homePath || navItems[0]?.path || "/"}
             sidebarCollapsed={sidebarCollapsed}
             onToggleSidebar={() => setSidebarCollapsed((current) => !current)}
+            extraActions={headerActions}
           />
           {children}
         </main>

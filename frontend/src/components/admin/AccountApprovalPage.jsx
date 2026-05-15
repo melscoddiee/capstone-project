@@ -21,6 +21,7 @@ const STATUS_FILTERS = [
   { value: "all", label: "Semua" },
   { value: "draft", label: "Draft" },
   { value: "submitted", label: "Submitted" },
+  { value: "send_back", label: "Send Back" },
   { value: "approved", label: "Approved" },
   { value: "on_hold", label: "On Hold" },
   { value: "rejected", label: "Rejected" },
@@ -30,6 +31,7 @@ function StatusBadge({ status }) {
   const styles = {
     draft: "bg-amber-100 text-amber-700",
     submitted: "bg-sky-100 text-sky-700",
+    send_back: "bg-amber-100 text-amber-800",
     approved: "bg-emerald-100 text-emerald-700",
     on_hold: "bg-violet-100 text-violet-700",
     rejected: "bg-rose-100 text-rose-700",
@@ -41,7 +43,7 @@ function StatusBadge({ status }) {
         styles[status] || "bg-gray-100 text-gray-600"
       }`}
     >
-      {status || "-"}
+      {status ? String(status).replace(/_/g, " ") : "-"}
     </span>
   )
 }
@@ -82,10 +84,11 @@ export default function AccountApprovalPage({
       const sorted = [...data].sort((a, b) => {
         const priority = {
           submitted: 0,
-          draft: 1,
+          send_back: 1,
           on_hold: 2,
-          approved: 3,
-          rejected: 4,
+          draft: 3,
+          approved: 4,
+          rejected: 5,
         }
 
         return (priority[a.status] ?? 99) - (priority[b.status] ?? 99)
@@ -113,10 +116,11 @@ export default function AccountApprovalPage({
         const sorted = [...data].sort((a, b) => {
           const priority = {
             submitted: 0,
-            draft: 1,
+            send_back: 1,
             on_hold: 2,
-            approved: 3,
-            rejected: 4,
+            draft: 3,
+            approved: 4,
+            rejected: 5,
           }
 
           return (priority[a.status] ?? 99) - (priority[b.status] ?? 99)

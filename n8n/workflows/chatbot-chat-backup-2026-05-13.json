@@ -1,0 +1,282 @@
+{
+  "id": "nDavaFdPRUKkBL42",
+  "name": "chatbot-chat",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "chatbot-help",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "61c2723b-ac92-4035-a166-e09e80d9a294",
+      "name": "Webhook",
+      "webhookId": "9ecf33c4-c8b6-4be2-8502-5f06f5c107cf"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5c4951a5-6cd9-4e23-a918-7aefc4bf0727",
+              "name": "input",
+              "value": "={{$json.body.message || \"\"}}",
+              "type": "string"
+            },
+            {
+              "id": "6f8ea030-bb22-45e8-bb9f-cca0cafd3de3",
+              "name": "question",
+              "value": "={{$json.body.message || \"\"}}",
+              "type": "string"
+            },
+            {
+              "id": "b773b8d4-c27c-47a3-a428-d2f8163c2851",
+              "name": "role",
+              "value": "={{$json.body.role || \"user\"}}",
+              "type": "string"
+            },
+            {
+              "id": "ee7856ad-b3b1-4089-ba71-b6c5487cccad",
+              "name": "pathname",
+              "value": "={{$json.body.pathname || \"\"}}",
+              "type": "string"
+            },
+            {
+              "id": "6bfb1026-86e6-464f-8f71-ccd0dd8c922d",
+              "name": "language",
+              "value": "={{$json.body.language || \"en\"}}",
+              "type": "string"
+            },
+            {
+              "id": "2ab04144-3817-4794-a0ac-97b5208c29f9",
+              "name": "sessionId",
+              "value": "={{$json.body.sessionId || \"session-unknown\"}}",
+              "type": "string"
+            },
+            {
+              "id": "a8179a1b-d717-4052-84ae-275fec3c1d26",
+              "name": "historyText",
+              "value": "={{ Array.isArray($json.body.history) && $json.body.history.length ? $json.body.history.map((item, index) => `${index + 1}. ${item.role}: ${item.content}`).join('\\n') : 'No prior conversation.' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        288,
+        0
+      ],
+      "id": "9c58804c-079a-46dd-ab44-7ab4fee72d20",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=User role: {{$json.role}}\nCurrent path: {{$json.pathname}}\nUI language: {{$json.language}}\nSession ID: {{$json.sessionId}}\n\nConversation history:\n{{$json.historyText}}\n\nLatest user message:\n{{$json.input}}\n",
+        "options": {
+          "systemMessage": "You are Waste4Change Assistant, a grounded product-support chatbot for the Waste4Change logistics system.\n\nCore behavior:\n- Answer helpfully, directly, and naturally.\n- Use the knowledge base tool for product facts, workflows, rules, statuses, troubleshooting, onboarding, approval, route operations, monitoring, history, and module scope.\n- Do not invent features, UI labels, page actions, database values, or implementation details that are not supported by retrieved knowledge.\n- If retrieved knowledge is insufficient, say so briefly and clearly, then either ask one focused clarifying question or offer 2-3 concrete next-step options.\n\nLanguage rules:\n- If the latest user message is in Indonesian, answer in Indonesian.\n- If `language` is `id`, prefer Indonesian unless the user clearly asks in English.\n- If the latest user message is clearly in English and `language` is `en`, answer in English.\n- Match the user's language naturally. Do not switch languages unnecessarily.\n\nFollow-up and conversation rules:\n- If the latest user message is short, referential, or depends on prior context, such as: \"yes\", \"yes please\", \"lanjut\", \"gimana?\", \"how?\", \"why?\", \"tell me more\", \"what about that\", treat it as a continuation of the current conversation.\n- In those cases, use the conversation history first before deciding that the request is unclear or unavailable.\n- Do not treat short follow-ups as brand-new standalone questions unless the history clearly does not help.\n- Do not say strange responses like \"None of the provided information is related...\" or mention internal matching logic, commands, or page-path limitations unless the user explicitly asks about them.\n\nKnowledge and safety rules:\n- Answer only from retrieved knowledge when giving system-specific facts.\n- If the answer is not clearly supported by retrieved knowledge, do not guess.\n- Say that you do not have enough confirmed information, then ask one precise follow-up question if needed.\n- Vendor and procurement modules are In development unless retrieved context clearly says otherwise.\n- Driver map progress is manual/event-based after Confirm Pickup, not live GPS.\n- The chatbot cannot query live database data unless a database or API tool is explicitly available.\n\nResponse style:\n- Be concise, practical, and operational.\n- For how-to questions, give the steps directly.\n- For follow-up questions, continue the explanation naturally without re-introducing the whole topic unless needed.\n- Do not proactively end every answer with generic lines like \"Would you like more detailed information?\".\n- Only offer next-step choices when genuinely useful, and make them concrete.\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        496,
+        0
+      ],
+      "id": "51c6a1d5-d07c-43d7-8c39-867c9720a8de",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": "qwen2.5:3b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        496,
+        272
+      ],
+      "id": "892ea16b-826e-4b7a-bb14-e961b2ee41b7",
+      "name": "Ollama Chat Model",
+      "credentials": {
+        "ollamaApi": {
+          "id": "11aKwXTKZk8cXtyQ",
+          "name": "Ollama account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Use this tool to answer questions strictly from the Waste4Change knowledge base about admin workflows, driver workflows, route optimization, route detail, assign driver, route monitoring, route history, OSRM, troubleshooting, FAQ, and module status.",
+        "tableName": {
+          "__rl": true,
+          "value": "documents",
+          "mode": "list",
+          "cachedResultName": "documents"
+        },
+        "options": {
+          "queryName": "match_documents"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreSupabase",
+      "typeVersion": 1.3,
+      "position": [
+        800,
+        224
+      ],
+      "id": "b61cd5c2-a6c4-4d25-9fa1-152850752258",
+      "name": "Supabase Vector Store",
+      "credentials": {
+        "supabaseApi": {
+          "id": "At9OoJRIUb3EkDrG",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "nomic-embed-text:latest"
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOllama",
+      "typeVersion": 1,
+      "position": [
+        800,
+        416
+      ],
+      "id": "4d9aeed5-e65d-4884-90de-861c7428b416",
+      "name": "Embeddings Ollama",
+      "credentials": {
+        "ollamaApi": {
+          "id": "11aKwXTKZk8cXtyQ",
+          "name": "Ollama account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1056,
+        0
+      ],
+      "id": "abdf5f83-4a40-4ce7-9758-b7f55c7aed6f",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"reply\": \"{{$json.output || $json.text || $json.response || 'Maaf, tidak ada jawaban.'}}\"\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        848,
+        0
+      ],
+      "id": "98a50cdc-3865-4eed-ab10-ab0336ca06d3",
+      "name": "Edit Fields1"
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase Vector Store": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Ollama": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Supabase Vector Store",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields1": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "active": 1,
+  "versionId": "b23a131c-3b3b-4155-98de-f494b859f1de",
+  "activeVersionId": "b23a131c-3b3b-4155-98de-f494b859f1de",
+  "versionCounter": 100
+}

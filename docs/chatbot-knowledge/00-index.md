@@ -64,6 +64,30 @@ Contains: n8n RAG setup guide, ingest workflow, chat workflow, chunking settings
 
 Suggested keywords: n8n, RAG, vector store, embeddings, Simple Vector Store, Supabase pgvector, Qdrant, Pinecone, webhook, chunk size, overlap.
 
+### 11-chatbot-production-readiness.md
+
+Contains: recommended production-ready chatbot architecture, response shape, metadata strategy, fallback rules, security guidance, logging, ingestion habits, and versioning rules.
+
+Suggested keywords: production ready chatbot, sources, confidence, metadata retrieval, logging, observability, webhook security, workflow versioning, low cost architecture.
+
+### 12-auth-onboarding-approval.md
+
+Contains: registration behavior, username-or-email login, approval statuses, pending routes, waiting approval flow, approved dashboard routing, vendor setup route, and EcoBali scope notes.
+
+Suggested keywords: onboarding, waiting approval, pending workspace, draft, submitted, send back, on hold, approved, rejected, vendor setup, login username, requested role, approved route.
+
+### 13-driver-onboarding-and-review.md
+
+Contains: required driver profile fields, required driver documents, upload limits, supported file formats, vehicle/fuel options, editability rules, admin review actions, and driver scope blocking.
+
+Suggested keywords: driver onboarding, complete profile, driver documents, KTP, SIM, STNK, profile photo, vehicle photo, upload size, pending profile, send back, rejected, hold, driver approval.
+
+### 14-vendor-procurement-workflows.md
+
+Contains: real vendor/procurement workflows grounded in the current codebase, including vendor register/login, company profile, document requirements, review readiness, evaluation summary visibility, procurement vendor registry, evaluation support, and recommendation limitations.
+
+Suggested keywords: vendor workflow, vendor documents, vendor approval, vendor evaluation, vendor summary, procurement workflow, vendor registry, recommended vendor, under review, decision support.
+
 ## Global Answering Rules
 
 - Answer in Indonesian if the user asks in Indonesian.
@@ -73,3 +97,8 @@ Suggested keywords: n8n, RAG, vector store, embeddings, Simple Vector Store, Sup
 - Explain that the backend location endpoint exists, but the current driver UI demo does not send periodic GPS updates.
 - Explain OSRM fallback to straight-line/haversine when OSRM is unavailable.
 - Explain that the chatbot cannot access live database data unless a future backend or n8n database tool is added.
+- Explain that new non-admin accounts can enter pending workspace routes before they reach final dashboards.
+- Mention driver onboarding requirements concretely when users ask why approval is delayed.
+- Distinguish approval status problems from site-scope restrictions.
+- Prefer answers grounded in role, pathname, workflow docs, troubleshooting docs, and metadata-aware retrieval.
+- For vendor and procurement questions, distinguish clearly between what is already implemented, what is only visible as UI/prototype, and what is still **In development**.

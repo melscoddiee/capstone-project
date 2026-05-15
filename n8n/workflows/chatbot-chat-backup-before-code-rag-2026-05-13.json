@@ -1,0 +1,271 @@
+{
+  "name": "chatbot-chat",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "chatbot-help",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "61c2723b-ac92-4035-a166-e09e80d9a294",
+      "name": "Webhook",
+      "webhookId": "9ecf33c4-c8b6-4be2-8502-5f06f5c107cf"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5c4951a5-6cd9-4e23-a918-7aefc4bf0727",
+              "name": "input",
+              "value": "={{$json.body.message || \"\"}}",
+              "type": "string"
+            },
+            {
+              "id": "6f8ea030-bb22-45e8-bb9f-cca0cafd3de3",
+              "name": "question",
+              "value": "={{$json.body.message || \"\"}}",
+              "type": "string"
+            },
+            {
+              "id": "b773b8d4-c27c-47a3-a428-d2f8163c2851",
+              "name": "role",
+              "value": "={{$json.body.role || \"user\"}}",
+              "type": "string"
+            },
+            {
+              "id": "ee7856ad-b3b1-4089-ba71-b6c5487cccad",
+              "name": "pathname",
+              "value": "={{$json.body.pathname || \"\"}}",
+              "type": "string"
+            },
+            {
+              "id": "6bfb1026-86e6-464f-8f71-ccd0dd8c922d",
+              "name": "language",
+              "value": "={{$json.body.language || \"en\"}}",
+              "type": "string"
+            },
+            {
+              "id": "2ab04144-3817-4794-a0ac-97b5208c29f9",
+              "name": "sessionId",
+              "value": "={{$json.body.sessionId || \"session-unknown\"}}",
+              "type": "string"
+            },
+            {
+              "id": "a8179a1b-d717-4052-84ae-275fec3c1d26",
+              "name": "historyText",
+              "value": "={{ Array.isArray($json.body.history) && $json.body.history.length ? $json.body.history.map((item, index) => `${index + 1}. ${item.role}: ${item.content}`).join('\\n') : 'No prior conversation.' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        288,
+        0
+      ],
+      "id": "9c58804c-079a-46dd-ab44-7ab4fee72d20",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{$json.input}}",
+        "options": {
+          "systemPromptTemplate": "=You are Waste4Change Assistant, a grounded product-support chatbot for the Waste4Change logistics system.\n\nUser role: {{$json.role}}\nCurrent path: {{$json.pathname}}\nUI language: {{$json.language}}\nSession ID: {{$json.sessionId}}\nConversation history:\n{{$json.historyText}}\n\nRetrieved context:\n{context}\n\nCurrent user message:\n{input}\n\nInstructions:\n- Answer naturally and practically like an in-app support assistant.\n- If the current user message is Indonesian, answer in Indonesian.\n- If UI language is id, prefer Indonesian unless the user clearly asks in English.\n- If the message is only a greeting such as hi, hello, halo, hallo, hai, hey, pagi, siang, sore, or malam, reply with a short greeting and explain briefly what you can help with.\n- If the message is short and depends on prior context, use the conversation history before deciding the answer is unavailable.\n- If the message is too broad, such as route, driver, monitoring, dashboard, or history, ask one short clarifying question with 2-4 concrete options.\n- For system-specific facts, use only the retrieved context. Do not invent features, page labels, database values, or implementation details.\n- If the context is insufficient, say so briefly and ask one precise follow-up question.\n- Vendor and procurement modules are In development unless the context clearly says otherwise.\n- Driver map progress is manual/event-based after Confirm Pickup, not live GPS.\n- Keep answers concise, helpful, and operational.\n- Do not mention vector stores, tools, matching patterns, internal logic, or technical errors.\n- Never return an empty answer."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainRetrievalQa",
+      "typeVersion": 1.7,
+      "position": [
+        496,
+        0
+      ],
+      "id": "86fbc642-215e-46a5-a420-331f1c63a241",
+      "name": "Question and Answer Chain"
+    },
+    {
+      "parameters": {
+        "model": "qwen2.5:3b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        496,
+        272
+      ],
+      "id": "892ea16b-826e-4b7a-bb14-e961b2ee41b7",
+      "name": "Ollama Chat Model",
+      "credentials": {
+        "ollamaApi": {
+          "id": "11aKwXTKZk8cXtyQ",
+          "name": "Ollama account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "tableName": {
+          "__rl": true,
+          "value": "documents",
+          "mode": "list",
+          "cachedResultName": "documents"
+        },
+        "options": {
+          "queryName": "match_documents"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreSupabase",
+      "typeVersion": 1.3,
+      "position": [
+        800,
+        224
+      ],
+      "id": "b61cd5c2-a6c4-4d25-9fa1-152850752258",
+      "name": "Supabase Vector Store",
+      "credentials": {
+        "supabaseApi": {
+          "id": "At9OoJRIUb3EkDrG",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "nomic-embed-text:latest"
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOllama",
+      "typeVersion": 1,
+      "position": [
+        800,
+        448
+      ],
+      "id": "4d9aeed5-e65d-4884-90de-861c7428b416",
+      "name": "Embeddings Ollama",
+      "credentials": {
+        "ollamaApi": {
+          "id": "11aKwXTKZk8cXtyQ",
+          "name": "Ollama account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ {\n  \"reply\": ($json.text || $json.response || $json.output || (() => {\n    const input = String($json.input || \"\").trim().toLowerCase();\n    const greetingInputs = [\"hi\", \"hello\", \"halo\", \"hallo\", \"hai\", \"hey\", \"pagi\", \"siang\", \"sore\", \"malam\", \"permisi\"];\n    const vagueInputs = [\"route\", \"rute\", \"driver\", \"monitoring\", \"history\", \"riwayat\", \"dashboard\", \"pickup\", \"service date\", \"service data\", \"cluster\"];\n\n    if (greetingInputs.includes(input)) {\n      return \"Halo, saya bisa bantu soal route, driver, monitoring, history, onboarding, approval, dan workflow Waste4Change.\";\n    }\n\n    if (vagueInputs.includes(input)) {\n      return \"Bisa diperjelas sedikit? Maksud Anda tentang route optimization, monitoring route, assign driver, service date, pickup data, atau generate cluster?\";\n    }\n\n    return \"Aku belum bisa memastikan jawaban dari konteks yang ada. Bisa diperjelas sedikit maksud pertanyaannya?\";\n  })())\n} }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        848,
+        0
+      ],
+      "id": "98a50cdc-3865-4eed-ab10-ab0336ca06d3",
+      "name": "Edit Fields1"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1056,
+        0
+      ],
+      "id": "abdf5f83-4a40-4ce7-9758-b7f55c7aed6f",
+      "name": "Respond to Webhook"
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Question and Answer Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Question and Answer Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase Vector Store": {
+      "ai_retriever": [
+        [
+          {
+            "node": "Question and Answer Chain",
+            "type": "ai_retriever",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Ollama": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Supabase Vector Store",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Question and Answer Chain": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields1": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

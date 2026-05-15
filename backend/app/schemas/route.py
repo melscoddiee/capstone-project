@@ -81,6 +81,7 @@ class AssignDriverRequest(BaseModel):
 class CompleteStopRequest(BaseModel):
     actual_bag_count: Optional[int] = None
     issue_note: Optional[str] = None
+    proof_photo_url: Optional[str] = None
 
 
 class DriverLocationUpdateRequest(BaseModel):
@@ -94,6 +95,7 @@ class DriverLocationUpdateRequest(BaseModel):
 class DriverRouteIssueRequest(BaseModel):
     reason: str
     issue_type: Optional[str] = None
+    evidence_photo_urls: list[str] = Field(default_factory=list)
 
 
 class RouteStopDetail(BaseModel):

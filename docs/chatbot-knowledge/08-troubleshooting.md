@@ -22,6 +22,56 @@ Suggested answer:
 
 > Cek service date yang dipilih, pastikan admin sudah assign route ke driver tersebut, dan pastikan route masih active untuk tanggal itu. Rute lama akan muncul di History, bukan halaman Route.
 
+## User Stuck In Onboarding Or Waiting Approval
+
+Possible causes:
+
+- Account status is still `draft`.
+- Profile fields are incomplete.
+- Required documents are missing.
+- Account was submitted and is waiting for admin review.
+- Admin sent the account back for revision.
+- Account is on hold or rejected.
+
+Suggested answer:
+
+> Cek dulu status approval akun. `draft` berarti onboarding belum lengkap, `submitted` berarti masih menunggu review, dan `send_back` berarti ada revisi dari admin. Untuk driver, pastikan semua field wajib dan dokumen seperti KTP, SIM, STNK, foto kendaraan, serta foto profile sudah lengkap.
+
+## Driver Cannot Edit Pending Profile
+
+Expected behavior:
+
+- Pending profile can be edited in `draft`.
+- Pending profile is usually locked while status is `submitted`.
+- Pending profile becomes editable again for revision when status is `send_back` or `rejected`.
+
+Suggested answer:
+
+> Kalau status sudah `submitted`, profile pending memang bisa terkunci selama proses review. Jika admin mengubah status menjadi `send_back` atau `rejected`, user bisa edit lagi lalu submit ulang.
+
+## Driver Upload File Is Rejected
+
+Possible causes:
+
+- File size is more than 2 MB.
+- Extension is not supported.
+- Image upload uses a document-only format or vice versa.
+
+Suggested answer:
+
+> Pastikan file tidak lebih dari 2 MB. Dokumen driver mendukung `.jpg`, `.jpeg`, `.png`, `.pdf`, sedangkan foto mendukung `.jpg`, `.jpeg`, `.png`, `.webp`.
+
+## Route Module Blocked For Valid User
+
+Possible causes:
+
+- The account site is outside the EcoBali pilot scope.
+- The user can log in, but the route module is intentionally gated for the current site.
+
+Suggested answer:
+
+> Jika akun valid tetapi modul route diblok, cek site account. Implementasi route saat ini dibatasi ke scope EcoBali pilot untuk optimization, monitoring, dan reporting.
+
 ## Old Route Appears In History
 
 This is expected.
@@ -138,6 +188,27 @@ Suggested checks:
 4. Make sure webhook URL matches the n8n workflow.
 5. Activate the n8n workflow if using production webhook.
 
+## n8n UI Cannot Open
+
+Possible causes:
+
+- Docker service `n8n` is not running.
+- Port `5678` is already used by another process.
+- The container failed during startup.
+- Docker Desktop or Docker Engine is not running.
+
+Suggested checks:
+
+1. Run `docker compose ps`.
+2. Run `docker compose logs n8n`.
+3. Confirm `http://localhost:5678` is the URL being opened.
+4. Stop any other process using port `5678`.
+5. Restart the n8n container.
+
+Suggested answer:
+
+> Kalau UI n8n tidak terbuka, cek dulu container `n8n` berjalan, port `5678` tidak bentrok, dan lihat log container dengan `docker compose logs n8n`.
+
 ## n8n Model Or Quota Errors
 
 Possible causes:
@@ -152,6 +223,18 @@ Possible causes:
 Suggested answer:
 
 > Jika chatbot error dari model/quota, cek credential LLM di n8n, kuota provider, nama model, rate limit, dan pastikan dokumen knowledge base sudah masuk vector store.
+
+## Chatbot Answers Feel Outdated
+
+Possible causes:
+
+- Knowledge markdown files changed but vector store was not re-ingested.
+- Workflow still points to an old vector store collection or table.
+- Workflow prompt was updated in the UI but not exported and reviewed.
+
+Suggested answer:
+
+> Jika jawaban chatbot terasa ketinggalan, kemungkinan knowledge base belum di-ingest ulang atau workflow masih memakai data/vector store lama.
 
 ## Vendor/Procurement Feature Missing
 

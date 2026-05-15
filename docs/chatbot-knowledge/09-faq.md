@@ -44,6 +44,14 @@ Tidak. Completed atau cancelled routes tidak bisa reassigned menurut aturan back
 
 Cek pickup jobs, depot, vehicle, pickup nodes, pickup schedules, koordinat, dan service date.
 
+### 10a. Setelah register kenapa saya belum masuk dashboard final?
+
+Karena akun non-admin bisa masuk flow pending-access dulu. Status `draft` diarahkan ke `/onboarding`, sedangkan status `submitted` diarahkan ke `/waiting-approval` sampai review selesai.
+
+### 10b. Login bisa pakai apa saja?
+
+Login menerima username atau email. Jika user memasukkan username, sistem akan mencari email profile yang terkait lebih dulu.
+
 ## Driver
 
 ### 11. Driver bisa melihat halaman apa saja?
@@ -100,7 +108,23 @@ Profile menampilkan avatar initials, nama, driver code, email/phone jika ada, as
 
 ### 24. Apakah driver bisa upload foto profile?
 
-Belum. UI hanya menyediakan placeholder untuk future photo upload.
+Pada pending onboarding driver, profile photo justru termasuk dokumen wajib. Yang belum ada adalah alur upload foto profile bebas di workspace driver final seperti fitur profile editor umum.
+
+### 24a. Dokumen apa saja yang wajib untuk driver?
+
+KTP, SIM, STNK, vehicle photo, dan profile photo.
+
+### 24b. Field apa saja yang wajib diisi driver saat onboarding?
+
+Selain nama, username, dan phone, driver juga wajib mengisi tanggal lahir, alamat terstruktur, kontak darurat, nama kendaraan, plat nomor, tipe kendaraan, fuel type, kapasitas bag, dan fuel efficiency.
+
+### 24c. Berapa batas upload file driver?
+
+Saat ini maksimal 2 MB per file. Dokumen menerima format `.jpg`, `.jpeg`, `.png`, `.pdf`, sedangkan foto menerima `.jpg`, `.jpeg`, `.png`, `.webp`.
+
+### 24d. Kenapa profile driver tidak bisa diedit?
+
+Jika status pending sudah `submitted`, profile biasanya terkunci untuk review. Kalau status `send_back` atau `rejected`, user bisa edit lagi lalu submit ulang.
 
 ## OSRM And Route Optimization
 
@@ -174,11 +198,11 @@ Badge warning menunjukkan route punya issue, rejected, interrupted, cancelled, a
 
 ### 41. Vendor portal sudah selesai?
 
-Belum. Vendor portal masih In development. Dashboard ada, tetapi upload dokumen, analytics, notifications, dan real evaluation result belum lengkap.
+Belum. Vendor portal masih In development. Tetapi vendor sudah punya alur inti seperti register/login, profile atau company profile dasar, upload/link dokumen onboarding, review admin, dan summary hasil evaluasi. Yang belum boleh dianggap production-ready penuh adalah analytics, notifications, dan keseluruhan portal vendor end-to-end.
 
 ### 42. Procurement module sudah production-ready?
 
-Belum. Procurement masih In development dan banyak memakai mock/prototype data.
+Belum. Procurement masih In development. Vendor registry dan evaluasi support sudah ada di codebase, tetapi sebagian UI masih mock/prototype dan keputusan akhir tetap di reviewer procurement.
 
 ### 43. Apakah AHP sudah production?
 
@@ -186,11 +210,23 @@ Belum. AHP ditampilkan di prototype procurement UI, tetapi jangan dianggap produ
 
 ### 44. Apakah Random Forest dan XGBoost berjalan real?
 
-Belum sebagai production pipeline di current codebase. UI menampilkan konsep/model output berbasis mock/prototype data.
+Jangan dijelaskan sebagai pipeline production final. Backend punya struktur evaluasi dan field ML/support, tetapi UI procurement masih belum boleh dianggap sistem scoring production matang penuh.
 
 ### 45. Procurement bisa lihat vendor?
 
-Ada Vendor Registry UI dan endpoint untuk list vendor accounts, tetapi modul keseluruhan masih In development.
+Ya. Ada Vendor Registry UI dan endpoint procurement untuk list vendor accounts. Namun modul keseluruhan tetap masih In development.
+
+### 45b. Vendor bisa upload dokumen?
+
+Ya, pada level onboarding/profile vendor. Ada helper upload file vendor dan link dokumen ke record vendor. Tetapi jangan dijelaskan seolah seluruh vendor portal sudah production-ready penuh.
+
+### 45c. Vendor bisa lihat hasil evaluasi?
+
+Vendor bisa melihat summary hasil evaluasi yang dipublikasikan, seperti status review, insight, recommendation, dan decision note. Jangan klaim vendor melihat seluruh detail internal scoring procurement.
+
+### 45a. Apa arti status approval seperti draft, send_back, dan on_hold?
+
+`draft` berarti onboarding belum selesai. `submitted` berarti menunggu review. `send_back` berarti admin meminta revisi. `on_hold` berarti review ditahan sementara. `approved` membuka workspace final. `rejected` berarti request ditolak.
 
 ## Chatbot
 
@@ -213,3 +249,27 @@ Frontend mengirim `{ message, role, pathname, language }` ke n8n webhook.
 ### 50. Apa response yang diharapkan chatbot?
 
 Response ideal adalah `{ "reply": "jawaban" }`. Frontend juga mendukung plain text, `{ text }`, dan `{ output }`.
+
+### 51. Apakah n8n bisa dijalankan lokal lewat Docker Compose?
+
+Ya. n8n bisa dijalankan lokal lewat service `n8n` di `docker-compose.yml` dan dibuka di `http://localhost:5678`.
+
+### 52. Apakah harus install n8n manual di laptop?
+
+Tidak harus. Kalau pakai Docker Compose, kamu cukup menjalankan container n8n tanpa install n8n global.
+
+### 53. Di mana knowledge base chatbot dibaca oleh n8n?
+
+Pada setup Docker Compose lokal, folder `docs/chatbot-knowledge` dimount ke dalam container n8n sebagai `/data/chatbot-knowledge`.
+
+### 54. Bagaimana supaya chatbot lebih terpercaya?
+
+Sebaiknya response chatbot mengembalikan `reply`, `sources`, dan `confidence`, bukan hanya jawaban teks.
+
+### 55. Kenapa jawaban chatbot masih bisa ketinggalan?
+
+Karena chatbot RAG perlu ingest ulang saat file knowledge berubah. Kalau docs berubah tapi vector store tidak diperbarui, jawaban bisa tertinggal.
+
+### 56. Kenapa akun bisa login tapi modul route tetap diblok?
+
+Karena login berhasil tidak otomatis berarti semua modul terbuka. Route workflow saat ini dibatasi ke scope EcoBali pilot, jadi user dengan site di luar scope bisa melihat gate/blokir walau akun valid.

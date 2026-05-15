@@ -8,9 +8,15 @@ import ConfirmDialog from "../../components/ui/ConfirmDialog"
 import DatePicker from "../../components/ui/DatePicker"
 import ErrorAlert from "../../components/ui/ErrorAlert"
 import Input from "../../components/ui/Input"
+import NoticeBanner from "../../components/ui/NoticeBanner"
 import Select from "../../components/ui/Select"
 import { usePreferences } from "../../hooks/usePreferences"
 import { getTodayInJakartaDate } from "../../lib/date"
+import {
+  LOW_EGRESS_MODE_ENABLED,
+  LOW_EGRESS_NOTICE,
+  LOW_EGRESS_OPTIMIZATION_POLL_INTERVAL_MS,
+} from "../../lib/egressMode"
 import { getPickupJobs, resetPickupBatch, validatePickupBatch } from "../../lib/pickupApi"
 import { getVehicles } from "../../lib/resourceApi"
 import {
@@ -903,6 +909,7 @@ export default function RouteOptimizationPage() {
   useEffect(() => {
     if (!currentRun?.run_id || !isActiveRun) return undefined
 
+    // NOTE: Low-egress mode slows optimization polling before upgrade to cut repeated Supabase reads.
     const intervalId = window.setInterval(async () => {
       const [runResponse, statusResponse] = await Promise.allSettled([
         getOptimizationRun(currentRun.run_id),
@@ -917,7 +924,7 @@ export default function RouteOptimizationPage() {
       if (statusResponse.status === "fulfilled") {
         setOptimizationStatus(statusResponse.value)
       }
-    }, 3000)
+    }, LOW_EGRESS_OPTIMIZATION_POLL_INTERVAL_MS)
 
     return () => window.clearInterval(intervalId)
   }, [currentRun?.run_id, isActiveRun])
@@ -1355,6 +1362,13 @@ export default function RouteOptimizationPage() {
           onRefresh={loadPageData}
           onClose={() => setError("")}
         />
+
+        {LOW_EGRESS_MODE_ENABLED ? (
+          <NoticeBanner
+            message={`${LOW_EGRESS_NOTICE} Active optimization runs now poll less often to reduce repeated reads.`}
+            tone="info"
+          />
+        ) : null}
 
         <ConfirmDialog
           open={confirmAction === "reset" || confirmAction === "validate"}

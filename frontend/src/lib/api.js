@@ -1,11 +1,47 @@
 import axios from "axios"
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"
+function resolveApiBaseUrl() {
+  const configuredBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim()
+
+  if (typeof window !== "undefined") {
+    if (configuredBaseUrl) {
+      if (/^https?:\/\/(localhost|127\.0\.0\.1):8000(?:\/)?$/i.test(configuredBaseUrl)) {
+        return `${window.location.origin}/api`
+      }
+
+      return configuredBaseUrl
+    }
+
+    return `${window.location.origin}/api`
+  }
+
+  return configuredBaseUrl || "http://localhost:8000"
+}
+
+const API_BASE_URL = resolveApiBaseUrl()
 const RETRYABLE_METHODS = new Set(["get"])
 const MAX_RETRY_ATTEMPTS = 2
 
 function delay(ms) {
   return new Promise((resolve) => window.setTimeout(resolve, ms))
+}
+
+function formatValidationDetail(detail) {
+  if (Array.isArray(detail)) {
+    return detail
+      .map((entry) => {
+        const path = Array.isArray(entry?.loc) ? entry.loc.slice(1).join(".") : ""
+        const label = path ? `${path}: ` : ""
+        return `${label}${entry?.msg || "Invalid value"}`
+      })
+      .join(" | ")
+  }
+
+  if (typeof detail === "string") {
+    return detail
+  }
+
+  return ""
 }
 
 export const api = axios.create({
@@ -49,7 +85,9 @@ api.interceptors.response.use(
     }
 
     if (error.response?.data?.detail) {
-      return Promise.reject(new Error(error.response.data.detail))
+      return Promise.reject(
+        new Error(formatValidationDetail(error.response.data.detail) || "Request failed.")
+      )
     }
 
     if (error.code === "ECONNABORTED") {
