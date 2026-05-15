@@ -5,6 +5,7 @@ import Input from "../../components/ui/Input"
 import Button from "../../components/ui/Button"
 import NoticeBanner from "../../components/ui/NoticeBanner"
 import { usePreferences } from "../../hooks/usePreferences"
+import { validatePassword, validatePasswordConfirmation } from "../../utils/authValidation"
 
 export default function ResetPassword() {
   const { t } = usePreferences()
@@ -13,22 +14,26 @@ export default function ResetPassword() {
   const [confirmPassword, setConfirmPassword] = useState("")
   const [loading, setLoading] = useState(false)
   const [feedback, setFeedback] = useState({ tone: "", message: "" })
+  const [touched, setTouched] = useState({})
+
+  const fieldErrors = {
+    password: validatePassword(password, t),
+    confirmPassword: validatePasswordConfirmation(password, confirmPassword, t),
+  }
+  const canSubmit = Object.values(fieldErrors).every((error) => !error)
+  const visibleError =
+    Object.entries(fieldErrors).find(([field, error]) => error && touched[field])?.[1] || ""
 
   const handleResetPassword = async () => {
+    if (!canSubmit) {
+      setTouched({ password: true, confirmPassword: true })
+      return
+    }
+
     setLoading(true)
     setFeedback({ tone: "", message: "" })
 
     try {
-      if (!password || !confirmPassword) {
-        throw new Error(
-          t("reset.error_required", "Password and confirmation password are required.")
-        )
-      }
-
-      if (password !== confirmPassword) {
-        throw new Error(t("reset.error_mismatch", "Passwords do not match."))
-      }
-
       const { error } = await supabase.auth.updateUser({
         password,
       })
@@ -84,7 +89,22 @@ export default function ResetPassword() {
               type="password"
               placeholder={t("reset.new_password_placeholder", "Enter your new password")}
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value)
+                setTouched((current) => ({ ...current, password: true }))
+              }}
+              onBlur={() => setTouched((current) => ({ ...current, password: true }))}
+              autoComplete="new-password"
+              canTogglePassword
+              toggleLabels={{
+                show: t("auth.show_password", "Show password"),
+                hide: t("auth.hide_password", "Hide password"),
+              }}
+              hint={t(
+                "validation.password_hint",
+                "Use at least 8 characters with uppercase, lowercase, and a number."
+              )}
+              error={touched.password ? fieldErrors.password : ""}
               className="rounded-2xl border-teal-500 px-5 py-4"
             />
           </div>
@@ -97,14 +117,38 @@ export default function ResetPassword() {
               type="password"
               placeholder={t("reset.confirm_password_placeholder", "Confirm your new password")}
               value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
+              onChange={(e) => {
+                setConfirmPassword(e.target.value)
+                setTouched((current) => ({ ...current, confirmPassword: true }))
+              }}
+              onBlur={() =>
+                setTouched((current) => ({ ...current, confirmPassword: true }))
+              }
+              autoComplete="new-password"
+              canTogglePassword
+              toggleLabels={{
+                show: t("auth.show_password", "Show password"),
+                hide: t("auth.hide_password", "Hide password"),
+              }}
+              error={touched.confirmPassword ? fieldErrors.confirmPassword : ""}
               className="rounded-2xl border-teal-500 px-5 py-4"
             />
           </div>
         </div>
 
         <div className="mx-auto mt-8 max-w-[240px]">
-          <Button onClick={handleResetPassword} loading={loading} className="rounded-2xl">
+          {visibleError ? (
+            <p className="mb-3 text-sm text-rose-600">
+              {t("validation.form_invalid", "Please fix the highlighted fields first.")}
+            </p>
+          ) : null}
+
+          <Button
+            onClick={handleResetPassword}
+            loading={loading}
+            disabled={!canSubmit}
+            className="rounded-2xl"
+          >
             {t("reset.save", "Save New Password")}
           </Button>
         </div>

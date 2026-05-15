@@ -7,6 +7,11 @@ export async function getDriverDashboard(serviceDate) {
   return response.data.data || null
 }
 
+export async function updateDriverProfile(payload) {
+  const response = await api.put("/driver/me/profile", payload)
+  return response.data.data || null
+}
+
 export async function startAssignedRoute(routeId) {
   const response = await api.post(`/driver/me/routes/${routeId}/start`)
   return response.data.data || null

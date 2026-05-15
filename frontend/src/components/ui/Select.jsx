@@ -20,15 +20,21 @@ export default function Select({
   onChange,
   value,
   className = "",
+  containerClassName = "",
   disabled = false,
   placeholder = "",
+  error = "",
+  hint = "",
   name,
   ...props
 }) {
   const [open, setOpen] = useState(false)
+  const isControlled = value !== undefined
+  const [internalValue, setInternalValue] = useState(value ?? "")
   const containerRef = useRef(null)
   const listRef = useRef(null)
   const didAutoScrollRef = useRef(false)
+  const selectedValue = isControlled ? value : internalValue
 
   const options = useMemo(
     () =>
@@ -43,8 +49,8 @@ export default function Select({
   )
 
   const selectedOption = useMemo(
-    () => options.find((option) => String(option.value) === String(value)) || null,
-    [options, value]
+    () => options.find((option) => String(option.value) === String(selectedValue)) || null,
+    [options, selectedValue]
   )
 
   const placeholderOption = options.find((option) => option.value === "")
@@ -82,6 +88,9 @@ export default function Select({
 
   function handleSelect(nextValue) {
     setOpen(false)
+    if (!isControlled) {
+      setInternalValue(nextValue)
+    }
     onChange?.({
       target: {
         value: nextValue,
@@ -91,12 +100,16 @@ export default function Select({
   }
 
   return (
-    <div ref={containerRef} className="relative">
+    <div ref={containerRef} className={`relative ${containerClassName}`}>
       <button
         type="button"
         disabled={disabled}
         onClick={() => setOpen((current) => !current)}
-        className={`flex w-full items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-left text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
+        className={`flex w-full items-center justify-between gap-3 rounded-2xl border bg-white px-4 py-3 text-left text-sm text-slate-700 outline-none transition disabled:cursor-not-allowed disabled:opacity-60 ${
+          error
+            ? "border-rose-500 focus:border-rose-500 focus:ring-2 focus:ring-rose-100"
+            : "border-slate-200 focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+        } ${className}`}
         {...props}
       >
         <span className={`block truncate ${selectedOption ? "text-slate-700" : "text-slate-400"}`}>
@@ -109,7 +122,7 @@ export default function Select({
         <div className="absolute left-0 right-0 top-[calc(100%+8px)] z-50 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_18px_50px_rgba(15,23,42,0.12)]">
           <div ref={listRef} className="max-h-72 overflow-y-auto overscroll-contain py-2">
             {options.map((option) => {
-              const active = String(option.value) === String(value)
+              const active = String(option.value) === String(selectedValue)
               return (
                 <button
                   key={`${name || "select"}-${option.value}`}
@@ -130,6 +143,9 @@ export default function Select({
           </div>
         </div>
       ) : null}
+
+      {error ? <p className="mt-2 text-sm text-rose-600">{error}</p> : null}
+      {!error && hint ? <p className="mt-2 text-sm text-slate-500">{hint}</p> : null}
     </div>
   )
 }

@@ -2,6 +2,7 @@ import { Suspense, lazy } from "react"
 import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router-dom"
 
 import FloatingChatbot from "../components/chatbot/FloatingChatbot"
+import RouteModuleScopeGate from "../components/route/RouteModuleScopeGate"
 import PageLoader from "../components/ui/PageLoader"
 import { useAuth } from "../hooks/useAuth"
 import { getEffectiveRole } from "../utils/authFlow"
@@ -124,7 +125,9 @@ export default function AppRoutes() {
             path="/admin/dashboard"
             element={
               <ProtectedRoute user={user} loading={loading} allowedRoles={operationsRoles}>
-                <AdminDashboard />
+                <RouteModuleScopeGate user={user}>
+                  <AdminDashboard />
+                </RouteModuleScopeGate>
               </ProtectedRoute>
             }
           />
@@ -140,7 +143,9 @@ export default function AppRoutes() {
             path="/admin/pickup"
             element={
               <ProtectedRoute user={user} loading={loading} allowedRoles={operationsRoles}>
-                <PickupData />
+                <RouteModuleScopeGate user={user}>
+                  <PickupData />
+                </RouteModuleScopeGate>
               </ProtectedRoute>
             }
           />
@@ -148,7 +153,9 @@ export default function AppRoutes() {
             path="/admin/route"
             element={
               <ProtectedRoute user={user} loading={loading} allowedRoles={operationsRoles}>
-                <RouteOptimization />
+                <RouteModuleScopeGate user={user}>
+                  <RouteOptimization />
+                </RouteModuleScopeGate>
               </ProtectedRoute>
             }
           />
@@ -156,7 +163,9 @@ export default function AppRoutes() {
             path="/admin/route/:routeId"
             element={
               <ProtectedRoute user={user} loading={loading} allowedRoles={operationsRoles}>
-                <RouteDetail />
+                <RouteModuleScopeGate user={user}>
+                  <RouteDetail />
+                </RouteModuleScopeGate>
               </ProtectedRoute>
             }
           />
@@ -164,7 +173,9 @@ export default function AppRoutes() {
             path="/admin/monitoring"
             element={
               <ProtectedRoute user={user} loading={loading} allowedRoles={operationsRoles}>
-                <RouteMonitoring />
+                <RouteModuleScopeGate user={user}>
+                  <RouteMonitoring />
+                </RouteModuleScopeGate>
               </ProtectedRoute>
             }
           />
@@ -172,7 +183,9 @@ export default function AppRoutes() {
             path="/admin/history"
             element={
               <ProtectedRoute user={user} loading={loading} allowedRoles={operationsRoles}>
-                <RouteHistory />
+                <RouteModuleScopeGate user={user}>
+                  <RouteHistory />
+                </RouteModuleScopeGate>
               </ProtectedRoute>
             }
           />
@@ -180,7 +193,9 @@ export default function AppRoutes() {
             path="/admin/report-route"
             element={
               <ProtectedRoute user={user} loading={loading} allowedRoles={operationsRoles}>
-                <RouteSummary />
+                <RouteModuleScopeGate user={user}>
+                  <RouteSummary />
+                </RouteModuleScopeGate>
               </ProtectedRoute>
             }
           />
@@ -188,7 +203,9 @@ export default function AppRoutes() {
             path="/admin/report-issue"
             element={
               <ProtectedRoute user={user} loading={loading} allowedRoles={operationsRoles}>
-                <IssueSummary />
+                <RouteModuleScopeGate user={user}>
+                  <IssueSummary />
+                </RouteModuleScopeGate>
               </ProtectedRoute>
             }
           />

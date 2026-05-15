@@ -112,7 +112,7 @@ export default function AccountManagementDashboard() {
 
   const summary = useMemo(() => {
     const roleRows = Object.values(counts).flat()
-    const pendingStatuses = new Set(["draft", "submitted", "on_hold"])
+    const pendingStatuses = new Set(["draft", "submitted", "send_back", "on_hold"])
 
     return {
       total: roleRows.length,

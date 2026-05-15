@@ -6,6 +6,7 @@ import Button from "../../components/ui/Button"
 import NoticeBanner from "../../components/ui/NoticeBanner"
 import truckImage from "../../assets/images/truck.jpg"
 import { usePreferences } from "../../hooks/usePreferences"
+import { validateIdentifier } from "../../utils/authValidation"
 
 export default function ForgotPassword() {
   const navigate = useNavigate()
@@ -14,9 +15,12 @@ export default function ForgotPassword() {
   const [identifier, setIdentifier] = useState("")
   const [loading, setLoading] = useState(false)
   const [feedback, setFeedback] = useState({ tone: "", message: "" })
+  const [touched, setTouched] = useState(false)
 
   const roleQuery = searchParams.get("role")
   const backToLoginHref = roleQuery ? `/login?role=${roleQuery}` : "/login"
+  const identifierError = validateIdentifier(identifier, t)
+  const canSubmit = !identifierError
 
   const resolveEmailForReset = async (value) => {
     const trimmedValue = value.trim()
@@ -41,6 +45,11 @@ export default function ForgotPassword() {
   }
 
   const handleSendReset = async () => {
+    if (!canSubmit) {
+      setTouched(true)
+      return
+    }
+
     setLoading(true)
     setFeedback({ tone: "", message: "" })
 
@@ -141,15 +150,28 @@ export default function ForgotPassword() {
                       "Enter your username or email"
                     )}
                     value={identifier}
-                    onChange={(event) => setIdentifier(event.target.value)}
+                    onChange={(event) => {
+                      setIdentifier(event.target.value)
+                      setTouched(true)
+                    }}
+                    onBlur={() => setTouched(true)}
+                    autoComplete="username"
+                    error={touched ? identifierError : ""}
                     className="rounded-2xl border-teal-600 bg-white px-6 py-4 text-base text-slate-700 placeholder:text-slate-400 focus:ring-teal-300"
                   />
                 </div>
 
                 <div className="mt-6">
+                  {touched && identifierError ? (
+                    <p className="mb-3 text-sm text-rose-600">
+                      {t("validation.form_invalid", "Please fix the highlighted fields first.")}
+                    </p>
+                  ) : null}
+
                   <Button
                     onClick={handleSendReset}
                     loading={loading}
+                    disabled={!canSubmit}
                     className="rounded-2xl bg-teal-600 text-white hover:!bg-teal-700"
                   >
                     {t("forgot.send_reset_link", "Send Reset Link")}

@@ -1,12 +1,34 @@
 import WorkspaceLayoutShell from "./WorkspaceLayoutShell"
+import NoticeBanner from "../ui/NoticeBanner"
 import { useAuth } from "../../context/AuthContext"
 import { usePreferences } from "../../hooks/usePreferences"
-import { getEffectiveRole } from "../../utils/authFlow"
+import {
+  canAccessEcoBaliRouteModule,
+  formatSiteLabel,
+  getEffectiveRole,
+} from "../../utils/authFlow"
+import { useLocation } from "react-router-dom"
 
 export default function AdminLayout({ children }) {
   const { t } = usePreferences()
   const { user } = useAuth()
+  const location = useLocation()
   const currentRole = getEffectiveRole(user)
+  const routeScopedPaths = [
+    "/admin/dashboard",
+    "/admin/pickup",
+    "/admin/route",
+    "/admin/monitoring",
+    "/admin/history",
+    "/admin/report-route",
+    "/admin/report-issue",
+  ]
+  const showRouteScopeNotice = routeScopedPaths.some(
+    (path) => location.pathname === path || location.pathname.startsWith(`${path}/`)
+  )
+  const routeScopeMessage = canAccessEcoBaliRouteModule(user)
+    ? "Route optimization, monitoring, and reporting in this project are currently validated only for the EcoBali business site. Multi-site account data can still exist, but the route workflow remains intentionally scoped to EcoBali for this implementation."
+    : `This route workspace is scoped to EcoBali only. Your current account site is ${formatSiteLabel(user?.site)}, so route actions are intentionally restricted in this project.`
 
   const standaloneItems = [
     { title: t("admin.menu_dashboard", "Dashboard"), path: "/admin/dashboard", icon: "dashboard" },
@@ -76,7 +98,15 @@ export default function AdminLayout({ children }) {
       sectionStorageKey="admin-sidebar-sections"
       homePath="/admin/dashboard"
     >
-      {children}
+      <div className="space-y-6">
+        {showRouteScopeNotice ? (
+          <NoticeBanner
+            message={t("admin.route_scope_notice", routeScopeMessage)}
+            tone="info"
+          />
+        ) : null}
+        {children}
+      </div>
     </WorkspaceLayoutShell>
   )
 }

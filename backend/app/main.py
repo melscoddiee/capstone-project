@@ -8,7 +8,7 @@ from sqlalchemy import create_engine
 
 from app.api.admin import router as admin_router
 from app.api.auth import get_current_user
-from app.api.driver import router as driver_router
+from app.api.driver import init_driver_route_tables, router as driver_router
 from app.api.pickup import router as pickup_router
 from app.api.procurement import init_procurement_tables, router as procurement_router
 from app.api.resources import router as resources_router
@@ -20,13 +20,23 @@ from app.services.pickup_generation_service import run_pickup_generation_schedul
 load_dotenv(os.path.join(os.path.dirname(__file__), "..", "..", ".env.docker"))
 
 app = FastAPI()
+CORS_ALLOW_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv(
+        "CORS_ALLOW_ORIGINS",
+        "http://localhost:5173,http://127.0.0.1:5173",
+    ).split(",")
+    if origin.strip()
+]
+CORS_ALLOW_ORIGIN_REGEX = os.getenv(
+    "CORS_ALLOW_ORIGIN_REGEX",
+    r"^https?://(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+|192\.168\.\d+\.\d+)(:\d+)?$",
+)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-    ],
+    allow_origins=CORS_ALLOW_ORIGINS,
+    allow_origin_regex=CORS_ALLOW_ORIGIN_REGEX,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -52,6 +62,7 @@ pickup_scheduler_thread = None
 def on_startup() -> None:
     init_vendor_tables()
     init_procurement_tables()
+    init_driver_route_tables()
 
 
 @app.on_event("startup")

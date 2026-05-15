@@ -9,7 +9,7 @@ from app.schemas.admin import AdminCreateUserRequest
 
 
 ALLOWED_ROLES = {"super_admin", "admin_operational", "driver", "vendor", "procurement_staff"}
-ALLOWED_ACTIONS = {"accept", "reject", "hold"}
+ALLOWED_ACTIONS = {"accept", "send_back", "reject", "hold"}
 
 
 def _get_profile_by_id(user_id: str):
@@ -145,8 +145,11 @@ def apply_account_action(user_id: str, role: str, action: str, reason: str | Non
     if action not in ALLOWED_ACTIONS:
         raise HTTPException(status_code=400, detail="Invalid action")
 
-    if action in {"reject", "hold"} and not reason:
-        raise HTTPException(status_code=400, detail="Reason is required for reject or hold action")
+    if action in {"send_back", "reject", "hold"} and not reason:
+        raise HTTPException(
+            status_code=400,
+            detail="Reason is required for send back, reject, or hold action",
+        )
 
     existing_profile = _get_profile_by_id(user_id)
 
@@ -160,6 +163,8 @@ def apply_account_action(user_id: str, role: str, action: str, reason: str | Non
         update_payload["role"] = normalized_role
         update_payload["requested_role"] = normalized_role
         update_payload["status"] = "approved"
+    elif action == "send_back":
+        update_payload["status"] = "send_back"
     elif action == "reject":
         update_payload["status"] = "rejected"
     elif action == "hold":

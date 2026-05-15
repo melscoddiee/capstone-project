@@ -58,21 +58,48 @@ export default function AddAccountModal({
     setSuccess("")
 
     try {
+      const payload = {
+        full_name: form.full_name.trim(),
+        username: form.username.trim(),
+        email: form.email.trim(),
+        phone: form.phone.trim(),
+        password: form.password,
+        site: form.site,
+        role: defaultRole,
+      }
+
       if (
-        !form.full_name ||
-        !form.username ||
-        !form.email ||
-        !form.phone ||
-        !form.password ||
-        !form.site
+        !payload.full_name ||
+        !payload.username ||
+        !payload.email ||
+        !payload.phone ||
+        !payload.password ||
+        !payload.site
       ) {
         throw new Error("All fields are required")
       }
 
-      const response = await api.post("/admin/users", {
-          ...form,
-          role: defaultRole,
-      })
+      if (payload.full_name.length < 3) {
+        throw new Error("Full name must be at least 3 characters")
+      }
+
+      if (payload.username.length < 3) {
+        throw new Error("Username must be at least 3 characters")
+      }
+
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email)) {
+        throw new Error("Email format is invalid")
+      }
+
+      if (payload.phone.length < 6) {
+        throw new Error("Phone number must be at least 6 characters")
+      }
+
+      if (payload.password.length < 8) {
+        throw new Error("Temporary password must be at least 8 characters")
+      }
+
+      const response = await api.post("/admin/users", payload)
       const result = response.data
 
       if (onCreated) {

@@ -328,6 +328,7 @@ function DocumentActionMenu({ row, actionBusy, onVerify, onReject, onSendBack })
   const [open, setOpen] = useState(false)
   const containerRef = useRef(null)
   const triggerRef = useRef(null)
+  const menuRef = useRef(null)
   const [menuStyle, setMenuStyle] = useState(null)
   const status = normalizeVendorDocumentStatus(row.status)
   const disabled =
@@ -336,9 +337,11 @@ function DocumentActionMenu({ row, actionBusy, onVerify, onReject, onSendBack })
 
   useEffect(() => {
     const handleClickOutside = (event) => {
-      if (!containerRef.current?.contains(event.target)) {
-        setOpen(false)
+      const target = event.target
+      if (containerRef.current?.contains(target) || menuRef.current?.contains(target)) {
+        return
       }
+      setOpen(false)
     }
 
     document.addEventListener("mousedown", handleClickOutside)
@@ -409,7 +412,11 @@ function DocumentActionMenu({ row, actionBusy, onVerify, onReject, onSendBack })
 
       {open && menuStyle
         ? createPortal(
-            <div style={menuStyle} className="rounded-2xl border border-slate-100 bg-white p-2 shadow-xl">
+            <div
+              ref={menuRef}
+              style={menuStyle}
+              className="rounded-2xl border border-slate-100 bg-white p-2 shadow-xl"
+            >
               {row.file_url ? (
                 <button
                   type="button"
@@ -605,7 +612,9 @@ export default function VendorReviewPanel({
                     <th className="px-5 py-3 font-semibold">Verification</th>
                     <th className="px-5 py-3 font-semibold">Uploaded at</th>
                     <th className="px-5 py-3 font-semibold">Expiry</th>
-                    <th className="px-5 py-3 font-semibold">Action</th>
+                    <th className="sticky right-0 z-10 bg-slate-50 px-5 py-3 font-semibold shadow-[-12px_0_18px_-18px_rgba(15,23,42,0.35)]">
+                      Action
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-sm text-slate-700">
@@ -633,7 +642,7 @@ export default function VendorReviewPanel({
                       </td>
                       <td className="px-5 py-4">{formatVendorDate(row.updated_at)}</td>
                       <td className="px-5 py-4">{formatVendorDate(row.expiry_date)}</td>
-                      <td className="px-5 py-4">
+                      <td className="sticky right-0 z-10 bg-white px-5 py-4 shadow-[-12px_0_18px_-18px_rgba(15,23,42,0.35)]">
                         <DocumentActionMenu
                           row={row}
                           actionBusy={actionBusy}

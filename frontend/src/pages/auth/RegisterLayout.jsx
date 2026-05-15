@@ -7,6 +7,14 @@ import NoticeBanner from "../../components/ui/NoticeBanner"
 import { useNavigate } from "react-router-dom"
 import { usePreferences } from "../../hooks/usePreferences"
 import { APPROVAL_STATUS } from "../../utils/authFlow"
+import {
+  sanitizePhoneNumber,
+  validateEmail,
+  validatePassword,
+  validatePasswordConfirmation,
+  validatePhoneNumber,
+  validateRequired,
+} from "../../utils/authValidation"
 
 export default function RegisterLayout({ role }) {
   const navigate = useNavigate()
@@ -24,62 +32,177 @@ export default function RegisterLayout({ role }) {
 
   const [loading, setLoading] = useState(false)
   const [feedback, setFeedback] = useState({ tone: "", message: "" })
+  const [touched, setTouched] = useState({})
 
   const handleChange = (field, value) => {
-    setForm({ ...form, [field]: value })
+    const nextValue = field === "phone" ? sanitizePhoneNumber(value) : value
+    setForm((current) => ({ ...current, [field]: nextValue }))
+    setTouched((current) => ({ ...current, [field]: true }))
+  }
+
+  const markTouched = (field) => {
+    setTouched((current) => ({ ...current, [field]: true }))
+  }
+
+  const fieldErrors = {
+    username: validateRequired(
+      form.username,
+      t("validation.username_required", "Username is required.")
+    ),
+    fullName: validateRequired(
+      form.fullName,
+      t("validation.full_name_required", "Full name is required.")
+    ),
+    email: validateEmail(form.email, t),
+    phone: validatePhoneNumber(form.phone, t),
+    password: validatePassword(form.password, t),
+    confirmPassword: validatePasswordConfirmation(form.password, form.confirmPassword, t),
+    site: validateRequired(
+      form.site,
+      t("validation.site_required", "Please select a site.")
+    ),
+  }
+
+  const isFormValid =
+    Object.values(fieldErrors).every((error) => !error) &&
+    Object.values(form).every((value) => String(value || "").trim())
+
+  const visibleError =
+    Object.entries(fieldErrors).find(([field, error]) => error && touched[field])?.[1] || ""
+
+  const buildProfilePayload = (userId) => ({
+    id: userId,
+    username: form.username.trim(),
+    full_name: form.fullName.trim(),
+    email: form.email.trim(),
+    phone: form.phone,
+    role: null,
+    requested_role: role,
+    site: form.site,
+    status: APPROVAL_STATUS.DRAFT,
+  })
+
+  const isMissingProfileError = (error) => error?.code === "PGRST116"
+
+  const isAlreadyRegisteredError = (error) => {
+    const message = String(error?.message || error || "").toLowerCase()
+    return Number(error?.status || error?.statusCode || 0) === 422 && message.includes("already registered")
+  }
+
+  const clearLocalAuthSession = async () => {
+    const { error } = await supabase.auth.signOut({ scope: "local" })
+    if (error) {
+      console.warn("REGISTER LOCAL SIGN OUT WARNING:", error)
+    }
+  }
+
+  const ensureProfileRow = async (userId) => {
+    const { data: existingProfile, error: existingProfileError } = await supabase
+      .from("profiles")
+      .select("id")
+      .eq("id", userId)
+      .maybeSingle()
+
+    if (existingProfileError && !isMissingProfileError(existingProfileError)) {
+      throw existingProfileError
+    }
+
+    if (existingProfile?.id) {
+      return false
+    }
+
+    const { error: insertError } = await supabase
+      .from("profiles")
+      .insert([buildProfilePayload(userId)])
+
+    if (insertError) throw insertError
+    return true
+  }
+
+  const recoverExistingRegistration = async () => {
+    const { data: loginData, error: loginError } = await supabase.auth.signInWithPassword({
+      email: form.email.trim(),
+      password: form.password,
+    })
+
+    if (loginError || !loginData?.user?.id) {
+      throw new Error(
+        "This email is already registered. Please log in instead, or use Forgot Password if needed."
+      )
+    }
+
+    try {
+      const createdMissingProfile = await ensureProfileRow(loginData.user.id)
+      await clearLocalAuthSession()
+
+      if (!createdMissingProfile) {
+        throw new Error(
+          "This email is already registered. Please continue from the login page."
+        )
+      }
+    } catch (error) {
+      await clearLocalAuthSession()
+      throw error
+    }
   }
 
   const handleRegister = async () => {
+    if (!isFormValid) {
+      setTouched({
+        username: true,
+        fullName: true,
+        email: true,
+        phone: true,
+        password: true,
+        confirmPassword: true,
+        site: true,
+      })
+      setFeedback({
+        tone: "error",
+        message:
+          visibleError ||
+          Object.values(fieldErrors).find(Boolean) ||
+          t("register.error_incomplete", "Please complete the registration form."),
+      })
+      return
+    }
+
     setLoading(true)
     setFeedback({ tone: "", message: "" })
+    let createdSession = false
 
     try {
-      // ✅ VALIDATION
-      if (!form.email || !form.password) {
-        throw new Error("Email dan password wajib diisi")
-      }
-
-      if (form.password !== form.confirmPassword) {
-        throw new Error("Password tidak sama!")
-      }
-
-      if (!form.site) {
-        throw new Error("Please select site")
-      }
-
-      // ✅ SIGN UP
       const { data, error } = await supabase.auth.signUp({
-        email: form.email,
+        email: form.email.trim(),
         password: form.password,
       })
 
-      if (error) throw error
+      if (error) {
+        if (isAlreadyRegisteredError(error)) {
+          await recoverExistingRegistration()
+          navigate(`/login?role=${role}&notice=register-success`)
+          return
+        }
+
+        throw error
+      }
       if (!data.user) throw new Error("User creation failed")
+      createdSession = Boolean(data.session)
 
       const userId = data.user.id
 
-      // ✅ INSERT PROFILE
-      const { error: insertError } = await supabase
-        .from("profiles")
-        .insert([
-          {
-            id: userId,
-            username: form.username,
-            full_name: form.fullName,
-            email: form.email,
-            phone: form.phone,
-            role: null,
-            requested_role: role,
-            site: form.site,
-            status: APPROVAL_STATUS.DRAFT,
-          },
-        ])
+      await ensureProfileRow(userId)
 
-      if (insertError) throw insertError
+      if (createdSession) {
+        await clearLocalAuthSession()
+      }
 
       navigate(`/login?role=${role}&notice=register-success`)
 
     } catch (err) {
+      if (createdSession) {
+        await clearLocalAuthSession()
+      }
       setFeedback({
         tone: "error",
         message: err.message || t("register.error_failed", "Registration failed."),
@@ -116,29 +239,102 @@ export default function RegisterLayout({ role }) {
         {/* SITE */}
         <div className="mt-4">
           <p className="text-gray-500 mb-2">
-            {t("register.site_label", "Operational Site")}
+                  {t("register.site_label", "Operational Site")}
           </p>
 
-          <Select onChange={(e) => handleChange("site", e.target.value)}>
+          <Select
+            value={form.site}
+            onChange={(e) => handleChange("site", e.target.value)}
+            className={touched.site && fieldErrors.site ? "border-rose-300 focus:border-rose-500 focus:ring-rose-100" : ""}
+          >
             <option value="">{t("register.site_placeholder", "Select Site")}</option>
             <option value="ecobali">EcoBali</option>
             <option value="jakarta">Jakarta</option>
             <option value="surabaya">Surabaya</option>
           </Select>
+          {touched.site && fieldErrors.site ? (
+            <p className="mt-2 text-sm text-rose-600">{fieldErrors.site}</p>
+          ) : null}
         </div>
 
-        {/* FORM */}
         <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
-          <Input placeholder={t("common.username", "Username")} onChange={(e) => handleChange("username", e.target.value)} />
-          <Input placeholder={t("common.full_name", "Full Name")} onChange={(e) => handleChange("fullName", e.target.value)} />
-          <Input type="email" placeholder={t("common.email", "Email")} onChange={(e) => handleChange("email", e.target.value)} />
-          <Input placeholder={t("common.phone_number", "Phone Number")} onChange={(e) => handleChange("phone", e.target.value)} />
-          <Input type="password" placeholder={t("common.password", "Password")} onChange={(e) => handleChange("password", e.target.value)} />
-          <Input type="password" placeholder={t("common.confirm_password", "Confirm Password")} onChange={(e) => handleChange("confirmPassword", e.target.value)} />
+          <Input
+            placeholder={t("common.username", "Username")}
+            value={form.username}
+            onChange={(e) => handleChange("username", e.target.value)}
+            onBlur={() => markTouched("username")}
+            autoComplete="username"
+            error={touched.username ? fieldErrors.username : ""}
+          />
+          <Input
+            placeholder={t("common.full_name", "Full Name")}
+            value={form.fullName}
+            onChange={(e) => handleChange("fullName", e.target.value)}
+            onBlur={() => markTouched("fullName")}
+            autoComplete="name"
+            error={touched.fullName ? fieldErrors.fullName : ""}
+          />
+          <Input
+            type="email"
+            placeholder={t("common.email", "Email")}
+            value={form.email}
+            onChange={(e) => handleChange("email", e.target.value)}
+            onBlur={() => markTouched("email")}
+            autoComplete="email"
+            error={touched.email ? fieldErrors.email : ""}
+          />
+          <Input
+            placeholder={t("common.phone_number", "Phone Number")}
+            value={form.phone}
+            onChange={(e) => handleChange("phone", e.target.value)}
+            onBlur={() => markTouched("phone")}
+            inputMode="numeric"
+            maxLength={15}
+            autoComplete="tel"
+            error={touched.phone ? fieldErrors.phone : ""}
+          />
+          <Input
+            type="password"
+            placeholder={t("common.password", "Password")}
+            value={form.password}
+            onChange={(e) => handleChange("password", e.target.value)}
+            onBlur={() => markTouched("password")}
+            autoComplete="new-password"
+            canTogglePassword
+            toggleLabels={{
+              show: t("auth.show_password", "Show password"),
+              hide: t("auth.hide_password", "Hide password"),
+            }}
+            hint={t(
+              "validation.password_hint",
+              "Use at least 8 characters with uppercase, lowercase, and a number."
+            )}
+            error={touched.password ? fieldErrors.password : ""}
+          />
+          <Input
+            type="password"
+            placeholder={t("common.confirm_password", "Confirm Password")}
+            value={form.confirmPassword}
+            onChange={(e) => handleChange("confirmPassword", e.target.value)}
+            onBlur={() => markTouched("confirmPassword")}
+            autoComplete="new-password"
+            canTogglePassword
+            toggleLabels={{
+              show: t("auth.show_password", "Show password"),
+              hide: t("auth.hide_password", "Hide password"),
+            }}
+            error={touched.confirmPassword ? fieldErrors.confirmPassword : ""}
+          />
         </div>
 
         <div className="mt-8">
-          <Button onClick={handleRegister} loading={loading}>
+          {visibleError ? (
+            <p className="mb-3 text-sm text-rose-600">
+              {t("validation.form_invalid", "Please fix the highlighted fields first.")}
+            </p>
+          ) : null}
+
+          <Button onClick={handleRegister} loading={loading} disabled={!isFormValid}>
             {t("common.sign_up", "Sign Up")}
           </Button>
         </div>

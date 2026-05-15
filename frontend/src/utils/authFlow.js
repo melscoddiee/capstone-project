@@ -1,7 +1,10 @@
 export const APPROVAL_STATUS = {
   DRAFT: "draft",
   SUBMITTED: "submitted",
+  SEND_BACK: "send_back",
+  ON_HOLD: "on_hold",
   APPROVED: "approved",
+  REJECTED: "rejected",
 }
 
 const ROLE_ALIASES = {
@@ -12,6 +15,27 @@ const ROLE_ALIASES = {
 export function normalizeRole(role) {
   if (!role) return null
   return ROLE_ALIASES[role] || role
+}
+
+export function normalizeSite(site) {
+  return String(site || "").trim().toLowerCase()
+}
+
+export function formatSiteLabel(site) {
+  const normalizedSite = normalizeSite(site)
+
+  if (!normalizedSite) return "Unassigned site"
+  if (normalizedSite === "ecobali") return "EcoBali"
+  if (normalizedSite === "jakarta") return "Jakarta"
+  if (normalizedSite === "surabaya") return "Surabaya"
+  if (normalizedSite === "all") return "All Sites"
+
+  return String(site)
+}
+
+export function canAccessEcoBaliRouteModule(profile) {
+  const normalizedSite = normalizeSite(profile?.site)
+  return !normalizedSite || normalizedSite === "ecobali" || normalizedSite === "all"
 }
 
 export function getEffectiveRole(profile) {

@@ -1,168 +1,560 @@
-import { useNavigate } from "react-router-dom"
+import { useEffect, useMemo, useState } from "react"
+import { useLocation, useNavigate } from "react-router-dom"
+
+import PendingWorkspaceLayout from "../../components/layout/PendingWorkspaceLayout"
+import DashboardIcon from "../../components/layout/DashboardIcon"
+import ApprovalRedirectScreen from "../../components/ui/ApprovalRedirectScreen"
+import ConfirmDialog from "../../components/ui/ConfirmDialog"
+import NoticeBanner from "../../components/ui/NoticeBanner"
 import { useAuth } from "../../hooks/useAuth"
-import { getEffectiveRole, getRoleLabel } from "../../utils/authFlow"
-import PortalLayout from "../../components/layout/PortalLayout"
-import ProcurementLayout from "../../components/layout/ProcurementLayout"
-import { usePreferences } from "../../hooks/usePreferences"
-import routeImage from "../../assets/images/route.jpg"
-import truckImage from "../../assets/images/truck.jpg"
+import {
+  LOW_EGRESS_MODE_ENABLED,
+  LOW_EGRESS_NOTICE,
+  LOW_EGRESS_PROFILE_POLL_INTERVAL_MS,
+} from "../../lib/egressMode"
+import {
+  APPROVAL_STATUS,
+  formatSiteLabel,
+  getApprovedRoute,
+  getRoleLabel,
+} from "../../utils/authFlow"
+import { getPendingProgress } from "../../utils/pendingAccess"
+
+function formatDateLabel(value) {
+  if (!value) return "-"
+
+  try {
+    return new Date(value).toLocaleDateString("id-ID", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    })
+  } catch {
+    return "-"
+  }
+}
+
+function formatStatusLabel(status, blocked) {
+  if (blocked) return "Blocked"
+  if (!status) return APPROVAL_STATUS.DRAFT
+  return String(status).replace(/_/g, " ")
+}
+
+function statusTone(status, blocked) {
+  if (blocked) {
+    return "bg-amber-100 text-amber-700"
+  }
+
+  if (status === APPROVAL_STATUS.APPROVED) {
+    return "bg-emerald-100 text-emerald-700"
+  }
+
+  if (status === APPROVAL_STATUS.SUBMITTED) {
+    return "bg-sky-100 text-sky-700"
+  }
+
+  if (status === APPROVAL_STATUS.SEND_BACK) {
+    return "bg-amber-100 text-amber-800"
+  }
+
+  if (status === "on_hold") {
+    return "bg-violet-100 text-violet-700"
+  }
+
+  if (status === "rejected") {
+    return "bg-rose-100 text-rose-700"
+  }
+
+  return "bg-slate-100 text-slate-700"
+}
+
+function buildReviewNotice(status, note) {
+  if (status === APPROVAL_STATUS.SEND_BACK) {
+    return {
+      tone: "amber",
+      title: "Admin sent your account back for revision",
+      description: note || "Please update the requested data, then resubmit your onboarding package.",
+    }
+  }
+
+  if (status === APPROVAL_STATUS.ON_HOLD) {
+    return {
+      tone: "violet",
+      title: "Your account is currently on hold",
+      description: note || "Admin has paused the review temporarily and will contact you through the latest note.",
+    }
+  }
+
+  if (status === APPROVAL_STATUS.REJECTED) {
+    return {
+      tone: "rose",
+      title: "Your account request was rejected",
+      description: note || "Please review the admin message carefully before continuing.",
+    }
+  }
+
+  return null
+}
+
+function buildTimeline(progress) {
+  const status = progress.status
+  const profileComplete = progress.profileComplete
+  const documentsComplete = progress.documentsComplete
+  const submitted = status === APPROVAL_STATUS.SUBMITTED
+  const approved = status === APPROVAL_STATUS.APPROVED
+  const waitingAdmin = [
+    APPROVAL_STATUS.SUBMITTED,
+    APPROVAL_STATUS.SEND_BACK,
+    APPROVAL_STATUS.ON_HOLD,
+    APPROVAL_STATUS.REJECTED,
+  ].includes(status)
+
+  return [
+    {
+      key: "account",
+      stepLabel: "Step 1",
+      title: "Account ready",
+      description: "Registration completed.",
+      state: "done",
+      ctaLabel: "Current page",
+      ctaPath: "/waiting-approval",
+      disabled: true,
+      icon: "dashboard",
+    },
+    {
+      key: "profile",
+      stepLabel: "Step 2",
+      title: "Complete profile",
+      description: "Identity and address.",
+      state: profileComplete ? "done" : "current",
+      ctaLabel: "Profile",
+      ctaPath: "/onboarding",
+      icon: "user",
+    },
+    {
+      key: "documents",
+      stepLabel: "Step 3",
+      title: "Upload documents",
+      description: "KTP, SIM, STNK, photos.",
+      state: documentsComplete
+        ? "done"
+        : profileComplete
+          ? "current"
+          : "upcoming",
+      ctaLabel: "Upload",
+      ctaPath: "/onboarding",
+      icon: "file",
+    },
+    {
+      key: "submit",
+      stepLabel: "Step 4",
+      title: "Submit",
+      description: documentsComplete ? "Send to admin review." : "Unlocks after all requirements.",
+      state: submitted || approved
+        ? "done"
+        : documentsComplete
+          ? "current"
+          : "upcoming",
+      ctaLabel: documentsComplete ? "Submit" : "Complete first",
+      ctaPath: "/onboarding",
+      icon: "clipboard",
+    },
+    {
+      key: "review",
+      stepLabel: "Step 5",
+      title: progress.siteBlocked ? "Scope check" : "Admin review",
+      description: progress.siteBlocked ? "Outside active scope." : "Waiting verification.",
+      state: progress.siteBlocked
+        ? "blocked"
+        : approved
+          ? "done"
+          : waitingAdmin
+            ? "current"
+            : "upcoming",
+      ctaLabel: progress.siteBlocked ? "Profile" : "Check",
+      ctaPath: "/onboarding",
+      icon: progress.siteBlocked ? "alert" : "shield",
+    },
+    {
+      key: "access",
+      stepLabel: "Step 6",
+      title: "Completed",
+      description: approved ? "Workspace unlocked." : "Available after approval.",
+      state: approved ? "done" : "upcoming",
+      ctaLabel: approved ? "Go to workspace" : "Wait approval",
+      ctaPath: approved ? getApprovedRoute({ role: progress.role }) : "/waiting-approval",
+      disabled: !approved,
+      icon: "home",
+    },
+  ]
+}
+
+function TimelineStepCard({ item, isLast, onNavigate }) {
+  const palette = {
+    done: {
+      dot: "border-emerald-400 bg-white text-slate-700 shadow-[0_10px_24px_rgba(15,23,42,0.08)]",
+      chip: "bg-white text-slate-500 ring-1 ring-inset ring-slate-200",
+      card: "border-2 border-emerald-300 bg-white shadow-[0_18px_45px_rgba(15,23,42,0.06)]",
+      line: "bg-emerald-200",
+      iconWrap: "bg-slate-50 text-slate-600",
+      button: "bg-slate-900 text-white hover:bg-slate-800",
+      badge: "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-100",
+    },
+    current: {
+      dot: "border-sky-400 bg-white text-slate-700 shadow-[0_10px_24px_rgba(15,23,42,0.08)]",
+      chip: "bg-white text-slate-500 ring-1 ring-inset ring-slate-200",
+      card: "border-2 border-sky-300 bg-white shadow-[0_22px_55px_rgba(59,130,246,0.12)]",
+      line: "bg-sky-200",
+      iconWrap: "bg-slate-50 text-slate-600",
+      button: "bg-slate-900 text-white hover:bg-slate-800",
+      badge: "bg-white text-slate-500 ring-1 ring-inset ring-slate-200",
+    },
+    blocked: {
+      dot: "border-sky-300 bg-white text-slate-700 shadow-[0_10px_24px_rgba(15,23,42,0.08)]",
+      chip: "bg-white text-slate-500 ring-1 ring-inset ring-slate-200",
+      card: "border-2 border-sky-200 bg-white shadow-[0_18px_45px_rgba(15,23,42,0.05)]",
+      line: "bg-sky-200",
+      iconWrap: "bg-slate-50 text-slate-600",
+      button: "bg-slate-900 text-white hover:bg-slate-800",
+      badge: "bg-white text-slate-500 ring-1 ring-inset ring-slate-200",
+    },
+    upcoming: {
+      dot: "border-sky-300 bg-white text-slate-500",
+      chip: "bg-white text-slate-500 ring-1 ring-inset ring-slate-200",
+      card: "border-2 border-sky-200 bg-white shadow-[0_14px_35px_rgba(15,23,42,0.04)]",
+      line: "bg-sky-200",
+      iconWrap: "bg-slate-50 text-slate-500",
+      button: "border border-sky-200 bg-sky-50 text-sky-600 hover:bg-sky-100",
+      badge: "bg-white text-slate-500 ring-1 ring-inset ring-slate-200",
+    },
+  }[item.state]
+
+  return (
+    <div className="group relative h-full w-full lg:w-[19rem] lg:min-w-[19rem] xl:w-[20rem] xl:min-w-[20rem] 2xl:w-[18rem] 2xl:min-w-[18rem]">
+      {!isLast ? (
+        <>
+          <span className={`absolute bottom-[-1rem] left-6 top-[calc(100%+0.25rem)] w-px 2xl:hidden ${palette.line}`} />
+          <span className={`absolute left-[calc(50%+2.4rem)] right-[-0.8rem] top-7 hidden h-px lg:block ${palette.line}`} />
+        </>
+      ) : null}
+
+      <div className="mb-4 flex items-center gap-3">
+        <span className={`inline-flex h-14 w-14 items-center justify-center rounded-2xl border-2 transition-transform duration-300 group-hover:scale-[1.04] ${palette.dot}`}>
+          {item.state === "done" ? (
+            <DashboardIcon name="check" className="h-5 w-5 text-emerald-600" />
+          ) : item.state === "current" ? (
+            <DashboardIcon name="clock" className="h-5 w-5 text-sky-600" />
+          ) : item.state === "blocked" ? (
+            <DashboardIcon name="alert" className="h-5 w-5 text-sky-600" />
+          ) : (
+            <DashboardIcon name="chevronRight" className="h-5 w-5 text-sky-500" />
+          )}
+        </span>
+        <span className={`rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] ${palette.chip}`}>
+          {item.stepLabel}
+        </span>
+      </div>
+
+      <div className={`relative flex h-full min-h-[240px] flex-col overflow-hidden rounded-[30px] p-6 transition-all duration-300 group-hover:-translate-y-1.5 group-hover:shadow-[0_26px_60px_rgba(15,23,42,0.10)] ${palette.card}`}>
+        <div className="flex items-start justify-between gap-3">
+          <div className={`inline-flex h-12 w-12 items-center justify-center rounded-2xl transition-all duration-300 group-hover:scale-105 ${palette.iconWrap}`}>
+            {item.state === "done" ? (
+              <DashboardIcon name="check" className="h-5 w-5" />
+            ) : item.state === "current" ? (
+              <DashboardIcon name="clock" className="h-5 w-5" />
+            ) : item.state === "blocked" ? (
+              <DashboardIcon name="alert" className="h-5 w-5" />
+            ) : (
+              <DashboardIcon name={item.icon} className="h-5 w-5" />
+            )}
+          </div>
+          <span
+            className={`rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] ${palette.badge}`}
+          >
+            {item.state === "done" ? "Done" : item.state === "blocked" ? "Review" : "Open"}
+          </span>
+        </div>
+        <div className="mt-5 min-h-[96px]">
+          <p className="pr-2 text-[clamp(1.55rem,1.8vw,2rem)] font-semibold leading-[1.12] text-slate-900">
+            {item.title}
+          </p>
+          <p className="mt-2 text-[clamp(0.92rem,0.95vw,1rem)] leading-6 text-slate-500">
+            {item.description}
+          </p>
+        </div>
+
+        <div className="mt-auto pt-6">
+          <button
+            type="button"
+            onClick={() => onNavigate(item.ctaPath)}
+            disabled={item.disabled}
+            className={`inline-flex min-h-11 w-full items-center justify-center rounded-2xl px-4 py-3 text-sm font-semibold transition-all duration-300 ${
+              item.disabled
+                ? "cursor-not-allowed border border-slate-200 bg-slate-100 text-slate-400"
+                : `${palette.button} group-hover:shadow-lg`
+            }`}
+          >
+            {item.ctaLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
 
 export default function WaitingApproval() {
   const navigate = useNavigate()
-  const { user } = useAuth()
-  const { t } = usePreferences()
-  const role = getEffectiveRole(user)
-  const isVendor = role === "vendor"
-  const isProcurement = role === "procurement_staff"
-  const roleLabel = t(`role.${role || "user"}`, getRoleLabel(role))
-  const driverMenu = [
-    {
-      labelKey: "common.dashboard",
-      label: "Dashboard",
-      path: "/driver/dashboard",
-    },
-    { labelKey: "common.route", label: "Route" },
-    { labelKey: "common.history", label: "History" },
-    { labelKey: "common.notifications", label: "Notifications" },
-    { labelKey: "common.profile", label: "Profile" },
-  ]
-  const vendorMenu = [
-    {
-      labelKey: "common.dashboard",
-      label: "Dashboard",
-      path: "/vendor/dashboard",
-    },
-    { labelKey: "waiting.vendor_profile", label: "Vendor Profile" },
-    { labelKey: "waiting.document_upload", label: "Document Upload" },
-    { labelKey: "waiting.evaluation_results", label: "Evaluation Results" },
-    { labelKey: "waiting.analytics", label: "Analytics" },
-    { labelKey: "common.notifications", label: "Notifications" },
-  ]
+  const location = useLocation()
+  const { user, refreshUser } = useAuth()
+  const [dismissedVerificationKey, setDismissedVerificationKey] = useState("")
+  const progress = useMemo(() => getPendingProgress(user), [user])
+  const roleLabel = getRoleLabel(progress.role)
+  const siteLabel = formatSiteLabel(user?.site)
+  const timeline = useMemo(() => buildTimeline(progress), [progress])
+  const isApproved = user?.status === APPROVAL_STATUS.APPROVED
+  const showVerificationAnnouncement =
+    user?.status === APPROVAL_STATUS.SUBMITTED || Boolean(location.state?.showVerificationNotice)
+  const verificationDialogKey = `${Boolean(location.state?.showVerificationNotice)}:${user?.status || ""}`
+  const verificationDialogOpen =
+    verificationDialogKey !== dismissedVerificationKey && showVerificationAnnouncement
+  const completedSteps = useMemo(
+    () => timeline.filter((item) => item.state === "done").length,
+    [timeline]
+  )
+  const currentStep = useMemo(
+    () => timeline.find((item) => item.state === "current" || item.state === "blocked") || timeline[timeline.length - 1],
+    [timeline]
+  )
+  const reviewNotice = useMemo(
+    () => buildReviewNotice(user?.status, user?.review_note),
+    [user?.review_note, user?.status]
+  )
 
-  if (isProcurement) {
+  useEffect(() => {
+    if (!isApproved) {
+      return
+    }
+
+    const timeoutId = window.setTimeout(() => {
+      navigate(getApprovedRoute(user), { replace: true })
+    }, 1400)
+
+    return () => window.clearTimeout(timeoutId)
+  }, [isApproved, navigate, user])
+
+  useEffect(() => {
+    if (!user?.id || isApproved) {
+      return
+    }
+
+    // NOTE: Low-egress mode slows down background status checks before plan upgrade.
+    const intervalId = window.setInterval(() => {
+      void refreshUser()
+    }, LOW_EGRESS_PROFILE_POLL_INTERVAL_MS)
+
+    return () => window.clearInterval(intervalId)
+  }, [isApproved, refreshUser, user?.id])
+
+  function handleCloseVerificationDialog() {
+    setDismissedVerificationKey(verificationDialogKey)
+    if (location.state?.showVerificationNotice) {
+      navigate(location.pathname, { replace: true, state: {} })
+    }
+  }
+
+  if (isApproved) {
     return (
-      <ProcurementLayout>
-        <div className="mx-auto max-w-4xl rounded-[32px] bg-white p-8 text-center shadow-sm ring-1 ring-slate-100">
-          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-slate-400">
-            {t("waiting.title", "Waiting Approval")}
-          </p>
-          <h1 className="mt-4 text-4xl font-semibold text-slate-900">
-            {t("waiting.welcome", "Welcome {role}", { role: roleLabel })}
-          </h1>
-          <p className="mx-auto mt-4 max-w-2xl text-lg text-slate-500">
-            {t(
-              "waiting.procurement_message",
-              "Your verification document has been submitted successfully. The admin team will review it before your procurement workspace is activated."
-            )}
-          </p>
-
-          <div className="mt-8 grid gap-4 md:grid-cols-3">
-            <div className="rounded-2xl bg-emerald-50 p-4 text-sm font-medium text-emerald-700">
-              {t("waiting.account_created", "Account created")}
-            </div>
-            <div className="rounded-2xl bg-sky-50 p-4 text-sm font-medium text-sky-700">
-              {t("waiting.document_submitted", "Document submitted")}
-            </div>
-            <div className="rounded-2xl bg-amber-50 p-4 text-sm font-medium text-amber-700">
-              {t("waiting.pending_admin_review", "Pending admin review")}
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => navigate("/login")}
-            className="mt-8 rounded-2xl border border-teal-200 px-6 py-3 text-sm font-semibold text-teal-700 hover:bg-teal-50"
-          >
-            {t("waiting.back_to_login", "Back to Login")}
-          </button>
-        </div>
-      </ProcurementLayout>
+      <PendingWorkspaceLayout>
+        <ApprovalRedirectScreen
+          title="Driver access approved"
+          message="Your onboarding has been verified. Redirecting you to the full driver workspace now."
+        />
+      </PendingWorkspaceLayout>
     )
   }
 
   return (
-    <PortalLayout
-      brand={t(
-        isVendor ? "portal.vendor_workspace" : "portal.driver_workspace",
-        isVendor ? "Vendor Workspace" : "Driver Workspace"
-      )}
-      accountLabel={t("common.pending_review", "Pending Review")}
-      menu={isVendor ? vendorMenu : driverMenu}
-    >
+    <PendingWorkspaceLayout>
       <div className="space-y-6">
-        <div className="overflow-hidden rounded-[32px] bg-white shadow-sm ring-1 ring-slate-100">
-          <div
-            className="relative min-h-[220px] bg-cover bg-center"
-            style={{ backgroundImage: `url(${isVendor ? truckImage : routeImage})` }}
+        {LOW_EGRESS_MODE_ENABLED ? (
+          <NoticeBanner message={LOW_EGRESS_NOTICE} tone="info" />
+        ) : null}
+
+        {showVerificationAnnouncement ? (
+          <section className="rounded-[28px] border border-sky-200 bg-sky-50 px-5 py-5 shadow-sm ring-1 ring-sky-100">
+            <div className="flex items-start gap-4">
+              <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-sky-100 text-sky-700">
+                <DashboardIcon name="info" className="h-5 w-5" />
+              </span>
+              <div>
+                <p className="text-lg font-semibold text-sky-950">Your account is under verification</p>
+                <p className="mt-2 text-sm leading-6 text-sky-900/80">
+                  Admin is reviewing your onboarding submission. Verification usually takes up to 2 working days, so please keep this dashboard available while waiting for the final approval.
+                </p>
+              </div>
+            </div>
+          </section>
+        ) : null}
+
+        {reviewNotice ? (
+          <section
+            className={`rounded-[28px] px-5 py-5 shadow-sm ring-1 ${
+              reviewNotice.tone === "rose"
+                ? "border border-rose-200 bg-rose-50 ring-rose-100"
+                : reviewNotice.tone === "violet"
+                  ? "border border-violet-200 bg-violet-50 ring-violet-100"
+                  : "border border-amber-200 bg-amber-50 ring-amber-100"
+            }`}
           >
-            <div className="absolute inset-0 bg-slate-900/35" />
-            <div className="relative p-6 lg:p-8">
-              <div className="max-w-2xl rounded-[28px] bg-white/95 p-6 shadow-xl backdrop-blur">
-                <p className="text-sm font-semibold uppercase tracking-[0.2em] text-slate-400">
-                  {t("waiting.title", "Waiting Approval")}
+            <div className="flex items-start gap-4">
+              <span
+                className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${
+                  reviewNotice.tone === "rose"
+                    ? "bg-rose-100 text-rose-700"
+                    : reviewNotice.tone === "violet"
+                      ? "bg-violet-100 text-violet-700"
+                      : "bg-amber-100 text-amber-700"
+                }`}
+              >
+                <DashboardIcon
+                  name={reviewNotice.tone === "rose" ? "x" : "info"}
+                  className="h-5 w-5"
+                />
+              </span>
+              <div>
+                <p
+                  className={`text-lg font-semibold ${
+                    reviewNotice.tone === "rose"
+                      ? "text-rose-950"
+                      : reviewNotice.tone === "violet"
+                        ? "text-violet-950"
+                        : "text-amber-950"
+                  }`}
+                >
+                  {reviewNotice.title}
                 </p>
-                <p className="mt-3 text-3xl font-semibold text-slate-900 lg:text-4xl">
-                  {t("waiting.welcome", "Welcome {role}", { role: roleLabel })}
+                <p
+                  className={`mt-2 text-sm leading-6 ${
+                    reviewNotice.tone === "rose"
+                      ? "text-rose-900/80"
+                      : reviewNotice.tone === "violet"
+                        ? "text-violet-900/80"
+                        : "text-amber-900/80"
+                  }`}
+                >
+                  {reviewNotice.description}
                 </p>
-                <p className="mt-3 text-sm leading-6 text-slate-500 lg:text-base">
-                  {t(
-                    "waiting.portal_message",
-                    "Your documents have been submitted and are currently under review by the admin team."
-                  )}
+              </div>
+            </div>
+          </section>
+        ) : null}
+
+        <section className="overflow-hidden rounded-[32px] bg-[linear-gradient(135deg,#0f7b8a_0%,#0b5f73_100%)] px-6 py-7 text-white shadow-[0_22px_60px_rgba(15,118,135,0.24)] lg:px-8">
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+            <div className="max-w-3xl">
+              <span className="inline-flex rounded-full border border-white/10 bg-white/12 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-white/82 backdrop-blur">
+                Pending Workspace
+              </span>
+              <h1 className="mt-4 text-3xl font-semibold leading-tight lg:text-4xl">
+                {roleLabel} onboarding progress
+              </h1>
+              <p className="mt-3 max-w-2xl text-sm leading-6 text-white/80 lg:text-base">
+                Track your onboarding stage and move straight to the next action before this account enters the main workspace.
+              </p>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-3 lg:min-w-[360px]">
+              <div className="rounded-2xl border border-white/10 bg-white/10 px-4 py-4 backdrop-blur">
+                <p className="text-xs uppercase tracking-[0.16em] text-white/65">Status</p>
+                <span
+                  className={`mt-3 inline-flex rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] ${statusTone(
+                    progress.status,
+                    progress.siteBlocked
+                  )}`}
+                >
+                  {formatStatusLabel(progress.status, progress.siteBlocked)}
+                </span>
+              </div>
+              <div className="rounded-2xl border border-white/10 bg-white/10 px-4 py-4 backdrop-blur">
+                <p className="text-xs uppercase tracking-[0.16em] text-white/65">Site</p>
+                <p className="mt-3 text-sm font-semibold text-white">{siteLabel}</p>
+              </div>
+              <div className="rounded-2xl border border-white/10 bg-white/10 px-4 py-4 backdrop-blur">
+                <p className="text-xs uppercase tracking-[0.16em] text-white/65">Created</p>
+                <p className="mt-3 text-sm font-semibold text-white">
+                  {formatDateLabel(user?.created_at)}
                 </p>
               </div>
             </div>
           </div>
-        </div>
+        </section>
 
-        <div className="grid gap-6 xl:grid-cols-[1.05fr_0.95fr]">
-          <div className="rounded-[32px] bg-white p-6 shadow-sm ring-1 ring-slate-100 lg:p-8">
-            <p className="text-xl font-semibold text-slate-900">
-              {t("waiting.review_progress", "Review Progress")}
-            </p>
-            <div className="mt-6 grid gap-3 text-sm md:grid-cols-3">
-              <div className="rounded-2xl bg-emerald-50 px-4 py-4 font-medium text-emerald-700">
-                {t("waiting.account_created", "Account created")}
+        <section className="rounded-[32px] bg-white p-6 shadow-sm ring-1 ring-slate-100 lg:p-8">
+          <div className="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
+            <div className="max-w-3xl">
+              <p className="text-sm font-semibold uppercase tracking-[0.18em] text-slate-400">
+                Your Step
+              </p>
+              <h2 className="mt-2 text-2xl font-semibold text-slate-900">
+                One clear next action
+              </h2>
+              <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">
+                Follow the onboarding flow and finish the current step.
+              </p>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2 xl:min-w-[360px]">
+              <div className="rounded-2xl border border-slate-200 bg-slate-50/80 px-4 py-4">
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">Progress</p>
+                <p className="mt-2 text-xl font-semibold text-slate-900">
+                  {completedSteps}/{timeline.length} steps complete
+                </p>
               </div>
-              <div className="rounded-2xl bg-sky-50 px-4 py-4 font-medium text-sky-700">
-                {t("waiting.documents_submitted", "Documents submitted")}
-              </div>
-              <div className="rounded-2xl bg-amber-50 px-4 py-4 font-medium text-amber-700">
-                {t("waiting.pending_admin_review", "Pending admin review")}
+              <div className="rounded-2xl border border-slate-200 bg-slate-50/80 px-4 py-4">
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">Next Focus</p>
+                <p className="mt-2 text-xl font-semibold text-slate-900">{currentStep?.title || "-"}</p>
               </div>
             </div>
           </div>
 
-          <div className="rounded-[32px] bg-white p-6 shadow-sm ring-1 ring-slate-100">
-            <p className="text-lg font-semibold text-slate-800">
-              {t("waiting.next_steps", "What happens next?")}
-            </p>
-            <div className="mt-4 space-y-3 text-sm text-slate-600">
-              <div className="rounded-2xl bg-slate-50 p-4">
-                {t(
-                  "waiting.verify_documents",
-                  "The admin will verify your submitted documents against your role requirements."
-                )}
-              </div>
-              <div className="rounded-2xl bg-slate-50 p-4">
-                {t(
-                  "waiting.access_workspace",
-                  "Once approved, you'll automatically access your full {role} workspace.",
-                  { role: roleLabel.toLowerCase() }
-                )}
-              </div>
+          <div className="mt-8">
+            <div className="grid gap-5 md:grid-cols-2 lg:hidden">
+              {timeline.map((item, index) => (
+                <TimelineStepCard
+                  key={item.key}
+                  item={item}
+                  isLast={index === timeline.length - 1}
+                  onNavigate={(path) => navigate(path)}
+                />
+              ))}
             </div>
 
-            <button
-              type="button"
-              onClick={() => navigate("/login")}
-              className="mt-6 w-full rounded-2xl border border-teal-200 px-4 py-3 text-sm font-semibold text-teal-700 hover:bg-teal-50"
-            >
-              {t("waiting.back_to_login", "Back to Login")}
-            </button>
+            <div className="hidden overflow-x-auto pb-4 lg:block">
+              <div className="flex min-w-max gap-5 pr-2">
+                {timeline.map((item, index) => (
+                  <TimelineStepCard
+                    key={item.key}
+                    item={item}
+                    isLast={index === timeline.length - 1}
+                    onNavigate={(path) => navigate(path)}
+                  />
+                ))}
+              </div>
+            </div>
           </div>
-        </div>
+        </section>
       </div>
-    </PortalLayout>
+
+      <ConfirmDialog
+        open={verificationDialogOpen}
+        title="Your account is under verification"
+        message="Your onboarding submission has been sent successfully. Admin verification usually takes up to 2 working days."
+        confirmLabel="Understood"
+        cancelLabel="Close"
+        onConfirm={handleCloseVerificationDialog}
+        onClose={handleCloseVerificationDialog}
+        tone="teal"
+      />
+    </PendingWorkspaceLayout>
   )
 }

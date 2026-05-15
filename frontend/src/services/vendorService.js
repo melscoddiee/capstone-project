@@ -1,6 +1,24 @@
 import axios from "axios"
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"
+function resolveApiBaseUrl() {
+  const configuredBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim()
+
+  if (typeof window !== "undefined") {
+    if (configuredBaseUrl) {
+      if (/^https?:\/\/(localhost|127\.0\.0\.1):8000(?:\/)?$/i.test(configuredBaseUrl)) {
+        return `${window.location.origin}/api`
+      }
+
+      return configuredBaseUrl
+    }
+
+    return `${window.location.origin}/api`
+  }
+
+  return configuredBaseUrl || "http://localhost:8000"
+}
+
+const API_BASE_URL = resolveApiBaseUrl()
 const VENDOR_TOKEN_KEY = "vendor_token"
 
 const vendorApi = axios.create({
