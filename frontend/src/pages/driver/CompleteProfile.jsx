@@ -1241,6 +1241,8 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
                 <FieldBlock label="Vehicle Photo" required>
                   <UploadBox
                     label="Vehicle Photo"
+                    required
+                    requirementLabel="Required"
                     file={files.vehiclePhotoFile}
                     previewUrl={vehiclePhotoUrl}
                     accept={DRIVER_IMAGE_ACCEPT}
@@ -1279,6 +1281,8 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
                   <UploadBox
                     key={document.column}
                     label={document.label}
+                    required={document.required}
+                    requirementLabel={document.required ? "Required" : "Optional"}
                     file={files[document.key]}
                     previewUrl={previewUrl}
                     accept={accept}

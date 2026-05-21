@@ -1,30 +1,30 @@
 {
-  "model_version": "histgradientboostingfallback_hold_next_period_20260510T091928Z",
+  "model_version": "histgradientboostingfallback_hold_next_period_20260517T100401Z",
   "model_family": "HistGradientBoostingFallback",
   "target_name": "hold_next_period",
   "threshold": 0.5,
   "positive_label": "hold",
   "negative_label": "stable",
   "feature_importances": {
-    "avg_score_3m": 0.1359042,
-    "score_trend_3m": 0.00047619,
+    "avg_score_3m": 0.12852238,
+    "score_trend_3m": -0.00238095,
     "doc_rejection_count_3m": 0.0,
-    "doc_missing_days": 0.05234151,
-    "approval_cycle_days": 0.00832683,
+    "doc_missing_days": 0.05003709,
+    "approval_cycle_days": 0.00434924,
     "complaint_count_3m": 0.0,
-    "issue_recurrence_rate": 0.0052591,
-    "late_response_rate": 0.00238095,
+    "issue_recurrence_rate": 0.00246999,
+    "late_response_rate": -0.00011905,
     "compliance_gap_count": 0.0,
     "site_count_served": 0.0,
-    "evaluation_volatility": 0.00142857,
-    "evidence_completeness_ratio": 0.00678571
+    "evaluation_volatility": -0.00028711,
+    "evidence_completeness_ratio": 0.00244048
   },
   "metrics": {
     "precision": 1.0,
     "recall": 0.9286,
     "f1": 0.963,
-    "pr_auc": 1.0,
-    "brier": 0.0195
+    "pr_auc": 0.9952,
+    "brier": 0.02
   },
   "train_rows": 90,
   "calibration_rows": 36,
@@ -46,5 +46,5 @@
       "2026-02"
     ]
   },
-  "generated_at": "2026-05-10T09:19:28.185984+00:00"
+  "generated_at": "2026-05-17T10:04:01.020883+00:00"
 }

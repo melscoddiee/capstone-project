@@ -394,7 +394,7 @@ export default function AppRoutes() {
           <Route
             path="/vendor/dashboard"
             element={
-              <ProtectedRoute user={user} loading={loading} requireApproved={false}>
+              <ProtectedRoute user={user} loading={loading}>
                 <VendorDashboardLegacy />
               </ProtectedRoute>
             }
@@ -410,7 +410,7 @@ export default function AppRoutes() {
           <Route
             path="/vendor/profile"
             element={
-              <ProtectedRoute user={user} loading={loading} requireApproved={false}>
+              <ProtectedRoute user={user} loading={loading}>
                 <VendorProfile />
               </ProtectedRoute>
             }
@@ -426,7 +426,7 @@ export default function AppRoutes() {
           <Route
             path="/vendor/analytics"
             element={
-              <ProtectedRoute user={user} loading={loading} requireApproved={false}>
+              <ProtectedRoute user={user} loading={loading}>
                 <VendorAnalytics />
               </ProtectedRoute>
             }
@@ -434,7 +434,7 @@ export default function AppRoutes() {
           <Route
             path="/vendor/notifications"
             element={
-              <ProtectedRoute user={user} loading={loading} requireApproved={false}>
+              <ProtectedRoute user={user} loading={loading}>
                 <VendorNotifications />
               </ProtectedRoute>
             }
@@ -442,7 +442,7 @@ export default function AppRoutes() {
           <Route
             path="/vendor/feedback"
             element={
-              <ProtectedRoute user={user} loading={loading} requireApproved={false}>
+              <ProtectedRoute user={user} loading={loading}>
                 <VendorFeedback />
               </ProtectedRoute>
             }

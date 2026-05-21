@@ -1,0 +1,33 @@
+{
+  "model_version": "randomforestselection_selection_20260521T164431Z",
+  "model_family": "RandomForestSelection",
+  "target_name": "final_recommendation",
+  "classes": [
+    "Consider with caution",
+    "Not recommended",
+    "Preferred"
+  ],
+  "feature_importances": {
+    "qualification_code": 0.27041352,
+    "required_docs_uploaded_count": 0.02636665,
+    "required_docs_verified_count": 0.22696325,
+    "legal_compliance_score": 0.17649656,
+    "logistics_capability_score": 0.03548152,
+    "cost_competitiveness_score": 0.01463275,
+    "service_fit_score": 0.02186279,
+    "experience_reference_score": 0.02422226,
+    "responsiveness_score": 0.01129648,
+    "ahp_selection_score": 0.19226423
+  },
+  "metrics": {
+    "accuracy": 0.96,
+    "precision_macro": 0.9315,
+    "recall_macro": 0.9455,
+    "f1_macro": 0.9359,
+    "f1_weighted": 0.9605
+  },
+  "train_rows": 700,
+  "validation_rows": 150,
+  "test_rows": 150,
+  "generated_at": "2026-05-21T16:44:31.587451+00:00"
+}

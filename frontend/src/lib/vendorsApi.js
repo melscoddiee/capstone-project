@@ -17,11 +17,59 @@ export async function updateMyVendorProfile(payload) {
   return response.data
 }
 
-export async function listVendors(status) {
+export async function listVendorsPage(params = {}) {
   const response = await api.get("/vendors", {
-    params: status ? { status } : {},
+    params: {
+      status: params.status,
+      q: params.search,
+      page: params.page,
+      page_size: params.pageSize,
+    },
   })
-  return response.data || []
+  return (
+    response.data || {
+      items: [],
+      total: 0,
+      page: params.page || 1,
+      page_size: params.pageSize || 20,
+      total_pages: 0,
+      has_next: false,
+      has_previous: false,
+    }
+  )
+}
+
+export async function listVendors(params = {}) {
+  return listAllVendors(params)
+}
+
+export async function listAllVendors(params = {}) {
+  const pageSize = Math.min(params.pageSize || 100, 100)
+  let page = params.page || 1
+  let hasNext = true
+  const items = []
+
+  while (hasNext) {
+    const response = await api.get("/vendors", {
+      params: {
+        status: params.status,
+        q: params.search,
+        page,
+        page_size: pageSize,
+      },
+    })
+
+    const payload = response.data || {}
+    items.push(...(payload.items || []))
+    hasNext = Boolean(payload.has_next)
+    page += 1
+
+    if (params.maxItems && items.length >= params.maxItems) {
+      return items.slice(0, params.maxItems)
+    }
+  }
+
+  return items
 }
 
 export async function getVendorDetail(vendorId) {

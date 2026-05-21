@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react"
-import { useParams } from "react-router-dom"
+import { useNavigate, useParams } from "react-router-dom"
 
-import AccountActionMenu from "../../../components/admin/AccountActionMenu"
+import ApprovalDecisionBar from "../../../components/admin/ApprovalDecisionBar"
 import VendorReviewPanel, { VendorStatusBadge } from "../../../components/admin/VendorReviewPanel"
 import {
+  getVendorDocumentLabel,
   getVendorApprovalReadiness,
   getVendorName,
 } from "../../../components/admin/vendorReviewUtils"
@@ -17,15 +18,16 @@ import {
 
 const VENDOR_ACTION_LABELS = {
   accept: "Approve",
-  hold: "Send Back",
+  send_back: "Send Back",
   reject: "Reject",
-  holdReason: "Reason for send back",
+  sendBackReason: "Reason for send back",
   rejectReason: "Reason for reject",
   reasonPlaceholder: "Write the message that will be shared with the vendor",
   save: "Save Message",
 }
 
 export default function VendorAccountDetail() {
+  const navigate = useNavigate()
   const { vendorId } = useParams()
   const [vendor, setVendor] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -106,7 +108,7 @@ export default function VendorAccountDetail() {
       if (reason) {
         await reviewVendor(targetVendorId, {
           action: "hold",
-          reason: `${documentType || "Document"}: ${reason}`,
+          reason: `${getVendorDocumentLabel(documentType) || "Document"}: ${reason}`,
         })
       }
       await loadVendor()
@@ -142,7 +144,7 @@ export default function VendorAccountDetail() {
       await reviewVendor(targetVendorId, {
         action: "hold",
         reason:
-          reason || `Required document ${documentType} must be uploaded or revised before admin approval.`,
+          reason || `Required document ${getVendorDocumentLabel(documentType)} must be uploaded or revised before admin approval.`,
       })
       await loadVendor()
     } catch (nextError) {
@@ -159,18 +161,19 @@ export default function VendorAccountDetail() {
           <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
             <div>
               <p className="text-sm font-semibold uppercase tracking-wide text-teal-600">
-                Vendor Review Detail
+                Vendor Qualification Oversight
               </p>
               <h1 className="mt-3 text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
                 {vendor ? getVendorName(vendor) : "Vendor detail"}
               </h1>
               <p className="mt-4 max-w-3xl text-base leading-7 text-slate-500">
-                Review vendor completeness in a dedicated page without collapsing the table row, while keeping the same verification layout.
+                Review vendor qualification completeness in a dedicated page without collapsing the table row, while keeping the same verification layout.
               </p>
               {vendor ? (
                 <div className="mt-4 flex flex-wrap items-center gap-3">
                   <VendorStatusBadge status={vendor.status} />
-                  <VendorStatusBadge status={vendor.ready_for_evaluation ? "ready" : "incomplete"} />
+                  <VendorStatusBadge status={vendor.qualification_status || "missing"} />
+                  <VendorStatusBadge status={vendor.selection_status || "missing"} />
                 </div>
               ) : null}
             </div>
@@ -184,9 +187,16 @@ export default function VendorAccountDetail() {
                 }`}
               >
                 {approvalReadiness?.isReadyForApproval
-                  ? "Ready to approve"
-                  : "Waiting for complete documents"}
+                  ? "Ready to qualify"
+                  : "Waiting for complete qualification package"}
               </div>
+              <button
+                type="button"
+                onClick={() => navigate("/admin/account/vendor")}
+                className="inline-flex items-center justify-center rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"
+              >
+                Back to List
+              </button>
               <button
                 type="button"
                 onClick={loadVendor}
@@ -195,16 +205,18 @@ export default function VendorAccountDetail() {
               >
                 Refresh Detail
               </button>
-              <AccountActionMenu
-                disabled={!vendor || actionBusy.startsWith(`${vendorId}:`)}
-                acceptDisabled={!approvalReadiness?.isReadyForApproval}
-                acceptHelper="Approve becomes available after the profile is complete and all required documents are uploaded and verified."
-                labels={VENDOR_ACTION_LABELS}
-                buildPayload={(action, reason) => ({ action, reason })}
-                onAction={handleReviewVendor}
-              />
             </div>
           </div>
+        </section>
+
+        <section className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
+          <ApprovalDecisionBar
+            disabled={!vendor || actionBusy.startsWith(`${vendorId}:`)}
+            acceptDisabled={!approvalReadiness?.isReadyForApproval}
+            acceptHelper="Approve becomes available after the qualification profile is complete and all required documents are uploaded and verified."
+            labels={VENDOR_ACTION_LABELS}
+            onAction={handleReviewVendor}
+          />
         </section>
 
         {error ? (

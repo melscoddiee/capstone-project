@@ -2,27 +2,33 @@ import { useEffect, useMemo, useState } from "react"
 import { useNavigate } from "react-router-dom"
 
 import DashboardIcon from "../../components/layout/DashboardIcon"
+import PendingWorkspaceLayout from "../../components/layout/PendingWorkspaceLayout"
 import PortalLayout from "../../components/layout/PortalLayout"
 import { useAuth } from "../../context/AuthContext"
+import {
+  ALL_VENDOR_DOCUMENTS,
+  REQUIRED_VENDOR_DOCUMENTS,
+  VENDOR_DOCUMENT_DEFINITIONS,
+  getVendorDocumentDefinition,
+  getVendorDocumentLabel,
+  getVendorDocumentRequirementLabel,
+} from "../../lib/vendorDocuments"
 import {
   getMyVendorProfile,
   uploadVendorDocumentFile,
   uploadVendorDocumentRecord,
 } from "../../lib/vendorsApi"
-import { getApprovedRoute, getEffectiveRole } from "../../utils/authFlow"
+import { APPROVAL_STATUS, getApprovedRoute, getEffectiveRole } from "../../utils/authFlow"
 import { VENDOR_MENU } from "./vendorNavigation"
 
-const REQUIRED_DOCUMENTS = ["SIUP", "NPWP", "CERTIFICATION", "PROJECT_HISTORY"]
-const OPTIONAL_DOCUMENTS = ["SUPPORTING"]
-const ALL_DOCUMENTS = [...REQUIRED_DOCUMENTS, ...OPTIONAL_DOCUMENTS]
 const MAX_FILE_SIZE = 5 * 1024 * 1024
 const ACCEPTED_TYPES = ["application/pdf", "image/jpeg", "image/png"]
 const JOURNEY_STEPS = [
-  ["profile", "Profile"],
+  ["profile", "Qualification Setup"],
   ["documents", "Documents"],
-  ["review", "Review"],
-  ["evaluation", "Evaluation"],
-  ["result", "Result"],
+  ["review", "Qualification Review"],
+  ["selection", "Selection"],
+  ["result", "Monitoring"],
 ]
 
 function formatDate(value) {
@@ -118,6 +124,7 @@ function DocumentCard({
 }) {
   const status = existingDocument?.status || "missing"
   const hasSelectedFile = Boolean(selectedFile)
+  const definition = getVendorDocumentDefinition(documentType)
 
   return (
     <div className="rounded-lg border border-slate-100 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
@@ -128,13 +135,14 @@ function DocumentCard({
               <DashboardIcon name="file" className="h-5 w-5" />
             </div>
             <div>
-              <p className="font-semibold text-slate-900">{documentType}</p>
+              <p className="font-semibold text-slate-900">{definition.label}</p>
               <p className="mt-1 text-xs uppercase text-slate-400">
-                {REQUIRED_DOCUMENTS.includes(documentType) ? "Required" : "Optional"}
+                {getVendorDocumentRequirementLabel(documentType)}
               </p>
             </div>
             <StatusBadge status={status} />
           </div>
+          <p className="mt-3 text-sm leading-6 text-slate-500">{definition.description}</p>
 
           <div className="mt-4 grid gap-3 text-sm text-slate-500 sm:grid-cols-3">
             <div className="rounded-lg bg-slate-50 p-3">
@@ -256,6 +264,7 @@ export default function VendorDocuments() {
   const [notice, setNotice] = useState("")
   const effectiveRole = getEffectiveRole(user)
   const redirectPath = getApprovedRoute(user)
+  const isApprovedVendor = user?.status === APPROVAL_STATUS.APPROVED
   const userId = user?.id || ""
 
   useEffect(() => {
@@ -268,8 +277,13 @@ export default function VendorDocuments() {
       return
     }
 
+    if (!isApprovedVendor) {
+      navigate("/vendor/setup", { replace: true })
+      return
+    }
+
     void loadProfile()
-  }, [effectiveRole, navigate, redirectPath, userId])
+  }, [effectiveRole, isApprovedVendor, navigate, redirectPath, userId])
 
   async function loadProfile() {
     setLoading(true)
@@ -328,7 +342,7 @@ export default function VendorDocuments() {
   async function uploadDocument(documentType, quiet = false) {
     const file = selectedFiles[documentType]
     if (!file) {
-      setError(`Select a file for ${documentType} first.`)
+      setError(`Select a file for ${getVendorDocumentLabel(documentType)} first.`)
       return
     }
 
@@ -364,7 +378,7 @@ export default function VendorDocuments() {
         setUploadProgress((current) => ({ ...current, [documentType]: 0 }))
       }, 1200)
       if (!quiet) {
-        setNotice(`${documentType} uploaded successfully and is now pending admin verification.`)
+        setNotice(`${getVendorDocumentLabel(documentType)} uploaded successfully and is now pending admin verification.`)
       }
     } catch (nextError) {
       setError(nextError.message)
@@ -375,7 +389,7 @@ export default function VendorDocuments() {
   }
 
   async function handleSaveAll() {
-    const selectedDocumentTypes = ALL_DOCUMENTS.filter((documentType) => selectedFiles[documentType])
+    const selectedDocumentTypes = ALL_VENDOR_DOCUMENTS.filter((documentType) => selectedFiles[documentType])
 
     if (!vendor?.id) {
       setError("Save your vendor profile before uploading documents.")
@@ -406,23 +420,22 @@ export default function VendorDocuments() {
   const verifiedCount = (vendor?.documents || []).filter((item) => ["verified", "approved"].includes(item.status)).length
   const pendingCount = (vendor?.documents || []).filter((item) => item.status === "pending").length
   const rejectedCount = (vendor?.documents || []).filter((item) => item.status === "rejected").length
-  const selectedCount = ALL_DOCUMENTS.filter((documentType) => selectedFiles[documentType]).length
+  const selectedCount = ALL_VENDOR_DOCUMENTS.filter((documentType) => selectedFiles[documentType]).length
 
-  return (
-    <PortalLayout brand="Vendor Workspace" accountLabel="Document Upload" menu={VENDOR_MENU}>
-      <div className="space-y-6">
+  const pageContent = (
+    <div className="space-y-6">
         <section className="rounded-lg bg-white p-8 shadow-sm ring-1 ring-slate-100">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div>
-              <p className="text-sm font-semibold uppercase text-teal-600">Verification Documents</p>
-              <h1 className="mt-3 text-4xl font-semibold text-slate-900">Document upload</h1>
+              <p className="text-sm font-semibold uppercase text-teal-600">Qualification Documents</p>
+              <h1 className="mt-3 text-4xl font-semibold text-slate-900">Qualification files</h1>
               <p className="mt-4 max-w-3xl text-base leading-7 text-slate-500">
-                Upload required legal and qualification files, preview submitted documents, and track admin verification status.
+                Upload the core qualification files used during procurement approval and vendor selection preparation, then track verification status in one place.
               </p>
             </div>
             <button
               type="button"
-              onClick={() => navigate("/vendor/profile")}
+              onClick={() => navigate(isApprovedVendor ? "/vendor/profile" : "/vendor/setup")}
               className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
             >
               <DashboardIcon name="building" className="h-4 w-4" />
@@ -452,12 +465,12 @@ export default function VendorDocuments() {
             <section className="rounded-lg bg-white p-6 shadow-sm ring-1 ring-slate-100">
               <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                 <div>
-                  <p className="text-sm font-semibold uppercase text-slate-400">Unified Journey</p>
+                  <p className="text-sm font-semibold uppercase text-slate-400">Qualification Journey</p>
                   <p className="mt-2 text-xl font-semibold text-slate-900">
                     Current step: {vendor?.current_journey_step || "documents"}
                   </p>
                   <p className="mt-2 text-sm leading-6 text-slate-500">
-                    Document upload now follows the same `/vendors/*` state used by admin review and procurement evaluation.
+                    This document page follows the same qualification state used by the waiting approval dashboard and procurement review queue.
                   </p>
                 </div>
                 {vendor?.review_note ? (
@@ -476,7 +489,7 @@ export default function VendorDocuments() {
                 ["Verified", verifiedCount, "verified"],
                 ["Pending", pendingCount, "pending"],
                 ["Rejected", rejectedCount, "rejected"],
-                ["Required Uploaded", REQUIRED_DOCUMENTS.filter((item) => documentsByType[item]).length, "verified"],
+                ["Required Uploaded", REQUIRED_VENDOR_DOCUMENTS.filter((item) => documentsByType[item]).length, "verified"],
               ].map(([label, value, status]) => (
                 <div key={label} className="rounded-lg bg-white p-5 shadow-sm ring-1 ring-slate-100">
                   <p className="text-sm font-semibold uppercase text-slate-400">{label}</p>
@@ -514,8 +527,27 @@ export default function VendorDocuments() {
               </section>
             ) : null}
 
+            <section className="rounded-lg border border-slate-100 bg-white p-5 shadow-sm">
+              <div>
+                <p className="font-semibold text-slate-900">Document categories</p>
+                <p className="mt-1 text-sm leading-6 text-slate-500">
+                  Required files block qualification approval. Conditional and optional files support the review when relevant.
+                </p>
+              </div>
+              <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                {VENDOR_DOCUMENT_DEFINITIONS.map((item) => (
+                  <div key={item.type} className="rounded-xl border border-slate-100 bg-slate-50 px-4 py-3">
+                    <p className="text-sm font-semibold text-slate-900">{item.label}</p>
+                    <p className="mt-1 text-xs uppercase tracking-wide text-slate-400">
+                      {getVendorDocumentRequirementLabel(item.type)}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
+
             <section className="space-y-4">
-              {ALL_DOCUMENTS.map((documentType) => (
+              {ALL_VENDOR_DOCUMENTS.map((documentType) => (
                 <DocumentCard
                   key={documentType}
                   documentType={documentType}
@@ -554,6 +586,15 @@ export default function VendorDocuments() {
           </>
         )}
       </div>
-    </PortalLayout>
   )
+
+  if (isApprovedVendor) {
+    return (
+      <PortalLayout brand="Vendor Workspace" accountLabel="Document Upload" menu={VENDOR_MENU}>
+        {pageContent}
+      </PortalLayout>
+    )
+  }
+
+  return <PendingWorkspaceLayout>{pageContent}</PendingWorkspaceLayout>
 }

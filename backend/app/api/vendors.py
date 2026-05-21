@@ -17,6 +17,7 @@ from app.schemas.vendor import (
     VendorProfileCreate,
     VendorProfileDecisionRequest,
     VendorProfileDecisionResponse,
+    VendorProfileListResponse,
     VendorProfileResponse,
     VendorProfileUpdate,
 )
@@ -198,13 +199,16 @@ def create_vendor_evaluation_route(
     return create_vendor_evaluation(db, vendor_id, current_user["id"], serialized_payload)
 
 
-@router.get("", response_model=list[VendorProfileResponse])
+@router.get("", response_model=VendorProfileListResponse)
 def list_vendor_profiles_route(
     status_filter: str | None = Query(default=None, alias="status"),
+    search: str | None = Query(default=None, alias="q"),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
     db: Session = Depends(get_db),
     current_user=Depends(admin_or_procurement),
 ):
-    return list_vendor_profiles(db, status_filter)
+    return list_vendor_profiles(db, status_filter, search, page, page_size)
 
 
 @router.get("/{vendor_id}", response_model=VendorProfileResponse)

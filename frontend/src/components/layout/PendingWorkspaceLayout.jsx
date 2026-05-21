@@ -8,6 +8,7 @@ export default function PendingWorkspaceLayout({ children, headerActions = null 
   const { user, authIssue, clearAuthIssue } = useAuth()
   const role = getEffectiveRole(user)
   const roleLabel = getRoleLabel(role)
+  const profilePath = role === "vendor" ? "/vendor/setup" : "/onboarding"
 
   const menu = [
     {
@@ -18,9 +19,9 @@ export default function PendingWorkspaceLayout({ children, headerActions = null 
     },
     {
       title: "Profile",
-      path: "/onboarding",
+      path: profilePath,
       icon: "user",
-      match: ["/onboarding"],
+      match: [profilePath],
     },
   ]
 

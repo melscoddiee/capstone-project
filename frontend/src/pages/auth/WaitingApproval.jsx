@@ -7,6 +7,7 @@ import ApprovalRedirectScreen from "../../components/ui/ApprovalRedirectScreen"
 import ConfirmDialog from "../../components/ui/ConfirmDialog"
 import NoticeBanner from "../../components/ui/NoticeBanner"
 import { useAuth } from "../../hooks/useAuth"
+import { getMyVendorProfile } from "../../lib/vendorsApi"
 import {
   LOW_EGRESS_MODE_ENABLED,
   LOW_EGRESS_NOTICE,
@@ -16,6 +17,7 @@ import {
   APPROVAL_STATUS,
   formatSiteLabel,
   getApprovedRoute,
+  getEffectiveRole,
   getRoleLabel,
 } from "../../utils/authFlow"
 import { getPendingProgress } from "../../utils/pendingAccess"
@@ -102,6 +104,9 @@ function buildTimeline(progress) {
   const documentsComplete = progress.documentsComplete
   const submitted = status === APPROVAL_STATUS.SUBMITTED
   const approved = status === APPROVAL_STATUS.APPROVED
+  const isVendor = progress.role === "vendor"
+  const profilePath = isVendor ? "/vendor/setup" : "/onboarding"
+  const documentsPath = isVendor ? "/vendor/documents" : "/onboarding"
   const waitingAdmin = [
     APPROVAL_STATUS.SUBMITTED,
     APPROVAL_STATUS.SEND_BACK,
@@ -125,45 +130,47 @@ function buildTimeline(progress) {
       key: "profile",
       stepLabel: "Step 2",
       title: "Complete profile",
-      description: "Identity and address.",
+      description: isVendor ? "Qualification identity and company data." : "Identity and address.",
       state: profileComplete ? "done" : "current",
       ctaLabel: "Profile",
-      ctaPath: "/onboarding",
+      ctaPath: profilePath,
       icon: "user",
     },
     {
       key: "documents",
       stepLabel: "Step 3",
       title: "Upload documents",
-      description: "KTP, SIM, STNK, photos.",
+      description: isVendor
+        ? "Qualification files, capability files, and supporting offer documents."
+        : "KTP, SIM, STNK, photos.",
       state: documentsComplete
         ? "done"
         : profileComplete
           ? "current"
           : "upcoming",
       ctaLabel: "Upload",
-      ctaPath: "/onboarding",
+      ctaPath: documentsPath,
       icon: "file",
     },
     {
       key: "submit",
       stepLabel: "Step 4",
       title: "Submit",
-      description: documentsComplete ? "Send to admin review." : "Unlocks after all requirements.",
+      description: documentsComplete ? "Send qualification package to review." : "Unlocks after all requirements.",
       state: submitted || approved
         ? "done"
         : documentsComplete
           ? "current"
           : "upcoming",
       ctaLabel: documentsComplete ? "Submit" : "Complete first",
-      ctaPath: "/onboarding",
+      ctaPath: profilePath,
       icon: "clipboard",
     },
     {
       key: "review",
       stepLabel: "Step 5",
-      title: progress.siteBlocked ? "Scope check" : "Admin review",
-      description: progress.siteBlocked ? "Outside active scope." : "Waiting verification.",
+      title: progress.siteBlocked ? "Scope check" : "Qualification review",
+      description: progress.siteBlocked ? "Outside active scope." : "Waiting verification and selection readiness check.",
       state: progress.siteBlocked
         ? "blocked"
         : approved
@@ -172,14 +179,14 @@ function buildTimeline(progress) {
             ? "current"
             : "upcoming",
       ctaLabel: progress.siteBlocked ? "Profile" : "Check",
-      ctaPath: "/onboarding",
+      ctaPath: profilePath,
       icon: progress.siteBlocked ? "alert" : "shield",
     },
     {
       key: "access",
       stepLabel: "Step 6",
       title: "Completed",
-      description: approved ? "Workspace unlocked." : "Available after approval.",
+      description: approved ? "Qualified and workspace unlocked." : "Available after approval.",
       state: approved ? "done" : "upcoming",
       ctaLabel: approved ? "Go to workspace" : "Wait approval",
       ctaPath: approved ? getApprovedRoute({ role: progress.role }) : "/waiting-approval",
@@ -307,7 +314,11 @@ export default function WaitingApproval() {
   const location = useLocation()
   const { user, refreshUser } = useAuth()
   const [dismissedVerificationKey, setDismissedVerificationKey] = useState("")
-  const progress = useMemo(() => getPendingProgress(user), [user])
+  const [vendorPendingProgress, setVendorPendingProgress] = useState(null)
+  const progress = useMemo(
+    () => vendorPendingProgress || getPendingProgress(user),
+    [user, vendorPendingProgress]
+  )
   const roleLabel = getRoleLabel(progress.role)
   const siteLabel = formatSiteLabel(user?.site)
   const timeline = useMemo(() => buildTimeline(progress), [progress])
@@ -329,6 +340,44 @@ export default function WaitingApproval() {
     () => buildReviewNotice(user?.status, user?.review_note),
     [user?.review_note, user?.status]
   )
+
+  useEffect(() => {
+    let active = true
+
+    if (getEffectiveRole(user) !== "vendor" || isApproved) {
+      setVendorPendingProgress(null)
+      return () => {
+        active = false
+      }
+    }
+
+    const loadVendorProgress = async () => {
+      try {
+        const vendor = await getMyVendorProfile()
+        if (!active) {
+          return
+        }
+
+        setVendorPendingProgress({
+          role: "vendor",
+          status: vendor?.status || user?.status || APPROVAL_STATUS.DRAFT,
+          siteBlocked: false,
+          profileComplete: Boolean(vendor?.profile_complete),
+          documentsComplete: Boolean(vendor?.required_documents_uploaded),
+        })
+      } catch {
+        if (active) {
+          setVendorPendingProgress(null)
+        }
+      }
+    }
+
+    void loadVendorProgress()
+
+    return () => {
+      active = false
+    }
+  }, [isApproved, user])
 
   useEffect(() => {
     if (!isApproved) {
@@ -366,8 +415,8 @@ export default function WaitingApproval() {
     return (
       <PendingWorkspaceLayout>
         <ApprovalRedirectScreen
-          title="Driver access approved"
-          message="Your onboarding has been verified. Redirecting you to the full driver workspace now."
+          title={`${roleLabel} access approved`}
+          message={`Your ${progress.role === "vendor" ? "vendor registration" : "onboarding"} has been verified. Redirecting you to the full ${roleLabel.toLowerCase()} workspace now.`}
         />
       </PendingWorkspaceLayout>
     )

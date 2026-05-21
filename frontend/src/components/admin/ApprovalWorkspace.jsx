@@ -71,6 +71,54 @@ export function ApprovalTableCard({ children, className = "" }) {
   )
 }
 
+export function ApprovalPagination({
+  page = 1,
+  totalPages = 0,
+  total = 0,
+  pageSize = 20,
+  loading = false,
+  onPrevious,
+  onNext,
+}) {
+  if (!totalPages) {
+    return null
+  }
+
+  const start = total === 0 ? 0 : (page - 1) * pageSize + 1
+  const end = Math.min(page * pageSize, total)
+
+  return (
+    <div className="flex flex-col gap-3 border-t border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+      <p className="text-sm text-slate-500">
+        Showing <span className="font-semibold text-slate-700">{start}</span>-
+        <span className="font-semibold text-slate-700">{end}</span> of{" "}
+        <span className="font-semibold text-slate-700">{total}</span> vendors
+      </p>
+      <div className="flex items-center gap-3">
+        <span className="text-sm font-medium text-slate-500">
+          Page {page} / {totalPages}
+        </span>
+        <button
+          type="button"
+          onClick={onPrevious}
+          disabled={loading || page <= 1}
+          className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          Previous
+        </button>
+        <button
+          type="button"
+          onClick={onNext}
+          disabled={loading || page >= totalPages}
+          className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          Next
+        </button>
+      </div>
+    </div>
+  )
+}
+
 export function ApprovalErrorBanner({ message }) {
   if (!message) {
     return null

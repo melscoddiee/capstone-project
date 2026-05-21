@@ -5,7 +5,8 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 
-AssessmentType = Literal["initial", "monthly", "insidental"]
+AssessmentType = Literal["monthly"]
+ScoreCategory = Literal["strong", "acceptable", "follow_up"]
 VendorEvaluationStatus = Literal["Good", "Average", "Poor"]
 
 
@@ -22,14 +23,17 @@ class EvaluationCriteriaResponse(BaseModel):
 
 class VendorEvaluationItemCreate(BaseModel):
     criteria_id: UUID
-    poin: int = Field(..., ge=0, le=30)
-    ada_bukti: bool = False
+    score_category: ScoreCategory
+    poin: float = Field(..., ge=0, le=100)
     tindak_lanjut: str | None = Field(default=None, max_length=500)
 
 
 class VendorEvaluationCreate(BaseModel):
     evaluation_period: str = Field(..., pattern=r"^\d{4}-\d{2}$")
     assessment_type: AssessmentType
+    documentation_basis: str = Field(default="documented_records", max_length=40)
+    incident_flag: bool = False
+    incident_summary: str | None = Field(default=None, max_length=1000)
     items: list[VendorEvaluationItemCreate] = Field(..., min_length=1)
 
 
@@ -39,6 +43,8 @@ class VendorEvaluationItemResponse(BaseModel):
     criteria_code: str | None = None
     criteria_domain: str | None = None
     ahp_weight: float
+    score_category: ScoreCategory | None = None
+    scoring_version: str | None = None
     poin: float
     ada_bukti: bool
     evidence_status: str | None = None
@@ -55,6 +61,10 @@ class VendorEvaluationResponse(BaseModel):
     evaluation_period: str | None = None
     assessment_type: str | None = None
     criteria_version: str | None = None
+    scoring_version: str | None = None
+    documentation_basis: str | None = None
+    incident_flag: bool = False
+    incident_summary: str | None = None
     ahp_score: float | None = None
     total_score: float
     weighted_total_score: float
@@ -82,6 +92,7 @@ class VendorPublicEvaluationResponse(BaseModel):
     decision_note: str
     evaluation_period: str | None = None
     assessment_type: str | None = None
+    scoring_version: str | None = None
     updated_at: datetime | None = None
 
 
@@ -92,6 +103,7 @@ class VendorEvaluationRankingResponse(BaseModel):
     vendor_name: str
     evaluation_period: str | None = None
     criteria_version: str | None = None
+    scoring_version: str | None = None
     ahp_score: float | None = None
     total_score: float
     weighted_total_score: float
