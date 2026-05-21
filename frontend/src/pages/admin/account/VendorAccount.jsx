@@ -6,6 +6,7 @@ import {
   ApprovalErrorBanner,
   ApprovalFiltersCard,
   ApprovalMetricCard,
+  ApprovalPagination,
   ApprovalPageHeader,
   ApprovalTableCard,
 } from "../../../components/admin/ApprovalWorkspace"
@@ -20,7 +21,7 @@ import {
   normalizeVendorDocumentStatus,
 } from "../../../components/admin/vendorReviewUtils"
 import AccountManagementLayout from "../../../components/layout/AccountManagementLayout"
-import { listVendors, reviewVendor } from "../../../lib/vendorsApi"
+import { listVendorsPage, reviewVendor } from "../../../lib/vendorsApi"
 
 const VENDOR_ACTION_LABELS = {
   accept: "Approve",
@@ -38,23 +39,39 @@ export default function VendorAccount() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [actionBusy, setActionBusy] = useState("")
+  const [pageData, setPageData] = useState(null)
+  const [page, setPage] = useState(1)
   const [statusFilter, setStatusFilter] = useState("pending")
   const [documentFilter, setDocumentFilter] = useState("all")
   const [search, setSearch] = useState("")
 
   useEffect(() => {
-    loadVendors()
-  }, [])
+    const timeoutId = setTimeout(() => {
+      void loadVendors(page)
+    }, 200)
+    return () => clearTimeout(timeoutId)
+  }, [page, search, statusFilter])
 
-  async function loadVendors() {
+  useEffect(() => {
+    setPage(1)
+  }, [search, statusFilter])
+
+  async function loadVendors(targetPage = page) {
     setLoading(true)
     setError("")
 
     try {
-      const data = await listVendors()
-      setVendors(data)
+      const data = await listVendorsPage({
+        page: targetPage,
+        pageSize: 20,
+        status: statusFilter === "all" ? undefined : statusFilter,
+        search: search.trim() || undefined,
+      })
+      setPageData(data)
+      setVendors(data.items || [])
     } catch (nextError) {
       setError(nextError.message)
+      setPageData(null)
       setVendors([])
     } finally {
       setLoading(false)
@@ -67,7 +84,7 @@ export default function VendorAccount() {
 
     try {
       await reviewVendor(vendorId, payload)
-      await loadVendors()
+      await loadVendors(page)
     } catch (nextError) {
       setError(nextError.message)
       throw nextError
@@ -115,13 +132,13 @@ export default function VendorAccount() {
     <AccountManagementLayout>
       <div className="mx-auto max-w-[1440px] space-y-6">
         <ApprovalPageHeader
-          eyebrow="Vendor Verification"
-          title="Vendor approval requests"
-          description="Review submitted vendor profiles, inspect document completeness, and approve only when business readiness requirements are satisfied."
+          eyebrow="Vendor Qualification Oversight"
+          title="Vendor qualification requests"
+          description="Review submitted qualification packages, inspect document completeness, and approve only when business readiness requirements are satisfied."
           action={
             <button
               type="button"
-              onClick={loadVendors}
+              onClick={() => void loadVendors(page)}
               className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
             >
               Refresh Data
@@ -134,7 +151,7 @@ export default function VendorAccount() {
           <ApprovalMetricCard label="Pending" value={summary.pending} helper="Waiting for approval decision" icon="clock" tone="amber" />
           <ApprovalMetricCard label="On Hold" value={summary.onHold} helper="Need follow-up or revision" icon="shield" tone="violet" />
           <ApprovalMetricCard label="Docs Verified" value={summary.verified} helper="Required documents verified" icon="shield" tone="emerald" />
-          <ApprovalMetricCard label="Approved" value={summary.approved} helper="Can proceed to evaluation" icon="check" tone="emerald" />
+          <ApprovalMetricCard label="Approved" value={summary.approved} helper="Can proceed to vendor selection" icon="check" tone="emerald" />
           <ApprovalMetricCard label="Rejected" value={summary.rejected} helper="Rejected vendor submissions" icon="x" tone="rose" />
         </div>
 
@@ -152,7 +169,7 @@ export default function VendorAccount() {
               onChange={(event) => setStatusFilter(event.target.value)}
               className="h-11 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 outline-none focus:border-teal-500"
             >
-              <option value="all">All vendor status</option>
+              <option value="all">All qualification status</option>
               <option value="pending">Pending vendors</option>
               <option value="on_hold">On hold vendors</option>
               <option value="approved">Approved vendors</option>
@@ -179,24 +196,26 @@ export default function VendorAccount() {
           {loading ? (
             <div className="space-y-4 p-6">
               {Array.from({ length: 4 }).map((_, index) => (
-                <div key={index} className="grid gap-4 md:grid-cols-6">
-                  {Array.from({ length: 6 }).map((__, cellIndex) => (
+                <div key={index} className="grid gap-4 md:grid-cols-9">
+                  {Array.from({ length: 9 }).map((__, cellIndex) => (
                     <div key={cellIndex} className="h-16 animate-pulse rounded-xl bg-slate-100" />
                   ))}
                 </div>
               ))}
             </div>
           ) : filteredVendors.length ? (
+            <>
             <div className="relative max-h-[560px] overflow-auto">
-              <table className="min-w-[1220px] w-full text-left">
+              <table className="min-w-[1360px] w-full text-left">
                 <thead className="sticky top-0 z-30 bg-slate-50 text-sm text-slate-500 shadow-[inset_0_-1px_0_0_rgb(226,232,240)]">
                   <tr>
                     <th className="px-5 py-4 font-semibold">Vendor</th>
                     <th className="px-5 py-4 font-semibold">Contact</th>
                     <th className="px-5 py-4 font-semibold">Capability</th>
+                    <th className="px-5 py-4 font-semibold">Selection</th>
                     <th className="px-5 py-4 font-semibold">Required Docs</th>
                     <th className="px-5 py-4 font-semibold">Document State</th>
-                    <th className="px-5 py-4 font-semibold">Readiness</th>
+                    <th className="px-5 py-4 font-semibold">Qualification</th>
                     <th className="px-5 py-4 font-semibold">Created At</th>
                     <th className="sticky right-0 top-0 z-40 border-l border-slate-200 bg-slate-50 px-5 py-4 font-semibold shadow-[-8px_0_16px_-12px_rgba(15,23,42,0.2)]">
                       Action
@@ -222,6 +241,10 @@ export default function VendorAccount() {
                           <p className="mt-1 text-xs text-slate-400">{vendor.capability?.service_type || "Not set"}</p>
                         </td>
                         <td className="px-5 py-4">
+                          <p className="font-semibold text-slate-900">{vendor.selection_recommendation || "Pending"}</p>
+                          <p className="mt-1 text-xs text-slate-400">Score {vendor.selection_score ?? "-"}</p>
+                        </td>
+                        <td className="px-5 py-4">
                           <div className="flex items-center gap-3">
                             <p className="font-semibold text-slate-900">
                               {verifiedRequiredCount}/{REQUIRED_VENDOR_DOCUMENTS.length}
@@ -233,7 +256,7 @@ export default function VendorAccount() {
                           <VendorStatusBadge status={vendor.document_status || "missing"} />
                         </td>
                         <td className="px-5 py-4">
-                          <VendorStatusBadge status={vendor.ready_for_evaluation ? "ready" : "incomplete"} />
+                          <VendorStatusBadge status={vendor.qualification_status || "missing"} />
                         </td>
                         <td className="px-5 py-4">{formatVendorDate(vendor.created_at)}</td>
                         <td className="sticky right-0 z-20 border-l border-slate-100 bg-white px-5 py-4 shadow-[-8px_0_16px_-12px_rgba(15,23,42,0.16)]">
@@ -259,6 +282,16 @@ export default function VendorAccount() {
                 </tbody>
               </table>
             </div>
+            <ApprovalPagination
+              page={pageData?.page || page}
+              totalPages={pageData?.total_pages || 0}
+              total={pageData?.total || 0}
+              pageSize={pageData?.page_size || 20}
+              loading={loading}
+              onPrevious={() => setPage((current) => Math.max(1, current - 1))}
+              onNext={() => setPage((current) => Math.min(pageData?.total_pages || current, current + 1))}
+            />
+            </>
           ) : (
             <div className="px-4 py-12 text-center text-sm text-slate-400">
               No vendors match the selected review filters.

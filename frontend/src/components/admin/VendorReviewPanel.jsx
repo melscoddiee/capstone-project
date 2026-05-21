@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 
 import DashboardIcon from "../layout/DashboardIcon"
+import { getVendorDocumentLabel, getVendorDocumentRequirementLabel } from "../../lib/vendorDocuments"
 import {
   REQUIRED_VENDOR_DOCUMENTS,
   formatVendorDate,
@@ -22,6 +23,12 @@ export function VendorStatusBadge({ status }) {
     ready: "bg-emerald-50 text-emerald-700 ring-emerald-200",
     incomplete: "bg-rose-50 text-rose-700 ring-rose-200",
     complete: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+    qualified: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+    qualified_with_note: "bg-amber-50 text-amber-700 ring-amber-200",
+    not_qualified: "bg-rose-50 text-rose-700 ring-rose-200",
+    preferred: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+    consider_with_caution: "bg-amber-50 text-amber-700 ring-amber-200",
+    not_recommended: "bg-rose-50 text-rose-700 ring-rose-200",
   }
 
   return (
@@ -30,7 +37,7 @@ export function VendorStatusBadge({ status }) {
         tones[normalized] || tones.missing
       }`}
     >
-      {normalized}
+      {String(normalized).replace(/_/g, " ")}
     </span>
   )
 }
@@ -73,12 +80,24 @@ function DetailField({ label, value }) {
   )
 }
 
+function DetailSection({ title, description, children }) {
+  return (
+    <section className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
+      <div className="mb-4">
+        <h3 className="text-lg font-semibold text-slate-950">{title}</h3>
+        {description ? <p className="mt-1 text-sm text-slate-500">{description}</p> : null}
+      </div>
+      {children}
+    </section>
+  )
+}
+
 function RequirementChecklist({ vendor, uploadedRequiredCount }) {
   const checks = [
     ["Profile completed", vendor.profile_complete],
     ["Required documents uploaded", uploadedRequiredCount === REQUIRED_VENDOR_DOCUMENTS.length],
     ["Required documents verified", vendor.documents_approved],
-    ["Ready for evaluation", vendor.ready_for_evaluation],
+    ["Ready for selection", vendor.ready_for_selection],
   ]
 
   return (
@@ -124,7 +143,7 @@ function DocumentPreviewModal({ previewItem, onClose }) {
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-sm font-semibold uppercase tracking-wide text-teal-600">Document preview</p>
-            <h2 className="mt-2 text-2xl font-semibold text-slate-950">{previewItem.document_type}</h2>
+            <h2 className="mt-2 text-2xl font-semibold text-slate-950">{getVendorDocumentLabel(previewItem.document_type)}</h2>
             <p className="mt-2 text-sm text-slate-500">
               Uploaded {formatVendorDate(previewItem.updated_at || previewItem.created_at)}
             </p>
@@ -143,7 +162,7 @@ function DocumentPreviewModal({ previewItem, onClose }) {
           {previewItem.file_url ? (
             <iframe
               src={previewItem.file_url}
-              title={`Preview ${previewItem.document_type}`}
+              title={`Preview ${getVendorDocumentLabel(previewItem.document_type)}`}
               className="h-[70vh] w-full bg-white"
             />
           ) : (
@@ -405,7 +424,7 @@ function DocumentActionMenu({ row, actionBusy, onVerify, onReject, onSendBack })
         type="button"
         onClick={() => setOpen((current) => !current)}
         className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
-        aria-label={`Actions for ${row.document_type}`}
+        aria-label={`Actions for ${getVendorDocumentLabel(row.document_type)}`}
       >
         <DashboardIcon name="more" className="h-5 w-5" />
       </button>
@@ -422,7 +441,7 @@ function DocumentActionMenu({ row, actionBusy, onVerify, onReject, onSendBack })
                   type="button"
                   onClick={() => runAction(() => onVerify(row.document))}
                   disabled={disabled || status === "verified"}
-                  title={!row.isUploaded ? "No uploaded file to verify." : status === "verified" ? "Document is already verified." : "Verify document"}
+      title={!row.isUploaded ? "No uploaded file to verify." : status === "verified" ? "Document is already verified." : "Verify document"}
                   className={`block w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium ${
                     disabled || status === "verified"
                       ? "cursor-not-allowed text-slate-300"
@@ -492,19 +511,19 @@ export default function VendorReviewPanel({
     (actionBusy.includes(`${vendor.id}:${commentState.documentType}:request-upload`) ||
       actionBusy.includes(`${vendor.id}:${commentState.documentId}:reject`))
 
-  function openSendBackModal(row) {
+function openSendBackModal(row) {
     const isUploaded = Boolean(row.isUploaded)
     setCommentState({
       mode: "send_back",
       documentType: row.document_type,
-      title: isUploaded ? `Hold ${row.document_type} for revision` : `Request ${row.document_type} upload`,
+      title: isUploaded ? `Hold ${getVendorDocumentLabel(row.document_type)} for revision` : `Request ${getVendorDocumentLabel(row.document_type)} upload`,
       description: isUploaded
         ? "Write a clear revision note for this file before holding the vendor submission."
         : "Explain what needs to be uploaded so the vendor can complete the missing requirement.",
       submitLabel: isUploaded ? "Send back to vendor" : "Request upload",
       defaultReason: isUploaded
-        ? `Please revise ${row.document_type} before approval.`
-        : `Please upload the required document ${row.document_type}.`,
+        ? `Please revise ${getVendorDocumentLabel(row.document_type)} before approval.`
+        : `Please upload the required document ${getVendorDocumentLabel(row.document_type)}.`,
       tone: "amber",
       documentId: row.id,
     })
@@ -515,10 +534,10 @@ export default function VendorReviewPanel({
       mode: "reject",
       documentType: row.document_type,
       documentId: row.id,
-      title: `Reject ${row.document_type}`,
+      title: `Reject ${getVendorDocumentLabel(row.document_type)}`,
       description: "Explain clearly why this uploaded document is rejected so the vendor can understand the issue.",
       submitLabel: "Reject document",
-      defaultReason: `The uploaded ${row.document_type} document is rejected and must be resubmitted.`,
+      defaultReason: `The uploaded ${getVendorDocumentLabel(row.document_type)} document is rejected and must be resubmitted.`,
       tone: "rose",
     })
   }
@@ -544,32 +563,56 @@ export default function VendorReviewPanel({
     <>
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-5">
-          <div className="rounded-2xl border border-slate-100 bg-white p-5">
+          <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
             <div className="flex flex-wrap items-center gap-3">
               <h3 className="text-xl font-semibold text-slate-950">{getVendorName(vendor)}</h3>
               <VendorStatusBadge status={vendor.status} />
-              <VendorStatusBadge status={vendor.ready_for_evaluation ? "ready" : "incomplete"} />
+              <VendorStatusBadge status={vendor.qualification_status || "missing"} />
+              <VendorStatusBadge status={vendor.selection_status || "missing"} />
             </div>
             <p className="mt-3 text-sm leading-6 text-slate-500">
-              Review the company profile, document completeness, and business readiness before publishing a vendor decision.
+              Review the qualification package, document completeness, commercial offer, and business readiness before publishing a qualification decision.
             </p>
 
-            <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-              <DetailField label="Contact Person" value={vendor.contact_person} />
-              <DetailField label="Email" value={vendor.email} />
-              <DetailField label="Phone" value={vendor.phone} />
-              <DetailField label="Business Type" value={vendor.business_type} />
-              <DetailField
-                label="Capability"
-                value={`${vendor.capability?.vehicle_type || "Not set"} / ${
-                  vendor.capability?.service_type || "Not set"
-                }`}
+            <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+              <VendorMetricCard
+                label="Required Uploaded"
+                value={`${uploadedRequiredCount}/${REQUIRED_VENDOR_DOCUMENTS.length}`}
+                helper="Required files already submitted."
+                icon="file"
+                tone="teal"
               />
-              <DetailField label="Created At" value={formatVendorDate(vendor.created_at)} />
-            </div>
-
-            <div className="mt-3">
-              <DetailField label="Address" value={vendor.address} />
+              <VendorMetricCard
+                label="Required Verified"
+                value={`${verifiedRequiredCount}/${REQUIRED_VENDOR_DOCUMENTS.length}`}
+                helper="Required files already verified."
+                icon="shield"
+                tone="emerald"
+              />
+              <VendorMetricCard
+                label="Selection Score"
+                value={vendor.selection_score ?? "-"}
+                helper={vendor.selection_recommendation || "Selection pending"}
+                icon="clipboard"
+                tone="violet"
+              />
+              <VendorMetricCard
+                label="Onboarding Risk"
+                value={vendor.onboarding_risk_label || "-"}
+                helper={
+                  vendor.onboarding_risk_probability != null
+                    ? `${Math.round(Number(vendor.onboarding_risk_probability) * 100)}% probability`
+                    : "Risk score not available yet"
+                }
+                icon="alert"
+                tone={
+                  vendor.onboarding_risk_label === "high"
+                    ? "rose"
+                    : vendor.onboarding_risk_label === "medium"
+                      ? "amber"
+                      : "emerald"
+                }
+              />
             </div>
 
             {vendor.review_note ? (
@@ -585,13 +628,58 @@ export default function VendorReviewPanel({
             ) : null}
           </div>
 
-          <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white">
+          <div className="grid gap-5 xl:grid-cols-3">
+            <DetailSection title="Company & Contact" description="Core company identity and procurement contact details.">
+              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-1">
+                <DetailField label="Contact Person" value={vendor.contact_person} />
+                <DetailField label="Email" value={vendor.email} />
+                <DetailField label="Phone" value={vendor.phone} />
+                <DetailField label="Business Type" value={vendor.business_type} />
+                <DetailField label="Tax ID / NPWP" value={vendor.tax_number} />
+                <DetailField label="Created At" value={formatVendorDate(vendor.created_at)} />
+              </div>
+              <div className="mt-3">
+                <DetailField label="Address" value={vendor.address} />
+              </div>
+            </DetailSection>
+
+            <DetailSection title="Logistics Capability" description="Operational fit used during qualification and selection review.">
+              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-1">
+                <DetailField label="Service Coverage" value={vendor.service_coverage} />
+                <DetailField label="Vehicle Type" value={vendor.capability?.vehicle_type} />
+                <DetailField label="Service Type" value={vendor.capability?.service_type} />
+                <DetailField label="Capacity Unit" value={vendor.capability?.capacity_unit} />
+                <DetailField label="Fleet Count" value={vendor.capability?.fleet_count} />
+                <DetailField label="Backup Unit" value={vendor.backup_unit_available ? "Available" : "Not specified"} />
+              </div>
+            </DetailSection>
+
+            <DetailSection title="Commercial Offer" description="Initial offer data used for selection comparison.">
+              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-1">
+                <DetailField
+                  label="Price Range"
+                  value={
+                    vendor.price_range_min != null && vendor.price_range_max != null
+                      ? `IDR ${Number(vendor.price_range_min).toLocaleString("id-ID")} - IDR ${Number(vendor.price_range_max).toLocaleString("id-ID")}`
+                      : "Price not set"
+                  }
+                />
+                <DetailField label="Pricing Model" value={vendor.pricing_model} />
+                <DetailField label="Payment Term" value={vendor.payment_term} />
+                <DetailField label="Lead Time Commitment" value={vendor.lead_time_commitment} />
+                <DetailField label="Years in Operation" value={vendor.years_in_operation} />
+                <DetailField label="Project References" value={vendor.project_reference_count} />
+              </div>
+            </DetailSection>
+          </div>
+
+          <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
             <div className="border-b border-slate-100 px-5 py-4">
               <div className="flex flex-col gap-2 lg:flex-row lg:items-end lg:justify-between">
                 <div>
-                  <h3 className="text-lg font-semibold text-slate-950">Required documents</h3>
+                  <h3 className="text-lg font-semibold text-slate-950">Vendor qualification documents</h3>
                   <p className="mt-1 text-sm text-slate-500">
-                    All required documents are listed below, including the ones that have not been uploaded yet.
+                    Required, conditional, and optional documents are listed below, including the ones that have not been uploaded yet.
                   </p>
                 </div>
                 <div className="text-right text-sm text-slate-500">
@@ -620,10 +708,15 @@ export default function VendorReviewPanel({
                 <tbody className="divide-y divide-slate-100 text-sm text-slate-700">
                   {documentRows.map((row) => (
                     <tr key={row.rowKey}>
-                      <td className="px-5 py-4 font-semibold text-slate-900">{row.document_type}</td>
+                      <td className="px-5 py-4">
+                        <p className="font-semibold text-slate-900">{getVendorDocumentLabel(row.document_type)}</p>
+                        <p className="mt-1 text-xs uppercase tracking-wide text-slate-400">
+                          {getVendorDocumentRequirementLabel(row.document_type)}
+                        </p>
+                      </td>
                       <td className="px-5 py-4">
                         <span className="text-sm font-medium text-slate-700">
-                          {row.isRequired ? "Required" : "Optional"}
+                          {getVendorDocumentRequirementLabel(row.document_type)}
                         </span>
                       </td>
                       <td className="px-5 py-4">
@@ -663,10 +756,19 @@ export default function VendorReviewPanel({
           <div className="rounded-2xl border border-slate-100 bg-white p-5">
             <div className="flex items-center gap-3">
               <DashboardIcon name="shield" className="h-5 w-5 text-teal-700" />
-              <h3 className="text-lg font-semibold text-slate-950">Approval checklist</h3>
+              <h3 className="text-lg font-semibold text-slate-950">Qualification checklist</h3>
             </div>
             <div className="mt-4">
               <RequirementChecklist vendor={vendor} uploadedRequiredCount={uploadedRequiredCount} />
+            </div>
+            <div className="mt-4 rounded-xl border border-slate-100 bg-slate-50 px-4 py-3">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Selection snapshot</p>
+              <p className="mt-2 text-sm font-semibold text-slate-900">
+                {vendor.selection_recommendation || "Selection recommendation pending"}
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                Score {vendor.selection_score ?? "-"} • Risk {vendor.onboarding_risk_label || "-"}
+              </p>
             </div>
           </div>
         </aside>

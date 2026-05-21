@@ -189,7 +189,7 @@ export default function DriverLayout({
                 </div>
               </div>
 
-              <WorkspaceActionGroup className="ml-auto bg-white/10 px-2 py-2">
+              <WorkspaceActionGroup className="ml-auto mr-20 bg-white/10 px-2 py-2 sm:mr-24 md:mr-28">
                 <WorkspaceActionButton
                   onClick={handleBack}
                   icon="arrowLeft"

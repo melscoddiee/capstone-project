@@ -1,11 +1,11 @@
 {
   "avg_score_3m": {
-    "median": 74.93,
-    "std": 11.66968724
+    "median": 75.0,
+    "std": 11.68119772
   },
   "score_trend_3m": {
-    "median": 0.315,
-    "std": 3.01731159
+    "median": 0.205,
+    "std": 2.97343264
   },
   "doc_rejection_count_3m": {
     "median": 2.0,
@@ -40,8 +40,8 @@
     "std": 1.34080305
   },
   "evaluation_volatility": {
-    "median": 1.36825,
-    "std": 0.68701262
+    "median": 1.40915,
+    "std": 0.66181266
   },
   "evidence_completeness_ratio": {
     "median": 0.858,

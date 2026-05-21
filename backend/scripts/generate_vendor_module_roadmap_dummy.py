@@ -13,6 +13,18 @@ ROOT = Path(__file__).resolve().parents[1]
 OUTPUT_DIR = ROOT / "fixtures" / "vendor_module_roadmap_dummy"
 SEED = 20260510
 RNG = random.Random(SEED)
+SELECTION_VENDOR_COUNT = 1000
+SELECTION_REQUIRED_DOCUMENTS = ("NIB_OSS", "NPWP", "COMPANY_PROFILE", "LOGISTICS_CAPABILITY")
+SELECTION_CONDITIONAL_DOCUMENTS = ("OPERATIONAL_TRANSPORT_DOCS",)
+SELECTION_OPTIONAL_DOCUMENTS = ("PROJECT_REFERENCE", "CERTIFICATION")
+SELECTION_CRITERIA_WEIGHTS = {
+    "legal_compliance_score": 0.25,
+    "logistics_capability_score": 0.25,
+    "cost_competitiveness_score": 0.20,
+    "service_fit_score": 0.15,
+    "experience_reference_score": 0.10,
+    "responsiveness_score": 0.05,
+}
 
 REQUIRED_DOCUMENT_TYPES = ("SIUP", "NPWP", "CERTIFICATION", "PROJECT_HISTORY")
 OPTIONAL_DOCUMENT_TYPES = ("KTP", "KIR", "STNK", "SOP", "SUPPORTING")
@@ -71,22 +83,22 @@ MODEL_REGISTRY = [
 
 DOMAIN_WEIGHTS_BY_VERSION = {
     "CV-2025H2": {
-        "Delivery": 0.24,
-        "Quality": 0.18,
-        "Responsiveness": 0.12,
-        "Compliance": 0.18,
-        "Documentation": 0.10,
-        "Communication": 0.08,
-        "Reliability": 0.10,
+        "Delivery Execution": 0.24,
+        "Service Handling Quality": 0.18,
+        "Operations Response": 0.12,
+        "Safety and Transport Compliance": 0.18,
+        "Shipping Document Readiness": 0.10,
+        "Operational Coordination": 0.08,
+        "Fleet and Capacity Reliability": 0.10,
     },
     "CV-2026Q1": {
-        "Delivery": 0.22,
-        "Quality": 0.17,
-        "Responsiveness": 0.11,
-        "Compliance": 0.22,
-        "Documentation": 0.10,
-        "Communication": 0.07,
-        "Reliability": 0.11,
+        "Delivery Execution": 0.22,
+        "Service Handling Quality": 0.17,
+        "Operations Response": 0.11,
+        "Safety and Transport Compliance": 0.22,
+        "Shipping Document Readiness": 0.10,
+        "Operational Coordination": 0.07,
+        "Fleet and Capacity Reliability": 0.11,
     },
 }
 
@@ -99,36 +111,36 @@ class Criterion:
 
 
 CRITERIA = [
-    Criterion("CL01", "On-Time Arrival", "Delivery"),
-    Criterion("CL02", "Lead Time Accuracy", "Delivery"),
-    Criterion("CL03", "Urgent Request Handling", "Delivery"),
-    Criterion("CL04", "Shipment Completeness", "Delivery"),
-    Criterion("CL05", "Delivery Condition", "Delivery"),
-    Criterion("CL06", "Specification Conformity", "Quality"),
-    Criterion("CL07", "Defect Rate Control", "Quality"),
-    Criterion("CL08", "Packaging Standard", "Quality"),
-    Criterion("CL09", "Quality Consistency", "Quality"),
-    Criterion("CL10", "Corrective Action Quality", "Quality"),
-    Criterion("CL11", "Inquiry Response Time", "Responsiveness"),
-    Criterion("CL12", "Complaint Handling Speed", "Responsiveness"),
-    Criterion("CL13", "Resolution Effectiveness", "Responsiveness"),
-    Criterion("CL14", "Flexibility to Requirement Changes", "Responsiveness"),
-    Criterion("CL15", "Contract Adherence", "Compliance"),
-    Criterion("CL16", "Safety Requirement Compliance", "Compliance"),
-    Criterion("CL17", "Permit and Legal Validity", "Compliance"),
-    Criterion("CL18", "Policy and Sustainability Alignment", "Compliance"),
-    Criterion("CL19", "Invoice Accuracy", "Documentation"),
-    Criterion("CL20", "Purchase Order Alignment", "Documentation"),
-    Criterion("CL21", "Delivery Note Completeness", "Documentation"),
-    Criterion("CL22", "Supporting Certification Availability", "Documentation"),
-    Criterion("CL23", "Communication Clarity", "Communication"),
-    Criterion("CL24", "Proactive Status Updates", "Communication"),
-    Criterion("CL25", "Follow-Through on Actions", "Communication"),
-    Criterion("CL26", "Stakeholder Coordination", "Communication"),
-    Criterion("CL27", "Service Continuity", "Reliability"),
-    Criterion("CL28", "Capacity Readiness", "Reliability"),
-    Criterion("CL29", "Price Consistency", "Reliability"),
-    Criterion("CL30", "Overall Partnership Reliability", "Reliability"),
+    Criterion("CL01", "Delivery Execution - On-Time Delivery", "Delivery Execution"),
+    Criterion("CL02", "Delivery Execution - Route Lead Time Accuracy", "Delivery Execution"),
+    Criterion("CL03", "Delivery Execution - Urgent Dispatch Handling", "Delivery Execution"),
+    Criterion("CL04", "Delivery Execution - Shipment Completeness", "Delivery Execution"),
+    Criterion("CL05", "Delivery Execution - Shipment Condition on Arrival", "Delivery Execution"),
+    Criterion("CL06", "Service Handling Quality - Load Handling Accuracy", "Service Handling Quality"),
+    Criterion("CL07", "Service Handling Quality - Damage and Defect Control", "Service Handling Quality"),
+    Criterion("CL08", "Service Handling Quality - Packaging and Securing Standard", "Service Handling Quality"),
+    Criterion("CL09", "Service Handling Quality - Service Consistency", "Service Handling Quality"),
+    Criterion("CL10", "Service Handling Quality - Corrective Action Quality", "Service Handling Quality"),
+    Criterion("CL11", "Operations Response - Dispatch Response Time", "Operations Response"),
+    Criterion("CL12", "Operations Response - Incident Handling Speed", "Operations Response"),
+    Criterion("CL13", "Operations Response - Resolution Effectiveness", "Operations Response"),
+    Criterion("CL14", "Operations Response - Flexibility to Route Changes", "Operations Response"),
+    Criterion("CL15", "Safety and Transport Compliance - SLA and Contract Adherence", "Safety and Transport Compliance"),
+    Criterion("CL16", "Safety and Transport Compliance - Safety Procedure Compliance", "Safety and Transport Compliance"),
+    Criterion("CL17", "Safety and Transport Compliance - Fleet Permit and Legal Validity", "Safety and Transport Compliance"),
+    Criterion("CL18", "Safety and Transport Compliance - Policy and Site Rule Alignment", "Safety and Transport Compliance"),
+    Criterion("CL19", "Shipping Document Readiness - Billing Document Accuracy", "Shipping Document Readiness"),
+    Criterion("CL20", "Shipping Document Readiness - Service Order Alignment", "Shipping Document Readiness"),
+    Criterion("CL21", "Shipping Document Readiness - Delivery Document Completeness", "Shipping Document Readiness"),
+    Criterion("CL22", "Shipping Document Readiness - Supporting Record Availability", "Shipping Document Readiness"),
+    Criterion("CL23", "Operational Coordination - Communication Clarity", "Operational Coordination"),
+    Criterion("CL24", "Operational Coordination - Proactive Status Updates", "Operational Coordination"),
+    Criterion("CL25", "Operational Coordination - Follow-Through on Actions", "Operational Coordination"),
+    Criterion("CL26", "Operational Coordination - Dispatcher and Site Coordination", "Operational Coordination"),
+    Criterion("CL27", "Fleet and Capacity Reliability - Service Continuity", "Fleet and Capacity Reliability"),
+    Criterion("CL28", "Fleet and Capacity Reliability - Fleet Capacity Readiness", "Fleet and Capacity Reliability"),
+    Criterion("CL29", "Fleet and Capacity Reliability - Rate Consistency", "Fleet and Capacity Reliability"),
+    Criterion("CL30", "Fleet and Capacity Reliability - Overall Logistics Reliability", "Fleet and Capacity Reliability"),
 ]
 
 
@@ -337,6 +349,362 @@ def build_vendor_catalog() -> list[dict]:
     return vendors, capabilities
 
 
+def _price_band_for(service_type: str, vehicle_type: str) -> tuple[int, int]:
+    if "Container" in vehicle_type or "Container" in service_type:
+        return 1_800_000, 3_400_000
+    if "Truck" in vehicle_type and "Industrial" in service_type:
+        return 1_200_000, 2_400_000
+    if "Motorcycle" in vehicle_type or "Last Mile" in service_type:
+        return 150_000, 550_000
+    if "Van" in vehicle_type:
+        return 350_000, 950_000
+    return 500_000, 1_600_000
+
+
+def _document_status_from_strength(strength: float, required: bool = True) -> str:
+    roll = RNG.random()
+    if required:
+        if strength >= 0.82:
+            return "verified" if roll >= 0.08 else "pending"
+        if strength >= 0.68:
+            if roll < 0.15:
+                return "missing"
+            return "verified" if roll >= 0.45 else "pending"
+        if strength >= 0.54:
+            if roll < 0.28:
+                return "missing"
+            return "pending" if roll < 0.82 else "verified"
+        return "missing" if roll < 0.65 else "pending"
+
+    if strength >= 0.78:
+        return "available" if roll >= 0.10 else "not_available"
+    if strength >= 0.60:
+        return "available" if roll >= 0.28 else "not_available"
+    return "not_available"
+
+
+def _response_score_from_hours(response_hours: float) -> float:
+    if response_hours <= 4:
+        return round(clamp(90 + RNG.uniform(-4, 5), 80, 98), 2)
+    if response_hours <= 8:
+        return round(clamp(82 + RNG.uniform(-6, 5), 72, 92), 2)
+    if response_hours <= 24:
+        return round(clamp(72 + RNG.uniform(-8, 5), 60, 85), 2)
+    return round(clamp(56 + RNG.uniform(-10, 8), 40, 72), 2)
+
+
+def _cost_score_from_quote(mid_price: float, benchmark_price: float) -> float:
+    ratio = mid_price / benchmark_price if benchmark_price else 1.0
+    if 0.92 <= ratio <= 1.05:
+        base = 90
+    elif 0.85 <= ratio < 0.92 or 1.05 < ratio <= 1.15:
+        base = 80
+    elif 0.78 <= ratio < 0.85 or 1.15 < ratio <= 1.30:
+        base = 68
+    else:
+        base = 54
+    if ratio < 0.72:
+        base -= 8
+    return round(clamp(base + RNG.uniform(-4, 4), 40, 96), 2)
+
+
+def _risk_label(probability: float) -> str:
+    if probability >= 0.67:
+        return "high"
+    if probability >= 0.45:
+        return "medium"
+    return "low"
+
+
+def _selection_recommendation(qualification_status: str, ahp_score: float, risk_probability: float) -> str:
+    if qualification_status == "not_qualified":
+        return "Not recommended"
+    if ahp_score >= 82 and risk_probability < 0.40:
+        return "Preferred"
+    if ahp_score >= 70 and risk_probability < 0.67:
+        return "Consider with caution"
+    return "Not recommended"
+
+
+def build_initial_selection_tables(total_vendors: int = SELECTION_VENDOR_COUNT) -> tuple[list[dict], list[dict]]:
+    cities = [
+        "Jakarta",
+        "Bekasi",
+        "Bogor",
+        "Bandung",
+        "Semarang",
+        "Surabaya",
+        "Sidoarjo",
+        "Denpasar",
+        "Badung",
+        "Medan",
+    ]
+    service_types = [
+        "Municipal waste hauling",
+        "Industrial waste transport",
+        "Last mile collection",
+        "MRF to landfill transfer",
+        "Fleet standby support",
+        "Container relocation",
+    ]
+    vehicle_types = [
+        "Pickup Truck",
+        "Box Truck",
+        "Container Truck",
+        "Dump Truck",
+        "Van",
+        "Motorcycle Courier",
+    ]
+    pricing_models = [
+        "Per trip",
+        "Per route",
+        "Per ton",
+        "Per vehicle / day",
+    ]
+    business_types = [
+        "Waste Logistics Partner",
+        "Transport and Hauling Vendor",
+        "Industrial Logistics Vendor",
+        "Fleet Support Provider",
+    ]
+    payment_terms = [14, 21, 30, 45]
+    capacity_options = ["< 1 ton", "1-3 tons", "3-5 tons", "5-10 tons", "> 10 tons"]
+    service_area_templates = [
+        "Bali and surrounding regencies",
+        "Bekasi - Bogor corridor",
+        "Jakarta metropolitan area",
+        "East Java industrial zone",
+        "West Java waste collection belt",
+        "Multi-site national coverage",
+    ]
+
+    master_rows: list[dict] = []
+    assessment_rows: list[dict] = []
+    historical_2024_count = int(total_vendors * 0.25)
+    historical_2025_count = int(total_vendors * 0.60)
+    january_2026_count = total_vendors - historical_2024_count - historical_2025_count
+
+    for index in range(1, total_vendors + 1):
+        vendor_id = f"SELV-{index:04d}"
+        city = cities[(index - 1) % len(cities)]
+        service_type = service_types[(index - 1) % len(service_types)]
+        vehicle_type = vehicle_types[(index - 1) % len(vehicle_types)]
+        pricing_model = pricing_models[(index - 1) % len(pricing_models)]
+        business_type = business_types[(index - 1) % len(business_types)]
+        if index <= historical_2024_count:
+            created_at = datetime(2024, 1, 1) + timedelta(days=(index - 1) % 366)
+            submission_period = "2024"
+        elif index <= historical_2024_count + historical_2025_count:
+            offset = index - historical_2024_count - 1
+            created_at = datetime(2025, 1, 1) + timedelta(days=offset % 365)
+            submission_period = "2025"
+        else:
+            offset = index - historical_2024_count - historical_2025_count - 1
+            created_at = datetime(2026, 1, 1) + timedelta(days=offset % max(january_2026_count, 1))
+            submission_period = "2026-01"
+        quote_valid_until = created_at.date() + timedelta(days=30 + (index % 45))
+        base_strength = clamp(RNG.betavariate(2.8, 1.7), 0.35, 0.97)
+
+        legal_strength = clamp(base_strength + RNG.uniform(-0.08, 0.08), 0.25, 0.99)
+        capability_strength = clamp(base_strength + RNG.uniform(-0.10, 0.10), 0.25, 0.99)
+        fit_strength = clamp(base_strength + RNG.uniform(-0.10, 0.12), 0.20, 0.99)
+        experience_strength = clamp(base_strength + RNG.uniform(-0.15, 0.08), 0.15, 0.99)
+        responsiveness_strength = clamp(base_strength + RNG.uniform(-0.12, 0.12), 0.20, 0.99)
+
+        nib_status = _document_status_from_strength(legal_strength, required=True)
+        npwp_status = _document_status_from_strength(legal_strength, required=True)
+        company_profile_status = _document_status_from_strength(legal_strength + 0.03, required=True)
+        logistics_capability_status = _document_status_from_strength(capability_strength, required=True)
+        transport_docs_status = _document_status_from_strength(capability_strength, required=False)
+        project_reference_status = _document_status_from_strength(experience_strength, required=False)
+        certification_status = _document_status_from_strength(experience_strength - 0.04, required=False)
+
+        required_statuses = [
+            nib_status,
+            npwp_status,
+            company_profile_status,
+            logistics_capability_status,
+        ]
+        required_verified_count = sum(1 for status in required_statuses if status == "verified")
+        required_uploaded_count = sum(1 for status in required_statuses if status != "missing")
+
+        fleet_count = max(1, int(round(2 + capability_strength * 14 + RNG.uniform(-2, 2))))
+        coverage_city_count = max(1, int(round(1 + fit_strength * 6 + RNG.uniform(-1, 1))))
+        backup_unit_available = "true" if capability_strength >= 0.62 and RNG.random() > 0.18 else "false"
+        years_in_operation = max(0, int(round(experience_strength * 11 + RNG.uniform(-1, 2))))
+        reference_project_count = max(0, int(round(experience_strength * 9 + RNG.uniform(-1, 2))))
+        response_sla_hours = round(clamp((1.25 - responsiveness_strength) * 26 + RNG.uniform(1, 8), 2, 48), 1)
+
+        min_price, max_price = _price_band_for(service_type, vehicle_type)
+        benchmark_price = (min_price + max_price) / 2
+        quote_factor = clamp(1.18 - (base_strength * 0.32) + RNG.uniform(-0.12, 0.14), 0.68, 1.48)
+        quote_mid_price = int(round(benchmark_price * quote_factor, -3))
+        quote_spread = max(50_000, int(round(quote_mid_price * RNG.uniform(0.08, 0.18), -3)))
+        price_range_min = max(75_000, quote_mid_price - quote_spread)
+        price_range_max = quote_mid_price + quote_spread
+
+        legal_score = round(
+            clamp(
+                (required_verified_count / len(SELECTION_REQUIRED_DOCUMENTS)) * 78
+                + (12 if transport_docs_status == "available" else 0)
+                + RNG.uniform(-6, 6),
+                35,
+                98,
+            ),
+            2,
+        )
+        logistics_capability_score = round(
+            clamp(
+                42
+                + capability_strength * 34
+                + min(fleet_count, 12) * 1.3
+                + coverage_city_count * 2.2
+                + (6 if backup_unit_available == "true" else 0)
+                + RNG.uniform(-6, 6),
+                40,
+                97,
+            ),
+            2,
+        )
+        cost_competitiveness_score = _cost_score_from_quote((price_range_min + price_range_max) / 2, benchmark_price)
+        service_fit_score = round(
+            clamp(
+                48
+                + fit_strength * 34
+                + coverage_city_count * 1.6
+                + (4 if "waste" in service_type.lower() else 0)
+                + RNG.uniform(-6, 6),
+                40,
+                96,
+            ),
+            2,
+        )
+        experience_reference_score = round(
+            clamp(
+                40
+                + years_in_operation * 3.5
+                + reference_project_count * 2.3
+                + (6 if certification_status == "available" else 0)
+                + RNG.uniform(-7, 5),
+                35,
+                96,
+            ),
+            2,
+        )
+        responsiveness_score = _response_score_from_hours(response_sla_hours)
+
+        qualification_status = "not_qualified"
+        if required_verified_count == len(SELECTION_REQUIRED_DOCUMENTS) and logistics_capability_score >= 70:
+            qualification_status = "qualified"
+        elif required_uploaded_count >= 3 and required_verified_count >= 2 and logistics_capability_score >= 62:
+            qualification_status = "qualified_with_note"
+
+        ahp_selection_score = round(
+            sum(
+                score * SELECTION_CRITERIA_WEIGHTS[column]
+                for column, score in (
+                    ("legal_compliance_score", legal_score),
+                    ("logistics_capability_score", logistics_capability_score),
+                    ("cost_competitiveness_score", cost_competitiveness_score),
+                    ("service_fit_score", service_fit_score),
+                    ("experience_reference_score", experience_reference_score),
+                    ("responsiveness_score", responsiveness_score),
+                )
+            ),
+            2,
+        )
+
+        onboarding_risk_probability = round(
+            clamp(
+                0.72
+                - (ahp_selection_score / 100.0) * 0.58
+                + (0.16 if qualification_status == "qualified_with_note" else 0.0)
+                + (0.28 if qualification_status == "not_qualified" else 0.0)
+                + (0.08 if transport_docs_status != "available" else 0.0)
+                + (0.06 if response_sla_hours > 24 else 0.0)
+                + (0.05 if price_range_min < benchmark_price * 0.70 else 0.0)
+                + RNG.uniform(-0.04, 0.05),
+                0.05,
+                0.95,
+            ),
+            4,
+        )
+        onboarding_risk_label = _risk_label(onboarding_risk_probability)
+        final_recommendation = _selection_recommendation(
+            qualification_status,
+            ahp_selection_score,
+            onboarding_risk_probability,
+        )
+
+        reviewer_note = {
+            "qualified": "Vendor passed the minimum qualification gate and can be shortlisted for selection review.",
+            "qualified_with_note": "Vendor can be considered, but procurement should review highlighted gaps before contracting.",
+            "not_qualified": "Vendor failed the initial qualification gate due to document or capability gaps.",
+        }[qualification_status]
+
+        master_rows.append(
+            {
+                "vendor_id": vendor_id,
+                "submission_batch": f"BATCH-{(index - 1) // 100 + 1:02d}",
+                "submission_period": submission_period,
+                "created_at": iso_timestamp(created_at),
+                "company_name": f"PT Kandidat Vendor Logistik {index:04d}",
+                "contact_person": f"Contact Vendor {index:04d}",
+                "email": f"selection.vendor{index:04d}@example.com",
+                "phone": f"+62812{index:07d}",
+                "city": city,
+                "service_area_summary": service_area_templates[(index - 1) % len(service_area_templates)],
+                "business_type": business_type,
+                "service_type": service_type,
+                "vehicle_type": vehicle_type,
+                "fleet_count": fleet_count,
+                "capacity_unit": capacity_options[(index - 1) % len(capacity_options)],
+                "coverage_city_count": coverage_city_count,
+                "backup_unit_available": backup_unit_available,
+                "years_in_operation": years_in_operation,
+                "reference_project_count": reference_project_count,
+                "pricing_model": pricing_model,
+                "price_range_min_idr": price_range_min,
+                "price_range_max_idr": price_range_max,
+                "payment_term_days": payment_terms[(index - 1) % len(payment_terms)],
+                "quote_valid_until": iso_date(quote_valid_until),
+                "response_sla_hours": response_sla_hours,
+                "nib_oss_status": nib_status,
+                "npwp_status": npwp_status,
+                "company_profile_status": company_profile_status,
+                "logistics_capability_status": logistics_capability_status,
+                "operational_transport_docs_status": transport_docs_status,
+                "project_reference_status": project_reference_status,
+                "certification_status": certification_status,
+            }
+        )
+
+        assessment_rows.append(
+            {
+                "vendor_id": vendor_id,
+                "assessment_date": iso_date(created_at.date() + timedelta(days=7 + (index % 9))),
+                "assessment_period": submission_period,
+                "criteria_version_id": "VS-2026Q2",
+                "qualification_status": qualification_status,
+                "required_docs_uploaded_count": required_uploaded_count,
+                "required_docs_verified_count": required_verified_count,
+                "legal_compliance_score": legal_score,
+                "logistics_capability_score": logistics_capability_score,
+                "cost_competitiveness_score": cost_competitiveness_score,
+                "service_fit_score": service_fit_score,
+                "experience_reference_score": experience_reference_score,
+                "responsiveness_score": responsiveness_score,
+                "ahp_selection_score": ahp_selection_score,
+                "ml_onboarding_risk_probability": onboarding_risk_probability,
+                "ml_onboarding_risk_label": onboarding_risk_label,
+                "final_recommendation": final_recommendation,
+                "reviewer_note": reviewer_note,
+            }
+        )
+
+    return master_rows, assessment_rows
+
+
 def build_documents(vendors: list[dict]) -> tuple[list[dict], list[dict]]:
     rows: list[dict] = []
     review_log: list[dict] = []
@@ -492,7 +860,7 @@ def build_criteria_tables() -> tuple[list[dict], list[dict], list[dict]]:
                     "weight": criterion_weight,
                     "ahp_weight": criterion_weight,
                     "is_active": version["is_active"],
-                    "scoring_guidance": "30 = strong evidence, 20 = acceptable, 10 = major gap.",
+                    "scoring_guidance": "Strong (85-100) = meets logistics target, Acceptable (70-84) = manageable gap, Follow-up (0-69) = major issue that needs action.",
                 }
             )
 
@@ -570,59 +938,19 @@ def build_performance_tables(
         grouped_criteria.setdefault(criterion.domain, []).append(criterion)
 
     domain_quality_bias = {
-        "Delivery": 0.02,
-        "Quality": 0.01,
-        "Responsiveness": -0.02,
-        "Compliance": 0.00,
-        "Documentation": -0.01,
-        "Communication": 0.00,
-        "Reliability": 0.01,
+        "Delivery Execution": 0.02,
+        "Service Handling Quality": 0.01,
+        "Operations Response": -0.02,
+        "Safety and Transport Compliance": 0.00,
+        "Shipping Document Readiness": -0.01,
+        "Operational Coordination": 0.00,
+        "Fleet and Capacity Reliability": 0.01,
     }
 
     for vendor in matured_vendors:
         vendor_id = vendor["vendor_id"]
         base_quality, drift = vendor_baseline(vendor)
         city = next(row["primary_site"] for row in capabilities if row["vendor_id"] == vendor_id)
-
-        initial_eval_id = f"EVAL-{evaluation_index:05d}"
-        evaluation_index += 1
-        initial_date = datetime(2025, 3, 20) + timedelta(days=int(vendor_id[1:]))
-        initial_version = "CV-2025H2"
-        initial_score = round(clamp((base_quality + 0.02) * 100, 52, 95), 2)
-        evaluations.append(
-            {
-                "evaluation_id": initial_eval_id,
-                "vendor_id": vendor_id,
-                "evaluation_period": "2025-03",
-                "assessment_type": "initial",
-                "criteria_version_id": initial_version,
-                "evaluator_id": REVIEWERS[int(vendor_id[1:]) % len(REVIEWERS)][0],
-                "evaluator_role": REVIEWERS[int(vendor_id[1:]) % len(REVIEWERS)][1],
-                "submitted_at": iso_timestamp(initial_date),
-                "published_at": iso_timestamp(initial_date + timedelta(days=1)),
-                "status": "published",
-                "manual_override_flag": "false",
-                "manual_override_reason": "",
-            }
-        )
-        evaluation_results.append(
-            {
-                "evaluation_id": initial_eval_id,
-                "vendor_id": vendor_id,
-                "evaluation_period": "2025-03",
-                "assessment_type": "initial",
-                "criteria_version_id": initial_version,
-                "ahp_score": initial_score,
-                "ahp_status": score_band(initial_score),
-                "ml_target_name": "",
-                "ml_prediction_label": "",
-                "ml_probability": "",
-                "ml_model_version": "",
-                "recommendation": "Initial onboarding accepted",
-                "decision_note": "Initial readiness review captured baseline capability before monthly KPI monitoring.",
-                "explanation_top_features": "onboarding_profile_complete|document_set_uploaded|initial_capability_score",
-            }
-        )
 
         for period_index, period in enumerate(PERIODS):
             period_start = month_start(period)
@@ -677,25 +1005,33 @@ def build_performance_tables(
             criteria_scores: dict[str, float] = {}
             for criterion in CRITERIA:
                 domain_adjustment = domain_quality_bias[criterion.domain]
-                raw_score = clamp(
-                    (quality + domain_adjustment + RNG.uniform(-0.08, 0.08)) * 30,
-                    8,
-                    30,
+                score_value = round(
+                    clamp(
+                        (quality + domain_adjustment + RNG.uniform(-0.08, 0.08)) * 100,
+                        42,
+                        98,
+                    ),
+                    2,
                 )
-                poin = int(round(raw_score))
+                if score_value >= 85:
+                    score_category = "strong"
+                elif score_value >= 70:
+                    score_category = "acceptable"
+                else:
+                    score_category = "follow_up"
                 evidence_flag = RNG.random() <= evidence_ratio
                 follow_up = ""
                 evidence_status = "attached"
-                if poin < 16:
+                if score_category == "follow_up":
                     follow_up = "Corrective action required within 14 days."
                 if not evidence_flag:
                     evidence_status = "missing"
 
                 weight = criteria_weight_map[(version_id, criterion.code)]
-                normalized_score = round(poin / 30.0, 4)
+                normalized_score = round(score_value / 100.0, 4)
                 weighted_score = round(normalized_score * weight, 6)
                 weighted_sum += weighted_score
-                criteria_scores[criterion.code] = poin
+                criteria_scores[criterion.code] = score_value
                 item_rows.append(
                     {
                         "evaluation_id": evaluation_id,
@@ -706,7 +1042,10 @@ def build_performance_tables(
                         "criteria_code": criterion.code,
                         "criteria_name": criterion.name,
                         "criteria_domain": criterion.domain,
-                        "poin": poin,
+                        "score_category": score_category,
+                        "scoring_version": "category_range_v1",
+                        "documentation_basis": "documented_records",
+                        "poin": score_value,
                         "ada_bukti": str(evidence_flag).lower(),
                         "evidence_status": evidence_status,
                         "tindak_lanjut": follow_up,
@@ -747,7 +1086,7 @@ def build_performance_tables(
                     "ml_probability": ml_probability_value,
                     "ml_model_version": "xgb_hold_next_period_v1",
                     "recommendation": recommendation,
-                    "decision_note": "AHP remains the business score while ML highlights forward-looking risk.",
+                    "decision_note": "Monthly AHP remains the business score while ML highlights forward-looking logistics risk.",
                     "explanation_top_features": "|".join(top_features),
                 }
             )
@@ -986,9 +1325,9 @@ def enrich_vendors(vendors: list[dict], evaluation_results: list[dict]) -> list[
                 "status_hub_message": {
                     "profile": "Vendor still needs to complete company profile before document review.",
                     "documents": "Vendor should upload or replace required documents.",
-                    "review": "Vendor is waiting reviewer action or resubmission outcome.",
-                    "evaluation": "Vendor is approved and waiting procurement evaluation.",
-                    "result": "Vendor can view the latest evaluation result and recommendation.",
+                "review": "Vendor is waiting reviewer action or resubmission outcome.",
+                    "evaluation": "Vendor is approved and waiting the first monthly procurement evaluation.",
+                    "result": "Vendor can view the latest monthly evaluation result and recommendation.",
                 }[journey],
             }
         )
@@ -1006,6 +1345,8 @@ def write_readme() -> None:
                 "",
                 "Files:",
                 "- `vendors.csv`: vendor source of truth with current journey state and latest evaluation snapshot.",
+                "- `vendor_selection_master_raw.csv`: procurement-style raw vendor candidate list for initial selection with documents, capability, and offered price range.",
+                "- `vendor_selection_assessment.csv`: initial AHP-style selection scoring and onboarding risk recommendation per candidate vendor.",
                 "- `vendor_capabilities.csv`: capability data for profile step and analytics filters.",
                 "- `vendor_documents.csv`: document lifecycle with expiry, reject reason, and resubmission count.",
                 "- `vendor_review_log.csv`: audit trail for profile, document, and evaluation review actions.",
@@ -1040,6 +1381,7 @@ def main() -> None:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
     vendors, capabilities = build_vendor_catalog()
+    selection_master_rows, selection_assessment_rows = build_initial_selection_tables()
     documents, review_log = build_documents(vendors)
     versions, criteria_rows, pairwise_rows = build_criteria_tables()
     (
@@ -1058,6 +1400,8 @@ def main() -> None:
 
     datasets = {
         "vendors.csv": vendors,
+        "vendor_selection_master_raw.csv": selection_master_rows,
+        "vendor_selection_assessment.csv": selection_assessment_rows,
         "vendor_capabilities.csv": capabilities,
         "vendor_documents.csv": documents,
         "vendor_review_log.csv": review_log,

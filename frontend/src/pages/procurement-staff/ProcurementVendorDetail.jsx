@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react"
-import { useParams } from "react-router-dom"
+import { useNavigate, useParams } from "react-router-dom"
 
-import AccountActionMenu from "../../components/admin/AccountActionMenu"
+import ApprovalDecisionBar from "../../components/admin/ApprovalDecisionBar"
 import VendorReviewPanel, { VendorStatusBadge } from "../../components/admin/VendorReviewPanel"
 import { ApprovalErrorBanner, ApprovalPageHeader } from "../../components/admin/ApprovalWorkspace"
 import {
+  getVendorDocumentLabel,
   getVendorApprovalReadiness,
   getVendorName,
 } from "../../components/admin/vendorReviewUtils"
@@ -18,15 +19,16 @@ import {
 
 const VENDOR_ACTION_LABELS = {
   accept: "Approve",
-  hold: "Send Back",
+  send_back: "Send Back",
   reject: "Reject",
-  holdReason: "Reason for send back",
+  sendBackReason: "Reason for send back",
   rejectReason: "Reason for reject",
   reasonPlaceholder: "Write the message that will be shared with the vendor",
   save: "Save Message",
 }
 
 export default function ProcurementVendorDetail() {
+  const navigate = useNavigate()
   const { vendorId } = useParams()
   const [vendor, setVendor] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -80,7 +82,7 @@ export default function ProcurementVendorDetail() {
       if (reason) {
         await reviewVendor(targetVendorId, {
           action: "hold",
-          reason: `${documentType || "Document"}: ${reason}`,
+          reason: `${getVendorDocumentLabel(documentType) || "Document"}: ${reason}`,
         })
       }
       await loadVendor()
@@ -119,7 +121,7 @@ export default function ProcurementVendorDetail() {
         action: "hold",
         reason:
           reason ||
-          `Required document ${documentType} must be uploaded or revised before procurement approval.`,
+          `Required document ${getVendorDocumentLabel(documentType)} must be uploaded or revised before procurement approval.`,
       })
       await loadVendor()
     } catch (nextError) {
@@ -133,9 +135,9 @@ export default function ProcurementVendorDetail() {
     <ProcurementLayout>
       <div className="mx-auto max-w-[1440px] space-y-6 px-1">
         <ApprovalPageHeader
-          eyebrow="Vendor Registry"
+          eyebrow="Vendor Qualification"
           title={vendor ? getVendorName(vendor) : "Vendor detail"}
-          description="Review document completeness, verification status, and final vendor decision from one dedicated procurement page."
+          description="Review qualification completeness, verification status, and final qualification decision from one dedicated procurement page."
           action={
             <div className="flex flex-wrap items-center justify-end gap-3">
               <div
@@ -146,9 +148,16 @@ export default function ProcurementVendorDetail() {
                 }`}
               >
                 {approvalReadiness?.isReadyForApproval
-                  ? "Ready to approve"
-                  : "Waiting for complete documents"}
+                  ? "Ready to qualify"
+                  : "Waiting for complete qualification package"}
               </div>
+              <button
+                type="button"
+                onClick={() => navigate("/procurement/vendors")}
+                className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"
+              >
+                Back to List
+              </button>
               <button
                 type="button"
                 onClick={() => void loadVendor()}
@@ -157,22 +166,25 @@ export default function ProcurementVendorDetail() {
               >
                 Refresh Detail
               </button>
-              <AccountActionMenu
-                disabled={!vendor || actionBusy.startsWith(`${vendorId}:`)}
-                acceptDisabled={!approvalReadiness?.isReadyForApproval}
-                acceptHelper="Approve becomes available after the profile is complete and all required documents are uploaded and verified."
-                labels={VENDOR_ACTION_LABELS}
-                buildPayload={(action, reason) => ({ action, reason })}
-                onAction={handleReviewVendor}
-              />
             </div>
           }
         />
 
+        <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
+          <ApprovalDecisionBar
+            disabled={!vendor || actionBusy.startsWith(`${vendorId}:`)}
+            acceptDisabled={!approvalReadiness?.isReadyForApproval}
+            acceptHelper="Approve becomes available after the qualification profile is complete and all required documents are uploaded and verified."
+            labels={VENDOR_ACTION_LABELS}
+            onAction={handleReviewVendor}
+          />
+        </div>
+
         {vendor ? (
           <div className="flex flex-wrap items-center gap-3">
             <VendorStatusBadge status={vendor.status} />
-            <VendorStatusBadge status={vendor.ready_for_evaluation ? "ready" : "incomplete"} />
+            <VendorStatusBadge status={vendor.qualification_status || "missing"} />
+            <VendorStatusBadge status={vendor.selection_status || "missing"} />
           </div>
         ) : null}
 

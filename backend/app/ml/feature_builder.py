@@ -49,14 +49,18 @@ def build_feature_payload(
 
     rejected_docs = sum(1 for document in vendor.documents if document.status == "rejected")
     missing_required_docs = 0
-    for doc_type in ("SIUP", "NPWP", "CERTIFICATION", "PROJECT_HISTORY"):
+    for doc_type in ("NIB_OSS", "NPWP", "COMPANY_PROFILE", "LOGISTICS_CAPABILITY"):
         if not any(document.document_type == doc_type for document in vendor.documents):
             missing_required_docs += 1
 
-    low_score_count = sum(1 for score in current_item_points.values() if score < 18.0)
-    complaint_proxy = max(0.0, float(low_score_count) / 3.0)
-    recurrence_proxy = min(1.0, complaint_proxy / 6.0)
-    late_response_proxy = min(1.0, sum(1 for score in current_item_points.values() if score < 20.0) / max(len(current_item_points), 1))
+    item_count = max(len(current_item_points), 1)
+    follow_up_count = sum(1 for score in current_item_points.values() if score < 70.0)
+    acceptable_count = sum(1 for score in current_item_points.values() if 70.0 <= score < 85.0)
+    follow_up_ratio = float(follow_up_count) / item_count
+    acceptable_ratio = float(acceptable_count) / item_count
+    complaint_proxy = round((follow_up_ratio * 6.0) + (acceptable_ratio * 2.0), 4)
+    recurrence_proxy = min(1.0, round(follow_up_ratio + (acceptable_ratio * 0.35), 4))
+    late_response_proxy = min(1.0, round(float(follow_up_count + acceptable_count) / item_count, 4))
     compliance_codes = {
         row.criteria_code
         for row in criteria_rows
@@ -64,7 +68,7 @@ def build_feature_payload(
     }
     compliance_gap_count = sum(
         1 for code, score in current_item_points.items()
-        if code in compliance_codes and score < 20.0
+        if code in compliance_codes and score < 70.0
     )
     evidence_ratio = (
         sum(1 for value in current_evidence_flags.values() if value) / len(current_evidence_flags)

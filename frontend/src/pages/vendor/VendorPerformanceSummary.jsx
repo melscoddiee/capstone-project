@@ -27,7 +27,11 @@ const EMPTY_RESULT = {
 
 function formatAssessmentType(value) {
   if (!value) {
-    return "Not available"
+    return "Monthly review"
+  }
+
+  if (value === "monthly") {
+    return "Monthly review"
   }
 
   return value

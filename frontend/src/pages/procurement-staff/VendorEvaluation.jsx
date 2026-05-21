@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from "react"
 
+import { ApprovalPagination } from "../../components/admin/ApprovalWorkspace"
 import DashboardIcon from "../../components/layout/DashboardIcon"
 import ProcurementLayout from "../../components/layout/ProcurementLayout"
 import {
   createVendorEvaluation,
   getEvaluationCriteria,
   getVendorEvaluationRanking,
-  listVendors,
+  listAllVendors,
 } from "../../lib/vendorsApi"
 
 const DRAFT_STORAGE_PREFIX = "vendor-evaluation-draft"
@@ -16,13 +17,47 @@ function getCurrentMonthValue() {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`
 }
 
-function buildInitialItems(criteria, currentItems = {}) {
+function buildItemState(criteria, currentItems = {}) {
   return criteria.reduce((accumulator, item) => {
-    accumulator[item.criteria_id] = currentItems[item.criteria_id] || {
-      poin: 0,
-      ada_bukti: false,
+    const currentItem = currentItems[item.criteria_id]
+    let nextItem = {
+      score_category: "",
+      poin: "",
       tindak_lanjut: "",
     }
+
+    if (currentItem) {
+      const rawPoint = Number(currentItem.poin)
+      let inferredCategory = currentItem.score_category || ""
+      let normalizedPoint = currentItem.poin ?? ""
+
+      if (!inferredCategory && Number.isFinite(rawPoint)) {
+        if (rawPoint === 30) {
+          inferredCategory = "strong"
+          normalizedPoint = 92
+        } else if (rawPoint === 20) {
+          inferredCategory = "acceptable"
+          normalizedPoint = 77
+        } else if (rawPoint === 10) {
+          inferredCategory = "follow_up"
+          normalizedPoint = 55
+        } else if (rawPoint >= 85) {
+          inferredCategory = "strong"
+        } else if (rawPoint >= 70) {
+          inferredCategory = "acceptable"
+        } else if (rawPoint >= 0) {
+          inferredCategory = "follow_up"
+        }
+      }
+
+      nextItem = {
+        score_category: inferredCategory,
+        poin: normalizedPoint,
+        tindak_lanjut: currentItem.tindak_lanjut || "",
+      }
+    }
+
+    accumulator[item.criteria_id] = nextItem
     return accumulator
   }, {})
 }
@@ -62,15 +97,53 @@ function groupCriteria(criteria) {
   }, {})
 }
 
+const MONTHLY_CORE_CRITERIA_CODES = ["CL01", "CL02", "CL07", "CL11", "CL21"]
+const KPI_SOURCE_HINTS = {
+  CL01: "Source hint: route schedule, arrival timestamp, POD timestamp",
+  CL02: "Source hint: planned lead time vs actual route completion time",
+  CL03: "Source hint: urgent dispatch log, escalation note, dispatcher timeline",
+  CL04: "Source hint: shipment manifest, quantity check, handover log",
+  CL05: "Source hint: POD note, cargo condition check, damage report",
+  CL06: "Source hint: service order, route assignment, handling checklist",
+  CL07: "Source hint: damage report, defect log, customer complaint record",
+  CL08: "Source hint: packaging check, securing checklist, loading inspection",
+  CL09: "Source hint: repeated route job history, quality trend log",
+  CL10: "Source hint: CAPA note, incident closure log, issue tracker",
+  CL11: "Source hint: dispatcher chat log, ticket response, ops escalation log",
+  CL12: "Source hint: incident log, complaint record, response timestamp",
+  CL13: "Source hint: issue closure note, route incident review",
+  CL14: "Source hint: route change request, dispatch update log",
+  CL15: "Source hint: SLA recap, service contract compliance record",
+  CL16: "Source hint: safety checklist, PPE record, field audit note",
+  CL17: "Source hint: fleet permit, driver license, operating legal record",
+  CL18: "Source hint: site rule checklist, policy compliance review",
+  CL19: "Source hint: invoice recap, billing support, completed job record",
+  CL20: "Source hint: service order, dispatch order, supporting log",
+  CL21: "Source hint: POD, delivery note, manifest, shipment handover record",
+  CL22: "Source hint: route sheet, permit file, supporting transport record",
+  CL23: "Source hint: operations chat, update note, call recap",
+  CL24: "Source hint: proactive delay notice, status update log",
+  CL25: "Source hint: promised action tracker, follow-through log",
+  CL26: "Source hint: dispatcher note, site coordination log, handover note",
+  CL27: "Source hint: missed job log, continuity issue record",
+  CL28: "Source hint: fleet roster, driver assignment, backup capacity log",
+  CL29: "Source hint: service rate recap, billing agreement history",
+  CL30: "Source hint: overall review note, route stability trend, issue recurrence history",
+}
+
+function getMonthlyCriteria(criteria) {
+  return criteria.filter((item) => MONTHLY_CORE_CRITERIA_CODES.includes(item.criteria_code))
+}
+
 function defaultGuidance(criteriaName) {
   const name = normalizeText(criteriaName)
-  if (name.includes("responsiveness") || name.includes("communication")) {
-    return "30 = responds quickly and consistently, 20 = moderate response time, 10 = slow or inconsistent response."
+  if (name.includes("operations response") || name.includes("operational coordination")) {
+    return "Strong (85-100) = operations response is fast and coordinated, Acceptable (70-84) = still manageable with minor gaps, Follow-up (0-69) = response or coordination is slow and disruptive."
   }
-  if (name.includes("compliance") || name.includes("documentation")) {
-    return "30 = fully compliant and complete, 20 = minor issues, 10 = frequent non-compliance or missing evidence."
+  if (name.includes("compliance") || name.includes("document")) {
+    return "Strong (85-100) = transport compliance and records are complete, Acceptable (70-84) = minor gaps exist, Follow-up (0-69) = repeated non-compliance or missing logistics records."
   }
-  return "30 = consistently strong performance, 20 = acceptable with occasional issues, 10 = frequent issues requiring follow-up."
+  return "Strong (85-100) = logistics execution is consistently strong, Acceptable (70-84) = service is still acceptable with occasional issues, Follow-up (0-69) = repeated operational issues require action."
 }
 
 function getDraftStorageKey(vendorId) {
@@ -118,10 +191,12 @@ function clearDraft(vendorId) {
 }
 
 const SCORE_PRESETS = [
-  { value: 30, label: "30", helper: "Strong" },
-  { value: 20, label: "20", helper: "Moderate" },
-  { value: 10, label: "10", helper: "Needs work" },
+  { value: "strong", label: "Strong", helper: "85-100", min: 85, max: 100 },
+  { value: "acceptable", label: "Acceptable", helper: "70-84", min: 70, max: 84 },
+  { value: "follow_up", label: "Follow-up", helper: "0-69", min: 0, max: 69 },
 ]
+
+const MONTHLY_PAGE_SIZE = 20
 
 const CATEGORY_STYLES = {
   Good: "bg-emerald-50 text-emerald-700 ring-emerald-200",
@@ -154,10 +229,10 @@ function LatestEvaluationPanel({ evaluation }) {
     return (
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <p className="text-sm font-semibold uppercase tracking-wide text-slate-400">
-          Previous result
+          Previous monthly result
         </p>
         <p className="mt-3 text-sm leading-6 text-slate-500">
-          No previous evaluation yet. The first submission will create the initial AHP and ML reference.
+          No previous monthly monitoring yet. The first submission will create the baseline AHP and ML reference.
         </p>
       </section>
     )
@@ -166,7 +241,7 @@ function LatestEvaluationPanel({ evaluation }) {
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <p className="text-sm font-semibold uppercase tracking-wide text-slate-400">
-        Previous result
+        Previous monthly result
       </p>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <div className="rounded-lg bg-slate-50 p-4">
@@ -175,6 +250,7 @@ function LatestEvaluationPanel({ evaluation }) {
             {evaluation.ahp_score ?? evaluation.total_score ?? "-"}
           </p>
           <p className="mt-1 text-sm text-slate-500">Criteria version {evaluation.criteria_version || "-"}</p>
+          <p className="mt-1 text-xs text-slate-400">Scoring {evaluation.scoring_version || "legacy"}</p>
         </div>
         <div className="rounded-lg bg-slate-50 p-4">
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">ML Prediction</p>
@@ -214,10 +290,10 @@ function StatStrip({ vendors, rankings }) {
   return (
     <div className="grid gap-4 md:grid-cols-4">
       {[
-        ["Ready Vendors", readyCount, "Eligible for KPI scoring", "check"],
-        ["Evaluated", evaluatedCount, "Latest ranking records", "barChart"],
-        ["Average KPI", averageScore || "-", "Across evaluated vendors", "activity"],
-        ["Pending Verification", pendingCount, "Waiting for approval", "shield"],
+        ["Ready Logistics Vendors", readyCount, "Eligible for route and service KPI scoring", "check"],
+        ["Evaluated", evaluatedCount, "Latest logistics review records", "barChart"],
+        ["Average Logistics KPI", averageScore || "-", "Across evaluated route partners", "activity"],
+        ["Pending Verification", pendingCount, "Waiting for fleet and document approval", "shield"],
       ].map(([label, value, helper, icon]) => (
         <div key={label} className="rounded-lg border border-slate-100 bg-white p-5 shadow-sm">
           <div className="flex items-start justify-between gap-3">
@@ -245,48 +321,48 @@ function ScoringGuidelinePanel() {
         </div>
         <div>
           <p className="font-semibold text-slate-950">Scoring scale</p>
-          <p className="text-sm text-slate-500">Use one scale for all KPI items.</p>
+          <p className="text-sm text-slate-500">Choose the logistics service category first, then enter a score within its range.</p>
         </div>
       </div>
 
       <div className="mt-5 space-y-3">
         <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
           <div className="flex items-center justify-between gap-3">
-            <p className="text-sm font-semibold text-slate-900">30</p>
+            <p className="text-sm font-semibold text-slate-900">85-100</p>
             <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-700">
               Strong
             </span>
           </div>
           <p className="mt-2 text-sm leading-6 text-slate-500">
-            Consistently good result with clear evidence.
+            Meets or exceeds target and does not need corrective action.
           </p>
         </div>
         <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
           <div className="flex items-center justify-between gap-3">
-            <p className="text-sm font-semibold text-slate-900">20</p>
+            <p className="text-sm font-semibold text-slate-900">70-84</p>
             <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-700">
               Acceptable
             </span>
           </div>
           <p className="mt-2 text-sm leading-6 text-slate-500">
-            Meets expectation but still has minor gaps.
+            Still acceptable, but has minor gaps that should be monitored.
           </p>
         </div>
         <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
           <div className="flex items-center justify-between gap-3">
-            <p className="text-sm font-semibold text-slate-900">10</p>
+            <p className="text-sm font-semibold text-slate-900">0-69</p>
             <span className="rounded-full bg-rose-100 px-2.5 py-1 text-xs font-semibold text-rose-700">
               Follow-up
             </span>
           </div>
           <p className="mt-2 text-sm leading-6 text-slate-500">
-            Repeated issue or weak evidence that needs action.
+            Indicates a significant issue and requires note plus corrective action.
           </p>
         </div>
       </div>
 
       <div className="mt-4 rounded-2xl border border-sky-100 bg-sky-50 p-4 text-sm leading-6 text-sky-700">
-        KPI-specific guidance is shown inside each section. This panel only explains the shared score scale.
+        Monthly logistics review uses documented route and delivery records. Manual attachment is only needed for major exceptions.
       </div>
     </aside>
   )
@@ -306,11 +382,39 @@ function EvaluationDrawer({
   onFormChange,
   onItemChange,
 }) {
-  const groupedCriteria = useMemo(() => groupCriteria(criteria), [criteria])
-  const evidenceCount = criteria.filter((item) => Boolean(form.items[item.criteria_id]?.ada_bukti)).length
-  const hasEvidence = evidenceCount > 0
-  const completionRatio = criteria.length ? Math.round((evidenceCount / criteria.length) * 100) : 0
-  const activeCriteriaVersion = criteria[0]?.criteria_version || vendor?.latest_evaluation?.criteria_version || "-"
+  const activeCriteria = useMemo(() => getMonthlyCriteria(criteria), [criteria])
+  const groupedCriteria = useMemo(() => groupCriteria(activeCriteria), [activeCriteria])
+  const scoredCount = activeCriteria.filter((item) => {
+    const rawValue = form.items[item.criteria_id]?.poin
+    const scoreValue = Number(form.items[item.criteria_id]?.poin)
+    return rawValue !== "" && rawValue != null && Number.isFinite(scoreValue) && scoreValue >= 0 && Boolean(form.items[item.criteria_id]?.score_category)
+  }).length
+  const completionRatio = activeCriteria.length ? Math.round((scoredCount / activeCriteria.length) * 100) : 0
+  const activeCriteriaVersion = activeCriteria[0]?.criteria_version || vendor?.latest_evaluation?.criteria_version || "-"
+  const needsIncidentSummary = form.incidentFlag
+  const allItemsValid = activeCriteria.every((item) => {
+    const itemState = form.items[item.criteria_id] || {}
+    const preset = SCORE_PRESETS.find((option) => option.value === itemState.score_category)
+    const rawValue = itemState.poin
+    const scoreValue = Number(itemState.poin)
+    if (!preset || rawValue === "" || rawValue == null || !Number.isFinite(scoreValue)) {
+      return false
+    }
+    if (scoreValue < preset.min || scoreValue > preset.max) {
+      return false
+    }
+    if (itemState.score_category === "follow_up" && !String(itemState.tindak_lanjut || "").trim()) {
+      return false
+    }
+    return true
+  })
+  const canSubmit = Boolean(
+    vendor?.ready_for_evaluation &&
+      activeCriteria.length > 0 &&
+      allItemsValid &&
+      form.documentationBasis &&
+      (!needsIncidentSummary || String(form.incidentSummary || "").trim()),
+  )
 
   if (!vendor) {
     return null
@@ -330,7 +434,7 @@ function EvaluationDrawer({
               </div>
               <h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">{getVendorName(vendor)}</h2>
               <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">
-                Score KPI items, attach evidence, then publish the AHP result and ML risk signal.
+                Review monthly logistics service KPI items with simplified category scoring, then publish the monthly monitoring score and ML risk signal.
               </p>
             </div>
 
@@ -368,9 +472,9 @@ function EvaluationDrawer({
               ) : null}
 
               <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <div className="grid gap-4 md:grid-cols-3">
+                <div className="grid gap-4 md:grid-cols-4">
                   <label className="space-y-2 text-sm font-medium text-slate-700">
-                    <span>Evaluation Period</span>
+                    <span>Monitoring Period</span>
                     <input
                       type="month"
                       value={form.evaluationPeriod}
@@ -381,31 +485,42 @@ function EvaluationDrawer({
                     />
                   </label>
 
+                  <div className="space-y-2 text-sm font-medium text-slate-700">
+                    <span>Monitoring Flow</span>
+                    <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-700">
+                      Monthly evaluation
+                    </div>
+                  </div>
+
                   <label className="space-y-2 text-sm font-medium text-slate-700">
-                    <span>Assessment Type</span>
+                    <span>Primary Review Basis</span>
                     <select
-                      value={form.assessmentType}
-                      onChange={(event) => onFormChange("assessmentType", event.target.value)}
+                      value={form.documentationBasis}
+                      onChange={(event) => onFormChange("documentationBasis", event.target.value)}
                       className="w-full rounded-lg border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
                       disabled={loading || submitting}
                     >
-                      <option value="monthly">Monthly</option>
-                      <option value="initial">Initial</option>
-                      <option value="insidental">Insidental</option>
+                      <option value="documented_records">Route and delivery records</option>
+                      <option value="vendor_documents">Shipping and compliance documents</option>
+                      <option value="manual_supporting_review">Operations review note</option>
                     </select>
                   </label>
 
-                  <div className="rounded-lg bg-slate-50 px-4 py-3">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                      Evidence
-                    </p>
-                    <p className="mt-2 text-sm font-semibold text-slate-900">
-                      {hasEvidence ? "Ready" : "Select at least one item"}
-                    </p>
-                  </div>
+                  <label className="space-y-2 text-sm font-medium text-slate-700">
+                    <span>Incident This Period</span>
+                    <select
+                      value={form.incidentFlag ? "yes" : "no"}
+                      onChange={(event) => onFormChange("incidentFlag", event.target.value === "yes")}
+                      className="w-full rounded-lg border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                      disabled={loading || submitting}
+                    >
+                      <option value="no">No incident</option>
+                      <option value="yes">Has incident</option>
+                    </select>
+                  </label>
                 </div>
 
-                <div className="mt-4 grid gap-4 md:grid-cols-3">
+                <div className="mt-4 grid gap-4 md:grid-cols-4">
                   <div className="rounded-lg bg-slate-50 px-4 py-3">
                     <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
                       Criteria Version
@@ -414,10 +529,18 @@ function EvaluationDrawer({
                   </div>
                   <div className="rounded-lg bg-slate-50 px-4 py-3">
                     <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                      Evidence Coverage
+                      Review Scope
                     </p>
                     <p className="mt-2 text-sm font-semibold text-slate-900">
-                      {evidenceCount} / {criteria.length} items
+                      {activeCriteria.length} logistics KPI items
+                    </p>
+                  </div>
+                  <div className="rounded-lg bg-slate-50 px-4 py-3">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                      Scoring Version
+                    </p>
+                    <p className="mt-2 text-sm font-semibold text-slate-900">
+                      Category range v1
                     </p>
                   </div>
                   <div className="rounded-lg bg-slate-50 px-4 py-3">
@@ -430,6 +553,20 @@ function EvaluationDrawer({
                   </div>
                 </div>
 
+                {needsIncidentSummary ? (
+                  <label className="mt-4 block space-y-2 text-sm font-medium text-slate-700">
+                    <span>Incident Summary</span>
+                    <textarea
+                      value={form.incidentSummary}
+                      onChange={(event) => onFormChange("incidentSummary", event.target.value)}
+                      className="min-h-[100px] w-full rounded-lg border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                      placeholder="Summarize the route, delivery, fleet, or site incident and its current handling status."
+                      disabled={submitting}
+                      required={needsIncidentSummary}
+                    />
+                  </label>
+                ) : null}
+
                 {vendor.validation_issues?.length ? (
                   <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
                     {vendor.validation_issues.join(" ")}
@@ -440,10 +577,10 @@ function EvaluationDrawer({
               <LatestEvaluationPanel evaluation={vendor.latest_evaluation} />
 
               {loading ? (
-                <EmptyState title="Loading criteria" detail="Preparing the AHP KPI checklist." />
+                <EmptyState title="Loading criteria" detail="Preparing the logistics KPI checklist." />
               ) : null}
 
-              {!loading && criteria.length === 0 ? (
+              {!loading && activeCriteria.length === 0 ? (
                 <EmptyState title="No criteria available" detail="Evaluation criteria have not been configured yet." />
               ) : null}
 
@@ -465,8 +602,18 @@ function EvaluationDrawer({
                     <div className="divide-y divide-slate-100">
                       {groupItems.map((item) => {
                         const itemState = form.items[item.criteria_id] || {}
-                        const score = Number(itemState.poin || 0)
+                        const rawScore = itemState.poin
+                        const score = Number(itemState.poin)
                         const guidance = item.scoring_guidance || defaultGuidance(item.criteria_name)
+                        const sourceHint = KPI_SOURCE_HINTS[item.criteria_code] || "Source hint: route log, supporting transport document, or operations review note"
+                        const selectedPreset = SCORE_PRESETS.find((preset) => preset.value === itemState.score_category)
+                        const scoreIsValid =
+                          selectedPreset &&
+                          rawScore !== "" &&
+                          rawScore != null &&
+                          Number.isFinite(score) &&
+                          score >= selectedPreset.min &&
+                          score <= selectedPreset.max
 
                         return (
                           <article key={item.criteria_id} className="p-5">
@@ -491,6 +638,9 @@ function EvaluationDrawer({
                                 <p className="mt-2 text-sm leading-6 text-slate-500">
                                   {item.description || "No criteria description available."}
                                 </p>
+                                <p className="mt-2 text-xs font-medium text-slate-400">
+                                  {sourceHint}
+                                </p>
                                 <div className="mt-3 rounded-2xl border border-sky-100 bg-sky-50 px-4 py-3 text-sm leading-6 text-sky-700">
                                   <span className="font-semibold text-sky-900">Guide: </span>
                                   {guidance}
@@ -499,16 +649,21 @@ function EvaluationDrawer({
 
                               <div className="grid shrink-0 gap-3 sm:grid-cols-[220px_160px] xl:w-[400px]">
                                 <div>
-                                  <p className="text-sm font-semibold text-slate-700">Score</p>
+                                  <p className="text-sm font-semibold text-slate-700">Category</p>
                                   <div className="mt-2 grid grid-cols-3 gap-2">
                                     {SCORE_PRESETS.map((preset) => (
                                       <button
                                         key={preset.value}
                                         type="button"
-                                        onClick={() => onItemChange(item.criteria_id, "poin", preset.value)}
+                                        onClick={() => {
+                                          onItemChange(item.criteria_id, "score_category", preset.value)
+                                          if (!Number.isFinite(score) || score < preset.min || score > preset.max) {
+                                            onItemChange(item.criteria_id, "poin", "")
+                                          }
+                                        }}
                                         disabled={submitting}
                                         className={`rounded-lg border px-3 py-2 text-center transition ${
-                                          score === preset.value
+                                          itemState.score_category === preset.value
                                             ? "border-teal-600 bg-teal-600 text-white"
                                             : "border-slate-200 bg-white text-slate-700 hover:border-teal-200 hover:bg-teal-50"
                                         }`}
@@ -518,38 +673,59 @@ function EvaluationDrawer({
                                       </button>
                                     ))}
                                   </div>
-                                  <input
-                                    type="number"
-                                    min="0"
-                                    max="30"
-                                    value={itemState.poin ?? 0}
-                                    onChange={(event) => onItemChange(item.criteria_id, "poin", event.target.value)}
-                                    className="mt-2 w-full rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
-                                    disabled={submitting}
-                                    required
-                                  />
+                                  <div className="mt-3 space-y-2">
+                                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                                      Numeric score
+                                    </p>
+                                    <input
+                                      type="number"
+                                      min={selectedPreset?.min ?? 0}
+                                      max={selectedPreset?.max ?? 100}
+                                      value={itemState.poin ?? ""}
+                                      onChange={(event) => onItemChange(item.criteria_id, "poin", event.target.value)}
+                                      className="w-full rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                                      disabled={submitting || !selectedPreset}
+                                      placeholder={selectedPreset ? `${selectedPreset.min}-${selectedPreset.max}` : "Choose category first"}
+                                      required
+                                    />
+                                    <p className={`text-xs ${scoreIsValid || !selectedPreset ? "text-slate-400" : "text-rose-600"}`}>
+                                      {selectedPreset
+                                        ? `Allowed range: ${selectedPreset.min}-${selectedPreset.max}`
+                                        : "Choose category before entering a score."}
+                                    </p>
+                                  </div>
                                 </div>
 
                                 <div className="space-y-3">
-                                  <label className="flex min-h-[46px] items-center gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700">
-                                    <input
-                                      type="checkbox"
-                                      checked={Boolean(itemState.ada_bukti)}
-                                      onChange={(event) => onItemChange(item.criteria_id, "ada_bukti", event.target.checked)}
-                                      className="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
-                                      disabled={submitting}
-                                    />
-                                    Evidence
-                                  </label>
+                                  <div className="rounded-lg border border-slate-200 bg-white px-4 py-3">
+                                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                                      Primary basis
+                                    </p>
+                                    <p className="mt-2 text-sm font-medium text-slate-700">
+                                      {form.documentationBasis === "documented_records"
+                                        ? "Route and delivery records"
+                                        : form.documentationBasis === "vendor_documents"
+                                          ? "Shipping and compliance documents"
+                                          : "Operations review note"}
+                                    </p>
+                                  </div>
 
-                                  <input
-                                    type="text"
-                                    value={itemState.tindak_lanjut ?? ""}
-                                    onChange={(event) => onItemChange(item.criteria_id, "tindak_lanjut", event.target.value)}
-                                    className="w-full rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
-                                    placeholder="Follow-up note"
-                                    disabled={submitting}
-                                  />
+                                  {itemState.score_category === "follow_up" ? (
+                                    <textarea
+                                      value={itemState.tindak_lanjut ?? ""}
+                                      onChange={(event) => onItemChange(item.criteria_id, "tindak_lanjut", event.target.value)}
+                                      className="min-h-[96px] w-full rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                                      placeholder="Follow-up note, operational impact, and corrective logistics action"
+                                      disabled={submitting}
+                                      required
+                                    />
+                                  ) : (
+                                    <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-500">
+                                      {itemState.score_category === "acceptable"
+                                        ? "Short note is optional if the route or service gap is minor."
+                                        : "No note required when logistics execution is strong."}
+                                    </div>
+                                  )}
                                 </div>
                               </div>
                             </div>
@@ -569,10 +745,10 @@ function EvaluationDrawer({
                 </p>
                 <div className="mt-4 space-y-3">
                   {[
-                    ["Profile complete", vendor.profile_complete],
-                    ["Documents uploaded", vendor.required_documents_uploaded],
-                    ["Documents verified", vendor.documents_approved],
-                    ["Ready for evaluation", vendor.ready_for_evaluation],
+                    ["Profile and fleet setup complete", vendor.profile_complete],
+                    ["Required logistics documents uploaded", vendor.required_documents_uploaded],
+                    ["Transport documents verified", vendor.documents_approved],
+                    ["Ready for route service evaluation", vendor.ready_for_evaluation],
                   ].map(([label, done]) => (
                     <div key={label} className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-3">
                       <span className="text-sm font-medium text-slate-700">{label}</span>
@@ -582,11 +758,11 @@ function EvaluationDrawer({
                 </div>
                 <div className="mt-4 rounded-lg border border-slate-100 bg-slate-50 px-4 py-3">
                   <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                    Evidence completion
+                    Review completion
                   </p>
                   <p className="mt-2 text-base font-semibold text-slate-900">{completionRatio}%</p>
                   <p className="mt-1 text-sm text-slate-500">
-                    Separate from AHP score, evidence coverage helps reviewers justify the submission.
+                    Simplified review completion is based on valid scoring for each active logistics KPI.
                   </p>
                 </div>
               </section>
@@ -596,9 +772,9 @@ function EvaluationDrawer({
           <div className="sticky bottom-0 border-t border-slate-200 bg-white px-5 py-4 sm:px-7">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-sm text-slate-500">
-                {hasEvidence
-                  ? "Ready to submit once all scores are reviewed."
-                  : "Select evidence on at least one KPI before submitting."}
+                {canSubmit
+                  ? "Ready to submit once all logistics KPI scores have valid ranges."
+                  : "Complete the selected logistics KPI set with valid scores before submitting."}
               </p>
               <div className="flex flex-wrap gap-3">
                 <button
@@ -610,13 +786,7 @@ function EvaluationDrawer({
                 </button>
                 <button
                   type="submit"
-                  disabled={
-                    loading ||
-                    submitting ||
-                    criteria.length === 0 ||
-                    !vendor.ready_for_evaluation ||
-                    !hasEvidence
-                  }
+                  disabled={loading || submitting || !canSubmit}
                   className="inline-flex items-center justify-center gap-2 rounded-lg bg-teal-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <DashboardIcon name="check" className="h-4 w-4" />
@@ -632,7 +802,7 @@ function EvaluationDrawer({
 }
 
 export default function VendorEvaluation() {
-  const [vendors, setVendors] = useState([])
+  const [allVendors, setAllVendors] = useState([])
   const [criteria, setCriteria] = useState([])
   const [rankings, setRankings] = useState([])
   const [loading, setLoading] = useState(true)
@@ -644,15 +814,22 @@ export default function VendorEvaluation() {
   const [activeVendor, setActiveVendor] = useState(null)
   const [search, setSearch] = useState("")
   const [readinessFilter, setReadinessFilter] = useState("all")
+  const [page, setPage] = useState(1)
   const [form, setForm] = useState({
     evaluationPeriod: getCurrentMonthValue(),
-    assessmentType: "monthly",
+    documentationBasis: "documented_records",
+    incidentFlag: false,
+    incidentSummary: "",
     items: {},
   })
 
   useEffect(() => {
     loadPage()
   }, [])
+
+  useEffect(() => {
+    setPage(1)
+  }, [search, readinessFilter])
 
   const latestByVendorId = useMemo(() => {
     return rankings.reduce((accumulator, item) => {
@@ -664,7 +841,7 @@ export default function VendorEvaluation() {
   }, [rankings])
 
   const filteredVendors = useMemo(() => {
-    return vendors.filter((vendor) => {
+    return allVendors.filter((vendor) => {
       const matchesSearch = normalizeText(getVendorName(vendor)).includes(normalizeText(search))
       const matchesFilter =
         readinessFilter === "all" ||
@@ -672,7 +849,20 @@ export default function VendorEvaluation() {
         (readinessFilter === "incomplete" && !vendor.ready_for_evaluation)
       return matchesSearch && matchesFilter
     })
-  }, [vendors, search, readinessFilter])
+  }, [allVendors, search, readinessFilter])
+
+  const pagedVendors = useMemo(() => {
+    const start = (page - 1) * MONTHLY_PAGE_SIZE
+    return filteredVendors.slice(start, start + MONTHLY_PAGE_SIZE)
+  }, [filteredVendors, page])
+
+  const totalPages = Math.max(1, Math.ceil(filteredVendors.length / MONTHLY_PAGE_SIZE))
+
+  useEffect(() => {
+    if (page > totalPages) {
+      setPage(totalPages)
+    }
+  }, [page, totalPages])
 
   useEffect(() => {
     if (!activeVendor?.id) {
@@ -688,21 +878,21 @@ export default function VendorEvaluation() {
 
     try {
       const [vendorData, criteriaData, rankingData] = await Promise.all([
-        listVendors(),
+        listAllVendors(),
         getEvaluationCriteria(),
         getVendorEvaluationRanking().catch(() => []),
       ])
 
-      setVendors(vendorData)
+      setAllVendors(vendorData)
       setCriteria(criteriaData)
       setRankings(rankingData)
       setForm((current) => ({
         ...current,
-        items: buildInitialItems(criteriaData, current.items),
+        items: buildItemState(criteriaData, current.items),
       }))
     } catch (nextError) {
       setError(nextError.message)
-      setVendors([])
+      setAllVendors([])
       setCriteria([])
       setRankings([])
     } finally {
@@ -718,8 +908,10 @@ export default function VendorEvaluation() {
     if (savedDraft?.items) {
       setForm({
         evaluationPeriod: savedDraft.evaluationPeriod || getCurrentMonthValue(),
-        assessmentType: savedDraft.assessmentType || "monthly",
-        items: buildInitialItems(criteria, savedDraft.items),
+        documentationBasis: savedDraft.documentationBasis || "documented_records",
+        incidentFlag: Boolean(savedDraft.incidentFlag),
+        incidentSummary: savedDraft.incidentSummary || "",
+        items: buildItemState(criteria, savedDraft.items),
       })
       setDraftNotice("Draft restored from autosave.")
       return
@@ -728,8 +920,10 @@ export default function VendorEvaluation() {
     setDraftNotice("")
     setForm({
       evaluationPeriod: getCurrentMonthValue(),
-      assessmentType: "monthly",
-      items: buildInitialItems(criteria),
+      documentationBasis: "documented_records",
+      incidentFlag: false,
+      incidentSummary: "",
+      items: buildItemState(criteria),
     })
   }
 
@@ -744,7 +938,17 @@ export default function VendorEvaluation() {
   }
 
   function updateForm(field, value) {
-    setForm((current) => ({ ...current, [field]: value }))
+    setForm((current) => {
+      if (field === "incidentFlag" && !value) {
+        return {
+          ...current,
+          incidentFlag: false,
+          incidentSummary: "",
+        }
+      }
+
+      return { ...current, [field]: value }
+    })
   }
 
   function updateItem(criteriaId, field, value) {
@@ -772,31 +976,37 @@ export default function VendorEvaluation() {
     setSuccess("")
 
     try {
+      const activeCriteria = getMonthlyCriteria(criteria)
       const payload = {
         evaluation_period: form.evaluationPeriod,
-        assessment_type: form.assessmentType,
-        items: criteria.map((item) => ({
+        assessment_type: "monthly",
+        documentation_basis: form.documentationBasis,
+        incident_flag: Boolean(form.incidentFlag),
+        incident_summary: form.incidentFlag ? form.incidentSummary?.trim() || null : null,
+        items: activeCriteria.map((item) => ({
           criteria_id: item.criteria_id,
+          score_category: form.items[item.criteria_id]?.score_category,
           poin: Number(form.items[item.criteria_id]?.poin || 0),
-          ada_bukti: Boolean(form.items[item.criteria_id]?.ada_bukti),
           tindak_lanjut: form.items[item.criteria_id]?.tindak_lanjut?.trim() || null,
         })),
       }
 
       const result = await createVendorEvaluation(activeVendor.id, payload)
       const [vendorData, rankingData] = await Promise.all([
-        listVendors(),
+        listAllVendors(),
         getVendorEvaluationRanking(),
       ])
 
-      setVendors(vendorData)
+      setAllVendors(vendorData)
       setRankings(rankingData)
       setSuccess(`Evaluation saved for ${result.vendor_name} with score ${result.total_score}.`)
       clearDraft(activeVendor.id)
       setDraftNotice("")
       setForm((current) => ({
         ...current,
-        items: buildInitialItems(criteria),
+        incidentFlag: false,
+        incidentSummary: "",
+        items: buildItemState(criteria),
       }))
     } catch (nextError) {
       setDrawerError(nextError.message)
@@ -810,13 +1020,13 @@ export default function VendorEvaluation() {
       <div className="space-y-6">
         <section>
           <p className="text-sm font-semibold uppercase tracking-[0.2em] text-teal-600">
-            Vendor Evaluation
+            Monthly Monitoring
           </p>
           <h1 className="mt-3 text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
             Choose a vendor to evaluate
           </h1>
           <p className="mt-4 max-w-3xl text-base leading-7 text-slate-500">
-            Procurement submits AHP KPI scoring here, while ML risk prediction is shown separately as a supporting signal after each evaluation is published.
+            Evaluate logistics partners here using simplified KPI scoring, while ML shows route and service risk as a supporting signal after each review is published.
           </p>
         </section>
 
@@ -826,7 +1036,7 @@ export default function VendorEvaluation() {
           </div>
         ) : null}
 
-        <StatStrip vendors={vendors} rankings={rankings} />
+        <StatStrip vendors={allVendors} rankings={rankings} />
 
         <section className="rounded-lg border border-slate-100 bg-white shadow-sm">
           <div className="border-b border-slate-100 p-5">
@@ -834,7 +1044,7 @@ export default function VendorEvaluation() {
               <div>
                 <p className="text-xl font-semibold text-slate-950">Vendor evaluation queue</p>
                 <p className="mt-1 text-sm text-slate-500">
-                  Latest AHP score and ML prediction are shown separately after a vendor has been evaluated.
+                  Latest logistics KPI score and ML prediction are shown after a route partner has been evaluated.
                 </p>
               </div>
 
@@ -844,7 +1054,7 @@ export default function VendorEvaluation() {
                   <input
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
-                    placeholder="Search vendor"
+                    placeholder="Search logistics vendor"
                     className="w-full bg-transparent text-sm text-slate-700 outline-none placeholder:text-slate-400"
                   />
                 </div>
@@ -856,7 +1066,7 @@ export default function VendorEvaluation() {
                 >
                   <option value="all">All readiness</option>
                   <option value="ready">Ready only</option>
-                  <option value="incomplete">Incomplete</option>
+                  <option value="incomplete">Need setup</option>
                 </select>
               </div>
             </div>
@@ -893,7 +1103,7 @@ export default function VendorEvaluation() {
                     </td>
                   </tr>
                 ) : (
-                  filteredVendors.map((vendor) => {
+                  pagedVendors.map((vendor) => {
                     const latest = latestByVendorId[vendor.id] || vendor.latest_evaluation
                     const capability = vendor.capability
 
@@ -907,7 +1117,7 @@ export default function VendorEvaluation() {
                             <div className="min-w-0">
                               <p className="font-semibold text-slate-950">{getVendorName(vendor)}</p>
                               <p className="mt-1 truncate text-xs text-slate-400">
-                                {capability?.service_type || "Service capability not set"}
+                                {capability?.service_type || "Logistics service capability not set"}
                               </p>
                             </div>
                           </div>
@@ -942,7 +1152,7 @@ export default function VendorEvaluation() {
                             title={
                               vendor.ready_for_evaluation
                                 ? "Evaluate vendor"
-                                : "Complete profile, documents, and approval before evaluation"
+                                : "Complete fleet profile, documents, and approval before evaluation"
                             }
                           >
                             <DashboardIcon name="clipboard" className="h-4 w-4" />
@@ -956,6 +1166,15 @@ export default function VendorEvaluation() {
               </tbody>
             </table>
           </div>
+          <ApprovalPagination
+            page={page}
+            totalPages={totalPages}
+            total={filteredVendors.length}
+            pageSize={MONTHLY_PAGE_SIZE}
+            loading={loading}
+            onPrevious={() => setPage((current) => Math.max(1, current - 1))}
+            onNext={() => setPage((current) => Math.min(totalPages, current + 1))}
+          />
         </section>
       </div>
 

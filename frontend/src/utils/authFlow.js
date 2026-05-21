@@ -88,7 +88,7 @@ export function getPendingRoute(profile) {
   }
 
   if (getEffectiveRole(profile) === "vendor" && profile.status !== APPROVAL_STATUS.APPROVED) {
-    return "/vendor/setup"
+    return "/waiting-approval"
   }
 
   if (profile.status === APPROVAL_STATUS.DRAFT) return "/onboarding"

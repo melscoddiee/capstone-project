@@ -1,11 +1,19 @@
 {
-  "generated_at": "2026-05-10T08:59:22Z",
+  "generated_at": "2026-05-21T11:55:22Z",
   "seed": 20260510,
   "output_dir": "/Users/mels/Documents/Uni/My Project/logistic-system/backend/fixtures/vendor_module_roadmap_dummy",
   "files": [
     {
       "file": "vendors.csv",
       "rows": 24
+    },
+    {
+      "file": "vendor_selection_master_raw.csv",
+      "rows": 1000
+    },
+    {
+      "file": "vendor_selection_assessment.csv",
+      "rows": 1000
     },
     {
       "file": "vendor_capabilities.csv",
@@ -33,7 +41,7 @@
     },
     {
       "file": "vendor_evaluations.csv",
-      "rows": 234
+      "rows": 216
     },
     {
       "file": "vendor_evaluation_items.csv",
@@ -41,7 +49,7 @@
     },
     {
       "file": "vendor_evaluation_results.csv",
-      "rows": 234
+      "rows": 216
     },
     {
       "file": "vendor_complaints.csv",
@@ -53,7 +61,7 @@
     },
     {
       "file": "vendor_notifications.csv",
-      "rows": 366
+      "rows": 359
     },
     {
       "file": "vendor_feature_table.csv",

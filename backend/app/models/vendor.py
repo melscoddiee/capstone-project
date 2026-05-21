@@ -1,7 +1,7 @@
 from datetime import datetime
 import uuid
 
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import declarative_base, relationship
 
@@ -24,6 +24,23 @@ class Vendor(Base):
     address = Column(Text, nullable=True)
     business_type = Column(String(100), nullable=True)
     tax_number = Column(String(100), nullable=True)
+    service_coverage = Column(Text, nullable=True)
+    price_range_min = Column(Integer, nullable=True)
+    price_range_max = Column(Integer, nullable=True)
+    pricing_model = Column(String(100), nullable=True)
+    payment_term = Column(String(100), nullable=True)
+    lead_time_commitment = Column(String(255), nullable=True)
+    backup_unit_available = Column(Boolean, nullable=True)
+    years_in_operation = Column(Integer, nullable=True)
+    project_reference_count = Column(Integer, nullable=True)
+    qualification_status = Column(String(40), nullable=True)
+    selection_status = Column(String(40), nullable=True)
+    selection_score = Column(Float, nullable=True)
+    selection_recommendation = Column(String(80), nullable=True)
+    onboarding_risk_probability = Column(Float, nullable=True)
+    onboarding_risk_label = Column(String(40), nullable=True)
+    operational_status = Column(String(40), nullable=True, default="inactive", server_default="inactive")
+    external_vendor_code = Column(String(64), unique=True, index=True, nullable=True)
     certification_details = Column(Text, nullable=True)
     project_history = Column(Text, nullable=True)
     review_note = Column(Text, nullable=True)
@@ -82,6 +99,7 @@ class VendorCapability(Base):
     vehicle_type = Column(Text, nullable=False)
     service_type = Column(Text, nullable=False)
     capacity_unit = Column(String(100), nullable=True)
+    fleet_count = Column(Integer, nullable=True)
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
     updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
 
@@ -101,7 +119,7 @@ class VendorDocument(Base):
         nullable=False,
         index=True,
     )
-    document_type = Column(String(20), nullable=False)
+    document_type = Column(String(50), nullable=False)
     file_url = Column(Text, nullable=False)
     status = Column(String(20), nullable=False, default="pending", server_default="pending")
     evidence_status = Column(String(30), nullable=True)
