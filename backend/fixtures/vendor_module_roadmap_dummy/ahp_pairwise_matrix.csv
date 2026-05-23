@@ -1,0 +1,43 @@
+criteria_version_id,left_dimension,right_dimension,left_to_right_value,right_to_left_value
+CV-2025H2,Delivery Execution,Service Handling Quality,2,0.5
+CV-2025H2,Delivery Execution,Operations Response,4,0.25
+CV-2025H2,Delivery Execution,Safety and Transport Compliance,2,0.5
+CV-2025H2,Delivery Execution,Shipping Document Readiness,5,0.2
+CV-2025H2,Delivery Execution,Operational Coordination,6,0.1667
+CV-2025H2,Delivery Execution,Fleet and Capacity Reliability,5,0.2
+CV-2025H2,Service Handling Quality,Operations Response,3,0.3333
+CV-2025H2,Service Handling Quality,Safety and Transport Compliance,1,1.0
+CV-2025H2,Service Handling Quality,Shipping Document Readiness,3,0.3333
+CV-2025H2,Service Handling Quality,Operational Coordination,4,0.25
+CV-2025H2,Service Handling Quality,Fleet and Capacity Reliability,3,0.3333
+CV-2025H2,Operations Response,Safety and Transport Compliance,0.3333,3
+CV-2025H2,Operations Response,Shipping Document Readiness,2,0.5
+CV-2025H2,Operations Response,Operational Coordination,3,0.3333
+CV-2025H2,Operations Response,Fleet and Capacity Reliability,2,0.5
+CV-2025H2,Safety and Transport Compliance,Shipping Document Readiness,3,0.3333
+CV-2025H2,Safety and Transport Compliance,Operational Coordination,4,0.25
+CV-2025H2,Safety and Transport Compliance,Fleet and Capacity Reliability,3,0.3333
+CV-2025H2,Shipping Document Readiness,Operational Coordination,2,0.5
+CV-2025H2,Shipping Document Readiness,Fleet and Capacity Reliability,1,1.0
+CV-2025H2,Operational Coordination,Fleet and Capacity Reliability,0.5,2
+CV-2026Q1,Delivery Execution,Service Handling Quality,2,0.5
+CV-2026Q1,Delivery Execution,Operations Response,4,0.25
+CV-2026Q1,Delivery Execution,Safety and Transport Compliance,1,1.0
+CV-2026Q1,Delivery Execution,Shipping Document Readiness,4,0.25
+CV-2026Q1,Delivery Execution,Operational Coordination,6,0.1667
+CV-2026Q1,Delivery Execution,Fleet and Capacity Reliability,4,0.25
+CV-2026Q1,Service Handling Quality,Operations Response,3,0.3333
+CV-2026Q1,Service Handling Quality,Safety and Transport Compliance,0.5,2
+CV-2026Q1,Service Handling Quality,Shipping Document Readiness,3,0.3333
+CV-2026Q1,Service Handling Quality,Operational Coordination,5,0.2
+CV-2026Q1,Service Handling Quality,Fleet and Capacity Reliability,3,0.3333
+CV-2026Q1,Operations Response,Safety and Transport Compliance,0.25,4
+CV-2026Q1,Operations Response,Shipping Document Readiness,1,1.0
+CV-2026Q1,Operations Response,Operational Coordination,3,0.3333
+CV-2026Q1,Operations Response,Fleet and Capacity Reliability,1,1.0
+CV-2026Q1,Safety and Transport Compliance,Shipping Document Readiness,4,0.25
+CV-2026Q1,Safety and Transport Compliance,Operational Coordination,6,0.1667
+CV-2026Q1,Safety and Transport Compliance,Fleet and Capacity Reliability,4,0.25
+CV-2026Q1,Shipping Document Readiness,Operational Coordination,3,0.3333
+CV-2026Q1,Shipping Document Readiness,Fleet and Capacity Reliability,1.0,1
+CV-2026Q1,Operational Coordination,Fleet and Capacity Reliability,0.3333,3

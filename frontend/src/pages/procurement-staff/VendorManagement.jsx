@@ -1,169 +1,319 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
+import { useNavigate } from "react-router-dom"
+
+import AccountActionMenu from "../../components/admin/AccountActionMenu"
+import {
+  ApprovalErrorBanner,
+  ApprovalFiltersCard,
+  ApprovalMetricCard,
+  ApprovalPagination,
+  ApprovalPageHeader,
+  ApprovalTableCard,
+} from "../../components/admin/ApprovalWorkspace"
+import { VendorStatusBadge } from "../../components/admin/VendorReviewPanel"
+import {
+  REQUIRED_VENDOR_DOCUMENTS,
+  formatVendorDate,
+  getVendorDocumentSummary,
+  getVendorName,
+  normalizeVendorDocumentStatus,
+} from "../../components/admin/vendorReviewUtils"
 import ProcurementLayout from "../../components/layout/ProcurementLayout"
-import Select from "../../components/ui/Select"
-import { procurementVendors } from "../../data/procurementMockData"
+import { listAllVendors, listVendorsPage, reviewVendor } from "../../lib/vendorsApi"
 
-function StatusPill({ value, tone = "slate" }) {
-  const styles = {
-    teal: "bg-teal-50 text-teal-700",
-    lime: "bg-lime-50 text-lime-700",
-    amber: "bg-amber-50 text-amber-700",
-    rose: "bg-rose-50 text-rose-700",
-    sky: "bg-sky-50 text-sky-700",
-    slate: "bg-slate-100 text-slate-600",
-  }
-
-  return (
-    <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${styles[tone]}`}>
-      {value}
-    </span>
-  )
-}
-
-function getRecommendationTone(value) {
-  if (value === "Recommended") return "lime"
-  if (value === "Review") return "amber"
-  if (value === "Needs Follow-up") return "rose"
-  return "slate"
-}
-
-function getRiskTone(value) {
-  if (value === "Low") return "sky"
-  if (value === "Medium") return "amber"
-  if (value === "High") return "rose"
-  return "slate"
+const VENDOR_ACTION_LABELS = {
+  accept: "Approve",
+  hold: "Send Back",
+  reject: "Reject",
+  holdReason: "Reason for send back",
+  rejectReason: "Reason for reject",
+  reasonPlaceholder: "Write the reason for this vendor action",
+  save: "Save Action",
 }
 
 export default function VendorManagement() {
-  const [siteFilter, setSiteFilter] = useState("all")
-  const [query, setQuery] = useState("")
+  const navigate = useNavigate()
+  const [vendors, setVendors] = useState([])
+  const [summaryVendors, setSummaryVendors] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState("")
+  const [actionBusy, setActionBusy] = useState("")
+  const [pageData, setPageData] = useState(null)
+  const [page, setPage] = useState(1)
+  const [statusFilter, setStatusFilter] = useState("all")
+  const [documentFilter, setDocumentFilter] = useState("all")
+  const [search, setSearch] = useState("")
 
-  const filteredVendors = useMemo(() => {
-    return procurementVendors.filter((vendor) => {
-      const matchesSite = siteFilter === "all" || vendor.site === siteFilter
-      const keyword = query.trim().toLowerCase()
-      const matchesQuery =
-        !keyword ||
-        vendor.name.toLowerCase().includes(keyword) ||
-        vendor.id.toLowerCase().includes(keyword) ||
-        vendor.category.toLowerCase().includes(keyword)
+  useEffect(() => {
+    const timeoutId = setTimeout(() => {
+      void loadVendors(page)
+    }, 200)
+    return () => clearTimeout(timeoutId)
+  }, [page, search, statusFilter])
 
-      return matchesSite && matchesQuery
-    })
-  }, [query, siteFilter])
+  useEffect(() => {
+    void loadSummary()
+  }, [])
+
+  useEffect(() => {
+    setPage(1)
+  }, [search, statusFilter])
+
+  async function loadVendors(targetPage = page) {
+    setLoading(true)
+    setError("")
+
+    try {
+      const data = await listVendorsPage({
+        page: targetPage,
+        pageSize: 20,
+        status: statusFilter === "all" ? undefined : statusFilter,
+        search: search.trim() || undefined,
+      })
+      setPageData(data)
+      setVendors(data.items || [])
+    } catch (nextError) {
+      setError(nextError.message)
+      setPageData(null)
+      setVendors([])
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function loadSummary() {
+    try {
+      const globalData = await listAllVendors()
+      setSummaryVendors(globalData)
+    } catch {
+      setSummaryVendors([])
+    }
+  }
+
+  async function handleReviewVendor(vendorId, payload) {
+    setActionBusy(`${vendorId}:${payload.action}`)
+    setError("")
+
+    try {
+      await reviewVendor(vendorId, payload)
+      await Promise.all([loadVendors(page), loadSummary()])
+    } catch (nextError) {
+      setError(nextError.message)
+      throw nextError
+    } finally {
+      setActionBusy("")
+    }
+  }
 
   const summary = useMemo(() => {
-    return procurementVendors.reduce(
-      (acc, vendor) => {
-        acc.total += 1
-        if (vendor.recommendation === "Recommended") acc.recommended += 1
-        if (vendor.riskLevel === "High") acc.highRisk += 1
-        if (vendor.status === "On Hold") acc.onHold += 1
-        return acc
+    return summaryVendors.reduce(
+      (accumulator, vendor) => {
+        accumulator.total += 1
+        if (vendor.status === "approved") accumulator.approved += 1
+        if (vendor.status === "pending") accumulator.pending += 1
+        if (vendor.status === "on_hold") accumulator.onHold += 1
+        if (vendor.status === "rejected") accumulator.rejected += 1
+        if (vendor.documents_approved) accumulator.verified += 1
+        return accumulator
       },
-      { total: 0, recommended: 0, highRisk: 0, onHold: 0 }
+      { total: 0, approved: 0, pending: 0, onHold: 0, rejected: 0, verified: 0 }
     )
-  }, [])
+  }, [summaryVendors])
+
+  const filteredVendors = useMemo(() => {
+    const normalizedSearch = search.trim().toLowerCase()
+
+    return vendors.filter((vendor) => {
+      const documentStatus = normalizeVendorDocumentStatus(vendor.document_status)
+      const matchesStatus = statusFilter === "all" || vendor.status === statusFilter
+      const matchesDocument =
+        documentFilter === "all" ||
+        documentStatus === documentFilter ||
+        (documentFilter === "verified" && vendor.documents_approved)
+      const matchesSearch =
+        !normalizedSearch ||
+        getVendorName(vendor).toLowerCase().includes(normalizedSearch) ||
+        (vendor.email || "").toLowerCase().includes(normalizedSearch) ||
+        (vendor.contact_person || "").toLowerCase().includes(normalizedSearch)
+
+      return matchesStatus && matchesDocument && matchesSearch
+    })
+  }, [documentFilter, search, statusFilter, vendors])
 
   return (
     <ProcurementLayout>
-      <div className="space-y-6">
-        <div className="rounded-[32px] bg-white p-8 shadow-sm ring-1 ring-slate-100">
-          <h1 className="text-3xl font-semibold text-slate-900">Vendor Registry</h1>
-          <p className="mt-3 max-w-3xl text-slate-500">
-            Procurement can review vendor coverage, KPI readiness, recommendation status, and risk snapshot before running the next evaluation cycle.
-          </p>
-        </div>
-
-        <div className="grid gap-4 md:grid-cols-4">
-          <div className="rounded-[28px] bg-white p-5 shadow-sm ring-1 ring-slate-100">
-            <p className="text-sm text-slate-400">Total Vendors</p>
-            <p className="mt-2 text-3xl font-semibold text-slate-900">{summary.total}</p>
-          </div>
-          <div className="rounded-[28px] bg-white p-5 shadow-sm ring-1 ring-slate-100">
-            <p className="text-sm text-slate-400">Recommended</p>
-            <p className="mt-2 text-3xl font-semibold text-lime-600">{summary.recommended}</p>
-          </div>
-          <div className="rounded-[28px] bg-white p-5 shadow-sm ring-1 ring-slate-100">
-            <p className="text-sm text-slate-400">High Risk</p>
-            <p className="mt-2 text-3xl font-semibold text-rose-600">{summary.highRisk}</p>
-          </div>
-          <div className="rounded-[28px] bg-white p-5 shadow-sm ring-1 ring-slate-100">
-            <p className="text-sm text-slate-400">On Hold</p>
-            <p className="mt-2 text-3xl font-semibold text-amber-600">{summary.onHold}</p>
-          </div>
-        </div>
-
-        <div className="rounded-[32px] bg-white p-5 shadow-sm ring-1 ring-slate-100">
-          <div className="grid gap-3 md:grid-cols-[1fr_220px]">
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search vendor name, ID, or category"
-              className="rounded-2xl border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-400"
-            />
-            <Select
-              value={siteFilter}
-              onChange={(event) => setSiteFilter(event.target.value)}
-              className="rounded-2xl px-4 py-3 text-sm"
+      <div className="mx-auto max-w-[1440px] space-y-6">
+        <ApprovalPageHeader
+          eyebrow="Vendor Qualification"
+          title="Qualification review queue"
+          description="Review qualification packages, inspect document completeness, and open a detailed page before publishing the qualification decision."
+          action={
+            <button
+              type="button"
+              onClick={() => void loadVendors(page)}
+              className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
             >
-              <option value="all">All Sites</option>
-              <option value="Bali">Bali</option>
-              <option value="Jakarta">Jakarta</option>
-              <option value="Bandung">Bandung</option>
-              <option value="Surabaya">Surabaya</option>
-            </Select>
-          </div>
+              Refresh Data
+            </button>
+          }
+        />
+
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
+          <ApprovalMetricCard label="Total Vendors" value={summary.total} helper="All vendor profiles" icon="building" tone="teal" />
+          <ApprovalMetricCard label="Pending" value={summary.pending} helper="Waiting for approval decision" icon="clock" tone="amber" />
+          <ApprovalMetricCard label="On Hold" value={summary.onHold} helper="Need follow-up or revision" icon="shield" tone="violet" />
+          <ApprovalMetricCard label="Docs Verified" value={summary.verified} helper="Required documents verified" icon="shield" tone="emerald" />
+          <ApprovalMetricCard label="Approved" value={summary.approved} helper="Can proceed to vendor selection" icon="check" tone="emerald" />
+          <ApprovalMetricCard label="Rejected" value={summary.rejected} helper="Rejected vendor submissions" icon="x" tone="rose" />
         </div>
 
-        <div className="overflow-hidden rounded-[32px] bg-white shadow-sm ring-1 ring-slate-100">
-          <div className="overflow-auto">
-            <table className="min-w-[1120px] w-full text-left">
-              <thead className="bg-slate-50 text-sm text-slate-500">
-                <tr>
-                  <th className="px-6 py-4 font-semibold">Vendor</th>
-                  <th className="px-6 py-4 font-semibold">Category</th>
-                  <th className="px-6 py-4 font-semibold">Site</th>
-                  <th className="px-6 py-4 font-semibold">Compliance</th>
-                  <th className="px-6 py-4 font-semibold">Punctuality</th>
-                  <th className="px-6 py-4 font-semibold">Reliability</th>
-                  <th className="px-6 py-4 font-semibold">Risk</th>
-                  <th className="px-6 py-4 font-semibold">Recommendation</th>
-                  <th className="px-6 py-4 font-semibold">Last Evaluation</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-sm text-slate-700">
-                {filteredVendors.map((vendor) => (
-                  <tr key={vendor.id}>
-                    <td className="px-6 py-4">
-                      <div>
-                        <p className="font-semibold text-slate-900">{vendor.name}</p>
-                        <p className="text-xs text-slate-400">{vendor.id}</p>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">{vendor.category}</td>
-                    <td className="px-6 py-4">{vendor.site}</td>
-                    <td className="px-6 py-4">{vendor.complianceScore}/100</td>
-                    <td className="px-6 py-4">{vendor.punctuality}/100</td>
-                    <td className="px-6 py-4">{vendor.reliability}/100</td>
-                    <td className="px-6 py-4">
-                      <StatusPill value={vendor.riskLevel} tone={getRiskTone(vendor.riskLevel)} />
-                    </td>
-                    <td className="px-6 py-4">
-                      <StatusPill
-                        value={vendor.recommendation}
-                        tone={getRecommendationTone(vendor.recommendation)}
-                      />
-                    </td>
-                    <td className="px-6 py-4 text-slate-500">
-                      {new Date(vendor.lastEvaluation).toLocaleDateString("id-ID")}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        <ApprovalFiltersCard>
+          <div className="grid gap-3 lg:grid-cols-[1fr_220px_220px]">
+            <input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search vendor, contact, or email"
+              className="h-11 rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm text-slate-700 outline-none placeholder:text-slate-400 focus:border-teal-500"
+            />
+
+            <select
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value)}
+              className="h-11 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 outline-none focus:border-teal-500"
+            >
+              <option value="all">All qualification status</option>
+              <option value="pending">Pending vendors</option>
+              <option value="on_hold">On hold vendors</option>
+              <option value="approved">Approved vendors</option>
+              <option value="rejected">Rejected vendors</option>
+            </select>
+
+            <select
+              value={documentFilter}
+              onChange={(event) => setDocumentFilter(event.target.value)}
+              className="h-11 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 outline-none focus:border-teal-500"
+            >
+              <option value="all">All document states</option>
+              <option value="missing">Missing</option>
+              <option value="pending">Pending</option>
+              <option value="verified">Verified</option>
+              <option value="rejected">Rejected</option>
+            </select>
           </div>
-        </div>
+        </ApprovalFiltersCard>
+
+        <ApprovalErrorBanner message={error} />
+
+        <ApprovalTableCard>
+          {loading ? (
+            <div className="space-y-4 p-6">
+              {Array.from({ length: 4 }).map((_, index) => (
+                <div key={index} className="grid gap-4 md:grid-cols-9">
+                  {Array.from({ length: 9 }).map((__, cellIndex) => (
+                    <div key={cellIndex} className="h-16 animate-pulse rounded-xl bg-slate-100" />
+                  ))}
+                </div>
+              ))}
+            </div>
+          ) : filteredVendors.length ? (
+            <>
+            <div className="relative max-h-[560px] overflow-auto">
+              <table className="min-w-[1380px] w-full text-left">
+                <thead className="sticky top-0 z-30 bg-slate-50 text-sm text-slate-500 shadow-[inset_0_-1px_0_0_rgb(226,232,240)]">
+                  <tr>
+                    <th className="px-5 py-4 font-semibold">Vendor</th>
+                    <th className="px-5 py-4 font-semibold">Contact</th>
+                    <th className="px-5 py-4 font-semibold">Capability</th>
+                    <th className="px-5 py-4 font-semibold">Commercial</th>
+                    <th className="px-5 py-4 font-semibold">Required Docs</th>
+                    <th className="px-5 py-4 font-semibold">Document State</th>
+                    <th className="px-5 py-4 font-semibold">Qualification</th>
+                    <th className="px-5 py-4 font-semibold">Created At</th>
+                    <th className="sticky right-0 top-0 z-40 border-l border-slate-200 bg-slate-50 px-5 py-4 font-semibold shadow-[-8px_0_16px_-12px_rgba(15,23,42,0.2)]">
+                      Action
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-sm text-slate-700">
+                  {filteredVendors.map((vendor) => {
+                    const { verifiedRequiredCount } = getVendorDocumentSummary(vendor)
+
+                    return (
+                      <tr key={vendor.id} className="bg-white">
+                        <td className="px-5 py-4">
+                          <p className="font-semibold text-slate-950">{getVendorName(vendor)}</p>
+                          <p className="mt-1 text-xs text-slate-400">{vendor.business_type || "Business type not set"}</p>
+                        </td>
+                        <td className="px-5 py-4">
+                          <p>{vendor.contact_person || "-"}</p>
+                          <p className="mt-1 text-xs text-slate-400">{vendor.email || "-"}</p>
+                        </td>
+                        <td className="px-5 py-4">
+                          {vendor.capability?.vehicle_type || "Not set"}
+                          <p className="mt-1 text-xs text-slate-400">{vendor.capability?.service_type || "Not set"}</p>
+                        </td>
+                        <td className="px-5 py-4">
+                          <p className="font-semibold text-slate-900">
+                            {vendor.price_range_min != null && vendor.price_range_max != null
+                              ? `IDR ${Number(vendor.price_range_min).toLocaleString("id-ID")} - ${Number(vendor.price_range_max).toLocaleString("id-ID")}`
+                              : "Price not set"}
+                          </p>
+                          <p className="mt-1 text-xs text-slate-400">{vendor.pricing_model || "Pricing model not set"}</p>
+                        </td>
+                        <td className="px-5 py-4">
+                          <div className="flex items-center gap-3">
+                            <p className="font-semibold text-slate-900">
+                              {verifiedRequiredCount}/{REQUIRED_VENDOR_DOCUMENTS.length}
+                            </p>
+                            <VendorStatusBadge status={vendor.documents_approved ? "verified" : "pending"} />
+                          </div>
+                        </td>
+                        <td className="px-5 py-4">
+                          <VendorStatusBadge status={vendor.document_status || "missing"} />
+                        </td>
+                        <td className="px-5 py-4">
+                          <VendorStatusBadge status={vendor.qualification_status || "missing"} />
+                        </td>
+                        <td className="px-5 py-4">{formatVendorDate(vendor.created_at)}</td>
+                        <td className="sticky right-0 z-20 border-l border-slate-100 bg-white px-5 py-4 shadow-[-8px_0_16px_-12px_rgba(15,23,42,0.16)]">
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => navigate(`/procurement/vendors/${vendor.id}`)}
+                              className="rounded-lg border border-teal-200 px-3 py-2 text-sm font-medium text-teal-700 hover:bg-teal-50"
+                            >
+                              Lihat Detail
+                            </button>
+                            <AccountActionMenu
+                              disabled={actionBusy.startsWith(`${vendor.id}:`)}
+                              labels={VENDOR_ACTION_LABELS}
+                              buildPayload={(action, reason) => ({ action, reason })}
+                              onAction={(payload) => handleReviewVendor(vendor.id, payload)}
+                            />
+                          </div>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <ApprovalPagination
+              page={pageData?.page || page}
+              totalPages={pageData?.total_pages || 0}
+              total={pageData?.total || 0}
+              pageSize={pageData?.page_size || 20}
+              loading={loading}
+              onPrevious={() => setPage((current) => Math.max(1, current - 1))}
+              onNext={() => setPage((current) => Math.min(pageData?.total_pages || current, current + 1))}
+            />
+            </>
+          ) : (
+            <div className="px-4 py-12 text-center text-sm text-slate-400">
+              No vendors match the selected review filters.
+            </div>
+          )}
+        </ApprovalTableCard>
       </div>
     </ProcurementLayout>
   )

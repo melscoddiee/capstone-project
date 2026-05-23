@@ -7,7 +7,8 @@ import NoticeBanner from "../../components/ui/NoticeBanner"
 import truckImage from "../../assets/images/truck.jpg"
 import { useAuth } from "../../hooks/useAuth"
 import { usePreferences } from "../../hooks/usePreferences"
-import { getPendingRoute } from "../../utils/authFlow"
+import { getPendingRoute, normalizeRole } from "../../utils/authFlow"
+import { validateIdentifier, validatePassword } from "../../utils/authValidation"
 
 const ROLE_COPY = {
   driver: {
@@ -19,6 +20,10 @@ const ROLE_COPY = {
     subtitle: "Please enter your details to login.",
   },
   procurement: {
+    title: "Welcome Procurement Team!",
+    subtitle: "Please enter your details to login.",
+  },
+  procurement_staff: {
     title: "Welcome Procurement Team!",
     subtitle: "Please enter your details to login.",
   },
@@ -42,6 +47,7 @@ export default function Login() {
   const [loading, setLoading] = useState(false)
   const [feedback, setFeedback] = useState({ tone: "", message: "" })
   const [noticeDismissed, setNoticeDismissed] = useState(false)
+  const [touched, setTouched] = useState({})
 
   const roleCopy = roleHint
     ? {
@@ -106,8 +112,20 @@ export default function Login() {
   }
 
   const forgotPasswordHref = roleHint ? `/forgot-password?role=${roleHint}` : "/forgot-password"
+  const fieldErrors = {
+    identifier: validateIdentifier(identifier, t),
+    password: validatePassword(password, t, { enforceStrength: false }),
+  }
+  const canSubmit = Object.values(fieldErrors).every((error) => !error)
+  const visibleError =
+    Object.entries(fieldErrors).find(([field, error]) => error && touched[field])?.[1] || ""
 
   const handleLogin = async () => {
+    if (!canSubmit) {
+      setTouched({ identifier: true, password: true })
+      return
+    }
+
     setLoading(true)
     setFeedback({ tone: "", message: "" })
     setNoticeDismissed(true)
@@ -147,9 +165,10 @@ export default function Login() {
 
       if (profileError) throw profileError
 
-      const userRole = profile.role || profile.requested_role
+      const userRole = normalizeRole(profile.role || profile.requested_role)
+      const normalizedRoleHint = roleHint === "admin" ? "admin" : normalizeRole(roleHint)
 
-      if (roleHint && roleHint !== "admin" && userRole !== roleHint) {
+      if (normalizedRoleHint && normalizedRoleHint !== "admin" && userRole !== normalizedRoleHint) {
         throw new Error(
           t("login.error_role_mismatch", "This account is registered as {role}.", {
             role: userRole || t("login.other_role", "another role"),
@@ -157,7 +176,7 @@ export default function Login() {
         )
       }
 
-      if (roleHint === "admin" && profile.role !== "admin") {
+      if (normalizedRoleHint === "admin" && !["super_admin", "admin_operational"].includes(userRole || "")) {
         throw new Error(t("login.error_not_admin", "This account is not an admin account."))
       }
 
@@ -235,7 +254,15 @@ export default function Login() {
                       "Enter your username or email"
                     )}
                     value={identifier}
-                    onChange={(e) => setIdentifier(e.target.value)}
+                    onChange={(e) => {
+                      setIdentifier(e.target.value)
+                      setTouched((current) => ({ ...current, identifier: true }))
+                    }}
+                    onBlur={() =>
+                      setTouched((current) => ({ ...current, identifier: true }))
+                    }
+                    autoComplete="username"
+                    error={touched.identifier ? fieldErrors.identifier : ""}
                     className="rounded-2xl border-teal-600 bg-teal-600 px-6 py-4 text-base text-white placeholder:text-white/80 focus:ring-teal-300"
                   />
                 </div>
@@ -249,7 +276,21 @@ export default function Login() {
                     type="password"
                     placeholder={t("login.password_placeholder", "Enter your password")}
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onChange={(e) => {
+                      setPassword(e.target.value)
+                      setTouched((current) => ({ ...current, password: true }))
+                    }}
+                    onBlur={() =>
+                      setTouched((current) => ({ ...current, password: true }))
+                    }
+                    autoComplete="current-password"
+                    canTogglePassword
+                    toggleButtonClassName="text-white/80 hover:text-white"
+                    toggleLabels={{
+                      show: t("auth.show_password", "Show password"),
+                      hide: t("auth.hide_password", "Hide password"),
+                    }}
+                    error={touched.password ? fieldErrors.password : ""}
                     className="rounded-2xl border-teal-600 bg-teal-600 px-6 py-4 text-base text-white placeholder:text-white/80 focus:ring-teal-300"
                   />
                 </div>
@@ -264,9 +305,16 @@ export default function Login() {
                   </button>
                 </div>
 
+                {visibleError ? (
+                  <p className="text-sm text-rose-600">
+                    {t("validation.form_invalid", "Please fix the highlighted fields first.")}
+                  </p>
+                ) : null}
+
                 <Button
                   onClick={handleLogin}
                   loading={loading}
+                  disabled={!canSubmit}
                   className="rounded-2xl border border-teal-600 bg-white !text-teal-700 hover:!bg-teal-50"
                 >
                   {t("common.login", "Login")}

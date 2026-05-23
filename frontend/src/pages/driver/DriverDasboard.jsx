@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
-import { useAuth } from "../../hooks/useAuth"
+
 import DriverLayout from "../../components/layout/DriverLayout"
+import DashboardIcon from "../../components/layout/DashboardIcon"
 import RouteExecutionMap from "../../components/maps/RouteExecutionMap"
-import routeImage from "../../assets/images/route.jpg"
 import ErrorAlert from "../../components/ui/ErrorAlert"
-import { supabase } from "../../lib/supabase"
+import { DriverProfileWorkspace } from "./CompleteProfile"
 import {
   completeAssignedStop,
   getDriverDashboard,
@@ -13,29 +13,39 @@ import {
   rejectAssignedRoute,
   startAssignedRoute,
 } from "../../lib/driverApi"
+import { uploadDriverRouteEvidenceToStorage } from "../../lib/storage"
+import { useAuth } from "../../hooks/useAuth"
 import { usePreferences } from "../../hooks/usePreferences"
+import { canAccessEcoBaliRouteModule, formatSiteLabel } from "../../utils/authFlow"
 
 const DRIVER_MENU = [
-  { labelKey: "common.dashboard", label: "Dashboard", path: "/driver/dashboard" },
-  { labelKey: "common.route", label: "Route", path: "/driver/route" },
-  { labelKey: "common.history", label: "History", path: "/driver/history" },
-  { labelKey: "common.notifications", label: "Notifications", path: "/driver/notifications" },
-  { labelKey: "common.profile", label: "Profile", path: "/driver/profile" },
+  { labelKey: "common.dashboard", label: "Dashboard", path: "/driver/dashboard", icon: "dashboard" },
+  { labelKey: "common.route", label: "Route", path: "/driver/route", icon: "route" },
+  { labelKey: "common.history", label: "History", path: "/driver/history", icon: "clock" },
+  { labelKey: "common.notifications", label: "Notifications", path: "/driver/notifications", icon: "bell" },
+  { labelKey: "common.profile", label: "Profile", path: "/driver/profile", icon: "user" },
 ]
 
 const ISSUE_TYPES = [
-  { value: "driver_unavailable", labelKey: "driver.issue_unavailable", fallback: "Sudden unavailability" },
-  { value: "vehicle_problem", labelKey: "driver.issue_vehicle", fallback: "Vehicle problem" },
-  { value: "accident", labelKey: "driver.issue_accident", fallback: "Accident or safety incident" },
-  { value: "medical_emergency", labelKey: "driver.issue_medical", fallback: "Medical emergency" },
-  { value: "other", labelKey: "driver.issue_other", fallback: "Other" },
+  { value: "driver_unavailable", labelKey: "driver.issue_unavailable", fallback: "Sudden unavailability", icon: "clock" },
+  { value: "vehicle_problem", labelKey: "driver.issue_vehicle", fallback: "Vehicle problem", icon: "truck" },
+  { value: "accident", labelKey: "driver.issue_accident", fallback: "Accident or safety incident", icon: "alert" },
+  { value: "medical_emergency", labelKey: "driver.issue_medical", fallback: "Medical emergency", icon: "activity" },
+  { value: "other", labelKey: "driver.issue_other", fallback: "Other", icon: "info" },
+]
+
+const PICKUP_CONDITIONS = [
+  { value: "normal", label: "Normal", icon: "check" },
+  { value: "partial", label: "Partial Pickup", icon: "layers" },
+  { value: "closed", label: "Location Closed", icon: "building" },
+  { value: "issue", label: "Other Issue", icon: "alert" },
 ]
 
 function ContentCard({ children, className = "" }) {
   return (
-    <div className={`rounded-2xl border border-slate-300 bg-white p-3 shadow-sm sm:p-4 ${className}`}>
+    <section className={`rounded-[28px] border border-slate-200 bg-white p-5 shadow-sm sm:p-6 ${className}`}>
       {children}
-    </div>
+    </section>
   )
 }
 
@@ -52,6 +62,15 @@ function formatDateTime(value, language) {
     month: "short",
     hour: "2-digit",
     minute: "2-digit",
+  })
+}
+
+function formatServiceDate(value, language) {
+  if (!value) return "-"
+  return new Date(value).toLocaleDateString(language === "id" ? "id-ID" : "en-US", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
   })
 }
 
@@ -75,15 +94,7 @@ function StatusPill({ value }) {
   )
 }
 
-function getGreetingKey() {
-  const hour = new Date().getHours()
-  if (hour < 11) return "driver.greeting_morning"
-  if (hour < 15) return "driver.greeting_afternoon"
-  if (hour < 19) return "driver.greeting_evening"
-  return "driver.greeting_night"
-}
-
-function StatTile({ label, value, hint, tone = "teal", compact = false }) {
+function StatTile({ label, value, hint, tone = "teal" }) {
   const tones = {
     teal: "border-teal-200 bg-teal-50 text-teal-900",
     sky: "border-sky-200 bg-sky-50 text-sky-900",
@@ -91,34 +102,136 @@ function StatTile({ label, value, hint, tone = "teal", compact = false }) {
     emerald: "border-emerald-200 bg-emerald-50 text-emerald-900",
     rose: "border-rose-200 bg-rose-50 text-rose-900",
     indigo: "border-indigo-200 bg-indigo-50 text-indigo-900",
+    slate: "border-slate-200 bg-slate-50 text-slate-900",
   }
 
   return (
-    <div className={`${compact ? "rounded-xl px-2.5 py-2" : "rounded-2xl px-3 py-2.5"} border shadow-sm ${tones[tone] || tones.teal}`}>
-      <p className={`${compact ? "text-[9px] tracking-[0.08em]" : "text-[11px] tracking-[0.12em]"} font-bold uppercase opacity-75`}>
-        {label}
-      </p>
-      <p className={`${compact ? "mt-0.5 text-sm" : "mt-1 text-lg"} font-semibold leading-tight`}>
-        {value}
-      </p>
-      {hint ? <p className="mt-1 line-clamp-2 text-xs font-medium opacity-75">{hint}</p> : null}
+    <div className={`rounded-2xl border px-4 py-3 shadow-sm ${tones[tone] || tones.teal}`}>
+      <p className="text-[11px] font-bold uppercase tracking-[0.14em] opacity-75">{label}</p>
+      <p className="mt-1 text-xl font-semibold leading-tight">{value}</p>
+      {hint ? <p className="mt-1 text-xs font-medium opacity-75">{hint}</p> : null}
     </div>
   )
 }
 
-function InfoRow({ label, value, tone = "slate" }) {
-  const tones = {
-    slate: "border-slate-200 bg-slate-50",
-    teal: "border-teal-200 bg-teal-50",
-    sky: "border-sky-200 bg-sky-50",
-    amber: "border-amber-200 bg-amber-50",
-    emerald: "border-emerald-200 bg-emerald-50",
-  }
+function InfoRow({ label, value }) {
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3">
+      <span className="text-sm text-slate-500">{label}</span>
+      <span className="text-sm font-semibold text-slate-900">{value || "-"}</span>
+    </div>
+  )
+}
+
+function PhotoPreviewTile({ file, onRemove }) {
+  const previewUrl = useMemo(() => {
+    if (!file) return ""
+    return URL.createObjectURL(file)
+  }, [file])
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl) {
+        URL.revokeObjectURL(previewUrl)
+      }
+    }
+  }, [previewUrl])
 
   return (
-    <div className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5 ${tones[tone] || tones.slate}`}>
-      <span className="text-xs font-semibold text-slate-600">{label}</span>
-      <span className="text-right text-sm font-semibold text-slate-900">{value || "-"}</span>
+    <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
+      {previewUrl ? (
+        <img src={previewUrl} alt={file.name} className="h-24 w-full object-cover" />
+      ) : (
+        <div className="flex h-24 items-center justify-center text-sm font-semibold text-slate-500">
+          {file.name}
+        </div>
+      )}
+      <button
+        type="button"
+        onClick={onRemove}
+        className="absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-slate-700 shadow transition hover:bg-white"
+        aria-label="Remove photo"
+      >
+        <DashboardIcon name="x" className="h-4 w-4" />
+      </button>
+    </div>
+  )
+}
+
+function PhotoUploadBox({
+  inputId,
+  title,
+  hint,
+  files,
+  onAddFiles,
+  onRemoveFile,
+  required = false,
+  multiple = false,
+}) {
+  const cameraInputId = `${inputId}-camera`
+  const uploadInputId = `${inputId}-upload`
+
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p className="text-sm font-semibold text-slate-800">
+            {title}
+            {required ? <span className="ml-1 text-rose-600">*</span> : null}
+          </p>
+          {hint ? <p className="mt-1 text-xs leading-5 text-slate-500">{hint}</p> : null}
+        </div>
+      </div>
+
+      <div className="mt-3 grid gap-3 sm:grid-cols-3">
+        <div className="space-y-3">
+          <label
+            htmlFor={cameraInputId}
+            className="flex min-h-[96px] cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-teal-300 bg-teal-50 px-4 py-4 text-center transition hover:border-teal-500 hover:bg-teal-100"
+          >
+            <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-teal-700 shadow-sm">
+              <DashboardIcon name="camera" className="h-5 w-5" />
+            </span>
+            <span className="mt-3 text-sm font-semibold text-slate-800">Buka Kamera</span>
+            <span className="mt-1 text-xs text-slate-500">Default untuk foto driver di lapangan</span>
+            <input
+              id={cameraInputId}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              multiple={multiple}
+              className="hidden"
+              onChange={onAddFiles}
+            />
+          </label>
+
+          <label
+            htmlFor={uploadInputId}
+            className="flex min-h-[72px] cursor-pointer items-center justify-center rounded-2xl border border-slate-200 bg-white px-4 py-3 text-center transition hover:bg-slate-50"
+          >
+            <span className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700">
+              <DashboardIcon name="upload" className="h-4 w-4" />
+              Upload File
+            </span>
+            <input
+              id={uploadInputId}
+              type="file"
+              accept="image/*"
+              multiple={multiple}
+              className="hidden"
+              onChange={onAddFiles}
+            />
+          </label>
+        </div>
+
+        {files.map((file, index) => (
+          <PhotoPreviewTile
+            key={`${file.name}-${file.size}-${index}`}
+            file={file}
+            onRemove={() => onRemoveFile(index)}
+          />
+        ))}
+      </div>
     </div>
   )
 }
@@ -143,7 +256,7 @@ function RouteTimeline({ stops, nextStop, t, onNavigateStop }) {
           <div key={stop.stop_id || `${stop.job_code}-${stop.stop_order}`} className="relative grid grid-cols-[1.75rem_minmax(0,1fr)] gap-3">
             <div className="flex flex-col items-center">
               <div
-                className={`flex h-7 w-7 items-center justify-center rounded-full border-2 text-[11px] font-bold ${
+                className={`flex h-8 w-8 items-center justify-center rounded-full border-2 text-[11px] font-bold ${
                   completed
                     ? "border-teal-600 bg-teal-600 text-white"
                     : active
@@ -153,18 +266,20 @@ function RouteTimeline({ stops, nextStop, t, onNavigateStop }) {
               >
                 {completed ? "OK" : stop.stop_order}
               </div>
-              {!isLast && (
-                <div className={`h-full min-h-12 w-0.5 ${completed ? "bg-teal-500" : "bg-slate-300"}`} />
-              )}
+              {!isLast ? (
+                <div className={`h-full min-h-14 w-0.5 ${completed ? "bg-teal-500" : "bg-slate-300"}`} />
+              ) : null}
             </div>
 
-            <div className={`mb-3 rounded-2xl border px-3 py-3 ${
-              completed
-                ? "border-teal-300 bg-teal-50"
-                : active
-                ? "border-teal-500 bg-white shadow-sm"
-                : "border-slate-300 bg-white"
-            }`}>
+            <div
+              className={`mb-4 rounded-[24px] border px-4 py-4 ${
+                completed
+                  ? "border-teal-300 bg-teal-50"
+                  : active
+                  ? "border-teal-500 bg-white shadow-sm"
+                  : "border-slate-200 bg-white"
+              }`}
+            >
               <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -176,10 +291,13 @@ function RouteTimeline({ stops, nextStop, t, onNavigateStop }) {
                       </span>
                     ) : null}
                   </div>
-                  <p className="mt-1 text-xs font-medium text-slate-500">{stop.node_code} / {stop.job_code}</p>
-                  <p className="mt-2 text-sm leading-5 text-slate-700">{stop.location}</p>
+                  <p className="mt-1 text-xs font-medium text-slate-500">
+                    {stop.node_code} / {stop.job_code}
+                  </p>
+                  <p className="mt-2 text-sm leading-6 text-slate-700">{stop.location}</p>
                 </div>
-                <div className="grid gap-1.5 text-xs font-semibold text-slate-600 sm:grid-cols-2 lg:min-w-[14rem]">
+
+                <div className="grid gap-1.5 text-xs font-semibold text-slate-600 sm:grid-cols-2 lg:min-w-[15rem]">
                   <span>{t("route_opt.distance", "Distance")}: {stop.distance_from_prev_km ?? "-"} km</span>
                   <span>{t("driver.stop_order", "Stop Order")}: {stop.stop_order}</span>
                 </div>
@@ -191,7 +309,7 @@ function RouteTimeline({ stops, nextStop, t, onNavigateStop }) {
                     type="button"
                     onClick={() => onNavigateStop(stop)}
                     disabled={!stop.latitude || !stop.longitude}
-                    className="min-h-11 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-slate-300"
+                    className="min-h-11 rounded-2xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-slate-300"
                   >
                     {t("driver.navigate", "Navigate")}
                   </button>
@@ -209,11 +327,23 @@ function IssueModal({ mode, onClose, onSubmit, loading }) {
   const { t } = usePreferences()
   const [reason, setReason] = useState("")
   const [issueType, setIssueType] = useState(ISSUE_TYPES[0].value)
+  const [proofFiles, setProofFiles] = useState([])
   const isEmergency = mode === "interrupt"
 
+  function handleAddFiles(event) {
+    const selectedFiles = Array.from(event.target.files || []).filter((file) => file.type.startsWith("image/"))
+    if (!selectedFiles.length) return
+    setProofFiles((current) => [...current, ...selectedFiles].slice(0, 3))
+    event.target.value = ""
+  }
+
+  function removeFile(targetIndex) {
+    setProofFiles((current) => current.filter((_, index) => index !== targetIndex))
+  }
+
   return (
-    <div className="fixed inset-0 z-[80] flex items-end justify-center bg-slate-950/45 px-3 pb-3 sm:items-center sm:px-4 sm:pb-0">
-      <div className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl sm:p-6">
+    <div className="fixed inset-0 z-[2000] isolate flex items-end justify-center bg-slate-950/55 px-3 pb-3 sm:items-center sm:px-4 sm:pb-0">
+      <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-[28px] bg-white p-5 shadow-2xl sm:p-6">
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-teal-700">
@@ -243,22 +373,32 @@ function IssueModal({ mode, onClose, onSubmit, loading }) {
         </div>
 
         <div className="mt-5 space-y-4">
-          <label className="block">
+          <div>
             <span className="text-sm font-semibold text-slate-800">
               {t("driver.issue_type", "Issue Type")}
             </span>
-            <select
-              value={issueType}
-              onChange={(event) => setIssueType(event.target.value)}
-              className="mt-2 min-h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 sm:text-sm"
-            >
+            <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {ISSUE_TYPES.map((item) => (
-                <option key={item.value} value={item.value}>
-                  {t(item.labelKey, item.fallback)}
-                </option>
+                <button
+                  key={item.value}
+                  type="button"
+                  onClick={() => setIssueType(item.value)}
+                  className={`flex min-h-[92px] flex-col items-start justify-between rounded-2xl border px-4 py-4 text-left transition ${
+                    issueType === item.value
+                      ? "border-teal-500 bg-teal-50 text-teal-800"
+                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                  }`}
+                >
+                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-white shadow-sm">
+                    <DashboardIcon name={item.icon} className="h-5 w-5" />
+                  </span>
+                  <span className="mt-3 text-sm font-semibold leading-5">
+                    {t(item.labelKey, item.fallback)}
+                  </span>
+                </button>
               ))}
-            </select>
-          </label>
+            </div>
+          </div>
 
           <label className="block">
             <span className="text-sm font-semibold text-slate-800">
@@ -272,6 +412,17 @@ function IssueModal({ mode, onClose, onSubmit, loading }) {
               className="mt-2 w-full resize-none rounded-2xl border border-slate-200 px-4 py-3 text-base text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 sm:text-sm"
             />
           </label>
+
+          <PhotoUploadBox
+            inputId="driver-issue-proof-input"
+            title={t("driver.issue_photo_title", "Upload Photo Proof")}
+            hint={t("driver.issue_photo_hint", "Add at least one photo so admin can understand the issue faster. On mobile, this can open the rear camera directly.")}
+            files={proofFiles}
+            onAddFiles={handleAddFiles}
+            onRemoveFile={removeFile}
+            required
+            multiple
+          />
         </div>
 
         <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
@@ -284,8 +435,8 @@ function IssueModal({ mode, onClose, onSubmit, loading }) {
           </button>
           <button
             type="button"
-            onClick={() => onSubmit({ reason, issue_type: issueType })}
-            disabled={loading || !reason.trim()}
+            onClick={() => onSubmit({ reason, issue_type: issueType, evidenceFiles: proofFiles })}
+            disabled={loading || !reason.trim() || !proofFiles.length}
             className={`min-h-12 rounded-2xl px-5 py-3 text-sm font-semibold text-white transition disabled:cursor-not-allowed disabled:bg-slate-300 ${
               isEmergency ? "bg-rose-600 hover:bg-rose-700" : "bg-teal-700 hover:bg-teal-800"
             }`}
@@ -297,6 +448,656 @@ function IssueModal({ mode, onClose, onSubmit, loading }) {
               : t("driver.submit_reject", "Send Route Rejection")}
           </button>
         </div>
+      </div>
+    </div>
+  )
+}
+
+function AssignmentSheet({ route, nextStop, serviceDate, onReview, onReject, onStart, loading }) {
+  const { t } = usePreferences()
+
+  return (
+    <div className="fixed inset-0 z-[75] flex items-end justify-center bg-slate-950/45 px-3 pb-3 sm:items-center sm:px-4 sm:pb-0">
+      <div className="w-full max-w-2xl rounded-[28px] bg-white p-5 shadow-2xl sm:p-6">
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-teal-700">
+          {t("driver.assignment_badge", "New Assignment")}
+        </p>
+        <h2 className="mt-2 text-3xl font-semibold text-slate-950">
+          {t("driver.assignment_title", "Your route is ready")}
+        </h2>
+        <p className="mt-3 text-sm leading-6 text-slate-500">
+          {t(
+            "driver.assignment_desc",
+            "Review the route summary first. Because the current system starts the route when you accept it, the main action below will immediately begin execution."
+          )}
+        </p>
+
+        <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <StatTile label={t("driver.route_code", "Route")} value={route?.route_code || "-"} tone="teal" />
+          <StatTile label={t("driver.total_stops", "Stops")} value={route?.stops?.length || 0} tone="amber" />
+          <StatTile label={t("route_opt.distance", "Distance")} value={route ? `${route.total_distance_km ?? 0} km` : "-"} tone="sky" />
+          <StatTile label={t("driver.service_date", "Service Date")} value={serviceDate || "-"} tone="indigo" />
+        </div>
+
+        <div className="mt-5 rounded-[24px] border border-slate-100 bg-slate-50 p-4">
+          <p className="text-sm font-semibold text-slate-900">{t("driver.first_stop", "First Stop")}</p>
+          <p className="mt-2 text-lg font-semibold text-slate-950">{nextStop?.node_name || "-"}</p>
+          <p className="mt-1 text-sm text-slate-600">{nextStop?.location || "-"}</p>
+        </div>
+
+        <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+          <button
+            type="button"
+            onClick={onReview}
+            className="min-h-12 rounded-2xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+          >
+            {t("driver.review_route", "Review Route")}
+          </button>
+          <button
+            type="button"
+            onClick={onReject}
+            className="min-h-12 rounded-2xl border border-rose-300 bg-rose-50 px-5 py-3 text-sm font-semibold text-rose-800 transition hover:bg-rose-100"
+          >
+            {t("driver.reject_button", "Cannot Take Route")}
+          </button>
+          <button
+            type="button"
+            onClick={onStart}
+            disabled={loading}
+            className="min-h-12 rounded-2xl bg-teal-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-slate-300"
+          >
+            {loading
+              ? t("common.processing", "Processing...")
+              : t("driver.accept_and_start", "Accept & Start Route")}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function StopCompletionSheet({ stop, routeStatus, loading, onClose, onSubmit }) {
+  const { t } = usePreferences()
+  const [condition, setCondition] = useState("normal")
+  const [actualBagCount, setActualBagCount] = useState("")
+  const [issueNote, setIssueNote] = useState("")
+  const [proofFiles, setProofFiles] = useState([])
+
+  const isException = condition !== "normal"
+
+  function updateCount(nextValue) {
+    const normalized = Math.max(0, Number(nextValue) || 0)
+    setActualBagCount(String(normalized))
+  }
+
+  function handleAddFiles(event) {
+    const selectedFiles = Array.from(event.target.files || []).filter((file) => file.type.startsWith("image/"))
+    if (!selectedFiles.length) return
+    setProofFiles([selectedFiles[0]])
+    event.target.value = ""
+  }
+
+  function removeFile(targetIndex) {
+    setProofFiles((current) => current.filter((_, index) => index !== targetIndex))
+  }
+
+  function handleSubmit() {
+    const cleanCount = actualBagCount.trim() ? Number(actualBagCount) : null
+    const parts = [
+      condition !== "normal" ? `Condition: ${condition}` : "",
+      issueNote.trim(),
+    ].filter(Boolean)
+
+    onSubmit({
+      actual_bag_count: Number.isFinite(cleanCount) ? cleanCount : null,
+      issue_note: parts.join(" | ") || null,
+      proofFiles,
+    })
+  }
+
+  return (
+    <div className="fixed inset-0 z-[2000] isolate flex items-end justify-center bg-slate-950/55 px-3 pb-3 sm:items-center sm:px-4 sm:pb-0">
+      <div className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-[28px] bg-white p-5 shadow-2xl sm:p-6">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-teal-700">
+              {routeStatus === "in_progress"
+                ? t("driver.complete_stop_badge", "Complete Stop")
+                : t("driver.arrival_badge", "Arrival Confirmation")}
+            </p>
+            <h2 className="mt-2 text-2xl font-semibold text-slate-900">
+              {t("driver.complete_stop_title", "Finish Pickup")}
+            </h2>
+            <p className="mt-2 text-sm leading-6 text-slate-500">
+              {t(
+                "driver.complete_stop_desc",
+                "Confirm the pickup quickly. The current system saves stop completion with timestamp, route progress, optional quantity, and note."
+              )}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-11 min-w-11 rounded-full px-3 py-1 text-xl leading-none text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+          >
+            x
+          </button>
+        </div>
+
+        <div className="mt-5 rounded-[24px] border border-slate-100 bg-slate-50 p-4">
+          <p className="text-sm font-semibold text-slate-900">{stop?.node_name || "-"}</p>
+          <p className="mt-1 text-sm text-slate-600">{stop?.location || "-"}</p>
+        </div>
+
+        <div className="mt-5 space-y-5">
+          <div>
+            <p className="text-sm font-semibold text-slate-800">{t("driver.pickup_quantity", "Picked Up Quantity")}</p>
+            <div className="mt-3 flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => updateCount((Number(actualBagCount) || 0) - 1)}
+                className="inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-200 text-xl font-semibold text-slate-700 transition hover:bg-slate-50"
+              >
+                -
+              </button>
+              <input
+                inputMode="numeric"
+                value={actualBagCount}
+                onChange={(event) => setActualBagCount(event.target.value.replace(/[^\d]/g, ""))}
+                placeholder="0"
+                className="h-12 flex-1 rounded-2xl border border-slate-200 px-4 text-center text-lg font-semibold text-slate-900 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+              />
+              <button
+                type="button"
+                onClick={() => updateCount((Number(actualBagCount) || 0) + 1)}
+                className="inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-200 text-xl font-semibold text-slate-700 transition hover:bg-slate-50"
+              >
+                +
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <p className="text-sm font-semibold text-slate-800">{t("driver.pickup_condition", "Pickup Condition")}</p>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              {[
+                ...PICKUP_CONDITIONS.map((item) => ({
+                  ...item,
+                  label:
+                    item.value === "normal"
+                      ? t("driver.condition_normal", item.label)
+                      : item.value === "partial"
+                      ? t("driver.condition_partial", item.label)
+                      : item.value === "closed"
+                      ? t("driver.condition_closed", item.label)
+                      : t("driver.condition_issue", item.label),
+                })),
+              ].map((item) => (
+                <button
+                  key={item.value}
+                  type="button"
+                  onClick={() => setCondition(item.value)}
+                  className={`flex min-h-[84px] flex-col items-center justify-center rounded-2xl border px-4 py-3 text-sm font-semibold transition ${
+                    condition === item.value
+                      ? "border-teal-500 bg-teal-50 text-teal-700"
+                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                  }`}
+                >
+                  <DashboardIcon name={item.icon} className="h-5 w-5" />
+                  <span className="mt-2">{item.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <label className="block">
+            <span className="text-sm font-semibold text-slate-800">
+              {t("driver.pickup_note", "Pickup Note")}
+            </span>
+            <textarea
+              value={issueNote}
+              onChange={(event) => setIssueNote(event.target.value)}
+              rows={4}
+              placeholder={
+                isException
+                  ? t("driver.pickup_note_placeholder_issue", "Explain what happened at this stop.")
+                  : t("driver.pickup_note_placeholder", "Optional short note.")
+              }
+              className="mt-2 w-full resize-none rounded-2xl border border-slate-200 px-4 py-3 text-base text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 sm:text-sm"
+            />
+          </label>
+
+          <PhotoUploadBox
+            inputId="driver-stop-proof-input"
+            title={t("driver.proof_photo_title", "Pickup Photo Proof")}
+            hint={t("driver.proof_photo_hint", "A photo is required before this stop can be completed. On mobile, this can open the rear camera directly.")}
+            files={proofFiles}
+            onAddFiles={handleAddFiles}
+            onRemoveFile={removeFile}
+            required
+          />
+        </div>
+
+        <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-12 rounded-2xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
+          >
+            {t("common.cancel", "Cancel")}
+          </button>
+          <button
+            type="button"
+            onClick={handleSubmit}
+            disabled={loading || !proofFiles.length}
+            className="min-h-12 rounded-2xl bg-teal-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-slate-300"
+          >
+            {loading
+              ? t("common.processing", "Processing...")
+              : t("driver.complete_stop_action", "Complete Stop")}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function MissionEmptyState({ driverName, onGoHistory }) {
+  const { t } = usePreferences()
+
+  return (
+    <div className="grid gap-4 xl:grid-cols-[1.2fr_0.8fr]">
+      <ContentCard className="border-teal-200 bg-[radial-gradient(circle_at_top_left,_rgba(45,212,191,0.18),_transparent_30%),linear-gradient(180deg,#ffffff_0%,#f8fafc_100%)]">
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-teal-700">
+          {t("driver.waiting_badge", "Waiting Assignment")}
+        </p>
+        <h3 className="mt-3 text-3xl font-semibold leading-tight text-slate-950">
+          {t("driver.waiting_title", "No active route right now")}
+        </h3>
+        <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">
+          {t(
+            "driver.waiting_desc",
+            "Keep this workspace open while waiting for admin to assign a route. When a new route comes in, the task sheet will appear here first so you can review it quickly."
+          )}
+        </p>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <button
+            type="button"
+            onClick={onGoHistory}
+            className="min-h-12 rounded-2xl bg-teal-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-teal-800"
+          >
+            {t("driver.open_recent_history", "Open Recent History")}
+          </button>
+        </div>
+      </ContentCard>
+
+      <ContentCard>
+        <div className="flex items-center gap-4">
+          <div className="flex h-16 w-16 items-center justify-center rounded-[24px] bg-teal-700 text-lg font-bold text-white">
+            {initialsFromName(driverName)}
+          </div>
+          <div>
+            <p className="text-sm text-slate-500">{t("driver.current_driver", "Current Driver")}</p>
+            <p className="mt-1 text-xl font-semibold text-slate-950">{driverName}</p>
+          </div>
+        </div>
+
+        <div className="mt-5 rounded-[24px] border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center">
+          <span className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-200 text-slate-500">
+            <DashboardIcon name="route" className="h-6 w-6" />
+          </span>
+          <p className="mt-4 text-sm font-semibold text-slate-800">
+            {t("driver.no_route_widget", "No route has been assigned yet")}
+          </p>
+        </div>
+      </ContentCard>
+    </div>
+  )
+}
+
+function AssignmentPreparationCard({ route, nextStop, progressPercent, completedStops, totalStops, onOpenRoute, onStart, onReject, starting, canReject }) {
+  const { t } = usePreferences()
+
+  return (
+    <div className="grid gap-4 xl:grid-cols-[1.15fr_0.85fr]">
+      <ContentCard className="border-amber-200 bg-[radial-gradient(circle_at_top_left,_rgba(251,191,36,0.16),_transparent_28%),linear-gradient(180deg,#ffffff_0%,#fffaf0_100%)]">
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-amber-700">
+          {t("driver.prep_badge", "Ready To Start")}
+        </p>
+        <h3 className="mt-3 text-3xl font-semibold leading-tight text-slate-950">
+          {t("driver.prep_title", "Route accepted flow starts here")}
+        </h3>
+        <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">
+          {t(
+            "driver.prep_desc",
+            "Check the route summary and first stop before starting. In the current logic, starting the route also confirms the assignment."
+          )}
+        </p>
+
+        <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <StatTile label={t("driver.route_code", "Route")} value={route?.route_code || "-"} tone="teal" />
+          <StatTile label={t("driver.total_stops", "Total Stops")} value={totalStops} tone="amber" />
+          <StatTile label={t("route_opt.distance", "Distance")} value={`${route?.total_distance_km ?? 0} km`} tone="sky" />
+          <StatTile label={t("driver.progress", "Progress")} value={`${progressPercent}%`} hint={`${completedStops}/${totalStops}`} tone="indigo" />
+        </div>
+
+        <div className="mt-6 flex flex-wrap gap-3">
+          <button
+            type="button"
+            onClick={onOpenRoute}
+            className="min-h-12 rounded-2xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+          >
+            {t("driver.review_route", "Review Route")}
+          </button>
+          <button
+            type="button"
+            onClick={onReject}
+            disabled={!canReject}
+            className="min-h-12 rounded-2xl border border-rose-300 bg-rose-50 px-5 py-3 text-sm font-semibold text-rose-800 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-100 disabled:text-slate-500"
+          >
+            {t("driver.reject_button", "Cannot Take Route")}
+          </button>
+          <button
+            type="button"
+            onClick={onStart}
+            disabled={starting}
+            className="min-h-12 rounded-2xl bg-teal-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-slate-300"
+          >
+            {starting
+              ? t("common.processing", "Processing...")
+              : t("driver.accept_and_start", "Accept & Start Route")}
+          </button>
+        </div>
+      </ContentCard>
+
+      <ContentCard>
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
+          {t("driver.first_stop", "First Stop")}
+        </p>
+        <p className="mt-3 text-2xl font-semibold text-slate-950">{nextStop?.node_name || "-"}</p>
+        <p className="mt-2 text-sm text-slate-600">{nextStop?.location || "-"}</p>
+
+        <div className="mt-5 space-y-3">
+          <InfoRow label={t("driver.stop_order", "Stop Order")} value={nextStop?.stop_order || "-"} />
+          <InfoRow label={t("route_opt.distance", "Distance")} value={nextStop ? `${nextStop.distance_from_prev_km} km` : "-"} />
+          <InfoRow label={t("driver.cluster_label", "Cluster")} value={route?.cluster_code || "-"} />
+        </div>
+      </ContentCard>
+    </div>
+  )
+}
+
+function ActiveMissionCard({
+  activeRoute,
+  nextStop,
+  completedStops,
+  remainingStops,
+  progressPercent,
+  onNavigate,
+  onArrive,
+  onOpenRoute,
+  onIssue,
+  routeLoading,
+  confirmLoading,
+  issueEnabled,
+}) {
+  const { t } = usePreferences()
+
+  return (
+    <div className="grid gap-4 xl:grid-cols-[1.15fr_0.85fr]">
+      <ContentCard className="border-teal-200 bg-[radial-gradient(circle_at_top_left,_rgba(45,212,191,0.18),_transparent_30%),linear-gradient(180deg,#ffffff_0%,#f8fafc_100%)]">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="rounded-full bg-teal-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-teal-700">
+            {t("driver.active_route", "Active Route")}
+          </span>
+          <StatusPill value={activeRoute?.route_status} />
+        </div>
+
+        <h3 className="mt-4 text-3xl font-semibold leading-tight text-slate-950">
+          {nextStop?.node_name || t("driver.no_pending_stop", "No pending stop")}
+        </h3>
+        <p className="mt-2 text-base font-medium text-slate-600">
+          {nextStop?.node_code || activeRoute?.route_code || "-"}
+        </p>
+        <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">
+          {nextStop?.location || t("driver.route_clear", "Current route is clear")}
+        </p>
+
+        <div className="mt-5 grid gap-3 sm:grid-cols-3">
+          <StatTile label={t("driver.completed", "Completed")} value={completedStops} tone="emerald" />
+          <StatTile label={t("driver.remaining", "Remaining")} value={remainingStops} tone="amber" />
+          <StatTile
+            label={t("driver.next_distance", "Next Distance")}
+            value={nextStop ? `${nextStop.distance_from_prev_km} km` : "-"}
+            tone="sky"
+          />
+        </div>
+
+        <div className="mt-5">
+          <div className="flex items-center justify-between text-sm font-semibold text-slate-700">
+            <span>{t("driver.progress", "Progress")}</span>
+            <span>{progressPercent}%</span>
+          </div>
+          <div className="mt-2 h-3 rounded-full bg-slate-200">
+            <div className="h-full rounded-full bg-teal-600" style={{ width: `${progressPercent}%` }} />
+          </div>
+        </div>
+
+        <div className="mt-6 grid gap-3 sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={onNavigate}
+            disabled={!nextStop}
+            className="min-h-14 rounded-2xl bg-teal-700 px-5 py-3 text-base font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-slate-300"
+          >
+            {t("driver.navigate", "Navigate")}
+          </button>
+          <button
+            type="button"
+            onClick={onArrive}
+            disabled={!nextStop || confirmLoading}
+            className="min-h-14 rounded-2xl border border-slate-200 bg-white px-5 py-3 text-base font-semibold text-slate-800 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
+          >
+            {confirmLoading
+              ? t("common.processing", "Processing...")
+              : t("driver.i_arrived", "I Have Arrived")}
+          </button>
+        </div>
+
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={onOpenRoute}
+            className="min-h-12 rounded-2xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+          >
+            {t("driver.open_route_detail", "Open Route Detail")}
+          </button>
+          <button
+            type="button"
+            onClick={onIssue}
+            disabled={!issueEnabled || routeLoading}
+            className="min-h-12 rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-100 disabled:text-slate-500"
+          >
+            {activeRoute?.route_status === "in_progress"
+              ? t("driver.emergency_button", "Emergency Stop")
+              : t("driver.reject_button", "Cannot Take Route")}
+          </button>
+        </div>
+      </ContentCard>
+
+      <div className="space-y-4">
+        <ContentCard className="p-0 overflow-hidden">
+          <div className="h-[280px]">
+            <RouteExecutionMap routeDetail={activeRoute} compact progressMode="manual" />
+          </div>
+        </ContentCard>
+
+        <ContentCard>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
+            {t("driver.route_snapshot", "Route Snapshot")}
+          </p>
+          <div className="mt-4 space-y-3">
+            <InfoRow label={t("driver.assigned_vehicle", "Assigned Vehicle")} value={activeRoute?.vehicle_code || "-"} />
+            <InfoRow label={t("route_opt.cluster", "Cluster")} value={activeRoute?.cluster_code || "-"} />
+            <InfoRow label={t("route_opt.distance", "Distance")} value={activeRoute ? `${activeRoute.total_distance_km ?? 0} km` : "-"} />
+            <InfoRow label={t("driver.total_stops", "Total Stops")} value={activeRoute?.stops?.length || 0} />
+          </div>
+        </ContentCard>
+      </div>
+    </div>
+  )
+}
+
+function RouteExecutionPanel({
+  activeRoute,
+  nextStop,
+  routeStops,
+  completedStops,
+  remainingStops,
+  progressPercent,
+  submitting,
+  onStart,
+  onNavigate,
+  onArrive,
+  onIssue,
+  canReject,
+  canInterrupt,
+}) {
+  const { t } = usePreferences()
+
+  return (
+    <div className="grid gap-4 xl:grid-cols-[1.15fr_0.85fr]">
+      <div className="space-y-4">
+        <ContentCard>
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div>
+              <div className="flex flex-wrap items-center gap-3">
+                <h3 className="text-2xl font-semibold text-slate-950">
+                  {activeRoute?.route_code || t("driver.waiting_assignment", "Waiting Assignment")}
+                </h3>
+                {activeRoute ? <StatusPill value={activeRoute.route_status} /> : null}
+              </div>
+              <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">
+                {activeRoute?.route_status === "pending_driver_confirmation"
+                  ? t("driver.route_detail_prep", "Review this route before starting. The current logic will confirm and start the route in one action.")
+                  : t("driver.route_detail_desc", "Review route metrics and stop order before confirming pickup completion.")}
+              </p>
+            </div>
+
+            {activeRoute?.route_status !== "in_progress" ? (
+              <button
+                type="button"
+                onClick={onStart}
+                disabled={!activeRoute || activeRoute.route_status === "completed" || submitting === "start"}
+                className="min-h-12 rounded-2xl bg-teal-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-slate-300"
+              >
+                {submitting === "start"
+                  ? t("common.processing", "Processing...")
+                  : t("driver.accept_and_start", "Accept & Start Route")}
+              </button>
+            ) : null}
+          </div>
+
+          <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <StatTile label={t("driver.assigned_vehicle", "Assigned Vehicle")} value={activeRoute?.vehicle_code || "-"} tone="teal" />
+            <StatTile label={t("route_opt.cluster", "Cluster")} value={activeRoute?.cluster_code || "-"} tone="indigo" />
+            <StatTile label={t("route_opt.distance", "Distance")} value={activeRoute ? `${activeRoute.total_distance_km ?? 0} km` : "-"} tone="sky" />
+            <StatTile label={t("driver.total_stops", "Total Stops")} value={routeStops.length} tone="amber" />
+          </div>
+
+          <div className="mt-5">
+            <div className="flex items-center justify-between text-sm font-semibold text-slate-700">
+              <span>{t("driver.progress", "Progress")}</span>
+              <span>{progressPercent}%</span>
+            </div>
+            <div className="mt-2 h-3 rounded-full bg-slate-200">
+              <div className="h-full rounded-full bg-teal-600" style={{ width: `${progressPercent}%` }} />
+            </div>
+            <p className="mt-2 text-sm text-slate-500">
+              {t("driver.progress_hint", "{done}/{total} stops completed", { done: completedStops, total: routeStops.length })}
+            </p>
+          </div>
+        </ContentCard>
+
+        <ContentCard>
+          <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-teal-800">
+                {t("driver.stop_timeline", "Stop Timeline")}
+              </p>
+              <h3 className="mt-1 text-xl font-semibold text-slate-950">
+                {t("driver.stop_timeline_title", "Pickup Stop Order")}
+              </h3>
+            </div>
+            <p className="text-sm font-semibold text-slate-600">
+              {t("driver.progress_hint", "{done}/{total} stops completed", { done: completedStops, total: routeStops.length })}
+            </p>
+          </div>
+
+          <RouteTimeline stops={routeStops} nextStop={nextStop} t={t} onNavigateStop={onNavigate} />
+        </ContentCard>
+      </div>
+
+      <div className="space-y-4">
+        <ContentCard className="border-teal-200">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-teal-800">
+            {t("driver.next_stop", "Next Stop")}
+          </p>
+          <p className="mt-2 text-2xl font-semibold leading-tight text-slate-950">
+            {nextStop?.node_name || t("driver.no_pending_stop", "No pending stop")}
+          </p>
+          <p className="mt-1 text-sm font-semibold text-slate-500">{nextStop?.node_code || "-"}</p>
+          <p className="mt-3 text-sm leading-6 text-slate-700">{nextStop?.location || "-"}</p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => onNavigate(nextStop)}
+              disabled={!nextStop}
+              className="min-h-12 rounded-2xl bg-teal-700 px-4 py-3 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-slate-300"
+            >
+              {t("driver.navigate", "Navigate")}
+            </button>
+            <button
+              type="button"
+              onClick={onArrive}
+              disabled={!nextStop || submitting === "confirm"}
+              className="min-h-12 rounded-2xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-800 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
+            >
+              {submitting === "confirm"
+                ? t("common.processing", "Processing...")
+                : t("driver.i_arrived", "I Have Arrived")}
+            </button>
+          </div>
+        </ContentCard>
+
+        <ContentCard className="p-0 overflow-hidden">
+          <div className="h-[280px]">
+            <RouteExecutionMap routeDetail={activeRoute} compact progressMode="manual" />
+          </div>
+        </ContentCard>
+
+        <ContentCard>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
+            {t("driver.route_progress", "Route Progress")}
+          </p>
+          <div className="mt-4 space-y-3">
+            <InfoRow label={t("driver.completed", "Completed")} value={completedStops} />
+            <InfoRow label={t("driver.remaining", "Remaining")} value={activeRoute ? remainingStops : 0} />
+            <InfoRow label={t("driver.total_stops", "Total Stops")} value={routeStops.length} />
+          </div>
+          <div className="mt-4 grid gap-3">
+            <button
+              type="button"
+              onClick={onIssue}
+              disabled={!activeRoute || (!canReject && !canInterrupt)}
+              className="min-h-12 rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-100 disabled:text-slate-500"
+            >
+              {activeRoute?.route_status === "in_progress"
+                ? t("driver.emergency_button", "Emergency Stop")
+                : t("driver.reject_button", "Cannot Take Route")}
+            </button>
+          </div>
+        </ContentCard>
       </div>
     </div>
   )
@@ -316,6 +1117,8 @@ export default function DriverDashboard() {
   const [serviceDateSearch, setServiceDateSearch] = useState("")
   const [serviceDateSearchOpen, setServiceDateSearchOpen] = useState(false)
   const [issueMode, setIssueMode] = useState("")
+  const [completionOpen, setCompletionOpen] = useState(false)
+  const [dismissedAssignmentRouteId, setDismissedAssignmentRouteId] = useState("")
 
   const activePanel = useMemo(() => {
     if (location.pathname === "/driver/dashboard") return "dashboard"
@@ -341,9 +1144,13 @@ export default function DriverDashboard() {
           }
         }
       } catch (err) {
-        if (active) setError(err.message || t("driver.error_load", "Failed to load driver route"))
+        if (active) {
+          setError(err.message || t("driver.error_load", "Failed to load driver route"))
+        }
       } finally {
-        if (active) setLoading(false)
+        if (active) {
+          setLoading(false)
+        }
       }
     }
 
@@ -352,12 +1159,11 @@ export default function DriverDashboard() {
     return () => {
       active = false
     }
-  }, [selectedServiceDate, t])
+  }, [activePanel, selectedServiceDate, t])
 
   const activeRoute = dashboard?.active_route || null
   const nextStop = dashboard?.next_stop || null
   const routeStops = activeRoute?.stops || []
-  const remainingStops = routeStops.filter((stop) => stop.stop_status !== "completed").length
   const availableServiceDates = useMemo(
     () => dashboard?.available_service_dates || [],
     [dashboard?.available_service_dates]
@@ -366,21 +1172,60 @@ export default function DriverDashboard() {
     const query = serviceDateSearch.trim().toLowerCase()
     if (!query) return availableServiceDates.slice(0, 8)
 
-    return availableServiceDates
-      .filter((date) => date.toLowerCase().includes(query))
-      .slice(0, 8)
+    return availableServiceDates.filter((date) => date.toLowerCase().includes(query)).slice(0, 8)
   }, [availableServiceDates, serviceDateSearch])
-  const completedStops = routeStops.length - remainingStops
+  const completedStops = routeStops.filter((stop) => stop.stop_status === "completed").length
+  const remainingStops = routeStops.filter((stop) => stop.stop_status !== "completed").length
   const progressPercent = routeStops.length ? Math.round((completedStops / routeStops.length) * 100) : 0
-  const canReject = activeRoute && activeRoute.route_status !== "in_progress" && activeRoute.route_status !== "completed"
-  const canInterrupt = activeRoute && activeRoute.route_status === "in_progress"
-  const greetingKey = getGreetingKey()
-  const driverName = dashboard?.driver?.full_name || user?.full_name || user?.username || t("role.driver", "Driver")
-  const driverInitials = initialsFromName(driverName)
+  const canReject = Boolean(activeRoute && activeRoute.route_status !== "in_progress" && activeRoute.route_status !== "completed")
+  const canInterrupt = Boolean(activeRoute && activeRoute.route_status === "in_progress")
+  const driverProfile = dashboard?.driver || {}
+  const driverName = driverProfile.full_name || user?.full_name || user?.username || t("role.driver", "Driver")
+  const driverSiteLabel = formatSiteLabel(driverProfile.site || user?.site)
+  const routeModuleEnabled = canAccessEcoBaliRouteModule({ site: driverProfile.site || user?.site })
+  const activeRouteScopeLabel = routeModuleEnabled
+    ? t("driver.route_scope_active", "Route module active")
+    : t("driver.route_scope_restricted", "Route module restricted")
+  const showRouteScopeGate = !routeModuleEnabled && activePanel !== "profile"
+  const showAssignmentSheet = Boolean(
+    activeRoute &&
+      activeRoute.route_status === "pending_driver_confirmation" &&
+      dismissedAssignmentRouteId !== activeRoute.route_id &&
+      ["dashboard", "route"].includes(activePanel)
+  )
 
   useEffect(() => {
     setServiceDateSearch(selectedServiceDate || "")
   }, [selectedServiceDate])
+
+  useEffect(() => {
+    setCompletionOpen(false)
+  }, [nextStop?.stop_id])
+
+  useEffect(() => {
+    if (!activeRoute?.route_id || activeRoute.route_status !== "pending_driver_confirmation") {
+      setDismissedAssignmentRouteId("")
+    }
+  }, [activeRoute?.route_id, activeRoute?.route_status])
+
+  const refreshDashboardData = useCallback(async () => {
+    const refreshed = await getDriverDashboard(selectedServiceDate)
+    setDashboard(refreshed)
+  }, [selectedServiceDate])
+
+  const uploadRouteEvidence = useCallback(async ({ files, category, stopId = "general" }) => {
+    if (!activeRoute?.route_id || !files?.length) {
+      return []
+    }
+
+    const uploadedFiles = await Promise.all(
+      files.map((file) =>
+        uploadDriverRouteEvidenceToStorage(file, activeRoute.route_id, category, stopId)
+      )
+    )
+
+    return uploadedFiles.map((item) => item.publicUrl).filter(Boolean)
+  }, [activeRoute?.route_id])
 
   function openStopNavigation(stop) {
     if (!stop?.latitude || !stop?.longitude) return
@@ -406,14 +1251,8 @@ export default function DriverDashboard() {
   function handleServiceDateKeyDown(event) {
     if (event.key !== "Enter") return
     event.preventDefault()
-
     const exactMatch = availableServiceDates.find((date) => date === serviceDateSearch.trim())
     selectServiceDate(exactMatch || filteredServiceDates[0])
-  }
-
-  async function handleLogout() {
-    await supabase.auth.signOut()
-    navigate("/login", { replace: true })
   }
 
   const routeHistoryGroups = useMemo(() => {
@@ -441,51 +1280,83 @@ export default function DriverDashboard() {
 
     try {
       await startAssignedRoute(activeRoute.route_id)
-      const refreshed = await getDriverDashboard(selectedServiceDate)
-      setDashboard(refreshed)
+      await refreshDashboardData()
+      setDismissedAssignmentRouteId(activeRoute.route_id)
       setNotice(t("driver.notice_started", "Route started. Stay safe and follow the planned stop order."))
     } catch (err) {
       setError(err.message || t("driver.error_start", "Failed to start route"))
     } finally {
       setSubmitting("")
     }
-  }, [activeRoute?.route_id, selectedServiceDate, t])
+  }, [activeRoute?.route_id, refreshDashboardData, t])
 
-  const handleConfirmPickup = useCallback(async () => {
+  const handleConfirmPickup = useCallback(async (payload = {}) => {
     if (!activeRoute?.route_id || !nextStop?.stop_id) return
+
+    const { proofFiles = [], ...restPayload } = payload
+    if (!proofFiles.length) {
+      setError(t("driver.error_photo_required", "Pickup photo proof is required."))
+      return
+    }
 
     setSubmitting("confirm")
     setError("")
     setNotice("")
 
     try {
-      await completeAssignedStop(activeRoute.route_id, nextStop.stop_id)
-      const refreshed = await getDriverDashboard(selectedServiceDate)
-      setDashboard(refreshed)
+      const uploadedPhotoUrls = await uploadRouteEvidence({
+        files: proofFiles,
+        category: "stop-completion",
+        stopId: nextStop.stop_id,
+      })
+
+      await completeAssignedStop(activeRoute.route_id, nextStop.stop_id, {
+        ...restPayload,
+        proof_photo_url: uploadedPhotoUrls[0] || null,
+      })
+      await refreshDashboardData()
+      setCompletionOpen(false)
       setNotice(t("driver.notice_stop_completed", "Pickup stop confirmed."))
     } catch (err) {
       setError(err.message || t("driver.error_confirm", "Failed to confirm pickup"))
     } finally {
       setSubmitting("")
     }
-  }, [activeRoute?.route_id, nextStop?.stop_id, selectedServiceDate, t])
+  }, [activeRoute?.route_id, nextStop?.stop_id, refreshDashboardData, t, uploadRouteEvidence])
 
   async function handleIssueSubmit(payload) {
     if (!activeRoute?.route_id) return
+
+    const { evidenceFiles = [], ...issuePayload } = payload
+    if (!evidenceFiles.length) {
+      setError(t("driver.error_issue_photo_required", "Issue photo proof is required."))
+      return
+    }
 
     setSubmitting(issueMode)
     setError("")
     setNotice("")
 
     try {
+      const uploadedPhotoUrls = await uploadRouteEvidence({
+        files: evidenceFiles,
+        category: issueMode === "interrupt" ? "route-interruption" : "route-rejection",
+        stopId: nextStop?.stop_id || "general",
+      })
+
       if (issueMode === "interrupt") {
-        await interruptAssignedRoute(activeRoute.route_id, payload)
+        await interruptAssignedRoute(activeRoute.route_id, {
+          ...issuePayload,
+          evidence_photo_urls: uploadedPhotoUrls,
+        })
       } else {
-        await rejectAssignedRoute(activeRoute.route_id, payload)
+        await rejectAssignedRoute(activeRoute.route_id, {
+          ...issuePayload,
+          evidence_photo_urls: uploadedPhotoUrls,
+        })
       }
 
-      const refreshed = await getDriverDashboard(selectedServiceDate)
-      setDashboard(refreshed)
+      await refreshDashboardData()
       setIssueMode("")
       setNotice(
         issueMode === "interrupt"
@@ -510,24 +1381,71 @@ export default function DriverDashboard() {
       )
     }
 
+    if (showRouteScopeGate) {
+      return (
+        <div className="grid gap-4 xl:grid-cols-[1.15fr_0.85fr]">
+          <ContentCard className="border-amber-200 bg-gradient-to-br from-amber-50 via-white to-white">
+            <span className="inline-flex rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-amber-700">
+              {t("driver.scope_badge", "EcoBali Pilot Scope")}
+            </span>
+            <h3 className="mt-4 text-3xl font-semibold leading-tight text-slate-950">
+              {t("driver.scope_title", "Route workspace is not active for this site.")}
+            </h3>
+            <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-700">
+              {t(
+                "driver.scope_desc",
+                "Your driver account is registered under {site}. In this project version, route assignment, monitoring, and execution are intentionally limited to EcoBali operational scope.",
+                { site: driverSiteLabel }
+              )}
+            </p>
+            <div className="mt-5 flex flex-wrap gap-2">
+              <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700">
+                <DashboardIcon name="pin" className="h-3.5 w-3.5" />
+                {t("driver.site_label", "Site")}: {driverSiteLabel}
+              </span>
+              <span className="inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
+                <DashboardIcon name="shield" className="h-3.5 w-3.5" />
+                {activeRouteScopeLabel}
+              </span>
+            </div>
+          </ContentCard>
+
+          <ContentCard>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
+              {t("driver.profile_snapshot", "Driver Snapshot")}
+            </p>
+            <div className="mt-4 flex items-center gap-4">
+              <div className="flex h-16 w-16 items-center justify-center rounded-[24px] bg-teal-700 text-lg font-bold text-white">
+                {initialsFromName(driverName)}
+              </div>
+              <div>
+                <p className="text-xl font-semibold text-slate-950">{driverName}</p>
+                <p className="mt-1 text-sm text-slate-500">{driverSiteLabel}</p>
+              </div>
+            </div>
+          </ContentCard>
+        </div>
+      )
+    }
+
     if (activePanel === "history") {
       return (
         <ContentCard>
-          <p className="text-xl font-semibold text-slate-900">
+          <p className="text-2xl font-semibold text-slate-900">
             {t("driver.history_title", "Route History")}
           </p>
-          <div className="mt-4 grid gap-3 text-sm text-slate-600">
+          <div className="mt-5 grid gap-4 text-sm text-slate-600">
             {routeHistoryGroups.length === 0 ? (
-              <div className="rounded-2xl bg-slate-50 p-4 text-slate-500">
+              <div className="rounded-2xl bg-slate-50 p-5 text-slate-500">
                 {t("driver.history_empty", "No assigned route history yet.")}
               </div>
             ) : (
               routeHistoryGroups.map((group) => (
-                <section key={group.service_date} className="rounded-2xl border border-slate-100 bg-slate-50 p-3 sm:p-4">
+                <section key={group.service_date} className="rounded-[24px] border border-slate-100 bg-slate-50 p-4">
                   <p className="text-sm font-semibold text-slate-900">{group.service_date}</p>
                   <div className="mt-3 grid gap-3">
                     {group.routes.map((route) => (
-                      <div key={route.route_id} className="rounded-2xl border border-slate-200 bg-white p-4">
+                      <div key={route.route_id} className="rounded-[24px] border border-slate-200 bg-white p-4">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div>
                             <p className="font-semibold text-slate-900">{route.route_code}</p>
@@ -566,369 +1484,90 @@ export default function DriverDashboard() {
     if (activePanel === "notifications") {
       return (
         <ContentCard>
-          <p className="text-xl font-semibold text-slate-900">
+          <p className="text-2xl font-semibold text-slate-900">
             {t("common.notifications", "Notifications")}
           </p>
-          <div className="mt-4 space-y-3 text-sm text-slate-600">
-            {(dashboard?.notifications || []).length > 0 ? (
-              dashboard.notifications.map((item) => {
-                const toneClasses = {
-                  emerald: "border-emerald-100 bg-emerald-50",
-                  sky: "border-sky-100 bg-sky-50",
-                  slate: "border-slate-200 bg-slate-50",
-                }
-
-                return (
-                  <div
-                    key={item.id}
-                    className={`rounded-2xl border p-4 ${toneClasses[item.tone] || "border-slate-200 bg-slate-50"}`}
-                  >
-                    <p className="font-semibold text-slate-900">{item.title}</p>
-                    <p className="mt-1">{item.message}</p>
-                  </div>
-                )
-              })
-            ) : (
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                {t("driver.notifications_empty", "No active route notifications right now.")}
-              </div>
-            )}
+          <div className="mt-5 rounded-[24px] border border-dashed border-slate-200 bg-slate-50 px-6 py-10 text-center">
+            <span className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-200 text-slate-500">
+              <DashboardIcon name="mail" className="h-6 w-6" />
+            </span>
+            <p className="mt-4 text-lg font-semibold text-slate-900">
+              {t("driver.notification_hold_title", "Notification module is on hold")}
+            </p>
+            <p className="mt-2 text-sm leading-6 text-slate-500">
+              {t(
+                "driver.notification_hold_desc",
+                "Notifications will be rebuilt later as a shared advanced experience across all pages. For now, urgent route actions stay inside the active route workflow."
+              )}
+            </p>
           </div>
         </ContentCard>
       )
     }
 
     if (activePanel === "profile") {
-      return (
-        <div className="grid gap-3 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-          <ContentCard>
-            <div className="flex items-center gap-3">
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-teal-700 text-lg font-bold text-white">
-                {driverInitials}
-              </div>
-              <div className="min-w-0">
-                <p className="truncate text-lg font-semibold text-slate-950">{driverName}</p>
-                <p className="mt-0.5 text-sm font-semibold text-teal-800">{dashboard?.driver?.driver_code || "-"}</p>
-              </div>
-            </div>
+      return <DriverProfileWorkspace workspace="active" />
+    }
 
-            <div className="mt-4 rounded-2xl border border-dashed border-slate-300 bg-slate-100 px-3 py-3 text-sm text-slate-700">
-              {t("driver.photo_upload_future", "Profile photo upload can be added here later.")}
-            </div>
-
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="mt-4 min-h-11 w-full rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-800 transition hover:bg-rose-100"
-            >
-              {t("driver.logout", "Logout")}
-            </button>
-          </ContentCard>
-
-          <ContentCard>
-            <p className="text-base font-semibold text-slate-950">
-              {t("driver.profile_details", "Driver Details")}
-            </p>
-            <div className="mt-3 grid gap-2">
-              <InfoRow label={t("common.full_name", "Full Name")} value={driverName} tone="teal" />
-              <InfoRow label={t("common.email", "Email")} value={user?.email} tone="sky" />
-              <InfoRow label={t("common.phone_number", "Phone Number")} value={user?.phone || dashboard?.driver?.phone} tone="amber" />
-              <InfoRow label={t("driver.assigned_vehicle", "Assigned Vehicle")} value={activeRoute?.vehicle_code} tone="emerald" />
-              <InfoRow label={t("route_detail.depot", "Depot")} value={activeRoute?.depot_code || user?.site} />
-              <InfoRow
-                label={t("driver.operational_status", "Operational Status")}
-                value={dashboard?.driver?.status ? t(`status.${dashboard.driver.status}`, dashboard.driver.status) : "-"}
-                tone="teal"
-              />
-            </div>
-          </ContentCard>
-        </div>
-      )
+    if (!activeRoute) {
+      return <MissionEmptyState driverName={driverName} onGoHistory={() => navigate("/driver/history")} />
     }
 
     if (activePanel === "dashboard") {
+      if (activeRoute.route_status === "pending_driver_confirmation") {
+        return (
+          <AssignmentPreparationCard
+            route={activeRoute}
+            nextStop={nextStop}
+            progressPercent={progressPercent}
+            completedStops={completedStops}
+            totalStops={routeStops.length}
+            onOpenRoute={() => {
+              setDismissedAssignmentRouteId(activeRoute.route_id)
+              navigate("/driver/route")
+            }}
+            onStart={handleStartRoute}
+            onReject={() => setIssueMode("reject")}
+            starting={submitting === "start"}
+            canReject={canReject}
+          />
+        )
+      }
+
       return (
-        <div className="space-y-3">
-          <section className="overflow-hidden rounded-2xl border border-teal-300 bg-white shadow-sm">
-            <div className="grid md:grid-cols-[1.2fr_0.8fr]">
-              <div className="p-4 sm:p-5">
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-teal-800">
-                  {t("driver.dashboard_label", "Driver Dashboard")}
-                </p>
-                <h3 className="mt-2 text-2xl font-semibold leading-tight text-slate-950 sm:text-3xl">
-                  {t(greetingKey, "Good Morning, {name}!", { name: driverName })}
-                </h3>
-                <p className="mt-2 max-w-2xl text-sm leading-5 text-slate-700">
-                  {activeRoute
-                    ? t("driver.dashboard_has_route", "Your route is ready. Review the stop plan before continuing field execution.")
-                    : t("driver.dashboard_no_route", "No route is assigned yet. Keep this workspace open for updates from admin.")}
-                </p>
-
-                <div className="mt-4 grid gap-2 sm:grid-cols-3">
-                  <StatTile
-                    label={t("driver.route_status", "Route Status")}
-                    value={activeRoute ? t(`status.${activeRoute.route_status}`, activeRoute.route_status.replaceAll("_", " ")) : "-"}
-                    tone="teal"
-                  />
-                  <StatTile
-                    label={t("driver.progress", "Progress")}
-                    value={`${progressPercent}%`}
-                    hint={t("driver.progress_hint", "{done}/{total} stops completed", { done: completedStops, total: routeStops.length })}
-                    tone="sky"
-                  />
-                  <StatTile
-                    label={t("driver.next_stop", "Next Stop")}
-                    value={nextStop?.node_code || "-"}
-                    hint={nextStop?.node_name || t("driver.no_pending_stop", "No pending stop")}
-                    tone="amber"
-                  />
-                </div>
-              </div>
-
-              <div className="relative hidden min-h-[210px] bg-slate-100 md:block">
-                <img
-                  src={routeImage}
-                  alt=""
-                  className="absolute inset-0 h-full w-full object-cover opacity-30"
-                />
-                <div className="absolute inset-0 bg-white/72" />
-                <div className="relative flex h-full items-end p-4">
-                  <div className="w-full rounded-2xl border border-slate-300 bg-white/95 p-4 shadow-sm backdrop-blur">
-                    <div className="flex items-center justify-between gap-3">
-                      <div>
-                        <p className="text-xs font-semibold text-slate-600">{t("driver.today_route", "Today's Route")}</p>
-                        <p className="mt-1 text-xl font-semibold text-slate-950">
-                          {activeRoute?.route_code || t("driver.waiting_assignment", "Waiting Assignment")}
-                        </p>
-                      </div>
-                      {activeRoute ? <StatusPill value={activeRoute.route_status} /> : null}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => navigate("/driver/route")}
-                      className="mt-4 min-h-11 w-full rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800"
-                    >
-                      {t("driver.open_route_detail", "Open Route Detail")}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <section className="grid gap-3 lg:grid-cols-3">
-            <ContentCard>
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-                {t("driver.route_summary", "Route Summary")}
-              </p>
-              <div className="mt-3 space-y-2 text-sm text-slate-700">
-                <p>{t("driver.assigned_vehicle", "Assigned Vehicle")}: <span className="font-medium text-slate-900">{activeRoute?.vehicle_code || "-"}</span></p>
-                <p>{t("route_opt.cluster", "Cluster")}: <span className="font-medium text-slate-900">{activeRoute?.cluster_code || "-"}</span></p>
-                <p>{t("route_opt.distance", "Distance")}: <span className="font-medium text-slate-900">{activeRoute?.total_distance_km ?? "-"} km</span></p>
-              </div>
-            </ContentCard>
-
-            <ContentCard>
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-                {t("driver.next_stop", "Next Stop")}
-              </p>
-              <p className="mt-2 text-lg font-semibold text-slate-950">{nextStop?.node_name || t("driver.no_pending_stop", "No pending stop")}</p>
-              <p className="mt-1 text-sm text-slate-700">{nextStop?.location || t("driver.route_clear", "Current route is clear")}</p>
-            </ContentCard>
-
-            <ContentCard>
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-                {t("driver.quick_actions", "Quick Actions")}
-              </p>
-              <div className="mt-3 grid gap-2">
-                <button
-                  type="button"
-                  onClick={() => navigate("/driver/route")}
-                  className="min-h-11 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800"
-                >
-                  {t("driver.open_route_detail", "Open Route Detail")}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIssueMode(activeRoute?.route_status === "in_progress" ? "interrupt" : "reject")}
-                  disabled={!activeRoute || (!canReject && !canInterrupt)}
-                  className="min-h-11 rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-800 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-100 disabled:text-slate-500"
-                >
-                  {activeRoute?.route_status === "in_progress"
-                    ? t("driver.emergency_button", "Emergency Stop")
-                    : t("driver.reject_button", "Cannot Take Route")}
-                </button>
-              </div>
-            </ContentCard>
-          </section>
-        </div>
+        <ActiveMissionCard
+          activeRoute={activeRoute}
+          nextStop={nextStop}
+          completedStops={completedStops}
+          remainingStops={remainingStops}
+          progressPercent={progressPercent}
+          onNavigate={() => openStopNavigation(nextStop)}
+          onArrive={() => setCompletionOpen(true)}
+          onOpenRoute={() => navigate("/driver/route")}
+          onIssue={() => setIssueMode(activeRoute?.route_status === "in_progress" ? "interrupt" : "reject")}
+          routeLoading={submitting === "start"}
+          confirmLoading={submitting === "confirm"}
+          issueEnabled={canReject || canInterrupt}
+        />
       )
     }
 
     return (
-      <div className="grid gap-3 xl:grid-cols-[minmax(0,1.15fr)_minmax(340px,0.85fr)]">
-        <div className="space-y-3">
-          <ContentCard>
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-teal-800">
-                  {t("driver.route_detail", "Route Detail")}
-                </p>
-                <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <h3 className="text-xl font-semibold text-slate-950 sm:text-2xl">
-                    {activeRoute?.route_code || t("driver.waiting_assignment", "Waiting Assignment")}
-                  </h3>
-                  {activeRoute ? <StatusPill value={activeRoute.route_status} /> : null}
-                </div>
-                <p className="mt-2 max-w-2xl text-sm leading-5 text-slate-700">
-                  {activeRoute
-                    ? t("driver.route_detail_desc", "Review route metrics and stop order before confirming pickup completion.")
-                    : t("driver.no_assigned_route", "No route has been assigned yet. Ask admin to assign one from the route detail page.")}
-                </p>
-              </div>
-
-              <div className="grid gap-2">
-                <button
-                  type="button"
-                  onClick={handleStartRoute}
-                  disabled={!activeRoute || activeRoute.route_status === "in_progress" || activeRoute.route_status === "completed" || submitting === "start"}
-                  className="min-h-11 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-slate-300"
-                >
-                  {submitting === "start"
-                    ? t("common.processing", "Processing...")
-                    : activeRoute?.route_status === "in_progress"
-                    ? t("driver.route_in_progress", "Route In Progress")
-                    : t("driver.start_route", "Start Route")}
-                </button>
-              </div>
-            </div>
-
-            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-              <StatTile compact label={t("driver.assigned_vehicle", "Assigned Vehicle")} value={activeRoute?.vehicle_code || "-"} tone="teal" />
-              <StatTile compact label={t("route_opt.cluster", "Cluster")} value={activeRoute?.cluster_code || "-"} tone="indigo" />
-              <StatTile compact label={t("route_opt.distance", "Distance")} value={activeRoute ? `${activeRoute.total_distance_km} km` : "-"} tone="sky" />
-              <StatTile compact label={t("driver.total_stops", "Total Stops")} value={routeStops.length} tone="amber" />
-              <StatTile compact label={t("driver.completed", "Completed")} value={completedStops} tone="emerald" />
-              <StatTile compact label={t("driver.remaining", "Remaining")} value={activeRoute ? remainingStops : 0} tone="rose" />
-            </div>
-
-            <div className="mt-4">
-              <div className="flex items-center justify-between text-sm font-semibold text-slate-700">
-                <span>{t("driver.progress", "Progress")}</span>
-                <span>{progressPercent}%</span>
-              </div>
-              <div className="mt-2 h-2.5 rounded-full bg-slate-200">
-                <div
-                  className="h-full rounded-full bg-teal-600"
-                  style={{ width: `${progressPercent}%` }}
-                />
-              </div>
-            </div>
-          </ContentCard>
-
-          <ContentCard>
-            <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-teal-800">
-                  {t("driver.stop_timeline", "Stop Timeline")}
-                </p>
-                <h3 className="mt-1 text-xl font-semibold text-slate-950">
-                  {t("driver.stop_timeline_title", "Pickup Stop Order")}
-                </h3>
-              </div>
-              <p className="text-sm font-semibold text-slate-600">
-                {t("driver.progress_hint", "{done}/{total} stops completed", { done: completedStops, total: routeStops.length })}
-              </p>
-            </div>
-
-            <RouteTimeline
-              stops={routeStops}
-              nextStop={nextStop}
-              t={t}
-              onNavigateStop={openStopNavigation}
-            />
-          </ContentCard>
-        </div>
-
-        <div className="order-first space-y-3 xl:order-none">
-          <ContentCard className="border-teal-400">
-            <p className="text-xs font-semibold uppercase tracking-wide text-teal-800">
-              {t("driver.next_stop", "Next Stop")}
-            </p>
-            <p className="mt-2 text-xl font-semibold leading-tight text-slate-950">
-              {nextStop?.node_name || t("driver.no_pending_stop", "No pending stop")}
-            </p>
-            <p className="text-sm font-semibold text-slate-600">
-              {nextStop?.node_code || t("driver.route_clear", "Current route is clear")}
-            </p>
-            <p className="mt-2 text-sm leading-5 text-slate-700">
-              {nextStop?.location || "-"}
-            </p>
-            <div className="mt-3 grid gap-1.5 text-xs font-semibold text-slate-600">
-              <span>{t("route_opt.distance", "Distance")}: {nextStop ? `${nextStop.distance_from_prev_km} km` : "-"}</span>
-              <span>{t("driver.stop_order", "Stop Order")}: {nextStop?.stop_order || "-"}</span>
-            </div>
-          </ContentCard>
-
-          <ContentCard className="relative z-0 overflow-hidden p-0">
-            <RouteExecutionMap routeDetail={activeRoute} compact progressMode="manual" />
-          </ContentCard>
-
-          <ContentCard>
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-              {t("driver.quick_actions", "Quick Actions")}
-            </p>
-            <div className="mt-3 grid gap-2">
-              <button
-                type="button"
-                onClick={() => openStopNavigation(nextStop)}
-                disabled={!nextStop}
-                className="min-h-11 rounded-xl bg-blue-400 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-slate-300"
-              >
-                {t("driver.navigate", "Navigate")}
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmPickup}
-                disabled={submitting === "confirm" || !nextStop}
-                className="min-h-11 rounded-xl border border-slate-400 bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-green-50 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
-              >
-                {submitting === "confirm" ? t("common.processing", "Processing...") : t("driver.confirm_pickup", "Confirm Pickup")}
-              </button>
-              <button
-                type="button"
-                onClick={() => setIssueMode(activeRoute?.route_status === "in_progress" ? "interrupt" : "reject")}
-                disabled={!activeRoute || (!canReject && !canInterrupt)}
-                className="min-h-11 rounded-xl border border-rose-800 bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-100 disabled:text-slate-500"
-              >
-                {activeRoute?.route_status === "in_progress"
-                  ? t("driver.emergency_button", "Emergency Stop")
-                  : t("driver.reject_button", "Cannot Take Route")}
-              </button>
-            </div>
-          </ContentCard>
-
-          <ContentCard>
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-              {t("driver.route_progress", "Route Progress")}
-            </p>
-            <div className="mt-3 space-y-2">
-              <div className="flex items-center justify-between text-sm text-slate-700">
-                <span>{t("driver.completed", "Completed")}</span>
-                <span className="font-semibold text-slate-900">{completedStops}</span>
-              </div>
-              <div className="flex items-center justify-between text-sm text-slate-700">
-                <span>{t("driver.remaining", "Remaining")}</span>
-                <span className="font-semibold text-slate-900">{activeRoute ? remainingStops : 0}</span>
-              </div>
-              <div className="flex items-center justify-between text-sm text-slate-700">
-                <span>{t("driver.driver_code", "Driver Code")}</span>
-                <span className="font-semibold text-slate-900">{dashboard?.driver?.driver_code || "-"}</span>
-              </div>
-            </div>
-          </ContentCard>
-        </div>
-      </div>
+      <RouteExecutionPanel
+        activeRoute={activeRoute}
+        nextStop={nextStop}
+        routeStops={routeStops}
+        completedStops={completedStops}
+        remainingStops={remainingStops}
+        progressPercent={progressPercent}
+        submitting={submitting}
+        onStart={handleStartRoute}
+        onNavigate={openStopNavigation}
+        onArrive={() => setCompletionOpen(true)}
+        onIssue={() => setIssueMode(activeRoute?.route_status === "in_progress" ? "interrupt" : "reject")}
+        canReject={canReject}
+        canInterrupt={canInterrupt}
+      />
     )
   })()
 
@@ -938,25 +1577,50 @@ export default function DriverDashboard() {
       accountLabel={t("driver.account_label", "Operational Driver")}
       menu={DRIVER_MENU}
     >
-      {issueMode && (
+      {showAssignmentSheet ? (
+        <AssignmentSheet
+          route={activeRoute}
+          nextStop={nextStop}
+          serviceDate={selectedServiceDate}
+          onReview={() => {
+            setDismissedAssignmentRouteId(activeRoute?.route_id || "")
+            navigate("/driver/route")
+          }}
+          onReject={() => setIssueMode("reject")}
+          onStart={handleStartRoute}
+          loading={submitting === "start"}
+        />
+      ) : null}
+
+      {issueMode ? (
         <IssueModal
           mode={issueMode}
           onClose={() => setIssueMode("")}
           onSubmit={handleIssueSubmit}
           loading={submitting === issueMode}
         />
-      )}
+      ) : null}
 
-      <div className="space-y-3">
-        <section className="rounded-2xl border border-slate-300 bg-white p-3 shadow-sm sm:p-4">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+      {completionOpen ? (
+        <StopCompletionSheet
+          stop={nextStop}
+          routeStatus={activeRoute?.route_status}
+          loading={submitting === "confirm"}
+          onClose={() => setCompletionOpen(false)}
+          onSubmit={handleConfirmPickup}
+        />
+      ) : null}
+
+      <div className="space-y-4">
+        <section className="rounded-[26px] border border-slate-200 bg-white px-4 py-4 shadow-sm sm:px-5 sm:py-5">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-teal-800">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-teal-800">
                 {t("driver.overview_label", "Daily Route Overview")}
               </p>
               <h2 className="mt-1 text-xl font-semibold leading-tight text-slate-950 sm:text-2xl">
                 {activePanel === "dashboard"
-                  ? t("common.dashboard", "Dashboard")
+                  ? t("driver.mission_control", "Mission Control")
                   : activePanel === "route"
                   ? t("driver.route_detail", "Route Detail")
                   : activePanel === "history"
@@ -965,17 +1629,38 @@ export default function DriverDashboard() {
                   ? t("common.notifications", "Notifications")
                   : t("driver.profile_title", "Driver Profile")}
               </h2>
-              {activePanel === "dashboard" ? (
-                <p className="mt-1 max-w-2xl text-sm leading-5 text-slate-700">
-                  {t("driver.overview_desc", "Review your assigned route, monitor the next pickup stop, and report urgent issues from one workspace.")}
-                </p>
-              ) : null}
+              <div className="mt-3 flex flex-wrap gap-2">
+                <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700">
+                  <DashboardIcon name="pin" className="h-3.5 w-3.5" />
+                  {t("driver.site_label", "Site")}: {driverSiteLabel}
+                </span>
+                <span
+                  className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold ${
+                    routeModuleEnabled
+                      ? "border border-emerald-200 bg-emerald-50 text-emerald-800"
+                      : "border border-amber-200 bg-amber-50 text-amber-800"
+                  }`}
+                >
+                  <DashboardIcon name="shield" className="h-3.5 w-3.5" />
+                  {activeRouteScopeLabel}
+                </span>
+                {selectedServiceDate ? (
+                  <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700">
+                    <DashboardIcon name="calendar" className="h-3.5 w-3.5" />
+                    {formatServiceDate(selectedServiceDate, language)}
+                  </span>
+                ) : null}
+              </div>
             </div>
-            {availableServiceDates.length > 0 ? (
+
+            {availableServiceDates.length > 0 && !showRouteScopeGate && activePanel !== "profile" ? (
               <label className="relative block w-full max-w-xs">
-                <span className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">
                   {t("driver.service_date", "Service Date")}
                 </span>
+                <div className="pointer-events-none absolute left-4 top-[2.3rem] z-[1] text-slate-400">
+                  <DashboardIcon name="calendar" className="h-4 w-4" />
+                </div>
                 <input
                   type="search"
                   value={serviceDateSearch}
@@ -984,7 +1669,7 @@ export default function DriverDashboard() {
                   onBlur={() => window.setTimeout(() => setServiceDateSearchOpen(false), 120)}
                   onKeyDown={handleServiceDateKeyDown}
                   placeholder={t("driver.search_service_date", "Search service date")}
-                  className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-semibold text-slate-800 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                  className="mt-1 min-h-11 w-full rounded-2xl border border-slate-300 bg-white pl-11 pr-4 py-2.5 text-sm font-semibold text-slate-800 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
                 />
                 {serviceDateSearchOpen ? (
                   <div className="absolute right-0 z-20 mt-2 max-h-64 w-full overflow-y-auto rounded-2xl border border-slate-300 bg-white p-1.5 shadow-2xl">

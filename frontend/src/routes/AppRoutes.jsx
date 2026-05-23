@@ -1,35 +1,24 @@
 import { Suspense, lazy } from "react"
-import { BrowserRouter, Routes, Route } from "react-router-dom"
-import LandingPage from "../pages/landing/LandingPage"
-import Login from "../pages/auth/Login"
-import ForgotPassword from "../pages/auth/ForgotPassword"
-import RegisterDriver from "../pages/auth/RegisterDriver"
-import RegisterVendor from "../pages/auth/RegisterVendor" 
-import RegisterProcurement from "../pages/auth/RegisterProcurement"
-import WaitingApproval from "../pages/auth/WaitingApproval"
-import ResetPassword from "../pages/auth/ResetPassword"
-import ProtectedRoute from "./ProtectedRoute"
-import { useAuth } from "../hooks/useAuth"
-import PageLoader from "../components/ui/PageLoader"
+import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router-dom"
+
 import FloatingChatbot from "../components/chatbot/FloatingChatbot"
+import RouteModuleScopeGate from "../components/route/RouteModuleScopeGate"
+import PageLoader from "../components/ui/PageLoader"
+import { useAuth } from "../hooks/useAuth"
+import { getEffectiveRole } from "../utils/authFlow"
+import ForgotPassword from "../pages/auth/ForgotPassword"
+import Login from "../pages/auth/Login"
+import RegisterDriver from "../pages/auth/RegisterDriver"
+import RegisterProcurement from "../pages/auth/RegisterProcurement"
+import RegisterVendor from "../pages/auth/RegisterVendor"
+import ResetPassword from "../pages/auth/ResetPassword"
+import WaitingApproval from "../pages/auth/WaitingApproval"
+import LandingPage from "../pages/landing/LandingPage"
+import ProtectedRoute from "./ProtectedRoute"
 
 const ModuleSelection = lazy(() => import("../pages/admin/ModuleSelection"))
 const AdminDashboard = lazy(() => import("../pages/admin/Dashboard"))
-const DriverAccount = lazy(() => import("../pages/admin/account/DriverAccount"))
-const DriverDashboard = lazy(() => import("../pages/driver/DriverDasboard"))
-const VendorAccount = lazy(() => import("../pages/admin/account/VendorAccount"))
-const ProcurementAccount = lazy(() => import("../pages/admin/account/ProcurementAccount"))
-const AdminAccount = lazy(() => import("../pages/admin/account/AdminAccount"))
-const AccountDetail = lazy(() => import("../pages/admin/account/AccountDetail"))
-const CompleteProfile = lazy(() => import("../pages/driver/CompleteProfile"))
-const VendorDashboard = lazy(() => import("../pages/vendor/VendorDashboard"))
-const ProcurementDashboard = lazy(() => import("../pages/procurement-staff/ProcurementDashboard"))
-const VendorManagement = lazy(() => import("../pages/procurement-staff/VendorManagement"))
-const EvaluationCriteria = lazy(() => import("../pages/procurement-staff/EvaluationCriteria"))
-const VendorEvaluation = lazy(() => import("../pages/procurement-staff/VendorEvaluation"))
-const VendorRecommendations = lazy(() => import("../pages/procurement-staff/VendorRecommendations"))
-const VendorPerformanceHistory = lazy(() => import("../pages/procurement-staff/VendorPerformanceHistory"))
-const ProcurementProfile = lazy(() => import("../pages/procurement-staff/ProcurementProfile"))
+const AdminProfile = lazy(() => import("../pages/admin/AdminProfile"))
 const DriverManagement = lazy(() => import("../pages/admin/DriverManagement"))
 const VehicleManagement = lazy(() => import("../pages/admin/VehicleManagement"))
 const PickupData = lazy(() => import("../pages/admin/PickupData"))
@@ -37,351 +26,516 @@ const RouteOptimization = lazy(() => import("../pages/admin/RouteOptimization"))
 const RouteDetail = lazy(() => import("../pages/admin/RouteDetail"))
 const RouteMonitoring = lazy(() => import("../pages/admin/RouteMonitoring"))
 const RouteHistory = lazy(() => import("../pages/admin/RouteHistory"))
+const RouteSummary = lazy(() => import("../pages/admin/RouteSummary"))
 const IssueSummary = lazy(() => import("../pages/admin/IssueSummary"))
 const PickupNodes = lazy(() => import("../pages/admin/PickupNodes"))
 const PickupSchedules = lazy(() => import("../pages/admin/PickupSchedules"))
 const DepotManagement = lazy(() => import("../pages/admin/DepotManagement"))
-const VendorSelectionDashboard = lazy(() => import("../pages/admin/vendor/VendorSelectionDashboard"))
-const VendorSelectionVendorAccount = lazy(() => import("../pages/admin/vendor/VendorSelectionVendorAccount"))
-const VendorSelectionProcurementAccount = lazy(() => import("../pages/admin/vendor/VendorSelectionProcurementAccount"))
-const VendorSelectionAccountDetail = lazy(() => import("../pages/admin/vendor/VendorSelectionAccountDetail"))
+const AccountManagementDashboard = lazy(() => import("../pages/admin/account/AccountManagementDashboard"))
+const DriverAccount = lazy(() => import("../pages/admin/account/DriverAccount"))
+const VendorAccount = lazy(() => import("../pages/admin/account/VendorAccount"))
+const VendorAccountDetail = lazy(() => import("../pages/admin/account/VendorAccountDetail"))
+const ProcurementAccount = lazy(() => import("../pages/admin/account/ProcurementAccount"))
+const AdminAccount = lazy(() => import("../pages/admin/account/AdminAccount"))
+const OperationalAdminAccount = lazy(() => import("../pages/admin/account/OperationalAdminAccount"))
+const AccountDetail = lazy(() => import("../pages/admin/account/AccountDetail"))
 
+const CompleteProfile = lazy(() => import("../pages/driver/CompleteProfile"))
+const DriverDashboard = lazy(() => import("../pages/driver/DriverDasboard"))
+
+const ProcurementDashboard = lazy(() => import("../pages/procurement-staff/ProcurementDashboard"))
+const VendorManagement = lazy(() => import("../pages/procurement-staff/VendorManagement"))
+const ProcurementVendorDetail = lazy(() => import("../pages/procurement-staff/ProcurementVendorDetail"))
+const EvaluationCriteria = lazy(() => import("../pages/procurement-staff/EvaluationCriteria"))
+const VendorEvaluation = lazy(() => import("../pages/procurement-staff/VendorEvaluation"))
+const VendorRecommendations = lazy(() => import("../pages/procurement-staff/VendorRecommendations"))
+const VendorPerformanceHistory = lazy(() => import("../pages/procurement-staff/VendorPerformanceHistory"))
+const VendorRanking = lazy(() => import("../pages/procurement-staff/VendorRanking"))
+const ProcurementAnalytics = lazy(() => import("../pages/procurement-staff/ProcurementAnalytics"))
+const ProcurementProfile = lazy(() => import("../pages/procurement-staff/ProcurementProfile"))
+
+const VendorDashboardLegacy = lazy(() => import("../pages/vendor/VendorDashboardLegacy"))
+const VendorProfile = lazy(() => import("../pages/vendor/VendorProfile"))
+const VendorDocuments = lazy(() => import("../pages/vendor/VendorDocuments"))
+const VendorAnalytics = lazy(() => import("../pages/vendor/VendorAnalytics"))
+const VendorNotifications = lazy(() => import("../pages/vendor/VendorNotifications"))
+const VendorFeedback = lazy(() => import("../pages/vendor/VendorFeedback"))
+
+function LegacyVendorAccountDetailRedirect() {
+  const { role, id } = useParams()
+
+  if (!role || !id) {
+    return <Navigate to="/admin/account" replace />
+  }
+
+  return <Navigate to={`/admin/account/${role}/${id}`} replace />
+}
 
 export default function AppRoutes() {
   const { user, loading } = useAuth()
+  const operationsRoles = ["super_admin", "admin_operational"]
+  const accountManagementRoles = ["super_admin", "admin_operational"]
+  const superAdminRoles = ["super_admin"]
+  const procurementRoles = ["super_admin", "procurement_staff"]
 
   return (
     <BrowserRouter>
       <Suspense fallback={<PageLoader />}>
         <Routes>
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
 
-        <Route path="/" element={<LandingPage />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/forgot-password" element={<ForgotPassword />} />
-        <Route path="/reset-password" element={<ResetPassword />} />
-        <Route path="/register/driver" element={<RegisterDriver />} />
-        <Route path="/register/vendor" element={<RegisterVendor />} />
-        <Route path="/register/procurement" element={<RegisterProcurement />} />
-        <Route
-          path="/onboarding"
-          element={
-            <ProtectedRoute user={user} loading={loading} requireApproved={false}>
-              <CompleteProfile />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/waiting-approval"
-          element={
-            <ProtectedRoute user={user} loading={loading} requireApproved={false}>
-              <WaitingApproval />
-            </ProtectedRoute>
-          }
-        />
-        
-        // Admin Routes Pages
+          <Route path="/register/driver" element={<RegisterDriver />} />
+          <Route path="/register/vendor" element={<RegisterVendor />} />
+          <Route path="/register/procurement" element={<RegisterProcurement />} />
 
-        <Route
-          path="/admin/dashboard"
-          element={
-            <ProtectedRoute user={user} loading={loading} allowedRole="admin">
-              <AdminDashboard />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/pickup"
-          element={
-            <ProtectedRoute user={user} loading={loading} allowedRole="admin">
-              <PickupData />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/route"
-          element={
-            <ProtectedRoute user={user} loading={loading} allowedRole="admin">
-              <RouteOptimization />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/route/:routeId"
-          element={
-            <ProtectedRoute user={user} loading={loading} allowedRole="admin">
-              <RouteDetail />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/monitoring"
-          element={
-            <ProtectedRoute user={user} loading={loading} allowedRole="admin">
-              <RouteMonitoring />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/history"
-          element={
-            <ProtectedRoute user={user} loading={loading} allowedRole="admin">
-              <RouteHistory />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/report-issue"
-          element={
-            <ProtectedRoute user={user} loading={loading} allowedRole="admin">
-              <IssueSummary />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/driver"
-          element={
-            <ProtectedRoute user={user} loading={loading} allowedRole="admin">
-              <DriverManagement />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/vehicle"
-          element={
-            <ProtectedRoute user={user} loading={loading} allowedRole="admin">
-              <VehicleManagement />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/pickup-nodes"
-          element={
-            <ProtectedRoute user={user} loading={loading} allowedRole="admin">
-              <PickupNodes />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/pickup-schedules"
-          element={
-            <ProtectedRoute user={user} loading={loading} allowedRole="admin">
-              <PickupSchedules />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/depots"
-          element={
-            <ProtectedRoute user={user} loading={loading} allowedRole="admin">
-              <DepotManagement />
-            </ProtectedRoute>
-          }
-        />
+          <Route path="/vendor/login" element={<Navigate to="/login" replace />} />
+          <Route path="/vendor/register" element={<Navigate to="/register/vendor" replace />} />
+          <Route path="/vendor/portal" element={<Navigate to="/vendor/dashboard" replace />} />
 
-        // Admin Vendor Selection pages
+          <Route
+            path="/onboarding"
+            element={
+              <ProtectedRoute user={user} loading={loading} requireApproved={false}>
+                <CompleteProfile />
+              </ProtectedRoute>
+            }
+          />
 
-        <Route
-          path="/admin/vendor"
-          element={
-            <ProtectedRoute user={user} loading={loading} allowedRole="admin">
-              <VendorSelectionDashboard />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/vendor/account/vendor"
-          element={
-            <ProtectedRoute user={user} loading={loading} allowedRole="admin">
-              <VendorSelectionVendorAccount />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/vendor/account/procurement"
-          element={
-            <ProtectedRoute user={user} loading={loading} allowedRole="admin">
-              <VendorSelectionProcurementAccount />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/vendor/account/:role/:id"
-          element={
-            <ProtectedRoute user={user} loading={loading} allowedRole="admin">
-              <VendorSelectionAccountDetail />
-            </ProtectedRoute>
-          }
-        />
+          <Route
+            path="/waiting-approval"
+            element={
+              <ProtectedRoute user={user} loading={loading} requireApproved={false}>
+                <WaitingApproval />
+              </ProtectedRoute>
+            }
+          />
 
-        // Driver Pages
+          <Route
+            path="/admin"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRoles={operationsRoles}>
+                <ModuleSelection />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/dashboard"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRoles={operationsRoles}>
+                <RouteModuleScopeGate user={user}>
+                  <AdminDashboard />
+                </RouteModuleScopeGate>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/profile"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRoles={operationsRoles}>
+                <AdminProfile />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/pickup"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRoles={operationsRoles}>
+                <RouteModuleScopeGate user={user}>
+                  <PickupData />
+                </RouteModuleScopeGate>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/route"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRoles={operationsRoles}>
+                <RouteModuleScopeGate user={user}>
+                  <RouteOptimization />
+                </RouteModuleScopeGate>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/route/:routeId"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRoles={operationsRoles}>
+                <RouteModuleScopeGate user={user}>
+                  <RouteDetail />
+                </RouteModuleScopeGate>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/monitoring"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRoles={operationsRoles}>
+                <RouteModuleScopeGate user={user}>
+                  <RouteMonitoring />
+                </RouteModuleScopeGate>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/history"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRoles={operationsRoles}>
+                <RouteModuleScopeGate user={user}>
+                  <RouteHistory />
+                </RouteModuleScopeGate>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/report-route"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRoles={operationsRoles}>
+                <RouteModuleScopeGate user={user}>
+                  <RouteSummary />
+                </RouteModuleScopeGate>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/report-issue"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRoles={operationsRoles}>
+                <RouteModuleScopeGate user={user}>
+                  <IssueSummary />
+                </RouteModuleScopeGate>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/driver"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRoles={operationsRoles}>
+                <DriverManagement />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/vehicle"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRoles={operationsRoles}>
+                <VehicleManagement />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/pickup-nodes"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRoles={operationsRoles}>
+                <PickupNodes />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/pickup-schedules"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRoles={operationsRoles}>
+                <PickupSchedules />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/depots"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRoles={operationsRoles}>
+                <DepotManagement />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/account"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRoles={accountManagementRoles}>
+                {getEffectiveRole(user) === "admin_operational" ? (
+                  <Navigate to="/admin/account/driver" replace />
+                ) : (
+                  <AccountManagementDashboard />
+                )}
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/account/super_admin"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRoles={superAdminRoles}>
+                <AdminAccount />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/account/admin_operational"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRoles={superAdminRoles}>
+                <OperationalAdminAccount />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/account/driver"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRoles={accountManagementRoles}>
+                <DriverAccount />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/account/vendor"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRoles={superAdminRoles}>
+                <VendorAccount />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/account/vendor/review/:vendorId"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRoles={superAdminRoles}>
+                <VendorAccountDetail />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/account/procurement_staff"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRoles={superAdminRoles}>
+                <ProcurementAccount />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/account/:role/:id"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRoles={accountManagementRoles}>
+                <AccountDetail />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/vendor"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRoles={superAdminRoles}>
+                <Navigate to="/procurement/dashboard" replace />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/vendor/account/vendor"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRoles={superAdminRoles}>
+                <Navigate to="/admin/account/vendor" replace />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/vendor/account/procurement_staff"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRoles={superAdminRoles}>
+                <Navigate to="/admin/account/procurement_staff" replace />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/vendor/account/:role/:id"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRoles={superAdminRoles}>
+                <LegacyVendorAccountDetailRedirect />
+              </ProtectedRoute>
+            }
+          />
 
-        <Route
-          path="/driver/dashboard"
-          element={
-            <ProtectedRoute user={user} loading={loading} allowedRole="driver">
-              <DriverDashboard />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/driver/route"
-          element={
-            <ProtectedRoute user={user} loading={loading} allowedRole="driver">
-              <DriverDashboard />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/driver/history"
-          element={
-            <ProtectedRoute user={user} loading={loading} allowedRole="driver">
-              <DriverDashboard />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/driver/notifications"
-          element={
-            <ProtectedRoute user={user} loading={loading} allowedRole="driver">
-              <DriverDashboard />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/driver/profile"
-          element={
-            <ProtectedRoute user={user} loading={loading} allowedRole="driver">
-              <DriverDashboard />
-            </ProtectedRoute>
-          }
-        />
+          <Route
+            path="/driver/dashboard"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRole="driver">
+                <DriverDashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/driver/route"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRole="driver">
+                <DriverDashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/driver/history"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRole="driver">
+                <DriverDashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/driver/notifications"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRole="driver">
+                <DriverDashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/driver/profile"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRole="driver">
+                <DriverDashboard />
+              </ProtectedRoute>
+            }
+          />
 
-        // Vendor Pages
+          <Route
+            path="/vendor/dashboard"
+            element={
+              <ProtectedRoute user={user} loading={loading}>
+                <VendorDashboardLegacy />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/vendor/setup"
+            element={
+              <ProtectedRoute user={user} loading={loading} requireApproved={false}>
+                <VendorProfile />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/vendor/profile"
+            element={
+              <ProtectedRoute user={user} loading={loading}>
+                <VendorProfile />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/vendor/documents"
+            element={
+              <ProtectedRoute user={user} loading={loading} requireApproved={false}>
+                <VendorDocuments />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/vendor/analytics"
+            element={
+              <ProtectedRoute user={user} loading={loading}>
+                <VendorAnalytics />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/vendor/notifications"
+            element={
+              <ProtectedRoute user={user} loading={loading}>
+                <VendorNotifications />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/vendor/feedback"
+            element={
+              <ProtectedRoute user={user} loading={loading}>
+                <VendorFeedback />
+              </ProtectedRoute>
+            }
+          />
 
-        <Route
-          path="/vendor/dashboard"
-          element={
-            <ProtectedRoute user={user} loading={loading} allowedRole="vendor">
-              <VendorDashboard />
-            </ProtectedRoute>
-          }
-        />
-
-        // Procurement Staff Pages
-
-        <Route
-          path="/procurement/dashboard"
-          element={
-            <ProtectedRoute user={user} loading={loading} allowedRole="procurement">
-              <ProcurementDashboard />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/procurement/vendors"
-          element={
-            <ProtectedRoute user={user} loading={loading} allowedRole="procurement">
-              <VendorManagement />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/procurement/evaluation-criteria"
-          element={
-            <ProtectedRoute user={user} loading={loading} allowedRole="procurement">
-              <EvaluationCriteria />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/procurement/evaluations"
-          element={
-            <ProtectedRoute user={user} loading={loading} allowedRole="procurement">
-              <VendorEvaluation />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/procurement/recommendations"
-          element={
-            <ProtectedRoute user={user} loading={loading} allowedRole="procurement">
-              <VendorRecommendations />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/procurement/history"
-          element={
-            <ProtectedRoute user={user} loading={loading} allowedRole="procurement">
-              <VendorPerformanceHistory />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/procurement/profile"
-          element={
-            <ProtectedRoute user={user} loading={loading} allowedRole="procurement">
-              <ProcurementProfile />
-            </ProtectedRoute>
-          }
-        />
-
-        // Admin Account Management Pages
-
-<Route
-  path="/admin/account/admin"
-  element={
-    <ProtectedRoute user={user} loading={loading} allowedRole="admin">
-      <AdminAccount />
-    </ProtectedRoute>
-  }
-/>
-
-<Route
-  path="/admin/account/driver"
-  element={
-    <ProtectedRoute user={user} loading={loading} allowedRole="admin">
-      <DriverAccount />
-    </ProtectedRoute>
-  }
-/>
-
-<Route
-  path="/admin/account/vendor"
-  element={
-    <ProtectedRoute user={user} loading={loading} allowedRole="admin">
-      <VendorAccount />
-    </ProtectedRoute>
-  }
-/>
-
-<Route
-  path="/admin/account/procurement"
-  element={
-    <ProtectedRoute user={user} loading={loading} allowedRole="admin">
-      <ProcurementAccount />
-    </ProtectedRoute>
-  }
-/>
-
-<Route
-  path="/admin/account/:role/:id"
-  element={
-    <ProtectedRoute user={user} loading={loading} allowedRole="admin">
-      <AccountDetail />
-    </ProtectedRoute>
-  }
-/>
-
-        <Route
-          path="/admin"
-          element={
-            <ProtectedRoute user={user} loading={loading} allowedRole="admin">
-              <ModuleSelection />
-            </ProtectedRoute>
-          }
-        />
-
+          <Route
+            path="/procurement/dashboard"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRoles={procurementRoles}>
+                <ProcurementDashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/procurement/vendors"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRoles={procurementRoles}>
+                <VendorManagement />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/procurement/vendors/:vendorId"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRoles={procurementRoles}>
+                <ProcurementVendorDetail />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/procurement/evaluation"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRoles={procurementRoles}>
+                <VendorEvaluation />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/procurement/evaluation-criteria"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRoles={procurementRoles}>
+                <EvaluationCriteria />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/procurement/evaluations"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRoles={procurementRoles}>
+                <VendorEvaluation />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/procurement/recommendations"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRoles={procurementRoles}>
+                <VendorRecommendations />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/procurement/history"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRoles={procurementRoles}>
+                <VendorPerformanceHistory />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/procurement/ranking"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRoles={procurementRoles}>
+                <VendorRanking />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/procurement/analytics"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRoles={procurementRoles}>
+                <ProcurementAnalytics />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/procurement/profile"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRoles={procurementRoles}>
+                <ProcurementProfile />
+              </ProtectedRoute>
+            }
+          />
         </Routes>
         <FloatingChatbot />
       </Suspense>

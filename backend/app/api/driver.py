@@ -1,7 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import text
 
 from app.api.auth import get_current_user
+from app.dependencies.auth import get_engine
+from app.schemas.driver import DriverProfileUpdateRequest
 from app.schemas.route import CompleteStopRequest, DriverLocationUpdateRequest, DriverRouteIssueRequest
+from app.services.driver_service import update_driver_profile
 from app.services.route_service import (
     complete_driver_stop,
     get_driver_dashboard,
@@ -15,6 +19,24 @@ from app.services.route_service import (
 router = APIRouter()
 
 
+def init_driver_route_tables() -> None:
+    engine = get_engine()
+
+    if engine.dialect.name != "postgresql":
+        return
+
+    statements = [
+        "ALTER TABLE stop_executions ADD COLUMN IF NOT EXISTS actual_bag_count INTEGER",
+        "ALTER TABLE stop_executions ADD COLUMN IF NOT EXISTS issue_note TEXT",
+        "ALTER TABLE stop_executions ADD COLUMN IF NOT EXISTS proof_photo_url TEXT",
+        "ALTER TABLE issues ADD COLUMN IF NOT EXISTS evidence_photo_urls TEXT",
+    ]
+
+    with engine.begin() as connection:
+        for statement in statements:
+            connection.execute(text(statement))
+
+
 def driver_only(user=Depends(get_current_user)):
     if user.get("role") != "driver":
         raise HTTPException(status_code=403, detail="Forbidden")
@@ -24,6 +46,16 @@ def driver_only(user=Depends(get_current_user)):
 @router.get("/me/dashboard")
 def get_dashboard(service_date: str | None = None, user=Depends(driver_only)):
     return {"data": get_driver_dashboard(user["id"], service_date=service_date)}
+
+
+@router.put("/me/profile")
+def update_profile(payload: DriverProfileUpdateRequest, user=Depends(driver_only)):
+    if hasattr(payload, "model_dump"):
+        cleaned_payload = payload.model_dump(exclude_none=True)
+    else:
+        cleaned_payload = payload.dict(exclude_none=True)
+
+    return {"data": update_driver_profile(user["id"], cleaned_payload)}
 
 
 @router.post("/me/routes/{route_id}/start")
@@ -39,6 +71,7 @@ def reject_route(route_id: str, payload: DriverRouteIssueRequest, user=Depends(d
             route_id,
             reason=payload.reason,
             issue_type=payload.issue_type,
+            evidence_photo_urls=payload.evidence_photo_urls,
         )
     }
 
@@ -51,6 +84,7 @@ def interrupt_route(route_id: str, payload: DriverRouteIssueRequest, user=Depend
             route_id,
             reason=payload.reason,
             issue_type=payload.issue_type,
+            evidence_photo_urls=payload.evidence_photo_urls,
         )
     }
 
@@ -64,6 +98,7 @@ def complete_stop(route_id: str, stop_id: str, payload: CompleteStopRequest, use
             stop_id,
             actual_bag_count=payload.actual_bag_count,
             issue_note=payload.issue_note,
+            proof_photo_url=payload.proof_photo_url,
         )
     }
 

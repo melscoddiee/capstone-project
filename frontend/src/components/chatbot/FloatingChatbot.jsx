@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useLocation } from "react-router-dom"
 import { useAuth } from "../../hooks/useAuth"
 import { usePreferences } from "../../hooks/usePreferences"
@@ -7,10 +7,11 @@ const HIDDEN_PATH_PREFIXES = [
   "/login",
   "/register",
   "/reset-password",
-  "/waiting-approval",
 ]
-
-const AUTHENTICATED_APP_PREFIXES = ["/admin", "/driver", "/vendor", "/procurement"]
+const CHAT_SESSION_STORAGE_KEY_PREFIX = "w4c-chat-session-id"
+const HISTORY_LIMIT = 8
+const WELCOME_MESSAGE =
+  "Hi, I can help with Waste4Change workflows. Ask me about routes, drivers, monitoring, or history."
 
 function getResponseText(payload) {
   if (!payload) return ""
@@ -21,24 +22,87 @@ function getResponseText(payload) {
   return typeof text === "string" ? text : JSON.stringify(text)
 }
 
-function parseWebhookResponse(rawText) {
-  const text = rawText.trim()
-  if (!text) {
-    throw new Error("Chatbot returned an empty response. Please check the n8n workflow response.")
+function resolveWebhookUrl() {
+  const configuredWebhookUrl = import.meta.env.VITE_CHATBOT_WEBHOOK_URL?.trim()
+
+  if (typeof window !== "undefined") {
+    if (!configuredWebhookUrl) {
+      return `${window.location.origin}/n8n/webhook/chatbot-help`
+    }
+
+    try {
+      const parsedUrl = new URL(configuredWebhookUrl)
+      const isLocalN8n =
+        ["localhost", "127.0.0.1"].includes(parsedUrl.hostname) &&
+        parsedUrl.port === "5678"
+
+      if (isLocalN8n) {
+        return `${window.location.origin}/n8n${parsedUrl.pathname}${parsedUrl.search}`
+      }
+    } catch {
+      if (configuredWebhookUrl.startsWith("/")) {
+        return configuredWebhookUrl
+      }
+    }
+
+    return configuredWebhookUrl
   }
 
-  try {
-    return JSON.parse(text)
-  } catch {
-    return text
+  return configuredWebhookUrl || "http://localhost:5678/webhook/chatbot-help"
+}
+
+function createSessionId() {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID()
   }
+
+  return `chat-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+}
+
+function buildChatScopeKey(user, userRole) {
+  const userIdentity =
+    user?.id ||
+    user?.email ||
+    user?.username ||
+    user?.phone_number ||
+    user?.requested_email ||
+    "anonymous"
+
+  return `${CHAT_SESSION_STORAGE_KEY_PREFIX}:${userRole}:${userIdentity}`
+}
+
+function resolveChatSessionId(storageKey) {
+  if (typeof window === "undefined") {
+    return createSessionId()
+  }
+
+  const existingSessionId = window.localStorage.getItem(storageKey)
+  if (existingSessionId) {
+    return existingSessionId
+  }
+
+  const newSessionId = createSessionId()
+  window.localStorage.setItem(storageKey, newSessionId)
+  return newSessionId
+}
+
+function buildHistoryPayload(messages) {
+  return messages
+    .filter((message) => message.id !== "welcome")
+    .slice(-HISTORY_LIMIT)
+    .map((message) => ({
+      role: message.sender === "assistant" ? "assistant" : "user",
+      content: message.text,
+    }))
 }
 
 export default function FloatingChatbot() {
   const { user } = useAuth()
   const { language } = usePreferences()
   const location = useLocation()
-  const webhookUrl = import.meta.env.VITE_CHATBOT_WEBHOOK_URL
+  const webhookUrl = resolveWebhookUrl()
+  const userRole = user?.role || user?.requested_role || "user"
+  const chatScopeKey = useMemo(() => buildChatScopeKey(user, userRole), [user, userRole])
   const [open, setOpen] = useState(false)
   const [input, setInput] = useState("")
   const [loading, setLoading] = useState(false)
@@ -47,17 +111,28 @@ export default function FloatingChatbot() {
     {
       id: "welcome",
       sender: "assistant",
-      text: "Hi, I can help with Waste4Change workflows. Ask me about routes, drivers, monitoring, or history.",
+      text: WELCOME_MESSAGE,
     },
   ])
 
   const shouldHide = useMemo(() => {
     if (!user) return true
-    if (HIDDEN_PATH_PREFIXES.some((path) => location.pathname.startsWith(path))) {
-      return true
-    }
-    return !AUTHENTICATED_APP_PREFIXES.some((path) => location.pathname.startsWith(path))
+    return HIDDEN_PATH_PREFIXES.some((path) => location.pathname.startsWith(path))
   }, [location.pathname, user])
+
+  useEffect(() => {
+    setOpen(false)
+    setInput("")
+    setLoading(false)
+    setError("")
+    setMessages([
+      {
+        id: "welcome",
+        sender: "assistant",
+        text: WELCOME_MESSAGE,
+      },
+    ])
+  }, [chatScopeKey])
 
   if (shouldHide) return null
 
@@ -65,6 +140,9 @@ export default function FloatingChatbot() {
     event?.preventDefault()
     const message = input.trim()
     if (!message || loading) return
+
+    const sessionId = resolveChatSessionId(chatScopeKey)
+    const history = buildHistoryPayload(messages)
 
     setInput("")
     setError("")
@@ -96,7 +174,9 @@ export default function FloatingChatbot() {
         },
         body: JSON.stringify({
           message,
-          role: user?.role,
+          history,
+          sessionId,
+          role: userRole,
           pathname: window.location.pathname,
           language,
         }),
@@ -106,8 +186,10 @@ export default function FloatingChatbot() {
         throw new Error(`Chatbot request failed (${response.status})`)
       }
 
-      const rawText = await response.text()
-      const payload = parseWebhookResponse(rawText)
+      const contentType = response.headers.get("content-type") || ""
+      const payload = contentType.includes("application/json")
+        ? await response.json()
+        : await response.text()
       const reply = getResponseText(payload) || "I received your message, but there was no reply content."
 
       setMessages((current) => [
@@ -115,10 +197,7 @@ export default function FloatingChatbot() {
         { id: `assistant-${Date.now()}`, sender: "assistant", text: reply },
       ])
     } catch (err) {
-      const errorMessage =
-        err.message?.includes("Unexpected end of JSON input")
-          ? "Chatbot returned an invalid response. Please check the n8n workflow response."
-          : err.message || "Chatbot is unavailable right now."
+      const errorMessage = err.message || "Chatbot is unavailable right now."
       setError(errorMessage)
       setMessages((current) => [
         ...current,
@@ -136,7 +215,7 @@ export default function FloatingChatbot() {
           <header className="flex items-center justify-between gap-3 bg-teal-700 px-4 py-3 text-white">
             <div>
               <p className="text-sm font-semibold">Waste4Change Assistant</p>
-              <p className="text-xs text-teal-100">{user?.role || "user"} help</p>
+              <p className="text-xs text-teal-100">{userRole} help</p>
             </div>
             <button
               type="button"

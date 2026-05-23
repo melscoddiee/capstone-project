@@ -1,0 +1,52 @@
+{
+  "qualification_code": {
+    "median": 0.0,
+    "mean": 0.56,
+    "std": 0.755031
+  },
+  "required_docs_uploaded_count": {
+    "median": 3.0,
+    "mean": 2.74,
+    "std": 1.247991
+  },
+  "required_docs_verified_count": {
+    "median": 1.0,
+    "mean": 1.415714,
+    "std": 1.530812
+  },
+  "legal_compliance_score": {
+    "median": 35.0,
+    "mean": 49.185086,
+    "std": 20.714677
+  },
+  "logistics_capability_score": {
+    "median": 90.27,
+    "mean": 87.059043,
+    "std": 10.567812
+  },
+  "cost_competitiveness_score": {
+    "median": 83.925,
+    "mean": 83.479586,
+    "std": 7.791005
+  },
+  "service_fit_score": {
+    "median": 79.41,
+    "mean": 79.117343,
+    "std": 8.997794
+  },
+  "experience_reference_score": {
+    "median": 78.655,
+    "mean": 78.9043,
+    "std": 13.491201
+  },
+  "responsiveness_score": {
+    "median": 68.12,
+    "mean": 65.993657,
+    "std": 8.22605
+  },
+  "ahp_selection_score": {
+    "median": 72.265,
+    "mean": 73.8146,
+    "std": 9.557573
+  }
+}

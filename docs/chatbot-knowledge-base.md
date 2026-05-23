@@ -15,11 +15,13 @@ Architecture:
 - Database: Supabase/Postgres with tables for depots, vehicles, drivers, pickup nodes, pickup schedules, pickup jobs, optimization runs, clusters, routes, route stops, route executions, stop executions, issues, and driver locations.
 - OSRM: optional road-network routing for travel matrices and route geometry.
 - n8n chatbot: frontend widget posts to `VITE_CHATBOT_WEBHOOK_URL`.
+- Recommended low-cost chatbot stack: n8n self-hosted, Ollama, and Supabase pgvector.
 
 Chatbot limitation:
 
 - The chatbot answers from knowledge base/RAG context.
 - It cannot access live database data unless a future backend/n8n database tool is added.
+- A future production-ready response should ideally include `reply`, `sources`, and `confidence`.
 
 ## Roles
 
@@ -199,3 +201,4 @@ Response style for chatbot:
 - Mention role limitations.
 - Do not claim unfinished features.
 - Point users to service date, assignment, and status checks for route problems.
+- Prefer answers grounded in the structured docs under `docs/chatbot-knowledge`.

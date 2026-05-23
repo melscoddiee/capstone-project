@@ -1,18 +1,76 @@
 # n8n RAG Setup Guide
 
-This guide explains how to use `docs/chatbot-knowledge/*.md` as a knowledge base for an n8n RAG chatbot.
+This guide explains how to run a local n8n instance for the in-app chatbot and connect it to the markdown knowledge base in `docs/chatbot-knowledge/*.md`.
 
 ## Goal
 
-Build an n8n chatbot that receives questions from the in-app FloatingChatbot, retrieves relevant markdown knowledge chunks, asks a chat model to answer, and returns:
+Build a chatbot that:
 
-```json
-{
-  "reply": "answer text"
-}
+- Receives questions from the in-app FloatingChatbot.
+- Retrieves relevant knowledge chunks from the markdown corpus.
+- Answers in Indonesian or English based on user language.
+- Returns a stable JSON response to the frontend.
+
+Recommended local stack for a low-cost setup:
+
+- n8n via Docker Compose.
+- Ollama for local chat model and embeddings.
+- Supabase pgvector for persistent vector storage.
+
+## Local URLs And Paths
+
+When using the repository Docker Compose setup:
+
+- n8n UI: `http://localhost:5678`
+- Backend API: `http://localhost:8000`
+- Frontend UI: `http://localhost:5173`
+- Chatbot knowledge path inside n8n container: `/data/chatbot-knowledge`
+
+Important:
+
+- The repository mounts `docs/chatbot-knowledge` into the n8n container as a read-only folder.
+- In n8n file nodes, use `/data/chatbot-knowledge`, not the host machine path.
+
+## Start n8n Locally From Zero
+
+Prerequisites:
+
+- Docker Desktop or Docker Engine is installed.
+- Docker Compose is available.
+- The repository has a frontend `.env` file with `VITE_CHATBOT_WEBHOOK_URL`.
+
+Recommended steps:
+
+1. Copy `.env.example` to `.env` if you do not have a local env file yet.
+2. Make sure this frontend variable exists:
+
+```text
+VITE_CHATBOT_WEBHOOK_URL=http://localhost:5678/webhook/chatbot-help
 ```
 
-## Expected Frontend Webhook Body
+3. Start the stack:
+
+```bash
+docker compose up -d n8n
+```
+
+If you want the app stack too:
+
+```bash
+docker compose up -d frontend backend optimization-worker n8n
+```
+
+4. Open `http://localhost:5678`.
+5. Complete the first n8n owner setup screen.
+6. Confirm the n8n editor opens successfully.
+
+If the page does not open:
+
+- Check `docker compose ps`.
+- Check `docker compose logs n8n`.
+- Confirm port `5678` is not used by another app.
+
+## Frontend Webhook Contract
 
 The frontend sends:
 
@@ -28,13 +86,13 @@ The frontend sends:
 Fields:
 
 - `message`: user question.
-- `role`: current user role, such as admin, driver, vendor, procurement.
+- `role`: current app role such as admin, driver, vendor, or procurement.
 - `pathname`: current frontend route.
 - `language`: current UI language.
 
-## Expected Webhook Response
+## Recommended Webhook Response
 
-Recommended:
+Minimum response supported today:
 
 ```json
 {
@@ -42,11 +100,105 @@ Recommended:
 }
 ```
 
-The frontend also supports:
+Recommended production-shaped response:
 
-- Plain text response.
+```json
+{
+  "reply": "Buka Route Detail, review route, lalu assign driver aktif yang tidak bentrok.",
+  "sources": [
+    {
+      "file": "03-admin-workflows.md",
+      "section": "Route Detail And Assign Driver"
+    }
+  ],
+  "confidence": "high"
+}
+```
+
+Current frontend definitely reads:
+
+- plain text response
+- `{ "reply": "..." }`
 - `{ "text": "..." }`
 - `{ "output": "..." }`
+
+`sources` and `confidence` are recommended for future UI improvements and debugging even if they are not rendered yet.
+
+## Recommended Local Free Architecture
+
+Recommended path if the goal is low cost:
+
+```text
+Frontend Chatbot
+→ n8n Webhook
+→ Retriever
+→ Ollama Chat Model
+→ Respond to Webhook
+```
+
+For ingestion:
+
+```text
+n8n Manual Trigger
+→ Read markdown files from /data/chatbot-knowledge
+→ Extract metadata
+→ Split text into chunks
+→ Create embeddings with Ollama
+→ Insert chunks into Supabase pgvector
+```
+
+Why this stack fits the repository:
+
+- Supabase is already part of the app architecture.
+- Ollama can run locally without paid API calls.
+- n8n gives a visual workflow layer for ingestion, chat, logging, and future tools.
+
+## Ollama Setup Notes
+
+Ollama is optional for opening n8n, but needed if the chatbot must stay free and run local models.
+
+Typical local flow:
+
+1. Install Ollama on the machine that runs n8n.
+2. Start Ollama.
+3. Pull the chat model you want.
+4. Pull the embedding model you want.
+5. In n8n, create:
+   - an Ollama Chat Model credential
+   - an Ollama Embeddings credential
+
+Example local Ollama endpoint:
+
+```text
+http://host.docker.internal:11434
+```
+
+If `host.docker.internal` does not work in your environment, use the host machine IP that the n8n container can reach.
+
+## Supabase pgvector Notes
+
+For a persistent RAG store, prefer Supabase pgvector over the simple in-memory vector store.
+
+Benefits:
+
+- Persistent data across restarts.
+- Better fit with the current app stack.
+- Easier future expansion for metadata filtering and analytics.
+
+Recommended metadata per chunk:
+
+- `file_name`
+- `source_path`
+- `section`
+- `topic`
+- `module_status`
+- `role_scope`
+- `language`
+
+Important:
+
+- The chatbot still should not claim it has live operational data unless a live database or API tool is added separately.
+- Vector search over documentation is not the same as querying the current production database state.
 
 ## Ingest Workflow
 
@@ -54,25 +206,29 @@ Suggested n8n ingest workflow:
 
 ```text
 Manual Trigger
-→ Read files from docs/chatbot-knowledge/*.md
+→ Read files from /data/chatbot-knowledge/*.md
 → Extract text
+→ Normalize metadata
 → Recursive Character Text Splitter
-→ Embeddings
-→ Simple Vector Store Insert Documents
+→ Ollama Embeddings
+→ Supabase Vector Store Insert Documents
 ```
 
 ### Ingest Steps
 
-1. Use Manual Trigger for local ingestion.
-2. Read all markdown files from `docs/chatbot-knowledge/*.md`.
-3. Extract text content.
+1. Use Manual Trigger for initial local testing.
+2. Read all markdown files from `/data/chatbot-knowledge`.
+3. Extract plain text content.
 4. Add metadata:
    - file name
    - source path
-   - topic if possible
+   - topic
+   - module status
+   - role scope
+   - language
 5. Split text into chunks.
 6. Generate embeddings.
-7. Insert documents into vector store.
+7. Insert documents into the vector store.
 
 ### Suggested Chunk Settings
 
@@ -87,6 +243,17 @@ Why:
 - Large enough to preserve workflow context.
 - Overlap helps keep headings and answer context together.
 
+### Suggested Metadata Extraction Rules
+
+Practical conventions:
+
+- `topic`: derive from file name or section heading such as `driver`, `admin`, `osrm`, `troubleshooting`, `faq`.
+- `module_status`: use `production`, `prototype`, or `in_development`.
+- `role_scope`: use `admin`, `driver`, `vendor`, `procurement`, or `global`.
+- `language`: use `id`, `en`, or `mixed`.
+
+This metadata helps retrieval feel smarter without paying for extra tools.
+
 ## Chat Workflow
 
 Suggested n8n chat workflow:
@@ -94,41 +261,28 @@ Suggested n8n chat workflow:
 ```text
 Webhook
 → Validate body.message
-→ Question and Answer Chain or AI Agent
-→ Vector Store Retriever/Tool
-→ Chat Model
+→ Set fields: question, role, pathname, language
+→ Retrieve top knowledge chunks
+→ Build answer prompt
+→ Ollama Chat Model
+→ Format JSON response
 → Respond to Webhook
 ```
 
-Alternative agent workflow:
+Alternative agent-style flow:
 
 ```text
 Webhook
-→ Set fields: question, role, pathname, language
+→ Set fields
 → AI Agent
    → Chat Model
    → Vector Store Retriever Tool
 → Respond to Webhook
 ```
 
-## System Prompt Suggestion
+### Retrieval Guidance
 
-Use a prompt like:
-
-```text
-You are Waste4Change Assistant. Answer only from retrieved knowledge base context.
-Use Indonesian if the user's language is id or the question is in Indonesian.
-If the answer is not in the knowledge base, say you do not have that information.
-Do not invent unfinished features.
-Vendor and procurement modules are In development unless context says otherwise.
-Driver map progress is manual/event-based after Confirm Pickup, not live GPS.
-The chatbot cannot query live database data unless a database/API tool is provided.
-Keep answers concise and practical.
-```
-
-## Retrieval Tips
-
-Use role and pathname as extra context in the user prompt:
+Use `role`, `pathname`, and `language` as extra prompt context:
 
 ```text
 User role: {{$json.role}}
@@ -137,86 +291,78 @@ Language: {{$json.language}}
 Question: {{$json.message}}
 ```
 
-This helps the model answer differently for admin vs driver questions.
+This helps the model answer differently for admin versus driver questions.
 
-## Vector Store Options
+Recommended retrieval behavior:
 
-### Simple Vector Store
+- Prefer chunks with matching `role_scope`.
+- Prefer troubleshooting chunks when the question sounds like an error report.
+- Prefer FAQ chunks for short direct questions.
+- Prefer workflow chunks for how-to questions.
+- Down-rank vendor and procurement chunks unless the question is explicitly about those modules.
 
-Good for:
+## System Prompt Suggestion
 
-- Local demo.
-- Quick testing.
-- Small knowledge base.
+Use a prompt like:
 
-Limitations:
-
-- Not ideal for persistence.
-- Not ideal for production.
-- May need re-ingestion if n8n data resets.
-
-### Production Alternatives
-
-Use a persistent vector database for production:
-
-- Supabase pgvector.
-- Qdrant.
-- Pinecone.
-- Redis vector store.
-- Weaviate.
-- Postgres with vector extension.
-
-Recommendation:
-
-- For this app, Supabase pgvector can be a natural production option because the app already uses Supabase/Postgres.
-
-## Handling Missing Or Bad Webhook Config
-
-Frontend behavior:
-
-- If `VITE_CHATBOT_WEBHOOK_URL` is missing, the UI shows: `Chatbot webhook is not configured.`
-
-n8n checks:
-
-- Confirm webhook path is correct.
-- Confirm workflow is active for production webhook.
-- Confirm CORS/network access from frontend to n8n.
-- Restart frontend dev server after env changes.
-
-## Handling Model Or Quota Errors
-
-Common causes:
-
-- Missing LLM credential in n8n.
-- Wrong model name.
-- Provider quota exhausted.
-- Rate limit.
-- Embedding model not configured.
-- Vector store is empty.
-
-Suggested response:
-
-```json
-{
-  "reply": "Maaf, chatbot sedang tidak tersedia karena konfigurasi model atau kuota. Silakan coba lagi nanti atau hubungi admin."
-}
+```text
+You are Waste4Change Assistant.
+Answer only from retrieved knowledge base context.
+Use Indonesian if the user's language is id or the question is in Indonesian.
+If the answer is not in the knowledge base, say you do not have that information.
+Do not invent unfinished features.
+Vendor and procurement modules are In development unless the context says otherwise.
+Driver map progress is manual/event-based after Confirm Pickup, not live GPS.
+The chatbot cannot query live database data unless a database or API tool is provided.
+If the answer depends on service date, route status, assignment, or approval state, tell the user to check those fields.
+Keep answers concise, practical, and operational.
 ```
 
-## Important Limitations To Tell Users
+## Recommended Fallback Behavior
 
-- Chatbot answers from docs/RAG context.
-- Chatbot cannot access live route counts, live assigned driver, or live database records unless a future database/API tool is connected.
-- Vendor and procurement modules are In development.
-- Driver map demo is manual/event-based, not live GPS.
-- Backend location endpoint exists, but current driver UI does not send periodic GPS.
+If context is weak or missing:
+
+- Say the information is not available in the knowledge base.
+- Do not guess.
+- Suggest the most relevant next check, such as service date, assignment state, route status, or admin review.
+
+If the question is about vendor or procurement:
+
+- Explicitly mention that those modules are still **In development** if the retrieved context shows prototype status.
+
+If the question asks for live data:
+
+- State that the chatbot currently explains workflow and troubleshooting only.
+- Do not pretend to know current route count, real assigned driver, or latest database status.
+
+## Versioning Workflows In The Repo
+
+The workflows should be exported from n8n and committed into the repository.
+
+Recommended paths:
+
+- `n8n/workflows/chatbot-ingest.json`
+- `n8n/workflows/chatbot-chat.json`
+
+Reason:
+
+- Workflow logic becomes reviewable.
+- Team members can import the same flow.
+- Changes to prompts, retrievers, and response shape become trackable.
 
 ## Suggested Maintenance
 
-Update these docs when:
+Update or re-run ingestion when:
 
-- Routes/pages change.
+- `docs/chatbot-knowledge/*.md` changes.
+- Routes or pages change.
 - Backend endpoints change.
-- Driver workflow changes.
+- Driver flow changes.
 - OSRM behavior changes.
-- Vendor/procurement modules become production-ready.
-- Chatbot gains live database/API tools.
+- Vendor or procurement status changes.
+- The chatbot adds live tools later.
+
+Recommended operational habit:
+
+- Re-export workflow JSON after every meaningful n8n workflow edit.
+- Re-ingest the docs after knowledge file changes.

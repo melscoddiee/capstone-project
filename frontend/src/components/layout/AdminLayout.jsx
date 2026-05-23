@@ -1,57 +1,112 @@
-import { useEffect, useState } from "react"
-import Sidebar from "./Sidebar"
+import WorkspaceLayoutShell from "./WorkspaceLayoutShell"
+import NoticeBanner from "../ui/NoticeBanner"
+import { useAuth } from "../../context/AuthContext"
 import { usePreferences } from "../../hooks/usePreferences"
-
-const SIDEBAR_STORAGE_KEY = "admin-sidebar-collapsed"
-
-function SidebarOpenIcon() {
-  return (
-    <svg viewBox="0 0 20 20" aria-hidden="true" className="h-4 w-4">
-      <path
-        d="M4 4.75A1.75 1.75 0 0 1 5.75 3h8.5A1.75 1.75 0 0 1 16 4.75v10.5A1.75 1.75 0 0 1 14.25 17h-8.5A1.75 1.75 0 0 1 4 15.25zm1.5 0v10.5c0 .138.112.25.25.25h2a.25.25 0 0 0 .25-.25V4.5h-2.25a.25.25 0 0 0-.25.25m5.03 5.78H8.75a.75.75 0 0 1 0-1.5h1.78L8.81 7.31a.75.75 0 0 1 1.06-1.06l2.25 2.25a.75.75 0 0 1 0 1.06l-2.25 2.25a.75.75 0 1 1-1.06-1.06z"
-        fill="currentColor"
-      />
-    </svg>
-  )
-}
+import {
+  canAccessEcoBaliRouteModule,
+  formatSiteLabel,
+  getEffectiveRole,
+} from "../../utils/authFlow"
+import { useLocation } from "react-router-dom"
 
 export default function AdminLayout({ children }) {
   const { t } = usePreferences()
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
-    if (typeof window === "undefined") return false
-    return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === "true"
-  })
+  const { user } = useAuth()
+  const location = useLocation()
+  const currentRole = getEffectiveRole(user)
+  const routeScopedPaths = [
+    "/admin/dashboard",
+    "/admin/pickup",
+    "/admin/route",
+    "/admin/monitoring",
+    "/admin/history",
+    "/admin/report-route",
+    "/admin/report-issue",
+  ]
+  const showRouteScopeNotice = routeScopedPaths.some(
+    (path) => location.pathname === path || location.pathname.startsWith(`${path}/`)
+  )
+  const routeScopeMessage = canAccessEcoBaliRouteModule(user)
+    ? "Route optimization, monitoring, and reporting in this project are currently validated only for the EcoBali business site. Multi-site account data can still exist, but the route workflow remains intentionally scoped to EcoBali for this implementation."
+    : `This route workspace is scoped to EcoBali only. Your current account site is ${formatSiteLabel(user?.site)}, so route actions are intentionally restricted in this project.`
 
-  useEffect(() => {
-    if (typeof window === "undefined") return
-    window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(sidebarCollapsed))
-  }, [sidebarCollapsed])
+  const standaloneItems = [
+    { title: t("admin.menu_dashboard", "Dashboard"), path: "/admin/dashboard", icon: "dashboard" },
+  ]
+
+  const sections = [
+    ...(currentRole === "admin_operational"
+      ? [
+          {
+            key: "account-management",
+            title: "Account Management",
+            items: [
+              {
+                title: "Driver",
+                path: "/admin/account/driver",
+                icon: "user",
+                isActive: (pathname) => pathname.startsWith("/admin/account/driver"),
+              },
+            ],
+          },
+        ]
+      : []),
+    {
+      key: "operations",
+      title: t("admin.section_operations", "Operations"),
+      items: [
+        { title: t("admin.menu_pickup_data", "Pickup Data"), path: "/admin/pickup", icon: "clipboard" },
+        { title: t("admin.menu_route_optimization", "Route Optimization"), path: "/admin/route", icon: "route" },
+        { title: t("admin.menu_route_monitoring", "Route Monitoring"), path: "/admin/monitoring", icon: "activity" },
+        { title: t("admin.menu_route_history", "Route History"), path: "/admin/history", icon: "clock" },
+      ],
+    },
+    {
+      key: "resources",
+      title: t("admin.section_resources", "Resources"),
+      items: [
+        { title: t("admin.menu_driver_management", "Driver Management"), path: "/admin/driver", icon: "user" },
+        { title: t("admin.menu_vehicle_management", "Vehicle Management"), path: "/admin/vehicle", icon: "truck" },
+        { title: t("admin.menu_pickup_nodes", "Pickup Nodes"), path: "/admin/pickup-nodes", icon: "pin" },
+        { title: t("admin.menu_pickup_schedules", "Pickup Schedules"), path: "/admin/pickup-schedules", icon: "calendar" },
+        { title: t("admin.menu_depot_management", "Depot Management"), path: "/admin/depots", icon: "building" },
+      ],
+    },
+    {
+      key: "reports",
+      title: t("admin.section_reports", "Reports"),
+      items: [
+        { title: t("admin.menu_route_summary", "Route Summary"), path: "/admin/report-route", icon: "barChart" },
+        { title: t("admin.menu_issue_summary", "Issue Summary"), path: "/admin/report-issue", icon: "alert" },
+      ],
+    },
+    {
+      key: "settings",
+      title: t("admin.section_settings", "Settings"),
+      items: [{ title: t("admin.menu_profile", "Profile"), path: "/admin/profile", icon: "user" }],
+    },
+  ]
 
   return (
-    <div className="flex min-h-screen bg-slate-100">
-      <Sidebar
-        collapsed={sidebarCollapsed}
-        onToggle={() => setSidebarCollapsed((current) => !current)}
-      />
-
-      <div className="min-w-0 flex-1">
-        <main className="min-h-screen p-4 lg:p-6 xl:p-7">
-          {sidebarCollapsed && (
-            <div className="mb-4 hidden lg:flex">
-              <button
-                type="button"
-                onClick={() => setSidebarCollapsed(false)}
-                className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:bg-slate-50"
-                aria-label={t("admin.sidebar_show", "Open Sidebar")}
-                title={t("admin.sidebar_show", "Open Sidebar")}
-              >
-                <SidebarOpenIcon />
-              </button>
-            </div>
-          )}
-          {children}
-        </main>
+    <WorkspaceLayoutShell
+      brand="Route DSS"
+      accountLabel="Operations workspace"
+      standaloneItems={standaloneItems}
+      sections={sections}
+      sectionLabel="Operations"
+      storageKey="admin-sidebar-collapsed"
+      sectionStorageKey="admin-sidebar-sections"
+      homePath="/admin/dashboard"
+    >
+      <div className="space-y-6">
+        {showRouteScopeNotice ? (
+          <NoticeBanner
+            message={t("admin.route_scope_notice", routeScopeMessage)}
+            tone="info"
+          />
+        ) : null}
+        {children}
       </div>
-    </div>
+    </WorkspaceLayoutShell>
   )
 }

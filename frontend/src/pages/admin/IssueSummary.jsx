@@ -64,6 +64,28 @@ function issueTypeLabel(issueType, t) {
   return t(keys[issueType] || "issue.type_unknown", issueType?.replaceAll("_", " ") || "-")
 }
 
+function EvidenceInlineGallery({ images = [] }) {
+  if (!images.length) {
+    return <p className="mt-2 text-xs text-slate-400">No photo evidence</p>
+  }
+
+  return (
+    <div className="mt-3 flex flex-wrap gap-2">
+      {images.map((imageUrl, index) => (
+        <a
+          key={`${imageUrl}-${index}`}
+          href={imageUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50 transition hover:border-teal-300"
+        >
+          <img src={imageUrl} alt={`Issue evidence ${index + 1}`} className="h-16 w-16 object-cover" />
+        </a>
+      ))}
+    </div>
+  )
+}
+
 export default function IssueSummaryPage() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -277,6 +299,7 @@ export default function IssueSummaryPage() {
                         <td className="max-w-md px-4 py-3 text-slate-600">
                           <p className="line-clamp-3 leading-6">{issue.note}</p>
                           <p className="mt-1 text-xs text-slate-400">{t("issue.reported_by", "Reported by")}: {issue.reported_by}</p>
+                          <EvidenceInlineGallery images={issue.evidence_photo_urls || []} />
                         </td>
                         <td className="px-4 py-3 text-slate-600">
                           {formatDateTime(issue.reported_at, language)}

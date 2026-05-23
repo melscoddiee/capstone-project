@@ -1,0 +1,87 @@
+{
+  "generated_at": "2026-05-21T11:55:22Z",
+  "seed": 20260510,
+  "output_dir": "/Users/mels/Documents/Uni/My Project/logistic-system/backend/fixtures/vendor_module_roadmap_dummy",
+  "files": [
+    {
+      "file": "vendors.csv",
+      "rows": 24
+    },
+    {
+      "file": "vendor_selection_master_raw.csv",
+      "rows": 1000
+    },
+    {
+      "file": "vendor_selection_assessment.csv",
+      "rows": 1000
+    },
+    {
+      "file": "vendor_capabilities.csv",
+      "rows": 24
+    },
+    {
+      "file": "vendor_documents.csv",
+      "rows": 216
+    },
+    {
+      "file": "vendor_review_log.csv",
+      "rows": 413
+    },
+    {
+      "file": "evaluation_criteria_versions.csv",
+      "rows": 2
+    },
+    {
+      "file": "evaluation_criteria.csv",
+      "rows": 60
+    },
+    {
+      "file": "ahp_pairwise_matrix.csv",
+      "rows": 42
+    },
+    {
+      "file": "vendor_evaluations.csv",
+      "rows": 216
+    },
+    {
+      "file": "vendor_evaluation_items.csv",
+      "rows": 6480
+    },
+    {
+      "file": "vendor_evaluation_results.csv",
+      "rows": 216
+    },
+    {
+      "file": "vendor_complaints.csv",
+      "rows": 216
+    },
+    {
+      "file": "vendor_sla_history.csv",
+      "rows": 216
+    },
+    {
+      "file": "vendor_notifications.csv",
+      "rows": 359
+    },
+    {
+      "file": "vendor_feature_table.csv",
+      "rows": 162
+    },
+    {
+      "file": "vendor_outcomes.csv",
+      "rows": 162
+    },
+    {
+      "file": "vendor_ranking_snapshot.csv",
+      "rows": 18
+    },
+    {
+      "file": "procurement_analytics_monthly.csv",
+      "rows": 12
+    },
+    {
+      "file": "model_registry.csv",
+      "rows": 2
+    }
+  ]
+}

@@ -4,8 +4,15 @@ import AdminLayout from "../../components/layout/AdminLayout"
 import Button from "../../components/ui/Button"
 import ErrorAlert from "../../components/ui/ErrorAlert"
 import Input from "../../components/ui/Input"
+import NoticeBanner from "../../components/ui/NoticeBanner"
 import Select from "../../components/ui/Select"
 import { usePreferences } from "../../hooks/usePreferences"
+import {
+  LOW_EGRESS_DISABLE_MONITORING_REALTIME,
+  LOW_EGRESS_MODE_ENABLED,
+  LOW_EGRESS_MONITORING_POLL_INTERVAL_MS,
+  LOW_EGRESS_NOTICE,
+} from "../../lib/egressMode"
 import { getRouteMonitoring } from "../../lib/routeApi"
 import { supabase } from "../../lib/supabase"
 
@@ -79,6 +86,30 @@ function SummaryCard({ label, value, hint, tone = "slate" }) {
   )
 }
 
+function EvidenceGallery({ title, images = [], helper = "" }) {
+  if (!images.length) return null
+
+  return (
+    <div className="rounded-[20px] border border-slate-200 bg-white px-4 py-4">
+      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">{title}</p>
+      {helper ? <p className="mt-2 text-sm text-slate-500">{helper}</p> : null}
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        {images.map((imageUrl, index) => (
+          <a
+            key={`${imageUrl}-${index}`}
+            href={imageUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 transition hover:border-teal-300"
+          >
+            <img src={imageUrl} alt={`${title} ${index + 1}`} className="h-32 w-full object-cover" />
+          </a>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export default function RouteMonitoringPage() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -121,6 +152,11 @@ export default function RouteMonitoringPage() {
   }, [loadMonitoring])
 
   useEffect(() => {
+    if (LOW_EGRESS_DISABLE_MONITORING_REALTIME) {
+      return undefined
+    }
+
+    // NOTE: Realtime monitoring is temporarily disabled in low-egress mode before upgrade.
     const scheduleRefresh = () => {
       if (realtimeRefreshTimeoutRef.current) {
         window.clearTimeout(realtimeRefreshTimeoutRef.current)
@@ -194,6 +230,28 @@ export default function RouteMonitoringPage() {
           scheduleRefresh()
         }
       )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "stop_executions",
+        },
+        () => {
+          scheduleRefresh()
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "issues",
+        },
+        () => {
+          scheduleRefresh()
+        }
+      )
       .subscribe()
 
     return () => {
@@ -202,6 +260,18 @@ export default function RouteMonitoringPage() {
       }
       void supabase.removeChannel(channel)
     }
+  }, [loadMonitoring])
+
+  useEffect(() => {
+    if (!LOW_EGRESS_MODE_ENABLED || LOW_EGRESS_MONITORING_POLL_INTERVAL_MS <= 0) {
+      return undefined
+    }
+
+    const intervalId = window.setInterval(() => {
+      void loadMonitoring({ silent: true })
+    }, LOW_EGRESS_MONITORING_POLL_INTERVAL_MS)
+
+    return () => window.clearInterval(intervalId)
   }, [loadMonitoring])
 
   useEffect(() => {
@@ -325,6 +395,13 @@ export default function RouteMonitoringPage() {
           onRefresh={() => void loadMonitoring()}
           onClose={() => setError("")}
         />
+
+        {LOW_EGRESS_MODE_ENABLED ? (
+          <NoticeBanner
+            message={`${LOW_EGRESS_NOTICE} Route monitoring now uses slower background refresh instead of Supabase realtime.`}
+            tone="info"
+          />
+        ) : null}
 
         {loading ? (
           <div className="rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-700">
@@ -567,6 +644,22 @@ export default function RouteMonitoringPage() {
                       {selectedRoute.latest_issue_type || "-"} · {selectedRoute.latest_issue_reported_by || "-"}
                     </p>
                   </div>
+                ) : null}
+
+                {selectedRoute.latest_stop_proof_photo_url ? (
+                  <EvidenceGallery
+                    title={t("monitoring.latest_pickup_proof", "Latest Pickup Proof")}
+                    images={[selectedRoute.latest_stop_proof_photo_url]}
+                    helper={`${selectedRoute.latest_stop_code || "-"} · ${selectedRoute.latest_stop_name || "-"} · ${formatDateTime(selectedRoute.latest_stop_completed_at, language)}`}
+                  />
+                ) : null}
+
+                {selectedRoute.latest_issue_photo_urls?.length ? (
+                  <EvidenceGallery
+                    title={t("monitoring.latest_issue_proof", "Latest Issue Photo")}
+                    images={selectedRoute.latest_issue_photo_urls}
+                    helper={`${selectedRoute.latest_issue_type || "-"} · ${formatDateTime(selectedRoute.latest_issue_reported_at, language)}`}
+                  />
                 ) : null}
 
                 <div className="grid gap-3 sm:grid-cols-3">

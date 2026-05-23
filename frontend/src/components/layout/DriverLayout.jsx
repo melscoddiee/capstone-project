@@ -1,8 +1,17 @@
 import { useEffect, useState } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
 import logo from "../../assets/images/logo.jpg"
+import { useAuth } from "../../context/AuthContext"
+import { supabase } from "../../lib/supabase"
 import { usePreferences } from "../../hooks/usePreferences"
 import PreferencesDock from "../ui/PreferencesDock"
+import ConfirmDialog from "../ui/ConfirmDialog"
+import DashboardIcon from "./DashboardIcon"
+import {
+  WorkspaceActionButton,
+  WorkspaceActionGroup,
+  WorkspaceSidebarToggleButton,
+} from "./WorkspaceLayoutShell"
 
 const DRIVER_SIDEBAR_STORAGE_KEY = "driver-sidebar-collapsed"
 
@@ -21,12 +30,14 @@ function SidebarIcon({ collapsed }) {
   )
 }
 
-function MobileNavIcon({ label }) {
-  const initial = (label || "?").trim().slice(0, 1).toUpperCase()
-
+function MobileNavIcon({ icon, active }) {
   return (
-    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-current/10 text-[11px] font-bold">
-      {initial}
+    <span
+      className={`flex h-8 w-8 items-center justify-center rounded-full transition ${
+        active ? "bg-white/18" : "bg-current/10"
+      }`}
+    >
+      <DashboardIcon name={icon || "dashboard"} className="h-4 w-4" />
     </span>
   )
 }
@@ -39,7 +50,9 @@ export default function DriverLayout({
 }) {
   const navigate = useNavigate()
   const location = useLocation()
+  const { user } = useAuth()
   const { t } = usePreferences()
+  const [logoutDialogOpen, setLogoutDialogOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(() => {
     if (typeof window === "undefined") return false
     return window.localStorage.getItem(DRIVER_SIDEBAR_STORAGE_KEY) === "true"
@@ -51,6 +64,20 @@ export default function DriverLayout({
   }, [collapsed])
 
   const expanded = !collapsed
+
+  async function confirmLogout() {
+    await supabase.auth.signOut()
+    navigate("/login", { replace: true })
+  }
+
+  function handleBack() {
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      navigate(-1)
+      return
+    }
+
+    navigate("/driver/dashboard", { replace: false })
+  }
 
   function getLabel(item) {
     return item.labelKey ? t(item.labelKey, item.label || item.labelKey) : item.label
@@ -84,15 +111,11 @@ export default function DriverLayout({
           >
             <div className="mb-8 flex items-center justify-between gap-3">
               <img src={logo} alt="Waste4Change" className="h-14 w-28 object-contain" />
-              <button
-                type="button"
+              <WorkspaceSidebarToggleButton
+                collapsed={false}
                 onClick={() => setCollapsed(true)}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-white transition hover:bg-white/20"
-                aria-label={t("admin.sidebar_hide", "Hide Sidebar")}
-                title={t("admin.sidebar_hide", "Hide Sidebar")}
-              >
-                <SidebarIcon collapsed={false} />
-              </button>
+                className="h-10 w-10 rounded-xl border-white/10 bg-white/10 text-white hover:bg-white/20"
+              />
             </div>
 
             <div className="mb-6 rounded-2xl bg-white/10 px-4 py-3">
@@ -121,7 +144,16 @@ export default function DriverLayout({
                         : "cursor-not-allowed text-white/45"
                     }`}
                   >
-                    <span>{label}</span>
+                    <span className="flex items-center gap-3">
+                      <span
+                        className={`inline-flex h-9 w-9 items-center justify-center rounded-2xl ${
+                          active ? "bg-[#1f6c78]/10 text-[#1f6c78]" : "bg-white/10 text-white/90"
+                        }`}
+                      >
+                        <DashboardIcon name={item.icon || "dashboard"} className="h-4 w-4" />
+                      </span>
+                      <span>{label}</span>
+                    </span>
                     {!item.path && (
                       <span className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-white/70">
                         {t("common.soon", "Soon")}
@@ -143,15 +175,11 @@ export default function DriverLayout({
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 {collapsed && (
-                  <button
-                    type="button"
+                  <WorkspaceSidebarToggleButton
+                    collapsed
                     onClick={() => setCollapsed(false)}
-                    className="hidden h-10 w-10 items-center justify-center rounded-xl bg-white/10 transition hover:bg-white/20 lg:inline-flex"
-                    aria-label={t("admin.sidebar_show", "Open Sidebar")}
-                    title={t("admin.sidebar_show", "Open Sidebar")}
-                  >
-                    <SidebarIcon collapsed />
-                  </button>
+                    className="hidden rounded-xl border-white/10 bg-white/10 text-white hover:bg-white/20 lg:inline-flex"
+                  />
                 )}
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/60">
@@ -160,6 +188,23 @@ export default function DriverLayout({
                   <h1 className="mt-0.5 text-lg font-semibold leading-tight sm:text-xl">{brand}</h1>
                 </div>
               </div>
+
+              <WorkspaceActionGroup className="ml-auto mr-20 bg-white/10 px-2 py-2 sm:mr-24 md:mr-28">
+                <WorkspaceActionButton
+                  onClick={handleBack}
+                  icon="arrowLeft"
+                  title="Go back"
+                  ariaLabel="Go back"
+                  className="border-white/10 bg-white/10 text-white hover:bg-white/20"
+                />
+                <WorkspaceActionButton
+                  onClick={() => setLogoutDialogOpen(true)}
+                  icon="logout"
+                  tone="rose"
+                  title="Logout"
+                  ariaLabel="Logout"
+                />
+              </WorkspaceActionGroup>
             </div>
           </header>
 
@@ -187,13 +232,24 @@ export default function DriverLayout({
                     : "cursor-not-allowed text-slate-300"
                 }`}
               >
-                <MobileNavIcon label={label} />
+                <MobileNavIcon icon={item.icon} active={active} />
                 <span className="max-w-full truncate">{label}</span>
               </button>
             )
           })}
         </div>
       </nav>
+
+      <ConfirmDialog
+        open={logoutDialogOpen}
+        title="Logout now?"
+        message={`You will end the current session for ${user?.full_name || "this driver account"} and return to the login page.`}
+        confirmLabel="Logout"
+        cancelLabel="Cancel"
+        onConfirm={() => void confirmLogout()}
+        onClose={() => setLogoutDialogOpen(false)}
+        tone="slate"
+      />
     </div>
   )
 }

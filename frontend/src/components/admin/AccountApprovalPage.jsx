@@ -1,17 +1,27 @@
 import { useEffect, useMemo, useState } from "react"
 import { useNavigate } from "react-router-dom"
-import AdminLayout from "../layout/AdminLayout"
+import {
+  ApprovalErrorBanner,
+  ApprovalFiltersCard,
+  ApprovalMetricCard,
+  ApprovalPageHeader,
+  ApprovalTableCard,
+} from "./ApprovalWorkspace"
+import AccountManagementLayout from "../layout/AccountManagementLayout"
+import { useAuth } from "../../context/AuthContext"
 import Input from "../ui/Input"
 import Select from "../ui/Select"
 import DatePicker from "../ui/DatePicker"
 import AddAccountModal from "./AddAccountModal"
 import AccountActionMenu from "./AccountActionMenu"
 import { applyAccountAction, getAccountsByRole } from "../../lib/adminApi"
+import { getEffectiveRole } from "../../utils/authFlow"
 
 const STATUS_FILTERS = [
   { value: "all", label: "Semua" },
   { value: "draft", label: "Draft" },
   { value: "submitted", label: "Submitted" },
+  { value: "send_back", label: "Send Back" },
   { value: "approved", label: "Approved" },
   { value: "on_hold", label: "On Hold" },
   { value: "rejected", label: "Rejected" },
@@ -21,6 +31,7 @@ function StatusBadge({ status }) {
   const styles = {
     draft: "bg-amber-100 text-amber-700",
     submitted: "bg-sky-100 text-sky-700",
+    send_back: "bg-amber-100 text-amber-800",
     approved: "bg-emerald-100 text-emerald-700",
     on_hold: "bg-violet-100 text-violet-700",
     rejected: "bg-rose-100 text-rose-700",
@@ -32,17 +43,8 @@ function StatusBadge({ status }) {
         styles[status] || "bg-gray-100 text-gray-600"
       }`}
     >
-      {status || "-"}
+      {status ? String(status).replace(/_/g, " ") : "-"}
     </span>
-  )
-}
-
-function StatCard({ label, value }) {
-  return (
-    <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-gray-100">
-      <p className="text-sm text-gray-500">{label}</p>
-      <p className="mt-2 text-3xl font-semibold text-teal-700">{value}</p>
-    </div>
   )
 }
 
@@ -51,11 +53,14 @@ export default function AccountApprovalPage({
   requestedRole,
   roleLabel = "User",
   mode = "approval",
-  LayoutComponent = AdminLayout,
+  LayoutComponent = AccountManagementLayout,
   detailBasePath = "/admin/account",
 }) {
   const WrapperLayout = LayoutComponent
   const navigate = useNavigate()
+  const { user } = useAuth()
+  const currentRole = getEffectiveRole(user)
+  const canCreateAccounts = currentRole === "super_admin"
   const [users, setUsers] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
@@ -70,23 +75,20 @@ export default function AccountApprovalPage({
     status: "all",
   })
 
-  useEffect(() => {
-    fetchUsers()
-  }, [requestedRole, mode])
-
   const fetchUsers = async () => {
     setLoading(true)
     setError("")
 
     try {
-      const data = await getAccountsByRole(mode === "admin" ? "admin" : requestedRole)
+      const data = await getAccountsByRole(requestedRole)
       const sorted = [...data].sort((a, b) => {
         const priority = {
           submitted: 0,
-          draft: 1,
+          send_back: 1,
           on_hold: 2,
-          approved: 3,
-          rejected: 4,
+          draft: 3,
+          approved: 4,
+          rejected: 5,
         }
 
         return (priority[a.status] ?? 99) - (priority[b.status] ?? 99)
@@ -99,6 +101,48 @@ export default function AccountApprovalPage({
       setLoading(false)
     }
   }
+
+  useEffect(() => {
+    let active = true
+
+    const fetchInitialUsers = async () => {
+      setLoading(true)
+      setError("")
+
+      try {
+        const data = await getAccountsByRole(requestedRole)
+        if (!active) return
+
+        const sorted = [...data].sort((a, b) => {
+          const priority = {
+            submitted: 0,
+            send_back: 1,
+            on_hold: 2,
+            draft: 3,
+            approved: 4,
+            rejected: 5,
+          }
+
+          return (priority[a.status] ?? 99) - (priority[b.status] ?? 99)
+        })
+        setUsers(sorted)
+      } catch (err) {
+        if (!active) return
+        setError(err.message)
+        setUsers([])
+      } finally {
+        if (active) {
+          setLoading(false)
+        }
+      }
+    }
+
+    fetchInitialUsers()
+
+    return () => {
+      active = false
+    }
+  }, [requestedRole, mode])
 
   const filteredUsers = useMemo(() => {
     return users.filter((user) => {
@@ -163,44 +207,46 @@ export default function AccountApprovalPage({
 
   return (
     <WrapperLayout>
-      <div>
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold text-gray-900">{title}</h1>
-            <p className="mt-1 text-sm text-gray-500">
-              {mode === "admin"
-                ? "Manage admin accounts and review the complete account details."
-                : "Review submitted accounts, manage approval status, and inspect details before decision."}
-            </p>
-          </div>
+      <div className="mx-auto max-w-[1440px] space-y-6">
+        <ApprovalPageHeader
+          eyebrow={`${roleLabel} Approval`}
+          title={title}
+          description={
+            mode === "admin"
+              ? "Manage internal admin-side accounts and review complete account details before updating status."
+              : "Review submitted accounts, manage approval status, and inspect details before making a decision."
+          }
+          action={
+            <div className="flex flex-wrap gap-3">
+              {canCreateAccounts ? (
+                <button
+                  type="button"
+                  onClick={() => setShowAddModal(true)}
+                  className="rounded-xl bg-teal-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-teal-700"
+                >
+                  Add {roleLabel}
+                </button>
+              ) : null}
 
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={() => setShowAddModal(true)}
-              className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700"
-            >
-              + Add {roleLabel}
-            </button>
+              <button
+                type="button"
+                onClick={fetchUsers}
+                className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
+              >
+                Refresh Data
+              </button>
+            </div>
+          }
+        />
 
-            <button
-              type="button"
-              onClick={fetchUsers}
-              className="rounded-xl border border-teal-200 px-4 py-2 text-sm font-medium text-teal-700 hover:bg-teal-50"
-            >
-              Refresh Data
-            </button>
-          </div>
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          <ApprovalMetricCard label="Total Requests" value={summary.total} helper="All approval records for this role" icon="users" tone="teal" />
+          <ApprovalMetricCard label="Submitted" value={summary.submitted} helper="Waiting for review decision" icon="clock" tone="amber" />
+          <ApprovalMetricCard label="Approved" value={summary.approved} helper="Already approved accounts" icon="check" tone="emerald" />
+          <ApprovalMetricCard label="Draft" value={summary.draft} helper="Still incomplete or not submitted" icon="file" tone="slate" />
         </div>
 
-        <div className="mt-6 grid gap-4 md:grid-cols-4">
-          <StatCard label="Total Requests" value={summary.total} />
-          <StatCard label="Submitted" value={summary.submitted} />
-          <StatCard label="Approved" value={summary.approved} />
-          <StatCard label="Draft" value={summary.draft} />
-        </div>
-
-        <div className="mt-6 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-gray-100">
+        <ApprovalFiltersCard>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-6">
             <Input
               placeholder={`Cari ID ${roleLabel}`}
@@ -243,18 +289,14 @@ export default function AccountApprovalPage({
               ))}
             </Select>
           </div>
-        </div>
+        </ApprovalFiltersCard>
 
-        {error && (
-          <div className="mt-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-            {error}
-          </div>
-        )}
+        <ApprovalErrorBanner message={error} />
 
-        <div className="mt-6 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-gray-100">
-          <div className="max-h-[560px] overflow-auto">
+        <ApprovalTableCard>
+          <div className="relative max-h-[560px] overflow-auto">
             <table className="min-w-[1140px] w-full text-left">
-              <thead className="sticky top-0 bg-gray-50 text-sm text-gray-500">
+              <thead className="sticky top-0 z-30 bg-gray-50 text-sm text-gray-500 shadow-[inset_0_-1px_0_0_rgb(229,231,235)]">
                 <tr>
                   <th className="px-5 py-4 font-semibold">Name</th>
                   <th className="px-5 py-4 font-semibold">ID</th>
@@ -265,7 +307,9 @@ export default function AccountApprovalPage({
                   <th className="px-5 py-4 font-semibold">Role</th>
                   <th className="px-5 py-4 font-semibold">Created At</th>
                   <th className="px-5 py-4 font-semibold">Status</th>
-                  <th className="px-5 py-4 font-semibold">Action</th>
+                  <th className="sticky right-0 top-0 z-40 border-l border-gray-100 bg-gray-50 px-5 py-4 font-semibold shadow-[-8px_0_16px_-12px_rgba(15,23,42,0.2)]">
+                    Action
+                  </th>
                 </tr>
               </thead>
 
@@ -306,7 +350,7 @@ export default function AccountApprovalPage({
                       <td className="px-5 py-4">
                         <StatusBadge status={user.status} />
                       </td>
-                      <td className="px-5 py-4">
+                      <td className="sticky right-0 z-20 border-l border-gray-100 bg-white px-5 py-4 shadow-[-8px_0_16px_-12px_rgba(15,23,42,0.16)]">
                         <div className="flex items-center gap-2">
                           <button
                             type="button"
@@ -327,15 +371,17 @@ export default function AccountApprovalPage({
               </tbody>
             </table>
           </div>
-        </div>
+        </ApprovalTableCard>
 
-        <AddAccountModal
-          open={showAddModal}
-          onClose={() => setShowAddModal(false)}
-          onCreated={() => fetchUsers()}
-          roleLabel={roleLabel}
-          defaultRole={requestedRole}
-        />
+        {canCreateAccounts ? (
+          <AddAccountModal
+            open={showAddModal}
+            onClose={() => setShowAddModal(false)}
+            onCreated={() => fetchUsers()}
+            roleLabel={roleLabel}
+            defaultRole={requestedRole}
+          />
+        ) : null}
       </div>
     </WrapperLayout>
   )

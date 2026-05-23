@@ -12,6 +12,11 @@ dependencies = [
   "pyjwt",
   "supabase",
   "email-validator",
+  "pandas",
+  "openpyxl",
+  "joblib",
+  "scikit-learn",
+  "xgboost",
 ]
 
 [tool.uv]

@@ -1,19 +1,44 @@
 import { useEffect, useRef, useState } from "react"
-import Button from "../ui/Button"
+import { createPortal } from "react-dom"
+import DashboardIcon from "../layout/DashboardIcon"
+import AccountActionDialog from "./AccountActionDialog"
 
-export default function AccountActionMenu({ disabled, role, onAction }) {
+const DEFAULT_LABELS = {
+  accept: "Accept",
+  hold: "Hold",
+  reject: "Reject",
+  holdReason: "Reason for hold",
+  rejectReason: "Reason for reject",
+  reasonPlaceholder: "Write the reason for this action",
+  save: "Save Action",
+}
+
+export default function AccountActionMenu({
+  disabled,
+  role,
+  onAction,
+  labels = DEFAULT_LABELS,
+  buildPayload,
+  acceptDisabled = false,
+  acceptHelper = "",
+}) {
   const [open, setOpen] = useState(false)
   const [reasonMode, setReasonMode] = useState("")
   const [reason, setReason] = useState("")
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
   const containerRef = useRef(null)
+  const triggerRef = useRef(null)
+  const menuRef = useRef(null)
+  const [menuStyle, setMenuStyle] = useState(null)
 
   useEffect(() => {
     const handleClickOutside = (event) => {
-      if (!containerRef.current?.contains(event.target)) {
-        setOpen(false)
+      const target = event.target
+      if (containerRef.current?.contains(target) || menuRef.current?.contains(target)) {
+        return
       }
+      setOpen(false)
     }
 
     document.addEventListener("mousedown", handleClickOutside)
@@ -26,6 +51,59 @@ export default function AccountActionMenu({ disabled, role, onAction }) {
     setReason("")
     setLoading(false)
     setError("")
+  }
+
+  useEffect(() => {
+    if (!open) return undefined
+
+    const updatePosition = () => {
+      const rect = triggerRef.current?.getBoundingClientRect()
+      if (!rect) return
+
+      const menuWidth = 192
+      const estimatedHeight = 156
+      const gap = 8
+      const viewportPadding = 12
+      const openUp =
+        window.innerHeight - rect.bottom < estimatedHeight + gap && rect.top > estimatedHeight
+
+      const top = openUp
+        ? Math.max(viewportPadding, rect.top - estimatedHeight - gap)
+        : Math.min(window.innerHeight - estimatedHeight - viewportPadding, rect.bottom + gap)
+      const left = Math.min(
+        Math.max(viewportPadding, rect.right - menuWidth),
+        window.innerWidth - menuWidth - viewportPadding
+      )
+
+      setMenuStyle({
+        position: "fixed",
+        top,
+        left,
+        width: menuWidth,
+        zIndex: 80,
+      })
+    }
+
+    updatePosition()
+    window.addEventListener("resize", updatePosition)
+    window.addEventListener("scroll", updatePosition, true)
+
+    return () => {
+      window.removeEventListener("resize", updatePosition)
+      window.removeEventListener("scroll", updatePosition, true)
+    }
+  }, [open, reasonMode])
+
+  const getPayload = (action, nextReason) => {
+    if (buildPayload) {
+      return buildPayload(action, nextReason)
+    }
+
+    return {
+      role,
+      action,
+      reason: nextReason,
+    }
   }
 
   const submitAction = async (payload) => {
@@ -41,9 +119,24 @@ export default function AccountActionMenu({ disabled, role, onAction }) {
     }
   }
 
+  const openReasonDialog = (mode) => {
+    setOpen(false)
+    setReasonMode(mode)
+    setReason("")
+    setError("")
+  }
+
+  const closeReasonDialog = () => {
+    setReasonMode("")
+    setReason("")
+    setLoading(false)
+    setError("")
+  }
+
   return (
     <div ref={containerRef} className="relative">
       <button
+        ref={triggerRef}
         type="button"
         disabled={disabled}
         onClick={() => setOpen((prev) => !prev)}
@@ -54,84 +147,89 @@ export default function AccountActionMenu({ disabled, role, onAction }) {
         }`}
         aria-label="Account actions"
       >
-        :
+        <DashboardIcon name="more" className="h-5 w-5" />
       </button>
 
-      {open && (
-        <div className="absolute right-0 z-30 mt-2 w-48 rounded-2xl border border-gray-100 bg-white p-2 shadow-xl">
-          {!reasonMode ? (
-            <>
+      {open && menuStyle
+        ? createPortal(
+            <div
+              ref={menuRef}
+              style={menuStyle}
+              className="rounded-2xl border border-gray-100 bg-white p-2 shadow-xl"
+            >
               <button
                 type="button"
-                onClick={() => submitAction({ role, action: "accept", reason: null })}
-                className="block w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-gray-700 hover:bg-gray-50"
+                onClick={() => {
+                  if (acceptDisabled) {
+                    return
+                  }
+                  submitAction(getPayload("accept", null))
+                }}
+                aria-disabled={acceptDisabled}
+                title={acceptDisabled ? acceptHelper : labels.accept}
+                className={`block w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium ${
+                  acceptDisabled
+                    ? "cursor-not-allowed text-gray-300"
+                    : "text-gray-700 hover:bg-gray-50"
+                }`}
               >
-                Accept
+                {labels.accept}
               </button>
+              {acceptDisabled && acceptHelper ? (
+                <p className="px-3 pb-2 pt-1 text-xs leading-5 text-slate-400">{acceptHelper}</p>
+              ) : null}
               <button
                 type="button"
-                onClick={() => setReasonMode("hold")}
+                onClick={() => openReasonDialog("hold")}
                 className="block w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-amber-700 hover:bg-amber-50"
               >
-                Hold
+                {labels.hold}
               </button>
               <button
                 type="button"
-                onClick={() => setReasonMode("reject")}
+                onClick={() => openReasonDialog("reject")}
                 className="block w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-rose-700 hover:bg-rose-50"
               >
-                Reject
+                {labels.reject}
               </button>
-            </>
-          ) : (
-            <div className="p-2">
-              <p className="text-sm font-medium text-gray-900">
-                {reasonMode === "hold" ? "Reason for hold" : "Reason for reject"}
-              </p>
+            </div>,
+            document.body
+          )
+        : null}
 
-              <textarea
-                rows={3}
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-                className="mt-3 w-full rounded-xl border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-300"
-                placeholder="Write the reason for this action"
-              />
-
-              {error && <p className="mt-2 text-xs text-red-600">{error}</p>}
-
-              <div className="mt-3 flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setReasonMode("")
-                    setReason("")
-                    setError("")
-                  }}
-                  className="rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-600 hover:bg-gray-50"
-                >
-                  Back
-                </button>
-
-                <div className="flex-1">
-                  <Button
-                    className="py-2.5 text-sm"
-                    onClick={() =>
-                      submitAction({
-                        role,
-                        action: reasonMode,
-                        reason,
-                      })
-                    }
-                    loading={loading}
-                  >
-                    Save Action
-                  </Button>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
+      <AccountActionDialog
+        open={Boolean(reasonMode)}
+        mode={reasonMode}
+        value={reason}
+        onChange={setReason}
+        onClose={closeReasonDialog}
+        onSubmit={() => submitAction(getPayload(reasonMode, reason))}
+        loading={loading}
+        error={error}
+        placeholder={labels.reasonPlaceholder}
+        labels={{
+          fieldLabel: "Message",
+          submitLabel: labels.save,
+        }}
+        copy={{
+          hold: {
+            eyebrow: "Account action",
+            title: labels.holdReason,
+            description: "Add a clear message that will be shared with the user.",
+            accentClassName: "text-amber-600",
+            buttonClassName: "bg-amber-500 text-white hover:!bg-amber-600",
+            submitLabel: labels.save,
+          },
+          reject: {
+            eyebrow: "Account action",
+            title: labels.rejectReason,
+            description: "Add a clear message that will be shared with the user.",
+            accentClassName: "text-rose-600",
+            buttonClassName: "bg-rose-600 text-white hover:!bg-rose-700",
+            submitLabel: labels.save,
+          },
+        }}
+      />
     </div>
   )
 }

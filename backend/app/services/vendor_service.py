@@ -1,0 +1,1210 @@
+from __future__ import annotations
+
+from datetime import datetime
+from uuid import UUID
+
+import bcrypt
+from fastapi import HTTPException, status
+from sqlalchemy.orm import Session, selectinload
+
+from app.core.supabase_client import supabase_admin
+from app.models.procurement import VendorPerformance, VendorReviewLog
+from app.models.vendor import Company, Vendor, VendorCapability, VendorDocument
+from app.schemas.vendor import (
+    CompanyCreate,
+    VendorCreate,
+    VendorDocumentCreate,
+    VendorLogin,
+    VendorProfileDecisionRequest,
+    VendorProfileCreate,
+    VendorProfileUpdate,
+)
+from app.services.auth_service import create_access_token
+
+try:
+    from app.ml.predict_selection import predict_vendor_selection
+except Exception:  # pragma: no cover
+    predict_vendor_selection = None
+
+
+REQUIRED_DOCUMENT_TYPES = ("NIB_OSS", "NPWP", "COMPANY_PROFILE", "LOGISTICS_CAPABILITY")
+CONDITIONAL_DOCUMENT_TYPES = ("OPERATIONAL_TRANSPORT_DOCS",)
+OPTIONAL_DOCUMENT_TYPES = ("PROJECT_REFERENCE", "CERTIFICATION", "SUPPORTING")
+DOCUMENT_TYPE_ORDER = REQUIRED_DOCUMENT_TYPES + CONDITIONAL_DOCUMENT_TYPES + OPTIONAL_DOCUMENT_TYPES
+VERIFIED_DOCUMENT_STATUSES = {"verified", "approved"}
+DOCUMENT_TYPE_LABELS = {
+    "NIB_OSS": "Business License (NIB/OSS)",
+    "NPWP": "Tax ID (NPWP)",
+    "COMPANY_PROFILE": "Company Profile",
+    "LOGISTICS_CAPABILITY": "Logistics Capability",
+    "OPERATIONAL_TRANSPORT_DOCS": "Operational Transport Docs",
+    "PROJECT_REFERENCE": "Project Reference",
+    "CERTIFICATION": "Certification",
+    "SUPPORTING": "Supporting Document",
+}
+
+
+def _hash_password(password: str) -> str:
+    return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+
+
+def _verify_password(password: str, password_hash: str) -> bool:
+    return bcrypt.checkpw(password.encode("utf-8"), password_hash.encode("utf-8"))
+
+
+def _parse_uuid_or_404(value: str, detail: str):
+    try:
+        return UUID(value)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=detail) from exc
+
+
+def _vendor_query(db: Session):
+    return db.query(Vendor).options(
+        selectinload(Vendor.capability),
+        selectinload(Vendor.documents),
+    )
+
+
+def _get_vendor_profile_row(user_id: str) -> dict | None:
+    result = (
+        supabase_admin.table("profiles")
+        .select("*")
+        .eq("id", user_id)
+        .single()
+        .execute()
+    )
+    return result.data
+
+
+def _sync_profile_status(user_id: str, vendor_status: str) -> None:
+    payload: dict[str, str | None] = {"requested_role": "vendor"}
+
+    if vendor_status == "approved":
+        payload.update({"status": "approved", "role": "vendor"})
+    elif vendor_status == "on_hold":
+        payload.update({"status": "on_hold"})
+    elif vendor_status == "rejected":
+        payload.update({"status": "rejected"})
+    else:
+        payload.update({"status": "submitted"})
+
+    supabase_admin.table("profiles").update(payload).eq("id", user_id).execute()
+
+
+def _sync_vendor_review_state(
+    user_id: str,
+    vendor_status: str,
+    reviewer_id: str | None,
+    reason: str | None,
+) -> None:
+    payload: dict[str, str | None] = {
+        "requested_role": "vendor",
+        "status": "submitted",
+        "reviewed_by": reviewer_id,
+        "reviewed_at": datetime.utcnow().isoformat(),
+        "review_note": reason,
+    }
+
+    if vendor_status == "approved":
+        payload.update({"status": "approved", "role": "vendor"})
+    elif vendor_status == "on_hold":
+        payload.update({"status": "on_hold"})
+    elif vendor_status == "rejected":
+        payload.update({"status": "rejected"})
+
+    supabase_admin.table("profiles").update(payload).eq("id", user_id).execute()
+
+
+def _normalize_document_type(document_type: str) -> str:
+    normalized = (document_type or "").strip().upper()
+    if normalized not in DOCUMENT_TYPE_ORDER:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid vendor document type.",
+        )
+    return normalized
+
+
+def _document_label(document_type: str) -> str:
+    return DOCUMENT_TYPE_LABELS.get(document_type, document_type.replace("_", " ").title())
+
+
+def _serialize_capability(capability: VendorCapability | None) -> dict | None:
+    if not capability:
+        return None
+
+    return {
+        "vehicle_type": capability.vehicle_type,
+        "service_type": capability.service_type,
+        "capacity_unit": capability.capacity_unit,
+        "fleet_count": capability.fleet_count,
+    }
+
+
+def _serialize_document(document: VendorDocument) -> dict:
+    document_status = "verified" if document.status in VERIFIED_DOCUMENT_STATUSES else document.status
+
+    return {
+        "id": document.id,
+        "document_type": document.document_type,
+        "file_url": document.file_url,
+        "status": document_status,
+        "evidence_status": document.evidence_status,
+        "reject_reason": document.reject_reason,
+        "expiry_date": document.expiry_date,
+        "resubmission_count": int(document.resubmission_count or 0),
+        "reviewed_by": document.reviewed_by,
+        "reviewed_at": document.reviewed_at,
+        "created_at": document.created_at,
+        "updated_at": document.updated_at,
+    }
+
+
+def _clean_optional_text(value: str | None) -> str | None:
+    normalized = (value or "").strip()
+    return normalized or None
+
+
+def _selection_feature_scores(vendor: Vendor, validation_state: dict) -> dict[str, float]:
+    qualification_status = _derive_qualification_status(vendor, validation_state)
+    required_docs_uploaded_count = sum(1 for document_type in REQUIRED_DOCUMENT_TYPES if any(document.document_type == document_type for document in vendor.documents))
+    required_docs_verified_count = sum(
+        1
+        for document_type in REQUIRED_DOCUMENT_TYPES
+        if any(
+            document.document_type == document_type and document.status in VERIFIED_DOCUMENT_STATUSES
+            for document in vendor.documents
+        )
+    )
+
+    legal_score = (
+        95.0
+        if validation_state["documents_approved"]
+        else 72.0
+        if validation_state["required_documents_uploaded"]
+        else 35.0
+    )
+    capability_score = 82.0 if vendor.capability and (vendor.capability.capacity_unit or "").strip() else 58.0
+    cost_score = 80.0 if vendor.price_range_min is not None and vendor.price_range_max is not None else 55.0
+    fit_score = 82.0 if (vendor.service_coverage or "").strip() else 58.0
+    experience_score = float(
+        min(
+            95,
+            45 + min(int(vendor.years_in_operation or 0), 10) * 4 + min(int(vendor.project_reference_count or 0), 20),
+        )
+    )
+    response_score = 78.0 if (vendor.contact_person or "").strip() and (vendor.phone or "").strip() else 52.0
+
+    return {
+        "qualification_status": qualification_status,
+        "qualification_code": {
+            "not_qualified": 0.0,
+            "qualified_with_note": 1.0,
+            "qualified": 2.0,
+        }[qualification_status],
+        "required_docs_uploaded_count": float(required_docs_uploaded_count),
+        "required_docs_verified_count": float(required_docs_verified_count),
+        "legal_compliance_score": legal_score,
+        "logistics_capability_score": capability_score,
+        "cost_competitiveness_score": cost_score,
+        "service_fit_score": fit_score,
+        "experience_reference_score": experience_score,
+        "responsiveness_score": response_score,
+    }
+
+
+def _derive_qualification_status(vendor: Vendor, validation_state: dict) -> str:
+    if not validation_state["profile_complete"] or not validation_state["required_documents_uploaded"]:
+        return "not_qualified"
+    if validation_state["documents_approved"]:
+        return "qualified"
+    return "qualified_with_note"
+
+
+def _derive_selection_state(vendor: Vendor, validation_state: dict) -> dict:
+    base_scores = _selection_feature_scores(vendor, validation_state)
+    qualification_status = str(base_scores["qualification_status"])
+
+    if vendor.selection_score is not None:
+        selection_score = round(float(vendor.selection_score), 2)
+    else:
+        selection_score = round(
+            base_scores["legal_compliance_score"] * 0.25
+            + base_scores["logistics_capability_score"] * 0.25
+            + base_scores["cost_competitiveness_score"] * 0.20
+            + base_scores["service_fit_score"] * 0.15
+            + base_scores["experience_reference_score"] * 0.10
+            + base_scores["responsiveness_score"] * 0.05,
+            2,
+        )
+
+    ml_prediction = None
+    if predict_vendor_selection is not None:
+        try:
+            ml_prediction = predict_vendor_selection(
+                {
+                    **base_scores,
+                    "ahp_selection_score": float(selection_score),
+                }
+            )
+        except Exception:
+            ml_prediction = None
+
+    if ml_prediction is not None:
+        selection_status = str(ml_prediction["selection_status"])
+        recommendation = str(ml_prediction["recommendation"])
+        risk_probability = round(float(ml_prediction["risk_probability"]), 4)
+        risk_label = str(ml_prediction["risk_label"])
+    else:
+        risk_probability = (
+            round(float(vendor.onboarding_risk_probability), 4)
+            if vendor.onboarding_risk_probability is not None
+            else round(
+                min(
+                    0.92,
+                    0.18
+                    + (0.30 if qualification_status == "not_qualified" else 0.0)
+                    + (0.15 if qualification_status == "qualified_with_note" else 0.0)
+                    + (0.12 if not validation_state["documents_approved"] else 0.0)
+                    + (0.08 if vendor.price_range_min is None or vendor.price_range_max is None else 0.0),
+                ),
+                4,
+            )
+        )
+
+        if vendor.selection_status:
+            selection_status = vendor.selection_status
+        else:
+            if qualification_status == "not_qualified":
+                selection_status = "not_recommended"
+            elif selection_score >= 80 and risk_probability < 0.45:
+                selection_status = "preferred"
+            else:
+                selection_status = "consider_with_caution"
+
+        risk_label = vendor.onboarding_risk_label
+        if not risk_label:
+            if risk_probability >= 0.67:
+                risk_label = "high"
+            elif risk_probability >= 0.45:
+                risk_label = "medium"
+            else:
+                risk_label = "low"
+
+        recommendation = vendor.selection_recommendation
+        if not recommendation:
+            recommendation = {
+                "preferred": "Preferred",
+                "consider_with_caution": "Consider with caution",
+                "not_recommended": "Not recommended",
+            }[selection_status]
+
+    if qualification_status == "not_qualified":
+        selection_status = "not_recommended"
+        recommendation = "Not recommended"
+        risk_probability = max(risk_probability, 0.67)
+        risk_label = "high" if risk_probability >= 0.67 else risk_label
+
+    return {
+        "qualification_status": vendor.qualification_status or qualification_status,
+        "selection_status": selection_status,
+        "selection_score": selection_score,
+        "selection_recommendation": recommendation,
+        "onboarding_risk_probability": risk_probability,
+        "onboarding_risk_label": risk_label,
+    }
+
+
+def _serialize_evaluation_summary(performance: VendorPerformance) -> dict:
+    weighted_total_score = float(
+        performance.weighted_total_score
+        if performance.weighted_total_score is not None
+        else (performance.total_score or 0) / 100.0
+    )
+    total_score = round(float(performance.total_score or 0), 2)
+    if total_score >= 80:
+        status_label = "Good"
+    elif total_score >= 60:
+        status_label = "Average"
+    else:
+        status_label = "Poor"
+
+    return {
+        "performance_id": performance.id,
+        "evaluation_period": performance.evaluation_period,
+        "assessment_type": performance.assessment_type,
+        "criteria_version": performance.criteria_version,
+        "ahp_score": round(float(performance.ahp_score or total_score), 2),
+        "total_score": total_score,
+        "weighted_total_score": round(weighted_total_score, 4),
+        "status": status_label,
+        "risk_level": performance.risk_level,
+        "recommendation": performance.recommendation,
+        "ml_prediction": performance.ml_prediction,
+        "ml_target": performance.ml_target,
+        "ml_probability": None if performance.ml_probability is None else round(float(performance.ml_probability), 4),
+        "ml_model_version": performance.ml_model_version,
+        "ml_explanation": performance.ml_explanation,
+        "decision_note": performance.decision_note,
+        "created_at": performance.created_at,
+    }
+
+
+def _attach_evaluation_history(db: Session, serialized_vendor: dict, vendor_id: str) -> dict:
+    performances = (
+        db.query(VendorPerformance)
+        .filter(VendorPerformance.vendor_id == vendor_id)
+        .filter(VendorPerformance.assessment_type == "monthly")
+        .order_by(VendorPerformance.created_at.desc(), VendorPerformance.id.desc())
+        .all()
+    )
+
+    history = [_serialize_evaluation_summary(performance) for performance in performances]
+    serialized_vendor["latest_evaluation"] = history[0] if history else None
+    serialized_vendor["evaluation_history"] = history
+    return serialized_vendor
+
+
+def _serialize_review_log(log: VendorReviewLog) -> dict:
+    return {
+        "review_id": log.id,
+        "entity_type": log.entity_type,
+        "entity_id": log.entity_id,
+        "action": log.action,
+        "from_status": log.from_status,
+        "to_status": log.to_status,
+        "reviewer_id": log.reviewer_id,
+        "review_note": log.review_note,
+        "reject_reason": log.reject_reason,
+        "evidence_status": log.evidence_status,
+        "created_at": log.created_at,
+    }
+
+
+def _attach_review_history(db: Session, serialized_vendor: dict, vendor_id: str) -> dict:
+    logs = (
+        db.query(VendorReviewLog)
+        .filter(VendorReviewLog.vendor_id == vendor_id)
+        .order_by(VendorReviewLog.created_at.desc(), VendorReviewLog.id.desc())
+        .all()
+    )
+    serialized_vendor["review_history"] = [_serialize_review_log(log) for log in logs]
+    return serialized_vendor
+
+
+def _current_journey_step(vendor: Vendor, validation_state: dict, latest_evaluation: dict | None = None) -> str:
+    if not validation_state["profile_complete"]:
+        return "profile"
+    if not validation_state["required_documents_uploaded"]:
+        return "documents"
+    if vendor.status in {"pending", "on_hold", "rejected"}:
+        return "review"
+    if vendor.status == "approved" and not latest_evaluation:
+        return "selection"
+    return "result"
+
+
+def _log_review_event(
+    db: Session,
+    *,
+    vendor_id: str,
+    entity_type: str,
+    entity_id: str,
+    action: str,
+    from_status: str | None = None,
+    to_status: str | None = None,
+    reviewer_id: str | None = None,
+    review_note: str | None = None,
+    reject_reason: str | None = None,
+    evidence_status: str | None = None,
+) -> None:
+    db.add(
+        VendorReviewLog(
+            vendor_id=vendor_id,
+            entity_type=entity_type,
+            entity_id=entity_id,
+            action=action,
+            from_status=from_status,
+            to_status=to_status,
+            reviewer_id=reviewer_id,
+            review_note=review_note,
+            reject_reason=reject_reason,
+            evidence_status=evidence_status,
+        )
+    )
+
+
+def get_vendor_validation_state(vendor: Vendor) -> dict:
+    has_capability = bool(
+        vendor.capability
+        and (vendor.capability.vehicle_type or "").strip()
+        and (vendor.capability.service_type or "").strip()
+        and (vendor.capability.capacity_unit or "").strip()
+    )
+    profile_complete = all(
+        [
+            (vendor.company_name or "").strip(),
+            (vendor.contact_person or "").strip(),
+            (vendor.email or "").strip(),
+            (vendor.phone or "").strip(),
+            (vendor.address or "").strip(),
+            (vendor.business_type or "").strip(),
+            (vendor.tax_number or "").strip(),
+            (vendor.service_coverage or "").strip(),
+            (vendor.pricing_model or "").strip(),
+            (vendor.payment_term or "").strip(),
+            vendor.price_range_min is not None,
+            vendor.price_range_max is not None,
+            has_capability,
+        ]
+    )
+
+    documents_by_type = {document.document_type: document for document in vendor.documents}
+    missing_required = [
+        document_type
+        for document_type in REQUIRED_DOCUMENT_TYPES
+        if document_type not in documents_by_type
+    ]
+    rejected_required = [
+        document_type
+        for document_type in REQUIRED_DOCUMENT_TYPES
+        if document_type in documents_by_type
+        and documents_by_type[document_type].status == "rejected"
+    ]
+    pending_required = [
+        document_type
+        for document_type in REQUIRED_DOCUMENT_TYPES
+        if document_type in documents_by_type
+        and documents_by_type[document_type].status not in VERIFIED_DOCUMENT_STATUSES
+        and documents_by_type[document_type].status != "rejected"
+    ]
+
+    required_documents_uploaded = len(missing_required) == 0
+    documents_approved = (
+        required_documents_uploaded
+        and not rejected_required
+        and not pending_required
+    )
+
+    if rejected_required:
+        document_status = "rejected"
+    elif documents_approved:
+        document_status = "verified"
+    elif required_documents_uploaded or pending_required:
+        document_status = "pending"
+    else:
+        document_status = "missing"
+
+    issues: list[str] = []
+    if not profile_complete:
+        issues.append("Complete the qualification profile, commercial offer, service coverage, and logistics capability data.")
+    if missing_required:
+        missing_labels = ", ".join(_document_label(item) for item in missing_required)
+        issues.append(f"Upload required documents: {missing_labels}.")
+    if rejected_required:
+        rejected_labels = ", ".join(_document_label(item) for item in rejected_required)
+        issues.append(f"Resolve rejected documents: {rejected_labels}.")
+    elif pending_required:
+        issues.append("Required qualification documents are still pending admin verification.")
+    if vendor.status != "approved":
+        issues.append("Vendor qualification approval is still pending admin verification.")
+
+    is_vendor_valid = profile_complete and required_documents_uploaded and documents_approved
+    ready_for_evaluation = vendor.status == "approved" and is_vendor_valid
+    qualification_status = _derive_qualification_status(vendor, {
+        "profile_complete": profile_complete,
+        "required_documents_uploaded": required_documents_uploaded,
+        "documents_approved": documents_approved,
+    })
+    ready_for_selection = qualification_status in {"qualified", "qualified_with_note"}
+
+    return {
+        "profile_complete": profile_complete,
+        "required_documents_uploaded": required_documents_uploaded,
+        "documents_approved": documents_approved,
+        "is_vendor_valid": is_vendor_valid,
+        "ready_for_evaluation": ready_for_evaluation,
+        "ready_for_selection": ready_for_selection,
+        "qualification_status": qualification_status,
+        "document_status": document_status,
+        "validation_issues": issues,
+    }
+
+
+def is_vendor_valid(vendor: Vendor) -> bool:
+    return bool(get_vendor_validation_state(vendor)["is_vendor_valid"])
+
+
+def is_ready_for_evaluation(vendor: Vendor) -> bool:
+    return bool(get_vendor_validation_state(vendor)["ready_for_evaluation"])
+
+
+def _serialize_vendor(vendor: Vendor) -> dict:
+    profile = _get_vendor_profile_row(vendor.user_id) if vendor.user_id else None
+    validation_state = get_vendor_validation_state(vendor)
+    selection_state = _derive_selection_state(vendor, validation_state)
+    sorted_documents = sorted(
+        vendor.documents,
+        key=lambda item: DOCUMENT_TYPE_ORDER.index(item.document_type)
+        if item.document_type in DOCUMENT_TYPE_ORDER
+        else len(DOCUMENT_TYPE_ORDER),
+    )
+
+    return {
+        "id": vendor.id,
+        "user_id": vendor.user_id,
+        "name": vendor.company_name or vendor.name,
+        "status": vendor.status,
+        "created_at": vendor.created_at,
+        "email": vendor.email or (profile or {}).get("email"),
+        "phone": vendor.phone or (profile or {}).get("phone"),
+        "username": (profile or {}).get("username"),
+        "company_name": vendor.company_name,
+        "contact_person": vendor.contact_person,
+        "address": vendor.address,
+        "business_type": vendor.business_type,
+        "tax_number": vendor.tax_number,
+        "service_coverage": vendor.service_coverage,
+        "price_range_min": vendor.price_range_min,
+        "price_range_max": vendor.price_range_max,
+        "pricing_model": vendor.pricing_model,
+        "payment_term": vendor.payment_term,
+        "lead_time_commitment": vendor.lead_time_commitment,
+        "backup_unit_available": vendor.backup_unit_available,
+        "years_in_operation": vendor.years_in_operation,
+        "project_reference_count": vendor.project_reference_count,
+        "certification_details": vendor.certification_details,
+        "project_history": vendor.project_history,
+        "qualification_status": selection_state["qualification_status"],
+        "selection_status": selection_state["selection_status"],
+        "selection_score": selection_state["selection_score"],
+        "selection_recommendation": selection_state["selection_recommendation"],
+        "onboarding_risk_probability": selection_state["onboarding_risk_probability"],
+        "onboarding_risk_label": selection_state["onboarding_risk_label"],
+        "operational_status": vendor.operational_status or ("active" if vendor.status == "approved" else "inactive"),
+        "external_vendor_code": vendor.external_vendor_code,
+        "review_note": vendor.review_note or (profile or {}).get("review_note"),
+        "reviewed_by": vendor.reviewed_by,
+        "reviewed_at": vendor.reviewed_at or (profile or {}).get("reviewed_at"),
+        "capability": _serialize_capability(vendor.capability),
+        "documents": [_serialize_document(document) for document in sorted_documents],
+        "current_journey_step": _current_journey_step(vendor, validation_state),
+        "review_history": [],
+        **validation_state,
+    }
+
+
+def _serialize_vendor_summary(vendor: Vendor) -> dict:
+    profile = _get_vendor_profile_row(vendor.user_id) if vendor.user_id else None
+    validation_state = get_vendor_validation_state(vendor)
+    selection_state = _derive_selection_state(vendor, validation_state)
+    documents_by_type = {document.document_type: document for document in vendor.documents}
+    uploaded_required_count = sum(1 for document_type in REQUIRED_DOCUMENT_TYPES if document_type in documents_by_type)
+    verified_required_count = sum(
+        1
+        for document_type in REQUIRED_DOCUMENT_TYPES
+        if document_type in documents_by_type
+        and documents_by_type[document_type].status in VERIFIED_DOCUMENT_STATUSES
+    )
+
+    return {
+        "id": vendor.id,
+        "user_id": vendor.user_id,
+        "name": vendor.company_name or vendor.name,
+        "status": vendor.status,
+        "created_at": vendor.created_at,
+        "email": vendor.email or (profile or {}).get("email"),
+        "phone": vendor.phone or (profile or {}).get("phone"),
+        "username": (profile or {}).get("username"),
+        "company_name": vendor.company_name,
+        "contact_person": vendor.contact_person,
+        "address": vendor.address,
+        "business_type": vendor.business_type,
+        "tax_number": vendor.tax_number,
+        "service_coverage": vendor.service_coverage,
+        "price_range_min": vendor.price_range_min,
+        "price_range_max": vendor.price_range_max,
+        "pricing_model": vendor.pricing_model,
+        "payment_term": vendor.payment_term,
+        "lead_time_commitment": vendor.lead_time_commitment,
+        "backup_unit_available": vendor.backup_unit_available,
+        "years_in_operation": vendor.years_in_operation,
+        "project_reference_count": vendor.project_reference_count,
+        "qualification_status": selection_state["qualification_status"],
+        "selection_status": selection_state["selection_status"],
+        "selection_score": selection_state["selection_score"],
+        "selection_recommendation": selection_state["selection_recommendation"],
+        "onboarding_risk_probability": selection_state["onboarding_risk_probability"],
+        "onboarding_risk_label": selection_state["onboarding_risk_label"],
+        "operational_status": vendor.operational_status or ("active" if vendor.status == "approved" else "inactive"),
+        "external_vendor_code": vendor.external_vendor_code,
+        "review_note": vendor.review_note or (profile or {}).get("review_note"),
+        "reviewed_by": vendor.reviewed_by,
+        "reviewed_at": vendor.reviewed_at or (profile or {}).get("reviewed_at"),
+        "capability": _serialize_capability(vendor.capability),
+        "current_journey_step": _current_journey_step(vendor, validation_state),
+        "latest_evaluation": None,
+        "uploaded_required_count": uploaded_required_count,
+        "verified_required_count": verified_required_count,
+        "required_document_count": len(REQUIRED_DOCUMENT_TYPES),
+        **validation_state,
+    }
+
+
+def _get_vendor_by_id(db: Session, vendor_id: str) -> Vendor:
+    vendor_uuid = _parse_uuid_or_404(vendor_id, "Vendor profile not found.")
+    vendor = _vendor_query(db).filter(Vendor.id == vendor_uuid).first()
+    if not vendor:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Vendor profile not found.",
+        )
+    return vendor
+
+
+def _get_vendor_document_by_id(vendor: Vendor, document_id: str) -> VendorDocument:
+    document_uuid = _parse_uuid_or_404(document_id, "Vendor document not found.")
+    for document in vendor.documents:
+        if document.id == document_uuid:
+            return document
+
+    raise HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail="Vendor document not found.",
+    )
+
+
+def _get_or_create_vendor_for_user(db: Session, current_user: dict) -> Vendor:
+    vendor = _vendor_query(db).filter(Vendor.user_id == current_user["id"]).first()
+    if vendor:
+        return vendor
+
+    legacy_vendor = None
+    if current_user.get("email"):
+        legacy_vendor = (
+            _vendor_query(db)
+            .filter(Vendor.email == current_user["email"].lower())
+            .filter(Vendor.user_id.is_(None))
+            .first()
+        )
+
+    if legacy_vendor:
+        legacy_vendor.user_id = current_user["id"]
+        if not legacy_vendor.phone or legacy_vendor.phone == "-":
+            legacy_vendor.phone = current_user.get("phone") or "-"
+        return legacy_vendor
+
+    vendor = Vendor(
+        user_id=current_user["id"],
+        name=current_user.get("full_name") or current_user.get("username") or "Vendor",
+        status="pending",
+        email=(current_user.get("email") or f"{current_user['id']}@vendor.local").lower(),
+        phone=current_user.get("phone") or "-",
+        password_hash="managed-by-existing-auth",
+        is_active=False,
+    )
+    db.add(vendor)
+    db.flush()
+    return vendor
+
+
+def register_vendor(db: Session, data: VendorCreate) -> Vendor:
+    existing_vendor = db.query(Vendor).filter(Vendor.email == data.email.lower()).first()
+    if existing_vendor:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Vendor with this email already exists.",
+        )
+
+    vendor = Vendor(
+        name=data.name.strip(),
+        email=data.email.lower(),
+        password_hash=_hash_password(data.password),
+        phone=data.phone.strip(),
+    )
+    db.add(vendor)
+    db.commit()
+    db.refresh(vendor)
+    return vendor
+
+
+def login_vendor(db: Session, data: VendorLogin) -> str:
+    vendor = db.query(Vendor).filter(Vendor.email == data.email.lower()).first()
+    if not vendor or not _verify_password(data.password, vendor.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password.",
+        )
+
+    if not vendor.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Vendor account is inactive.",
+        )
+
+    return create_access_token({"sub": str(vendor.id), "email": vendor.email})
+
+
+def get_current_vendor(db: Session, vendor_id: str) -> Vendor:
+    vendor_uuid = _parse_uuid_or_404(vendor_id, "Vendor not found.")
+    vendor = db.query(Vendor).filter(Vendor.id == vendor_uuid).first()
+    if not vendor:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Vendor not found.",
+        )
+    return vendor
+
+
+def create_company(db: Session, vendor_id: str, data: CompanyCreate) -> Company:
+    vendor = get_current_vendor(db, vendor_id)
+    existing_company = db.query(Company).filter(Company.vendor_id == vendor.id).first()
+    if existing_company:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Company already exists for this vendor.",
+        )
+
+    company = Company(
+        vendor_id=vendor.id,
+        company_name=data.company_name.strip(),
+        address=data.address.strip(),
+        city=data.city.strip(),
+    )
+    db.add(company)
+    db.commit()
+    db.refresh(company)
+    return company
+
+
+def get_company_by_vendor(db: Session, vendor_id: str) -> Company | None:
+    vendor_uuid = _parse_uuid_or_404(vendor_id, "Vendor not found.")
+    return db.query(Company).filter(Company.vendor_id == vendor_uuid).first()
+
+
+def create_vendor_profile(db: Session, current_user: dict, data: VendorProfileCreate) -> dict:
+    existing_vendor = _vendor_query(db).filter(Vendor.user_id == current_user["id"]).first()
+    if existing_vendor:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Vendor profile already exists for this user.",
+        )
+
+    vendor = _get_or_create_vendor_for_user(db, current_user)
+    vendor.name = data.name.strip()
+    vendor.status = "pending"
+    vendor.is_active = False
+
+    db.commit()
+    vendor = _get_vendor_by_id(db, str(vendor.id))
+
+    if vendor.user_id:
+        _sync_profile_status(vendor.user_id, "pending")
+
+    return _serialize_vendor(vendor)
+
+
+def update_vendor_profile(db: Session, current_user: dict, data: VendorProfileUpdate) -> dict:
+    vendor = _get_or_create_vendor_for_user(db, current_user)
+
+    vendor.name = data.company_name.strip()
+    vendor.company_name = data.company_name.strip()
+    vendor.contact_person = data.contact_person.strip()
+    vendor.email = data.email.lower()
+    vendor.phone = data.phone.strip()
+    vendor.address = data.address.strip()
+    vendor.business_type = data.business_type.strip()
+    vendor.tax_number = data.tax_number.strip()
+    vendor.service_coverage = data.service_coverage.strip()
+    vendor.price_range_min = data.price_range_min
+    vendor.price_range_max = data.price_range_max
+    vendor.pricing_model = data.pricing_model.strip()
+    vendor.payment_term = data.payment_term.strip()
+    vendor.lead_time_commitment = _clean_optional_text(data.lead_time_commitment)
+    vendor.backup_unit_available = data.backup_unit_available
+    vendor.years_in_operation = data.years_in_operation
+    vendor.project_reference_count = data.project_reference_count
+    vendor.certification_details = _clean_optional_text(data.certification_details)
+    vendor.project_history = _clean_optional_text(data.project_history)
+
+    if vendor.status != "approved":
+        vendor.status = "pending"
+        vendor.is_active = False
+
+    vehicle_type = _clean_optional_text(data.vehicle_type)
+    service_type = _clean_optional_text(data.service_type)
+    capacity_unit = _clean_optional_text(data.capacity_unit)
+    fleet_count = data.fleet_count
+
+    if vehicle_type or service_type or capacity_unit:
+        if vendor.capability:
+            capability = vendor.capability
+        else:
+            capability = VendorCapability(vendor_id=vendor.id)
+            db.add(capability)
+
+        capability.vehicle_type = vehicle_type or "General"
+        capability.service_type = service_type or "General"
+        capability.capacity_unit = capacity_unit
+        capability.fleet_count = fleet_count
+    elif vendor.capability:
+        vendor.capability.capacity_unit = None
+        vendor.capability.fleet_count = fleet_count
+
+    db.commit()
+    vendor = _get_vendor_by_id(db, str(vendor.id))
+
+    if vendor.user_id:
+        _sync_profile_status(vendor.user_id, vendor.status)
+
+    return _serialize_vendor(vendor)
+
+
+def get_vendor_profile_by_user_id(db: Session, user_id: str) -> dict:
+    profile = _get_vendor_profile_row(user_id)
+    if not profile:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Vendor profile not found.",
+        )
+
+    effective_role = profile.get("role") or profile.get("requested_role")
+    if effective_role != "vendor":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Forbidden",
+        )
+
+    vendor = _get_or_create_vendor_for_user(db, profile)
+    db.commit()
+    vendor = _get_vendor_by_id(db, str(vendor.id))
+    serialized_vendor = _attach_evaluation_history(db, _serialize_vendor(vendor), str(vendor.id))
+    serialized_vendor["current_journey_step"] = _current_journey_step(
+        vendor,
+        get_vendor_validation_state(vendor),
+        serialized_vendor.get("latest_evaluation"),
+    )
+    return _attach_review_history(db, serialized_vendor, str(vendor.id))
+
+
+def list_vendor_profiles(
+    db: Session,
+    status_filter: str | None = None,
+    search: str | None = None,
+    page: int = 1,
+    page_size: int = 20,
+) -> dict:
+    query = _vendor_query(db)
+    if status_filter:
+        query = query.filter(Vendor.status == status_filter)
+
+    normalized_search = (search or "").strip().lower()
+    if normalized_search:
+        like_pattern = f"%{normalized_search}%"
+        query = query.filter(
+            (Vendor.name.ilike(like_pattern))
+            | (Vendor.company_name.ilike(like_pattern))
+            | (Vendor.contact_person.ilike(like_pattern))
+            | (Vendor.email.ilike(like_pattern))
+        )
+
+    total = query.count()
+    safe_page_size = max(1, min(page_size, 100))
+    safe_page = max(1, page)
+
+    vendors = (
+        query.order_by(Vendor.created_at.desc())
+        .offset((safe_page - 1) * safe_page_size)
+        .limit(safe_page_size)
+        .all()
+    )
+    serialized_vendors = [_serialize_vendor_summary(vendor) for vendor in vendors]
+    total_pages = (total + safe_page_size - 1) // safe_page_size if total else 0
+
+    return {
+        "items": serialized_vendors,
+        "total": total,
+        "page": safe_page,
+        "page_size": safe_page_size,
+        "total_pages": total_pages,
+        "has_next": safe_page < total_pages,
+        "has_previous": safe_page > 1 and total_pages > 0,
+    }
+
+
+def get_vendor_profile_by_id(db: Session, vendor_id: str) -> dict:
+    vendor = _get_vendor_by_id(db, vendor_id)
+    serialized_vendor = _attach_evaluation_history(db, _serialize_vendor(vendor), vendor_id)
+    serialized_vendor["current_journey_step"] = _current_journey_step(
+        vendor,
+        get_vendor_validation_state(vendor),
+        serialized_vendor.get("latest_evaluation"),
+    )
+    return _attach_review_history(db, serialized_vendor, vendor_id)
+
+
+def upload_vendor_document(
+    db: Session,
+    vendor_id: str,
+    current_user: dict,
+    payload: VendorDocumentCreate,
+) -> dict:
+    vendor = _get_vendor_by_id(db, vendor_id)
+    if vendor.user_id != current_user["id"]:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You can only upload documents for your own vendor profile.",
+        )
+
+    document_type = _normalize_document_type(payload.document_type)
+    existing_document = next(
+        (document for document in vendor.documents if document.document_type == document_type),
+        None,
+    )
+
+    if existing_document:
+        previous_status = existing_document.status
+        existing_document.file_url = payload.file_url
+        existing_document.status = "pending"
+        existing_document.evidence_status = "uploaded"
+        existing_document.reject_reason = None
+        existing_document.reviewed_by = None
+        existing_document.reviewed_at = None
+        existing_document.resubmission_count = int(existing_document.resubmission_count or 0) + 1
+        document = existing_document
+    else:
+        previous_status = None
+        document = VendorDocument(
+            vendor_id=vendor.id,
+            document_type=document_type,
+            file_url=payload.file_url,
+            status="pending",
+            evidence_status="uploaded",
+        )
+        db.add(document)
+
+    if vendor.status != "approved":
+        vendor.status = "pending"
+        vendor.is_active = False
+
+    _log_review_event(
+        db,
+        vendor_id=str(vendor.id),
+        entity_type="document",
+        entity_id=str(document.id) if document.id else f"{vendor.id}:{document_type}",
+        action="resubmitted" if existing_document else "uploaded",
+        from_status=previous_status,
+        to_status="pending",
+        reviewer_id=current_user["id"],
+        review_note="Vendor uploaded or updated a document.",
+        evidence_status=document.evidence_status,
+    )
+
+    db.commit()
+    db.refresh(document)
+
+    if vendor.user_id:
+        _sync_profile_status(vendor.user_id, vendor.status)
+
+    return _serialize_document(document)
+
+
+def list_vendor_documents(db: Session, vendor_id: str) -> list[dict]:
+    vendor = _get_vendor_by_id(db, vendor_id)
+    sorted_documents = sorted(
+        vendor.documents,
+        key=lambda item: DOCUMENT_TYPE_ORDER.index(item.document_type)
+        if item.document_type in DOCUMENT_TYPE_ORDER
+        else len(DOCUMENT_TYPE_ORDER),
+    )
+    return [_serialize_document(document) for document in sorted_documents]
+
+
+def approve_vendor_document(db: Session, vendor_id: str, document_id: str, reviewer_user_id: str) -> dict:
+    vendor = _get_vendor_by_id(db, vendor_id)
+    document = _get_vendor_document_by_id(vendor, document_id)
+
+    previous_status = document.status
+    document.status = "verified"
+    document.evidence_status = "accepted"
+    document.reject_reason = None
+    document.reviewed_by = reviewer_user_id
+    document.reviewed_at = datetime.utcnow()
+
+    _log_review_event(
+        db,
+        vendor_id=str(vendor.id),
+        entity_type="document",
+        entity_id=str(document.id),
+        action="approved",
+        from_status=previous_status,
+        to_status=document.status,
+        reviewer_id=reviewer_user_id,
+        review_note="Document approved during vendor verification.",
+        evidence_status=document.evidence_status,
+    )
+
+    db.commit()
+    db.refresh(document)
+
+    return _serialize_document(document)
+
+
+def reject_vendor_document(db: Session, vendor_id: str, document_id: str, reviewer_user_id: str) -> dict:
+    vendor = _get_vendor_by_id(db, vendor_id)
+    document = _get_vendor_document_by_id(vendor, document_id)
+
+    previous_status = document.status
+    document.status = "rejected"
+    document.evidence_status = "rejected"
+    document.reject_reason = document.reject_reason or "Document failed verification and requires resubmission."
+    document.reviewed_by = reviewer_user_id
+    document.reviewed_at = datetime.utcnow()
+
+    _log_review_event(
+        db,
+        vendor_id=str(vendor.id),
+        entity_type="document",
+        entity_id=str(document.id),
+        action="rejected",
+        from_status=previous_status,
+        to_status=document.status,
+        reviewer_id=reviewer_user_id,
+        review_note="Document rejected during vendor verification.",
+        reject_reason=document.reject_reason,
+        evidence_status=document.evidence_status,
+    )
+
+    db.commit()
+    db.refresh(document)
+
+    return _serialize_document(document)
+
+
+def approve_vendor_profile(db: Session, vendor_id: str) -> dict:
+    vendor = _get_vendor_by_id(db, vendor_id)
+    validation_state = get_vendor_validation_state(vendor)
+    if not validation_state["is_vendor_valid"]:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Vendor is not valid for approval. " + " ".join(validation_state["validation_issues"]),
+        )
+
+    previous_status = vendor.status
+    vendor.status = "approved"
+    vendor.is_active = True
+    vendor.qualification_status = validation_state["qualification_status"]
+    vendor.operational_status = vendor.operational_status or "inactive"
+    vendor.review_note = "Vendor profile approved after unified validation."
+    vendor.reviewed_at = datetime.utcnow()
+    _log_review_event(
+        db,
+        vendor_id=str(vendor.id),
+        entity_type="profile",
+        entity_id=str(vendor.id),
+        action="approved",
+        from_status=previous_status,
+        to_status=vendor.status,
+        review_note=vendor.review_note,
+    )
+    db.commit()
+    vendor = _get_vendor_by_id(db, vendor_id)
+
+    if vendor.user_id:
+        _sync_profile_status(vendor.user_id, "approved")
+
+    return _serialize_vendor(vendor)
+
+
+def reject_vendor_profile(db: Session, vendor_id: str) -> dict:
+    vendor = _get_vendor_by_id(db, vendor_id)
+    previous_status = vendor.status
+    vendor.status = "rejected"
+    vendor.is_active = False
+    vendor.qualification_status = "not_qualified"
+    vendor.operational_status = "inactive"
+    vendor.review_note = "Vendor profile rejected during unified review."
+    vendor.reviewed_at = datetime.utcnow()
+    _log_review_event(
+        db,
+        vendor_id=str(vendor.id),
+        entity_type="profile",
+        entity_id=str(vendor.id),
+        action="rejected",
+        from_status=previous_status,
+        to_status=vendor.status,
+        review_note=vendor.review_note,
+        reject_reason=vendor.review_note,
+    )
+    db.commit()
+    vendor = _get_vendor_by_id(db, vendor_id)
+
+    if vendor.user_id:
+        _sync_profile_status(vendor.user_id, "rejected")
+
+    return _serialize_vendor(vendor)
+
+
+def review_vendor_profile(
+    db: Session,
+    vendor_id: str,
+    payload: VendorProfileDecisionRequest,
+    reviewer_user_id: str,
+) -> dict:
+    vendor = _get_vendor_by_id(db, vendor_id)
+    reason = (payload.reason or "").strip() or None
+
+    if payload.action in {"hold", "reject"} and not reason:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Reason is required for hold or reject action.",
+        )
+
+    previous_status = vendor.status
+    if payload.action == "accept":
+        validation_state = get_vendor_validation_state(vendor)
+        if not validation_state["is_vendor_valid"]:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Vendor is not valid for approval. " + " ".join(validation_state["validation_issues"]),
+            )
+        vendor.status = "approved"
+        vendor.is_active = True
+        vendor.qualification_status = validation_state["qualification_status"]
+        vendor.operational_status = vendor.operational_status or "inactive"
+        vendor.review_note = "Vendor approved from unified review flow."
+    elif payload.action == "hold":
+        vendor.status = "on_hold"
+        vendor.is_active = False
+        vendor.qualification_status = "qualified_with_note"
+        vendor.review_note = reason
+    else:
+        vendor.status = "rejected"
+        vendor.is_active = False
+        vendor.qualification_status = "not_qualified"
+        vendor.operational_status = "inactive"
+        vendor.review_note = reason
+    vendor.reviewed_by = reviewer_user_id
+    vendor.reviewed_at = datetime.utcnow()
+
+    _log_review_event(
+        db,
+        vendor_id=str(vendor.id),
+        entity_type="profile",
+        entity_id=str(vendor.id),
+        action=vendor.status,
+        from_status=previous_status,
+        to_status=vendor.status,
+        reviewer_id=reviewer_user_id,
+        review_note=vendor.review_note,
+        reject_reason=reason if payload.action in {"hold", "reject"} else None,
+    )
+
+    db.commit()
+    vendor = _get_vendor_by_id(db, vendor_id)
+
+    if vendor.user_id:
+        _sync_vendor_review_state(vendor.user_id, vendor.status, reviewer_user_id, reason)
+
+    return _serialize_vendor(vendor)

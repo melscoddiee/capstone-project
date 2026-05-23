@@ -3,6 +3,7 @@ import PageLoader from "../components/ui/PageLoader"
 import {
   APPROVAL_STATUS,
   getApprovedRoute,
+  getAssignedRole,
   getPendingRoute,
 } from "../utils/authFlow"
 import { usePreferences } from "../hooks/usePreferences"
@@ -25,13 +26,19 @@ export default function ProtectedRoute({
     return <Navigate to="/login" />
   }
 
-  if (requireApproved && user.role !== "admin" && user.status !== APPROVAL_STATUS.APPROVED) {
+  const assignedRole = getAssignedRole(user)
+
+  if (
+    requireApproved &&
+    !["super_admin", "admin_operational"].includes(assignedRole || "") &&
+    user.status !== APPROVAL_STATUS.APPROVED
+  ) {
     return <Navigate to={getPendingRoute(user)} />
   }
 
   const acceptedRoles = allowedRoles || (allowedRole ? [allowedRole] : [])
 
-  if (acceptedRoles.length > 0 && !acceptedRoles.includes(user.role)) {
+  if (acceptedRoles.length > 0 && !acceptedRoles.includes(assignedRole)) {
     return <Navigate to={getApprovedRoute(user)} />
   }
 

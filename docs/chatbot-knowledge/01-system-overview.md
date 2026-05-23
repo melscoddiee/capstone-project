@@ -83,6 +83,8 @@ Keywords: OSRM, route geometry, route optimization, `osrm`, `mock_straight_line`
 
 The in-app chatbot is a frontend widget that sends messages to an n8n webhook.
 
+Local development can run n8n through the repository Docker Compose setup on port `5678`.
+
 Expected webhook env:
 
 ```text
@@ -109,6 +111,27 @@ Expected n8n response:
 ```
 
 The frontend also supports plain text, `{ "text": "..." }`, and `{ "output": "..." }`.
+
+Recommended future response shape:
+
+```json
+{
+  "reply": "answer text",
+  "sources": [
+    {
+      "file": "03-admin-workflows.md",
+      "section": "Route Detail And Assign Driver"
+    }
+  ],
+  "confidence": "high"
+}
+```
+
+Recommended local architecture:
+
+- n8n self-hosted by Docker Compose.
+- Ollama for local model and embeddings.
+- Supabase pgvector for persistent retrieval.
 
 ## Current Chatbot Limitation
 
