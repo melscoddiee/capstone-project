@@ -15,6 +15,10 @@ const routeOptimizationId = {
   "route_opt.no_active_run": "Belum ada run aktif",
   "route_opt.scheduler": "Jadwal Otomatis",
   "route_opt.syncing": "Menyinkronkan pickup batch, run aktif, dan ringkasan peta terbaru.",
+  "route_opt.loading_saved_title": "Memuat hasil tersimpan",
+  "route_opt.loading_saved_description":
+    "Sistem sedang memeriksa apakah service date ini sudah memiliki output cluster dan rute.",
+  "route_opt.loading_saved_short": "Memuat hasil cluster dan rute yang sudah tersimpan untuk tanggal ini...",
   "route_opt.batch_ready":
     "Batch untuk tanggal ini sudah siap secara operasional. Kamu bisa langsung lanjut ke generate clusters.",
   "route_opt.step_service_date": "Step 1",

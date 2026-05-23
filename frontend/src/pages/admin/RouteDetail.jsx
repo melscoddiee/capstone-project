@@ -4,6 +4,7 @@ import AdminLayout from "../../components/layout/AdminLayout"
 import RouteExecutionMap from "../../components/maps/RouteExecutionMap"
 import Button from "../../components/ui/Button"
 import ErrorAlert from "../../components/ui/ErrorAlert"
+import Select from "../../components/ui/Select"
 import { getDrivers } from "../../lib/resourceApi"
 import { assignRouteDriver, getOptimizationRun, getRouteDetail, getRouteDriverRecommendations } from "../../lib/routeApi"
 import { usePreferences } from "../../hooks/usePreferences"
@@ -565,10 +566,10 @@ export default function RouteDetailPage() {
                   </div>
                 </div>
 
-                <select
+                <Select
                   value={selectedDriverId}
                   onChange={(event) => setSelectedDriverId(event.target.value)}
-                  className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none focus:border-teal-400"
+                  className="w-full rounded-2xl px-4 py-3 text-sm"
                 >
                   <option value="">{t("route_detail.select_active_driver", "Select active driver")}</option>
                   {drivers.map((driver) => (
@@ -576,7 +577,7 @@ export default function RouteDetailPage() {
                       {driver.driver_code} - {driver.full_name}
                     </option>
                   ))}
-                </select>
+                </Select>
                 <div className="max-w-xs">
                   <Button onClick={handleAssignDriver} loading={assigning} disabled={!selectedDriverId}>
                     {t("route_detail.assign_route", "Assign Route to Driver")}

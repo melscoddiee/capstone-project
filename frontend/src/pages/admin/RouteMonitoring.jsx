@@ -4,6 +4,7 @@ import AdminLayout from "../../components/layout/AdminLayout"
 import Button from "../../components/ui/Button"
 import ErrorAlert from "../../components/ui/ErrorAlert"
 import Input from "../../components/ui/Input"
+import Select from "../../components/ui/Select"
 import { usePreferences } from "../../hooks/usePreferences"
 import { getRouteMonitoring } from "../../lib/routeApi"
 import { supabase } from "../../lib/supabase"
@@ -297,10 +298,10 @@ export default function RouteMonitoringPage() {
                 <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
                   {t("monitoring.service_date", "Service Date")}
                 </label>
-                <select
+                <Select
                   value={selectedServiceDate}
                   onChange={(event) => setSelectedServiceDate(event.target.value)}
-                  className="h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                  className="h-12 w-full rounded-2xl px-4 text-sm"
                 >
                   <option value="">{t("monitoring.all_dates", "All Available Dates")}</option>
                   {availableServiceDates.map((serviceDate) => (
@@ -308,7 +309,7 @@ export default function RouteMonitoringPage() {
                       {serviceDate}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
               <div className="flex items-end">
                 <Button onClick={() => loadMonitoring({ silent: true })} loading={refreshing}>
@@ -385,10 +386,10 @@ export default function RouteMonitoringPage() {
                   <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
                     {t("monitoring.route_status", "Route Status")}
                   </label>
-                  <select
+                  <Select
                     value={statusFilter}
                     onChange={(event) => setStatusFilter(event.target.value)}
-                    className="h-11 w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                    className="h-11 w-full rounded-2xl px-4 text-sm"
                   >
                     <option value="all">{t("monitoring.status_all", "All Statuses")}</option>
                     <option value="pending_driver_confirmation">{t("status.pending_driver_confirmation", "Pending Driver Confirmation")}</option>
@@ -396,7 +397,7 @@ export default function RouteMonitoringPage() {
                     <option value="confirmed">{t("status.confirmed", "Confirmed")}</option>
                     <option value="in_progress">{t("status.in_progress", "In Progress")}</option>
                     <option value="completed">{t("status.completed", "Completed")}</option>
-                  </select>
+                  </Select>
                 </div>
                 <div>
                   <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">

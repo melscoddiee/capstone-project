@@ -2,6 +2,7 @@ import { Suspense, lazy } from "react"
 import { BrowserRouter, Routes, Route } from "react-router-dom"
 import LandingPage from "../pages/landing/LandingPage"
 import Login from "../pages/auth/Login"
+import ForgotPassword from "../pages/auth/ForgotPassword"
 import RegisterDriver from "../pages/auth/RegisterDriver"
 import RegisterVendor from "../pages/auth/RegisterVendor" 
 import RegisterProcurement from "../pages/auth/RegisterProcurement"
@@ -56,6 +57,7 @@ export default function AppRoutes() {
 
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/register/driver" element={<RegisterDriver />} />
         <Route path="/register/vendor" element={<RegisterVendor />} />

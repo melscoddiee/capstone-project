@@ -66,6 +66,10 @@ const adminId = {
   "pickup.title": "Data Pickup",
   "pickup.subtitle": "Antrean pickup untuk batch, review, dan optimasi rute.",
   "pickup.service_date": "Service Date",
+  "pickup.step_1": "Step 1",
+  "pickup.step_2": "Step 2",
+  "pickup.step_3": "Step 3",
+  "pickup.step_4": "Step 4",
   "pickup.service_date_desc":
     "Atur tanggal batch, atau pindah ke semua aktivitas.",
   "pickup.scope_date": "Tanggal Terpilih",
@@ -150,6 +154,10 @@ const adminId = {
   "dashboard.loading": "Memuat data dashboard...",
   "dashboard.load_error": "Gagal memuat dashboard operasional.",
   "dashboard.service_date": "Service Date",
+  "dashboard.no_data_for_date": "Belum ada data operasional untuk tanggal yang dipilih.",
+  "dashboard.no_data_for_date_desc":
+    "Coba pilih service date lain atau refresh lagi setelah job dan rute untuk hari ini berhasil digenerate.",
+  "dashboard.use_latest_date": "Pakai tanggal terbaru",
   "dashboard.status_chip_live": "Operasi live",
   "dashboard.status_chip_idle": "Snapshot operasional",
   "dashboard.open_route_optimization": "Buka Optimasi Rute",
@@ -188,12 +196,25 @@ const adminId = {
     "{count} pickup prioritas tinggi masih perlu ditangani",
   "dashboard.attention_priority_pickups_desc":
     "Jaga job ini tetap terlihat agar tim bisa memindahkannya ke routing tanpa terlambat.",
+  "dashboard.attention_preview_title": "Blocker operasional",
+  "dashboard.attention_preview_desc":
+    "Tinjau blocker yang aktif lebih dulu supaya tim operasional tahu bagian mana yang butuh intervensi sebelum dispatch.",
+  "dashboard.attention_list_title": "Blocker saat ini",
   "dashboard.map_title": "Cakupan Cluster & Rute",
   "dashboard.map_desc":
     "Gunakan map sebagai layer orientasi utama. Di sini cluster, sebaran pickup, dan konteks depot tetap terlihat sebelum kamu masuk ke detail rute.",
+  "dashboard.map_mode_optimization": "Optimization Runs",
+  "dashboard.map_mode_activity": "Riwayat Eksekusi Rute",
+  "dashboard.map_mode_optimization_desc":
+    "Tinjau sebaran cluster, cakupan pickup, dan konteks depot dari hasil optimasi terbaru.",
+  "dashboard.map_mode_activity_desc":
+    "Pantau sinyal rute aktif, update lokasi terbaru, dan status eksekusi dalam satu live map.",
   "dashboard.pickup_board_title": "Pickup Action Board",
   "dashboard.pickup_board_desc":
     "Buat tabel tetap fokus ke job yang masih bergerak di alur routing, bukan baris yang sudah selesai.",
+  "dashboard.pickup_queue_desc":
+    "Buat antrean tetap ringkas: lihat pickup job berikutnya yang masih perlu perhatian routing, lalu scroll untuk sisanya.",
+  "dashboard.pickup_queue_count": "{count} baris dalam fokus",
   "dashboard.pickup_empty":
     "Belum ada baris pickup yang tersedia untuk cakupan dashboard ini.",
   "dashboard.snapshot_title": "Snapshot Run",
@@ -209,24 +230,65 @@ const adminId = {
   "dashboard.finished_at": "Selesai Pada",
   "dashboard.no_latest_run":
     "Belum ada snapshot optimization run. Generate pickup dan mulai route run untuk mengisi panel ini.",
+  "dashboard.no_latest_run_short": "Belum ada run",
+  "dashboard.snapshot_preview_desc":
+    "Buka workspace optimasi terbaru untuk meninjau hasil cluster, generate rute, dan kesiapan dispatch pada tanggal yang dipilih.",
+  "dashboard.run_context": "Konteks run",
   "dashboard.route_pulse": "Pulse Rute",
   "dashboard.route_pulse_desc":
     "Jaga rute yang paling mendesak tetap terlihat tanpa harus membuka monitoring penuh terlebih dahulu.",
+  "dashboard.route_pulse_preview_title": "Progres rute live",
+  "dashboard.route_pulse_preview_desc":
+    "Buka board monitoring rute untuk mengikuti rute aktif, progres penyelesaian, dan rute berikutnya yang perlu ditinjau.",
+  "dashboard.route_preview_list": "Fokus rute teratas",
   "dashboard.next_stop": "Stop Berikutnya",
+  "dashboard.live_short": "Live",
+  "dashboard.done_short": "Selesai",
+  "dashboard.total_short": "Total",
+  "dashboard.remaining_short": "Sisa",
+  "dashboard.updated_short": "Update",
+  "dashboard.preview_breakdown": "Ringkasan komposisi",
+  "dashboard.attention_chart_desc":
+    "Lihat bucket blocker mana yang sedang paling banyak menyita perhatian operasional.",
+  "dashboard.route_chart_desc":
+    "Pantau rute yang sedang berjalan, yang sudah selesai, dan yang masih menunggu progres.",
   "dashboard.vehicle_load": "Utilisasi Kendaraan",
   "dashboard.vehicle_load_desc":
     "Gunakan distribusi beban sebagai pengecekan cepat sebelum rerun clustering atau adjust rute.",
+  "dashboard.vehicle_preview_title": "Ringkasan beban kendaraan",
+  "dashboard.vehicle_preview_desc":
+    "Buka optimasi rute untuk meninjau keseimbangan kapasitas, assignment cluster, dan kendaraan dengan beban estimasi tertinggi.",
+  "dashboard.vehicle_preview_list": "Kendaraan beban tertinggi",
+  "dashboard.vehicle_chart_desc":
+    "Gunakan baris kapasitas tertinggi sebagai pengecekan cepat sebelum dispatch atau rerun.",
   "dashboard.no_vehicle_load":
     "Penggunaan kapasitas kendaraan akan muncul di sini setelah cluster berhasil digenerate.",
   "dashboard.area_mix": "Komposisi Area",
   "dashboard.area_mix_desc":
     "Jaga area layanan yang paling sibuk tetap terlihat agar tim bisa melihat konsentrasi antrean sebelum board terasa terlalu ramai.",
+  "dashboard.area_preview_title": "Konsentrasi pickup",
+  "dashboard.area_preview_desc":
+    "Buka pickup board untuk meninjau area layanan dengan aktivitas tertinggi dan langsung fokus ke area paling ramai.",
+  "dashboard.area_preview_list": "Area paling aktif",
+  "dashboard.area_chart_desc":
+    "Lihat area layanan mana yang membawa konsentrasi pickup tertinggi pada tanggal terpilih.",
+  "dashboard.top_area": "Area Teratas",
+  "dashboard.area_count": "Jumlah Area",
   "dashboard.unassigned_area": "Belum Terlabel",
   "dashboard.recent_updates": "Update Rute Terbaru",
   "dashboard.recent_updates_desc":
     "Gunakan update rute sebagai feed aktivitas ringan, tanpa memaksa tim memindai seluruh board.",
+  "dashboard.recent_preview_title": "Aktivitas rute terbaru",
+  "dashboard.recent_preview_desc":
+    "Buka monitoring board untuk meninjau rute yang paling baru diperbarui dan melanjutkan dari status operasional terbaru.",
+  "dashboard.recent_preview_list": "Update rute terbaru",
+  "dashboard.recent_chart_desc":
+    "Gunakan daftar aktivitas terbaru untuk lompat ke rute paling segar sebelum memindai seluruh board.",
   "dashboard.no_recent_updates":
     "Update rute terbaru akan muncul di sini setelah rute mulai bergerak sepanjang hari.",
+  "dashboard.pending_driver_short": "Tunggu Driver",
+  "dashboard.unassigned_short": "Belum Assigned",
+  "dashboard.urgent_short": "Urgent",
   "dashboard.updated_at": "Diperbarui",
   "route_detail.title": "Detail Rute",
   "route_detail.subtitle":

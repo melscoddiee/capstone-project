@@ -2,6 +2,7 @@ import { useState } from "react"
 import Input from "../ui/Input"
 import Select from "../ui/Select"
 import Button from "../ui/Button"
+import NoticeBanner from "../ui/NoticeBanner"
 import { api } from "../../lib/api"
 
 export default function AddAccountModal({
@@ -21,6 +22,7 @@ export default function AddAccountModal({
   })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
+  const [success, setSuccess] = useState("")
 
   if (!open) return null
 
@@ -41,6 +43,7 @@ export default function AddAccountModal({
       site: "",
     })
     setError("")
+    setSuccess("")
     setLoading(false)
   }
 
@@ -52,6 +55,7 @@ export default function AddAccountModal({
   const handleSubmit = async () => {
     setLoading(true)
     setError("")
+    setSuccess("")
 
     try {
       if (
@@ -71,13 +75,16 @@ export default function AddAccountModal({
       })
       const result = response.data
 
-      window.alert("User created successfully")
-      resetState()
-      onClose()
-
       if (onCreated) {
         onCreated(result.user || result.data || result)
       }
+
+      setSuccess("User created successfully")
+
+      window.setTimeout(() => {
+        resetState()
+        onClose()
+      }, 900)
     } catch (err) {
       setError(err.message)
     } finally {
@@ -154,9 +161,16 @@ export default function AddAccountModal({
         </div>
 
         {error && (
-          <div className="mt-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-            {error}
-          </div>
+          <NoticeBanner message={error} tone="error" className="mt-4" />
+        )}
+
+        {success && (
+          <NoticeBanner
+            message={success}
+            tone="success"
+            className="mt-4"
+            onClose={() => setSuccess("")}
+          />
         )}
 
         <div className="mt-6 flex justify-end gap-3">

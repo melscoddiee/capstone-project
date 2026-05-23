@@ -3,6 +3,7 @@ import { supabase } from "../../lib/supabase"
 import Input from "../../components/ui/Input"
 import Button from "../../components/ui/Button"
 import Select from "../../components/ui/Select"
+import NoticeBanner from "../../components/ui/NoticeBanner"
 import { useNavigate } from "react-router-dom"
 import { usePreferences } from "../../hooks/usePreferences"
 import { APPROVAL_STATUS } from "../../utils/authFlow"
@@ -22,6 +23,7 @@ export default function RegisterLayout({ role }) {
   })
 
   const [loading, setLoading] = useState(false)
+  const [feedback, setFeedback] = useState({ tone: "", message: "" })
 
   const handleChange = (field, value) => {
     setForm({ ...form, [field]: value })
@@ -29,6 +31,7 @@ export default function RegisterLayout({ role }) {
 
   const handleRegister = async () => {
     setLoading(true)
+    setFeedback({ tone: "", message: "" })
 
     try {
       // ✅ VALIDATION
@@ -74,11 +77,13 @@ export default function RegisterLayout({ role }) {
 
       if (insertError) throw insertError
 
-      alert(t("register.success", "Registration successful"))
-      navigate(`/login?role=${role}`)
+      navigate(`/login?role=${role}&notice=register-success`)
 
     } catch (err) {
-      alert(err.message)
+      setFeedback({
+        tone: "error",
+        message: err.message || t("register.error_failed", "Registration failed."),
+      })
       console.error(err)
     } finally {
       setLoading(false)
@@ -100,6 +105,13 @@ export default function RegisterLayout({ role }) {
         <p className="text-gray-500 mb-6">
           {t("register.subtitle", "Quick registration to get started")}
         </p>
+
+        <NoticeBanner
+          message={feedback.message}
+          tone={feedback.tone || "info"}
+          onClose={() => setFeedback({ tone: "", message: "" })}
+          className="mb-6"
+        />
 
         {/* SITE */}
         <div className="mt-4">

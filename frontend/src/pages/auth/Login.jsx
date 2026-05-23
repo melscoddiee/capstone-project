@@ -1,8 +1,9 @@
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import { supabase } from "../../lib/supabase"
 import Input from "../../components/ui/Input"
 import Button from "../../components/ui/Button"
+import NoticeBanner from "../../components/ui/NoticeBanner"
 import truckImage from "../../assets/images/truck.jpg"
 import { useAuth } from "../../hooks/useAuth"
 import { usePreferences } from "../../hooks/usePreferences"
@@ -35,11 +36,12 @@ export default function Login() {
 
   const roleFromQuery = searchParams.get("role")
   const roleHint = ROLE_COPY[roleFromQuery] ? roleFromQuery : null
+  const noticeCode = searchParams.get("notice")
   const [identifier, setIdentifier] = useState("")
   const [password, setPassword] = useState("")
   const [loading, setLoading] = useState(false)
-  const [forgotLoading, setForgotLoading] = useState(false)
-  const [showForgotForm, setShowForgotForm] = useState(false)
+  const [feedback, setFeedback] = useState({ tone: "", message: "" })
+  const [noticeDismissed, setNoticeDismissed] = useState(false)
 
   const roleCopy = roleHint
     ? {
@@ -50,6 +52,27 @@ export default function Login() {
         title: t("login.default_title", "Welcome Back!"),
         subtitle: t("login.default_subtitle", "Please enter your details to login."),
       }
+
+  const systemNotice = useMemo(() => {
+    if (noticeCode === "register-success") {
+      return t(
+        "login.notice_registered",
+        "Registration submitted successfully. Sign in after your account is approved."
+      )
+    }
+
+    if (noticeCode === "reset-success") {
+      return t(
+        "login.notice_reset_success",
+        "Password updated successfully. Please sign in with your new password."
+      )
+    }
+
+    return ""
+  }, [noticeCode, t])
+
+  const activeNotice = feedback.message || (!noticeDismissed ? systemNotice : "")
+  const activeNoticeTone = feedback.message ? feedback.tone : "success"
 
   const isTransientAuthLockError = (error) => {
     const message = String(error?.message || error || "")
@@ -62,7 +85,7 @@ export default function Login() {
     const trimmedValue = value.trim()
 
     if (!trimmedValue) {
-      throw new Error("Username atau email wajib diisi")
+      throw new Error(t("login.error_identifier_required", "Username or email is required."))
     }
 
     if (trimmedValue.includes("@")) {
@@ -76,14 +99,18 @@ export default function Login() {
       .single()
 
     if (error || !data?.email) {
-      throw new Error("Username tidak ditemukan")
+      throw new Error(t("login.error_username_not_found", "Username was not found."))
     }
 
     return data.email
   }
 
+  const forgotPasswordHref = roleHint ? `/forgot-password?role=${roleHint}` : "/forgot-password"
+
   const handleLogin = async () => {
     setLoading(true)
+    setFeedback({ tone: "", message: "" })
+    setNoticeDismissed(true)
 
     try {
       const email = await resolveEmail(identifier)
@@ -109,10 +136,9 @@ export default function Login() {
       }
 
       if (!authResult?.user) {
-        throw new Error("Login failed. Please try again.")
+        throw new Error(t("login.error_failed", "Login failed. Please try again."))
       }
 
-      // 🔥 ambil profile user
       const { data: profile, error: profileError } = await supabase
         .from("profiles")
         .select("*")
@@ -124,47 +150,27 @@ export default function Login() {
       const userRole = profile.role || profile.requested_role
 
       if (roleHint && roleHint !== "admin" && userRole !== roleHint) {
-        throw new Error(`Akun ini terdaftar sebagai ${userRole || "role lain"}`)
+        throw new Error(
+          t("login.error_role_mismatch", "This account is registered as {role}.", {
+            role: userRole || t("login.other_role", "another role"),
+          })
+        )
       }
 
       if (roleHint === "admin" && profile.role !== "admin") {
-        throw new Error("Akun ini bukan admin")
+        throw new Error(t("login.error_not_admin", "This account is not an admin account."))
       }
 
       setAuthenticatedUser(profile, authResult.session?.access_token)
       navigate(getPendingRoute(profile))
     } catch (err) {
-      alert(err.message)
+      setFeedback({
+        tone: "error",
+        message: err.message || t("login.error_failed", "Login failed. Please try again."),
+      })
       console.error(err)
     } finally {
       setLoading(false)
-    }
-  }
-
-  const handleForgotPassword = async () => {
-    setForgotLoading(true)
-
-    try {
-      const email = await resolveEmail(identifier)
-
-      const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/reset-password`,
-      })
-
-      if (error) throw error
-
-      alert(
-        t(
-          "login.reset_sent",
-          "Your password reset link has been sent to your email."
-        )
-      )
-      setShowForgotForm(false)
-    } catch (err) {
-      alert(err.message)
-      console.error(err)
-    } finally {
-      setForgotLoading(false)
     }
   }
 
@@ -207,6 +213,16 @@ export default function Login() {
                 {roleCopy.subtitle}
               </p>
 
+              <NoticeBanner
+                message={activeNotice}
+                tone={activeNoticeTone}
+                onClose={() => {
+                  setFeedback({ tone: "", message: "" })
+                  setNoticeDismissed(true)
+                }}
+                className="mt-6"
+              />
+
               <div className="mt-8 space-y-5 sm:mt-10 sm:space-y-6">
                 <div>
                   <label className="mb-2 block text-base text-teal-700 sm:text-lg">
@@ -241,33 +257,12 @@ export default function Login() {
                 <div className="flex justify-end">
                   <button
                     type="button"
-                    onClick={() => setShowForgotForm((prev) => !prev)}
+                    onClick={() => navigate(forgotPasswordHref)}
                     className="text-sm text-teal-700 hover:underline sm:text-base"
                   >
                     {t("login.forgot_password", "Forgot Password?")}
                   </button>
                 </div>
-
-                {showForgotForm && (
-                  <div className="rounded-2xl border border-teal-100 bg-teal-50 p-5">
-                    <p className="text-sm text-teal-700">
-                      {t(
-                        "login.forgot_password_help",
-                        "Enter your username or email, then we will send a password reset link."
-                      )}
-                    </p>
-
-                    <div className="mt-4">
-                      <Button
-                        onClick={handleForgotPassword}
-                        loading={forgotLoading}
-                        className="rounded-2xl"
-                      >
-                        {t("login.send_reset_link", "Send Reset Link")}
-                      </Button>
-                    </div>
-                  </div>
-                )}
 
                 <Button
                   onClick={handleLogin}

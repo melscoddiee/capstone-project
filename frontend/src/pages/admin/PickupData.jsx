@@ -2,8 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import AdminLayout from "../../components/layout/AdminLayout"
 import Button from "../../components/ui/Button"
+import ConfirmDialog from "../../components/ui/ConfirmDialog"
+import DatePicker from "../../components/ui/DatePicker"
 import ErrorAlert from "../../components/ui/ErrorAlert"
+import Select from "../../components/ui/Select"
 import { usePreferences } from "../../hooks/usePreferences"
+import { getTodayInJakartaDate } from "../../lib/date"
 import {
   generatePickupBatch,
   getPickupJobs,
@@ -20,7 +24,7 @@ function StatCard({ label, value }) {
   )
 }
 
-function ActionTile({ title, description, children, tone = "default" }) {
+function ActionTile({ step, title, description, children, tone = "default" }) {
   const toneClass =
     tone === "teal"
       ? "border-teal-200 bg-white"
@@ -29,6 +33,11 @@ function ActionTile({ title, description, children, tone = "default" }) {
   return (
     <div className={`flex flex-col rounded-[24px] border-2 p-5 shadow-sm ${toneClass}`}>
       <div>
+        {step ? (
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">
+            {step}
+          </p>
+        ) : null}
         <p className="text-sm font-semibold text-slate-500">{title}</p>
         <p className="mt-2 text-sm leading-6 text-slate-600">{description}</p>
       </div>
@@ -131,7 +140,7 @@ export default function PickupDataPage() {
   const [selectedJobCodes, setSelectedJobCodes] = useState([])
   const [suggestedSelection, setSuggestedSelection] = useState(null)
   const [serviceDateInput, setServiceDateInput] = useState(
-    searchParams.get("date") || new Date().toISOString().slice(0, 10)
+    searchParams.get("date") || getTodayInJakartaDate()
   )
   const [viewScope, setViewScope] = useState(searchParams.get("scope") || "date")
   const [isFilterOpen, setIsFilterOpen] = useState(false)
@@ -145,6 +154,7 @@ export default function PickupDataPage() {
   })
   const [draftFilters, setDraftFilters] = useState(filters)
   const [editingRowId, setEditingRowId] = useState("")
+  const [showRegenerateConfirm, setShowRegenerateConfirm] = useState(false)
   const [editForm, setEditForm] = useState({
     node_name: "",
     location: "",
@@ -587,14 +597,11 @@ export default function PickupDataPage() {
       return
     }
 
-    const confirmed = window.confirm(
-      t(
-        "pickup.regenerate_confirm",
-        "Regenerate scheduled pickup jobs for {serviceDate}? Existing scheduled jobs and related optimization outputs for that date will be rebuilt.",
-        { serviceDate: serviceDateInput }
-      )
-    )
-    if (!confirmed) return
+    setShowRegenerateConfirm(true)
+  }
+
+  async function confirmRegenerateBatch() {
+    setShowRegenerateConfirm(false)
 
     setBatchActionLoading("regenerate")
     setError("")
@@ -650,6 +657,9 @@ export default function PickupDataPage() {
           <div className="rounded-[24px] bg-white p-5 shadow-sm ring-1 ring-slate-100">
             <div className="flex items-start justify-between gap-3">
               <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">
+                  {t("pickup.step_1", "Step 1")}
+                </p>
                 <p className="text-sm font-semibold text-slate-500">{t("pickup.service_date", "Service Date")}</p>
               </div>
               <span className="rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-700">
@@ -667,20 +677,19 @@ export default function PickupDataPage() {
               </p>
             </div>
             <div className="mt-4 space-y-3">
-              <input
-                type="date"
+              <DatePicker
                 value={serviceDateInput}
                 onChange={(event) => setServiceDateInput(event.target.value)}
-                className="route-date-input w-full rounded-[18px] border border-teal-200 bg-white px-4 py-2.5 text-base font-semibold text-slate-900 shadow-sm outline-none transition focus:border-teal-500 focus:ring-4 focus:ring-teal-100"
+                className="route-date-input max-w-[240px] rounded-[18px] border-teal-200 px-4 py-2.5 text-base font-semibold text-slate-900 shadow-sm"
               />
-              <div className="grid grid-cols-2 gap-2 rounded-[18px] bg-slate-100 p-1">
+              <div className="grid grid-cols-2 gap-2 rounded-[18px] bg-slate-200 p-1">
                 <button
                   type="button"
                   onClick={() => handleScopeChange("date")}
                   className={`rounded-[14px] px-3 py-2 text-xs font-semibold transition ${
                     viewScope === "date"
-                      ? "bg-white text-slate-900 shadow-sm"
-                      : "text-slate-500 hover:bg-teal-50 hover:text-teal-700"
+                      ? "bg-teal-500 text-white shadow-sm"
+                      : "text-slate-800 hover:bg-teal-50 hover:text-teal-700"
                   }`}
                 >
                   {t("pickup.scope_date", "Selected Date")}
@@ -690,7 +699,7 @@ export default function PickupDataPage() {
                   onClick={() => handleScopeChange("all")}
                   className={`rounded-[14px] px-3 py-2 text-xs font-semibold transition ${
                     viewScope === "all"
-                      ? "bg-white text-slate-900 shadow-sm"
+                      ? "bg-teal-500 text-white shadow-sm"
                       : "text-slate-500 hover:bg-teal-50 hover:text-teal-700"
                   }`}
                 >
@@ -701,6 +710,7 @@ export default function PickupDataPage() {
           </div>
 
           <ActionTile
+            step={t("pickup.step_2", "Step 2")}
             title={t("pickup.generate_title", "Generate Jobs")}
             description={t("pickup.generate_desc", "Create a new pickup batch for this date.")}
             tone="teal"
@@ -716,6 +726,7 @@ export default function PickupDataPage() {
           </ActionTile>
 
           <ActionTile
+            step={t("pickup.step_2a", "Or")}
             title={t("pickup.regenerate_title", "Regenerate Jobs")}
             description={t(
               "pickup.regenerate_desc",
@@ -735,6 +746,9 @@ export default function PickupDataPage() {
           <div className="rounded-[24px] bg-white p-5 shadow-sm ring-1 ring-slate-100">
             <div className="flex items-start justify-between gap-3">
               <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">
+                  {t("pickup.step_3", "Step 3")}
+                </p>
                 <p className="text-sm font-semibold text-slate-500">
                   {t("pickup.selected_jobs", "Selected Jobs")}
                 </p>
@@ -830,6 +844,26 @@ export default function PickupDataPage() {
           message={error}
           onRefresh={() => void loadPickupJobs()}
           onClose={() => setError("")}
+        />
+
+        <ConfirmDialog
+          open={showRegenerateConfirm}
+          title={t("pickup.regenerate_title", "Regenerate Jobs")}
+          message={t(
+            "pickup.regenerate_confirm",
+            "Regenerate scheduled pickup jobs for {serviceDate}? Existing scheduled jobs and related optimization outputs for that date will be rebuilt.",
+            { serviceDate: serviceDateInput }
+          )}
+          confirmLabel={t("pickup.regenerate_title", "Regenerate Jobs")}
+          cancelLabel={t("admin.cancel", "Cancel")}
+          loading={batchActionLoading === "regenerate"}
+          onConfirm={() => void confirmRegenerateBatch()}
+          onClose={() => {
+            if (batchActionLoading !== "regenerate") {
+              setShowRegenerateConfirm(false)
+            }
+          }}
+          tone="slate"
         />
 
         {success && (
@@ -1002,7 +1036,7 @@ export default function PickupDataPage() {
                   <label className="text-sm font-semibold text-slate-700">
                     {t("pickup.filter_request_status", "Request Status")}
                   </label>
-                  <select
+                  <Select
                     value={draftFilters.requestStatus}
                     onChange={(event) =>
                       setDraftFilters((current) => ({
@@ -1010,20 +1044,20 @@ export default function PickupDataPage() {
                         requestStatus: event.target.value,
                       }))
                     }
-                    className="w-full rounded-[22px] border border-slate-200 bg-white px-5 py-4 text-slate-700 outline-none transition focus:border-teal-400 focus:ring-4 focus:ring-teal-100"
+                    className="w-full rounded-[22px] px-5 py-4"
                   >
                     <option value="all">{t("pickup.filter_all_request_status", "All request statuses")}</option>
                     <option value="draft">{t("status.draft", "Draft")}</option>
                     <option value="validated">{t("status.validated", "Validated")}</option>
                     <option value="cancelled">{t("status.cancelled", "Cancelled")}</option>
-                  </select>
+                  </Select>
                 </div>
 
                 <div className="space-y-2">
                   <label className="text-sm font-semibold text-slate-700">
                     {t("pickup.filter_optimization_status", "Optimization Status")}
                   </label>
-                  <select
+                  <Select
                     value={draftFilters.optimizationStatus}
                     onChange={(event) =>
                       setDraftFilters((current) => ({
@@ -1031,7 +1065,7 @@ export default function PickupDataPage() {
                         optimizationStatus: event.target.value,
                       }))
                     }
-                    className="w-full rounded-[22px] border border-slate-200 bg-white px-5 py-4 text-slate-700 outline-none transition focus:border-teal-400 focus:ring-4 focus:ring-teal-100"
+                    className="w-full rounded-[22px] px-5 py-4"
                   >
                     <option value="all">{t("pickup.filter_all_optimization_status", "All optimization statuses")}</option>
                     <option value="waiting">{t("status.waiting", "Waiting")}</option>
@@ -1042,14 +1076,14 @@ export default function PickupDataPage() {
                     <option value="dispatched">{t("status.dispatched", "Dispatched")}</option>
                     <option value="completed">{t("status.completed", "Completed")}</option>
                     <option value="failed">{t("status.failed", "Failed")}</option>
-                  </select>
+                  </Select>
                 </div>
 
                 <div className="space-y-2">
                   <label className="text-sm font-semibold text-slate-700">
                     {t("pickup.filter_priority", "Priority")}
                   </label>
-                  <select
+                  <Select
                     value={draftFilters.priority}
                     onChange={(event) =>
                       setDraftFilters((current) => ({
@@ -1057,21 +1091,21 @@ export default function PickupDataPage() {
                         priority: event.target.value,
                       }))
                     }
-                    className="w-full rounded-[22px] border border-slate-200 bg-white px-5 py-4 text-slate-700 outline-none transition focus:border-teal-400 focus:ring-4 focus:ring-teal-100"
+                    className="w-full rounded-[22px] px-5 py-4"
                   >
                     <option value="all">{t("pickup.filter_all_priorities", "All priorities")}</option>
                     <option value="low">{t("priority.low", "Low")}</option>
                     <option value="normal">{t("priority.normal", "Normal")}</option>
                     <option value="high">{t("priority.high", "High")}</option>
                     <option value="urgent">{t("priority.urgent", "Urgent")}</option>
-                  </select>
+                  </Select>
                 </div>
 
                 <div className="space-y-2">
                   <label className="text-sm font-semibold text-slate-700">
                     {t("pickup.filter_area", "Service Area")}
                   </label>
-                  <select
+                  <Select
                     value={draftFilters.area}
                     onChange={(event) =>
                       setDraftFilters((current) => ({
@@ -1079,7 +1113,7 @@ export default function PickupDataPage() {
                         area: event.target.value,
                       }))
                     }
-                    className="w-full rounded-[22px] border border-slate-200 bg-white px-5 py-4 text-slate-700 outline-none transition focus:border-teal-400 focus:ring-4 focus:ring-teal-100"
+                    className="w-full rounded-[22px] px-5 py-4"
                   >
                     <option value="all">{t("pickup.filter_all_areas", "All areas")}</option>
                     {areaOptions.map((area) => (
@@ -1087,7 +1121,7 @@ export default function PickupDataPage() {
                         {area}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
 
                 <div className="space-y-2">
@@ -1095,8 +1129,7 @@ export default function PickupDataPage() {
                     {t("pickup.filter_created_range", "Created Date")}
                   </label>
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <input
-                      type="date"
+                    <DatePicker
                       value={draftFilters.createdFrom}
                       onChange={(event) =>
                         setDraftFilters((current) => ({
@@ -1104,10 +1137,9 @@ export default function PickupDataPage() {
                           createdFrom: event.target.value,
                         }))
                       }
-                      className="w-full rounded-[22px] border border-slate-200 bg-white px-5 py-4 text-slate-700 outline-none transition focus:border-teal-400 focus:ring-4 focus:ring-teal-100"
+                      className="w-full rounded-[22px] px-5 py-4"
                     />
-                    <input
-                      type="date"
+                    <DatePicker
                       value={draftFilters.createdTo}
                       onChange={(event) =>
                         setDraftFilters((current) => ({
@@ -1115,7 +1147,7 @@ export default function PickupDataPage() {
                           createdTo: event.target.value,
                         }))
                       }
-                      className="w-full rounded-[22px] border border-slate-200 bg-white px-5 py-4 text-slate-700 outline-none transition focus:border-teal-400 focus:ring-4 focus:ring-teal-100"
+                      className="w-full rounded-[22px] px-5 py-4"
                     />
                   </div>
                 </div>
@@ -1210,31 +1242,31 @@ export default function PickupDataPage() {
                   <span className="text-sm font-semibold text-slate-700">
                     {t("pickup.column_priority", "Priority")}
                   </span>
-                  <select
+                  <Select
                     value={editForm.priority}
                     onChange={(event) => handleEditFieldChange("priority", event.target.value)}
-                    className="w-full rounded-[20px] border border-slate-200 bg-white px-4 py-3 text-slate-700 outline-none transition focus:border-teal-400 focus:ring-4 focus:ring-teal-100"
+                    className="w-full rounded-[20px] px-4 py-3"
                   >
                     <option value="low">{t("priority.low", "Low")}</option>
                     <option value="normal">{t("priority.normal", "Normal")}</option>
                     <option value="high">{t("priority.high", "High")}</option>
                     <option value="urgent">{t("priority.urgent", "Urgent")}</option>
-                  </select>
+                  </Select>
                 </label>
 
                 <label className="space-y-2 sm:col-span-1">
                   <span className="text-sm font-semibold text-slate-700">
                     {t("pickup.column_request_status", "Request Status")}
                   </span>
-                  <select
+                  <Select
                     value={editForm.request_status}
                     onChange={(event) => handleEditFieldChange("request_status", event.target.value)}
-                    className="w-full rounded-[20px] border border-slate-200 bg-white px-4 py-3 text-slate-700 outline-none transition focus:border-teal-400 focus:ring-4 focus:ring-teal-100"
+                    className="w-full rounded-[20px] px-4 py-3"
                   >
                     <option value="draft">{t("status.draft", "Draft")}</option>
                     <option value="validated">{t("status.validated", "Validated")}</option>
                     <option value="cancelled">{t("status.cancelled", "Cancelled")}</option>
-                  </select>
+                  </Select>
                 </label>
               </div>
 
