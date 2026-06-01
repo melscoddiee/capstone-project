@@ -88,6 +88,24 @@ Contains: real vendor/procurement workflows grounded in the current codebase, in
 
 Suggested keywords: vendor workflow, vendor documents, vendor approval, vendor evaluation, vendor summary, procurement workflow, vendor registry, recommended vendor, under review, decision support.
 
+### 15-page-context-routing.md
+
+Contains: mapping of frontend pathname context to likely chatbot workflow intent, including admin route detail, pickup data, route optimization, monitoring, history, driver workspace, vendor workspace, and procurement workspace.
+
+Suggested keywords: page context, pathname, route detail, admin route, admin pickup, monitoring, history, driver page, vendor page, procurement page, chatbot routing.
+
+### 16-waiting-state-guidance.md
+
+Contains: detailed explanations for waiting jobs, waiting approval, pending onboarding, why review can take time, what users should check before escalating, and how to distinguish blocked states from incomplete requirements.
+
+Suggested keywords: waiting jobs, waiting approval, kenapa menunggu, pending onboarding, submitted, review timeline, blocked, send back, on hold, rejected, next step.
+
+### 17-auth-vendor-procurement-guidance.md
+
+Contains: practical page guidance for login, registration, vendor documents, vendor review readiness, procurement vendor detail review, recommendation caveats, and safe explanations for prototype versus live production behavior.
+
+Suggested keywords: login, register, vendor documents, procurement review, recommendation, approval readiness, onboarding, decision support, prototype, in development.
+
 ## Global Answering Rules
 
 - Answer in Indonesian if the user asks in Indonesian.

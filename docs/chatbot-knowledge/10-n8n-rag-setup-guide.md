@@ -79,6 +79,9 @@ The frontend sends:
   "message": "How do I assign a driver?",
   "role": "admin",
   "pathname": "/admin/route/123",
+  "pageScope": "admin_route_detail",
+  "pageLabel": "Admin Route Detail",
+  "pageHint": "Focus on route detail review, driver recommendations, and assign driver actions.",
   "language": "id"
 }
 ```
@@ -88,6 +91,9 @@ Fields:
 - `message`: user question.
 - `role`: current app role such as admin, driver, vendor, or procurement.
 - `pathname`: current frontend route.
+- `pageScope`: normalized page context such as `admin_route_detail` or `driver_dashboard`.
+- `pageLabel`: readable page name for the assistant prompt.
+- `pageHint`: short operational hint about what the current page is mainly used for.
 - `language`: current UI language.
 
 ## Recommended Webhook Response
@@ -261,7 +267,7 @@ Suggested n8n chat workflow:
 ```text
 Webhook
 → Validate body.message
-→ Set fields: question, role, pathname, language
+→ Set fields: question, role, pathname, pageScope, pageLabel, pageHint, language
 → Retrieve top knowledge chunks
 → Build answer prompt
 → Ollama Chat Model
@@ -282,20 +288,23 @@ Webhook
 
 ### Retrieval Guidance
 
-Use `role`, `pathname`, and `language` as extra prompt context:
+Use `role`, `pathname`, `pageScope`, `pageHint`, and `language` as extra prompt context:
 
 ```text
 User role: {{$json.role}}
 Current path: {{$json.pathname}}
+Current page scope: {{$json.pageScope}}
+Current page hint: {{$json.pageHint}}
 Language: {{$json.language}}
 Question: {{$json.message}}
 ```
 
-This helps the model answer differently for admin versus driver questions.
+This helps the model answer differently for admin versus driver questions and also distinguish between admin pickup, admin route optimization, and admin route detail contexts.
 
 Recommended retrieval behavior:
 
 - Prefer chunks with matching `role_scope`.
+- Prefer chunks that match the current page workflow, such as route detail versus pickup data.
 - Prefer troubleshooting chunks when the question sounds like an error report.
 - Prefer FAQ chunks for short direct questions.
 - Prefer workflow chunks for how-to questions.
