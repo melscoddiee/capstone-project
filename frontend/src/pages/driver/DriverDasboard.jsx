@@ -15,6 +15,7 @@ import {
 } from "../../lib/driverApi"
 import { uploadDriverRouteEvidenceToStorage } from "../../lib/storage"
 import { useAuth } from "../../hooks/useAuth"
+import { useRegisterPageSnapshot } from "../../hooks/usePageSnapshot"
 import { usePreferences } from "../../hooks/usePreferences"
 import { canAccessEcoBaliRouteModule, formatSiteLabel } from "../../utils/authFlow"
 
@@ -1193,6 +1194,91 @@ export default function DriverDashboard() {
       dismissedAssignmentRouteId !== activeRoute.route_id &&
       ["dashboard", "route"].includes(activePanel)
   )
+  const driverPageSnapshot = useMemo(() => {
+    const pageTitles = {
+      dashboard: "Driver Dashboard",
+      route: "Driver Route",
+      history: "Driver History",
+      notifications: "Driver Notifications",
+      profile: "Driver Profile",
+    }
+
+    const panelActions = {
+      dashboard: ["Open Route Detail", "Start Route", "Navigate", "Confirm Pickup"],
+      route: ["Navigate", "Confirm Pickup", "Cannot Take Route", "Emergency Stop"],
+      history: ["Search Service Date", "Review Past Routes"],
+      notifications: ["Review Notifications"],
+      profile: ["Review Profile"],
+    }
+
+    const nextRecommendedStep = loading
+      ? "Wait for driver data"
+      : activePanel === "history"
+        ? "Review Route History"
+        : !activeRoute
+          ? "Wait for Route Assignment"
+          : activeRoute.route_status === "pending_driver_confirmation"
+            ? "Start Route"
+            : activeRoute.route_status === "in_progress"
+              ? "Confirm Pickup"
+              : "Review Active Route"
+
+    return {
+      pageTitle: pageTitles[activePanel] || "Driver Workspace",
+      visibleActions: panelActions[activePanel] || [],
+      summaryCards: [
+        { label: "Panel", value: activePanel },
+        { label: "Service Date", value: selectedServiceDate || "-" },
+        { label: "Route Status", value: activeRoute?.route_status || "waiting_assignment" },
+        { label: "Progress", value: `${progressPercent}%` },
+      ],
+      pageState: {
+        status: error
+          ? "error"
+          : loading
+            ? "loading"
+            : activeRoute || activePanel === "history" || activePanel === "profile" || activePanel === "notifications"
+              ? "ready"
+              : "empty",
+        loading,
+        submitting,
+        error: error || "",
+      },
+      pageData: {
+        activePanel,
+        serviceDate: selectedServiceDate || null,
+        routeStatus: activeRoute?.route_status || null,
+        routeCode: activeRoute?.route_code || null,
+        nextStopName: nextStop?.node_name || null,
+        nextStopCode: nextStop?.node_code || null,
+        totalStops: routeStops.length,
+        completedStops,
+        remainingStops,
+        progressPercent,
+        routeScope: activeRouteScopeLabel,
+        routeModuleEnabled,
+        showAssignmentSheet,
+        nextRecommendedStep,
+      },
+    }
+  }, [
+    activePanel,
+    activeRoute,
+    activeRouteScopeLabel,
+    completedStops,
+    error,
+    loading,
+    nextStop?.node_code,
+    nextStop?.node_name,
+    progressPercent,
+    remainingStops,
+    routeModuleEnabled,
+    routeStops.length,
+    selectedServiceDate,
+    showAssignmentSheet,
+    submitting,
+  ])
+  useRegisterPageSnapshot(driverPageSnapshot)
 
   useEffect(() => {
     setServiceDateSearch(selectedServiceDate || "")

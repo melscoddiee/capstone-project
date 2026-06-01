@@ -6,6 +6,7 @@ import ErrorAlert from "../../components/ui/ErrorAlert"
 import Input from "../../components/ui/Input"
 import NoticeBanner from "../../components/ui/NoticeBanner"
 import Select from "../../components/ui/Select"
+import { useRegisterPageSnapshot } from "../../hooks/usePageSnapshot"
 import { usePreferences } from "../../hooks/usePreferences"
 import {
   LOW_EGRESS_DISABLE_MONITORING_REALTIME,
@@ -340,6 +341,69 @@ export default function RouteMonitoringPage() {
 
   const selectedRoute =
     filteredRoutes.find((route) => route.route_id === selectedRouteId) || filteredRoutes[0] || null
+  const routeMonitoringSnapshot = useMemo(() => {
+    const nextRecommendedStep = !selectedServiceDate
+      ? "Select Service Date"
+      : loading
+        ? "Wait for monitoring data"
+        : filteredRoutes.length > 0
+          ? "Review Route Table"
+          : "Adjust Filters or Service Date"
+
+    return {
+      pageTitle: "Route Monitoring",
+      visibleActions: [
+        "Select Service Date",
+        "Filter Routes",
+        "Open Route Detail",
+        "Refresh Monitoring",
+      ],
+      summaryCards: [
+        { label: "Total Routes", value: payload?.summary?.total_routes ?? 0 },
+        { label: "Pending Confirmation", value: payload?.summary?.pending_driver_confirmation ?? 0 },
+        { label: "In Progress", value: payload?.summary?.in_progress ?? 0 },
+        { label: "Active Issues", value: payload?.summary?.active_issues ?? 0 },
+      ],
+      pageState: {
+        status: error
+          ? "error"
+          : loading
+            ? "loading"
+            : filteredRoutes.length > 0
+              ? "ready"
+              : "empty",
+        loading,
+        refreshing,
+        error: error || "",
+      },
+      pageData: {
+        serviceDate: selectedServiceDate || null,
+        totalRoutes: payload?.summary?.total_routes ?? 0,
+        visibleRoutes: filteredRoutes.length,
+        inProgressRoutes: payload?.summary?.in_progress ?? 0,
+        activeIssues: payload?.summary?.active_issues ?? 0,
+        selectedRouteCode: selectedRoute?.route_code || null,
+        selectedRouteStatus: selectedRoute?.route_status || null,
+        selectedDriver: selectedRoute?.driver_name || selectedRoute?.driver_code || null,
+        nextRecommendedStep,
+      },
+    }
+  }, [
+    error,
+    filteredRoutes.length,
+    loading,
+    payload?.summary?.active_issues,
+    payload?.summary?.in_progress,
+    payload?.summary?.pending_driver_confirmation,
+    payload?.summary?.total_routes,
+    refreshing,
+    selectedRoute?.driver_code,
+    selectedRoute?.driver_name,
+    selectedRoute?.route_code,
+    selectedRoute?.route_status,
+    selectedServiceDate,
+  ])
+  useRegisterPageSnapshot(routeMonitoringSnapshot)
 
   useEffect(() => {
     if (selectedRoute?.route_id && selectedRoute.route_id !== selectedRouteId) {

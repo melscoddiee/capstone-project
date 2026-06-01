@@ -10,6 +10,7 @@ import ErrorAlert from "../../components/ui/ErrorAlert"
 import Input from "../../components/ui/Input"
 import NoticeBanner from "../../components/ui/NoticeBanner"
 import Select from "../../components/ui/Select"
+import { useRegisterPageSnapshot } from "../../hooks/usePageSnapshot"
 import { usePreferences } from "../../hooks/usePreferences"
 import { getTodayInJakartaDate } from "../../lib/date"
 import {
@@ -1060,6 +1061,75 @@ export default function RouteOptimizationPage() {
     "The GA engine is currently calculating route order, distance, and fuel estimates. This table will update automatically when the final route output is ready."
   )
   const firstRoute = currentRun?.routes?.[0] || null
+  const routeOptimizationSnapshot = useMemo(() => {
+    const nextRecommendedStep = !selectedServiceDate
+      ? "Select Service Date"
+      : loading
+        ? "Wait for page data"
+        : draftJobs.length > 0
+          ? "Validate Pickup Batch"
+          : waitingJobs.length === 0
+            ? "Prepare Waiting Jobs"
+            : !currentRun?.clusters?.length
+              ? "Generate Clusters"
+              : !currentRun?.routes?.length
+                ? "Run Route Optimization"
+                : "Review Generated Routes"
+
+    return {
+      pageTitle: "Route Optimization",
+      visibleActions: [
+        "Select Service Date",
+        ...(showValidateStep ? ["Validate Pickup Batch"] : []),
+        "Generate Clusters",
+        "Run Route Optimization",
+        ...(firstRoute ? ["Open Route Detail"] : []),
+      ],
+      summaryCards: [
+        { label: "Service Date", value: selectedServiceDate || "-" },
+        { label: "Run Status", value: currentRun?.status || "idle" },
+        { label: "Waiting Jobs", value: waitingJobs.length },
+        { label: "Routes", value: currentRun?.total_routes ?? 0 },
+      ],
+      pageState: {
+        status: error
+          ? "error"
+          : loading
+            ? "loading"
+            : currentRun?.status || (waitingJobs.length > 0 ? "ready" : "idle"),
+        loading,
+        error: error || "",
+      },
+      pageData: {
+        serviceDate: selectedServiceDate || null,
+        runCode: currentRun?.run_code || null,
+        runStatus: currentRun?.status || "idle",
+        waitingJobs: waitingJobs.length,
+        draftJobs: draftJobs.length,
+        validatedJobs: validatedJobs.length,
+        totalClusters: currentRun?.total_clusters ?? 0,
+        totalRoutes: currentRun?.total_routes ?? 0,
+        lowEgressMode: LOW_EGRESS_MODE_ENABLED,
+        nextRecommendedStep,
+      },
+    }
+  }, [
+    currentRun?.clusters?.length,
+    currentRun?.run_code,
+    currentRun?.routes?.length,
+    currentRun?.status,
+    currentRun?.total_clusters,
+    currentRun?.total_routes,
+    draftJobs.length,
+    error,
+    firstRoute,
+    loading,
+    selectedServiceDate,
+    showValidateStep,
+    validatedJobs.length,
+    waitingJobs.length,
+  ])
+  useRegisterPageSnapshot(routeOptimizationSnapshot)
 
   async function handleCreateRunAndGenerateClusters() {
     if (!selectedServiceDate) {
