@@ -6,6 +6,7 @@ import ConfirmDialog from "../../components/ui/ConfirmDialog"
 import DatePicker from "../../components/ui/DatePicker"
 import ErrorAlert from "../../components/ui/ErrorAlert"
 import Select from "../../components/ui/Select"
+import { useRegisterPageSnapshot } from "../../hooks/usePageSnapshot"
 import { usePreferences } from "../../hooks/usePreferences"
 import { getTodayInJakartaDate } from "../../lib/date"
 import {
@@ -372,6 +373,65 @@ export default function PickupDataPage() {
       ].filter(Boolean).length,
     [filters]
   )
+  const pickupDataSnapshot = useMemo(() => {
+    const waitingJobsCount = scopedRows.filter((row) => row.optimization_status === "waiting").length
+    const nextRecommendedStep = !serviceDateInput
+      ? "Select Service Date"
+      : loading
+        ? "Wait for page data"
+        : scopedRows.length === 0
+          ? "Generate Pickup Batch"
+          : waitingJobsCount > 0
+            ? "Send Pickup Jobs to Optimization"
+            : "Review Filters or Regenerate Batch"
+
+    return {
+      pageTitle: "Pickup Data",
+      visibleActions: [
+        "Select Service Date",
+        "Generate Pickup Batch",
+        "Regenerate Pickup Batch",
+        "Filter Jobs",
+        "Send to Optimization",
+      ],
+      summaryCards: stats.map((item) => ({
+        label: item.label,
+        value: item.value,
+      })),
+      pageState: {
+        status: error
+          ? "error"
+          : loading
+            ? "loading"
+            : scopedRows.length > 0
+              ? "ready"
+              : "empty",
+        loading,
+        error: error || "",
+      },
+      pageData: {
+        serviceDate: serviceDateInput || null,
+        viewScope,
+        totalJobsInScope: scopedRows.length,
+        filteredJobs: filteredRows.length,
+        waitingJobs: waitingJobsCount,
+        selectedJobs: selectedJobCodes.length,
+        activeFilterCount,
+        nextRecommendedStep,
+      },
+    }
+  }, [
+    activeFilterCount,
+    error,
+    filteredRows.length,
+    loading,
+    scopedRows,
+    selectedJobCodes.length,
+    serviceDateInput,
+    stats,
+    viewScope,
+  ])
+  useRegisterPageSnapshot(pickupDataSnapshot)
 
   function toggleRow(jobCode) {
     setSuggestedSelection(null)

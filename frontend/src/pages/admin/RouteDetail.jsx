@@ -5,6 +5,7 @@ import RouteExecutionMap from "../../components/maps/RouteExecutionMap"
 import Button from "../../components/ui/Button"
 import ErrorAlert from "../../components/ui/ErrorAlert"
 import Select from "../../components/ui/Select"
+import { useRegisterPageSnapshot } from "../../hooks/usePageSnapshot"
 import { getDrivers } from "../../lib/resourceApi"
 import { assignRouteDriver, getOptimizationRun, getRouteDetail, getRouteDriverRecommendations } from "../../lib/routeApi"
 import { usePreferences } from "../../hooks/usePreferences"
@@ -234,6 +235,68 @@ export default function RouteDetailPage() {
     if (currentRouteIndex < 0 || currentRouteIndex >= runRoutes.length - 1) return null
     return runRoutes[currentRouteIndex + 1]
   }, [currentRouteIndex, runRoutes])
+  const routeDetailSnapshot = useMemo(() => {
+    const stopCount = routeDetail?.stops?.length || 0
+    const nextRecommendedStep = loading
+      ? "Wait for route detail"
+      : !routeDetail
+        ? "Reload Route Detail"
+        : !routeDetail.driver_code
+          ? "Assign Driver"
+          : "Review Route Map and Stop Order"
+
+    return {
+      pageTitle: "Route Detail",
+      visibleActions: [
+        "Review Stop Order",
+        "Assign Driver",
+        ...(previousRoute ? ["Open Previous Route"] : []),
+        ...(nextRoute ? ["Open Next Route"] : []),
+      ],
+      summaryCards: [
+        { label: "Route Code", value: routeDetail?.route_code || "-" },
+        { label: "Status", value: routeDetail?.route_status || "pending" },
+        { label: "Driver", value: routeDetail?.driver_name || routeDetail?.driver_code || "-" },
+        { label: "Stops", value: stopCount },
+      ],
+      pageState: {
+        status: error
+          ? "error"
+          : loading
+            ? "loading"
+            : routeDetail
+              ? "ready"
+              : "empty",
+        loading,
+        assigning,
+        error: error || "",
+      },
+      pageData: {
+        routeId: routeDetail?.route_id || routeId || null,
+        routeCode: routeDetail?.route_code || null,
+        routeStatus: routeDetail?.route_status || null,
+        driverCode: routeDetail?.driver_code || null,
+        driverName: routeDetail?.driver_name || null,
+        stopCount,
+        totalDistanceKm: routeDetail?.total_distance_km ?? Number(routeMetrics.totalLegDistance || 0),
+        totalTravelMinutes: routeDetail?.total_duration_min ?? routeMetrics.totalTravelTime ?? 0,
+        driverRecommendationCount: driverRecommendations.length,
+        nextRecommendedStep,
+      },
+    }
+  }, [
+    assigning,
+    driverRecommendations.length,
+    error,
+    loading,
+    nextRoute,
+    previousRoute,
+    routeDetail,
+    routeId,
+    routeMetrics.totalLegDistance,
+    routeMetrics.totalTravelTime,
+  ])
+  useRegisterPageSnapshot(routeDetailSnapshot)
 
   function navigateToSiblingRoute(targetRoute) {
     if (!targetRoute) return
