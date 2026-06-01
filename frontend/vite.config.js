@@ -1,6 +1,9 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
+const apiProxyTarget = process.env.API_PROXY_TARGET || "http://localhost:8000"
+const n8nProxyTarget = process.env.N8N_PROXY_TARGET || "http://localhost:5678"
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
@@ -8,12 +11,12 @@ export default defineConfig({
     host: true,
     proxy: {
       "/api": {
-        target: "http://backend:8000",
+        target: apiProxyTarget,
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api/, ""),
       },
       "/n8n": {
-        target: "http://n8n:5678",
+        target: n8nProxyTarget,
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/n8n/, ""),
       },

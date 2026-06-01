@@ -1,0 +1,839 @@
+{
+  "id": "nDavaFdPRUKkBL42",
+  "name": "chatbot-chat-visual-branches",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "chatbot-help",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "61c2723b-ac92-4035-a166-e09e80d9a294",
+      "name": "Webhook",
+      "webhookId": "9ecf33c4-c8b6-4be2-8502-5f06f5c107cf"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "bd516fad-f9e5-4c93-b9b5-7e1c1a024af6",
+              "name": "input",
+              "value": "={{$json.body.message || \"\"}}",
+              "type": "string"
+            },
+            {
+              "id": "787a0d2c-8e7b-4b06-85e1-755e48d2925c",
+              "name": "question",
+              "value": "={{$json.body.message || \"\"}}",
+              "type": "string"
+            },
+            {
+              "id": "bc6716b7-2ee4-40ee-bd24-06d178d29598",
+              "name": "role",
+              "value": "={{$json.body.role || \"user\"}}",
+              "type": "string"
+            },
+            {
+              "id": "168a73ea-1742-4b08-85bc-b71c2a08f9dd",
+              "name": "pathname",
+              "value": "={{$json.body.pathname || \"\"}}",
+              "type": "string"
+            },
+            {
+              "id": "999ba0a9-fa9a-491a-8f28-9bc1bb25ecfa",
+              "name": "pageScope",
+              "value": "={{$json.body.pageScope || (() => { const pathname = String($json.body.pathname || \"\"); if (/^\\/admin\\/route\\/[^/]+$/.test(pathname)) return \"admin_route_detail\"; if (pathname === \"/admin/route\") return \"admin_route_optimization\"; if (pathname === \"/admin/pickup\") return \"admin_pickup_data\"; if (pathname === \"/admin/monitoring\") return \"admin_route_monitoring\"; if (pathname === \"/admin/history\") return \"admin_route_history\"; if (pathname === \"/driver\") return \"driver_dashboard\"; if (pathname.startsWith(\"/vendor\")) return \"vendor_workspace\"; if (pathname.startsWith(\"/procurement\")) return \"procurement_workspace\"; if (pathname.startsWith(\"/admin\")) return \"admin_workspace\"; return String($json.body.role || \"user\") + \"_workspace\"; })()}}",
+              "type": "string"
+            },
+            {
+              "id": "5fb05eba-ff39-4b92-8cb9-537114fe8ed1",
+              "name": "pageLabel",
+              "value": "={{$json.body.pageLabel || (() => { const pathname = String($json.body.pathname || \"\"); if (/^\\/admin\\/route\\/[^/]+$/.test(pathname)) return \"Admin Route Detail\"; if (pathname === \"/admin/route\") return \"Route Optimization\"; if (pathname === \"/admin/pickup\") return \"Pickup Data\"; if (pathname === \"/admin/monitoring\") return \"Route Monitoring\"; if (pathname === \"/admin/history\") return \"Route History\"; if (pathname === \"/driver\") return \"Driver Dashboard\"; if (pathname.startsWith(\"/vendor\")) return \"Vendor Workspace\"; if (pathname.startsWith(\"/procurement\")) return \"Procurement Workspace\"; if (pathname.startsWith(\"/admin\")) return \"Admin Workspace\"; return \"General Workspace\"; })()}}",
+              "type": "string"
+            },
+            {
+              "id": "574ad8ad-230e-4a80-a610-9ad0e7fc3808",
+              "name": "pageHint",
+              "value": "={{$json.body.pageHint || (() => { const pathname = String($json.body.pathname || \"\"); if (/^\\/admin\\/route\\/[^/]+$/.test(pathname)) return \"Focus on route detail review, stop order, route geometry, driver recommendations, and assign driver actions.\"; if (pathname === \"/admin/route\") return \"Focus on service date selection, waiting jobs, generate clusters, run optimization, and route result review.\"; if (pathname === \"/admin/pickup\") return \"Focus on pickup job generation, validation, reset batch, service date checks, and send-to-optimization steps.\"; if (pathname === \"/admin/monitoring\") return \"Focus on route progress, route status, next stop visibility, issue count, and execution monitoring.\"; if (pathname === \"/admin/history\") return \"Focus on route history, completed routes, interrupted routes, and issue review.\"; if (pathname === \"/driver\") return \"Focus on assigned route visibility, next stop summary, start route, confirm pickup, and emergency actions.\"; if (pathname.startsWith(\"/vendor\")) return \"Focus on vendor dashboard, documents, notifications, and module limitations.\"; if (pathname.startsWith(\"/procurement\")) return \"Focus on procurement dashboards, vendor evaluation, rankings, and prototype limitations.\"; if (pathname.startsWith(\"/admin\")) return \"Focus on admin operational workflows and prefer admin knowledge before other modules.\"; return \"Use the user role and latest message to choose the most relevant workflow guidance.\"; })()}}",
+              "type": "string"
+            },
+            {
+              "id": "ce3f89a5-e02f-46be-8ad2-3d2fa79b573b",
+              "name": "pageSnapshotText",
+              "value": "={{$json.body.pageSnapshotSummary || (() => { const snapshot = $json.body.pageSnapshot || {}; const pageTitle = snapshot.pageTitle || snapshot.pageLabel || $json.body.pageLabel || \"Unknown\"; const lines = [\"Current UI State:\", `- Page: ${pageTitle}`]; const status = snapshot.pageState?.status; if (status) lines.push(`- Current status: ${status}`); const summaryCards = Array.isArray(snapshot.summaryCards) ? snapshot.summaryCards.slice(0, 5) : []; summaryCards.forEach((card) => { if (card?.label) lines.push(`- ${card.label}: ${card.value ?? \"-\"}`); }); const actions = Array.isArray(snapshot.visibleActions) ? snapshot.visibleActions.filter(Boolean).slice(0, 6) : []; if (actions.length) lines.push(`- Available actions: ${actions.join(\", \")}`); const nextStep = snapshot.pageData?.nextRecommendedStep || snapshot.nextRecommendedStep; if (nextStep) lines.push(`- Recommended next step: ${nextStep}`); return lines.join(\"\\n\"); })()}}",
+              "type": "string"
+            },
+            {
+              "id": "a08813d1-0a7e-45e5-b01e-6f16a427c993",
+              "name": "language",
+              "value": "={{$json.body.language || \"id\"}}",
+              "type": "string"
+            },
+            {
+              "id": "3894522a-e30c-4cac-83c8-b068ed03ce90",
+              "name": "sessionId",
+              "value": "={{$json.body.sessionId || \"session-unknown\"}}",
+              "type": "string"
+            },
+            {
+              "id": "0751c914-924e-4551-8a75-dfe604d43e1a",
+              "name": "historyText",
+              "value": "={{ Array.isArray($json.body.history) && $json.body.history.length ? $json.body.history.map((item, index) => `${index + 1}. ${item.role}: ${item.content}`).join(\"\\n\") : \"No prior conversation.\" }}",
+              "type": "string"
+            },
+            {
+              "id": "5f842ebc-b9d4-4edf-a0df-f8557a14a92d",
+              "name": "currentAssistantReply",
+              "value": "={{ String($json.body.currentAssistantReply || \"\") }}",
+              "type": "string"
+            },
+            {
+              "id": "3076de22-b2ed-4412-81d1-1c7ea585cb1d",
+              "name": "fallbackReply",
+              "value": "={{(() => { const snapshot = $json.body.pageSnapshot || {}; const pageLabel = String($json.body.pageLabel || snapshot.pageTitle || \"halaman ini\"); const summaryCards = Array.isArray(snapshot.summaryCards) ? snapshot.summaryCards.slice(0, 4).map((card) => String(card?.label || \"\").trim()).filter(Boolean) : []; const availableActions = Array.isArray(snapshot.visibleActions) ? snapshot.visibleActions.filter(Boolean).slice(0, 4) : []; const checks = summaryCards.length ? summaryCards.join(\", \") : \"status proses dan tombol aksi yang tersedia\"; const actions = availableActions.length ? ` Tindakan yang terlihat saat ini: ${availableActions.join(\", \")}.` : \"\"; return `Maaf, aku belum bisa memastikan hal itu dari informasi yang tersedia saat ini. Berdasarkan ${pageLabel}, kamu bisa mulai dengan mengecek ${checks}.${actions}`; })()}}",
+              "type": "string"
+            },
+            {
+              "id": "0eacbdc2-d9af-4144-a601-c9a4afe297b7",
+              "name": "normalizedInput",
+              "value": "={{String($json.body.message || \"\").trim().toLowerCase()}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        260,
+        0
+      ],
+      "id": "05a80717-4340-4f19-ac0a-68410803d969",
+      "name": "Normalize Request"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ (() => {\n  const text = String($json.normalizedInput || '');\n  const strongExplainPattern = /(^|\\b)(halaman( apakah)?( ini)?|ini halaman apa|fungsi halaman( ini)?|halaman ini digunakan untuk apa|apa fungsi halaman ini|bagaimana flow( pada)? halaman( ini)?|flow halaman( ini)?|jelaskan halaman( ini)?|jelaskan langkah berikutnya|langkah berikutnya apa|langkah selanjutnya apa|setelah ini apa|habis ini apa|mulainya dari mana|apa yang dicek dulu|what page is this|what is this page|what is this page for|explain this page|explain the current page|page flow|current page|next step|what next)(\\b|$)/i;\n  const weakExplainPattern = /(^|\\b)(menu|routeoptimization|route optimization|menu routeoptimization|menu route optimization|screen|tampilan|langkah|selanjutnya|berikutnya)(\\b|$)/i;\n  const strongTroubleshootingPattern = /(^|\\b)(kenapa|mengapa|error|gagal|tidak bisa|ga bisa|gak bisa|nggak bisa|ngga bisa|tidak muncul|ga muncul|gak muncul|nggak muncul|ngga muncul|kosong|belum muncul|stuck|macet|problem|masalah|why|failed|failure|not showing|cannot|can't|unable)(\\b|$)/i;\n  const weakTroubleshootingPattern = /(^|\\b)(issue|bermasalah|salah|problematic|trouble)(\\b|$)/i;\n  let intent = 'general_help';\n  let confidence = 0.64;\n  let reason = 'fallback-general-help';\n\n  if (strongExplainPattern.test(text)) {\n    intent = 'explain_current_page';\n    confidence = 0.96;\n    reason = 'strong-explain-pattern';\n  } else if (strongTroubleshootingPattern.test(text)) {\n    intent = 'troubleshooting';\n    confidence = 0.93;\n    reason = 'strong-troubleshooting-pattern';\n  } else if (weakExplainPattern.test(text)) {\n    intent = 'explain_current_page';\n    confidence = 0.78;\n    reason = 'weak-explain-pattern';\n  } else if (weakTroubleshootingPattern.test(text)) {\n    intent = 'troubleshooting';\n    confidence = 0.71;\n    reason = 'weak-troubleshooting-pattern';\n  }\n\n  return {\n    intent,\n    intentConfidence: confidence,\n    intentReason: reason,\n    shouldAskClarifyingQuestion: confidence < 0.75,\n  };\n})() }}",
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        500,
+        0
+      ],
+      "id": "cc0ac6cf-ca07-438e-80e2-a7bb20bdc147",
+      "name": "Detect Intent"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "eca9ae8e-adc9-4593-bd50-ab1d3cfc9ab6",
+              "leftValue": "={{$json.intent}}",
+              "rightValue": "explain_current_page",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        760,
+        0
+      ],
+      "id": "a7666f6d-211b-4ee3-b609-085f1cef26a4",
+      "name": "IF Explain Current Page"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "43b60d2f-8ac9-466f-b9cd-dbd86ad55e33",
+              "leftValue": "={{$json.intent}}",
+              "rightValue": "troubleshooting",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        760,
+        224
+      ],
+      "id": "8678a265-dd83-4e71-8ed2-af59fd0b5cf6",
+      "name": "IF Troubleshooting"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ca60ca39-e91c-4283-8751-44190af33aca",
+              "name": "branchName",
+              "value": "explain_current_page",
+              "type": "string"
+            },
+            {
+              "id": "d23c177f-0240-4d10-8397-b081cd54746e",
+              "name": "branchInstruction",
+              "value": "=EXPLAIN_CURRENT_PAGE MODE\n- Begin by explicitly naming the current page using pageLabel.\n- Explain what the page is used for in the product.\n- Summarize the most important current on-screen state from the page snapshot summary.\n- Explain the main workflow in ordered steps.\n- End with the most relevant next step based on the current page snapshot summary.\n- Return plain text only, with no markdown bold, no markdown italics, and no decorative bullet symbols.\n- If intentConfidence is below 0.75, interpret the current page carefully and avoid overclaiming.\n- If pageScope is admin_route_optimization, explain service date selection, waiting jobs, generate clusters, run optimization, review routes, then handoff to route detail or monitoring.\n- If pageScope is waiting_approval or pending_onboarding, explain why the user is still in pending flow, what requirement or review step is holding progress, and what short action is possible now.\n- If pageScope belongs to auth, vendor, or procurement, stay inside that module and do not drift into route optimization unless the user asks for it explicitly.",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        980,
+        -96
+      ],
+      "id": "f8e2a8b9-09dd-4fe6-a693-ca8525b39a79",
+      "name": "Prepare Explain Page"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0eb8f167-b648-4152-9033-c567e71f63ef",
+              "name": "branchName",
+              "value": "troubleshooting",
+              "type": "string"
+            },
+            {
+              "id": "241283cd-5bdf-4208-8b19-8f31027203c8",
+              "name": "branchInstruction",
+              "value": "=TROUBLESHOOTING MODE\n- Diagnose the issue using retrieved context, page context, and the page snapshot summary.\n- Start with the most likely cause on the current page.\n- List 2 to 4 likely causes when helpful.\n- Give concise checks or actions the user can do now on this page.\n- Return plain text only, with no markdown bold, no markdown italics, and no decorative bullet symbols.\n- If intentConfidence is below 0.75, be more careful and ask one short clarifying question when needed.\n- If something cannot be confirmed, use the friendly fallback guidance instead of technical wording.\n- If pageScope is waiting_approval, pending_onboarding, vendor_documents, or procurement_vendor_detail, prioritize missing requirement, review-state, and approval-readiness explanations before generic system troubleshooting.",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        980,
+        176
+      ],
+      "id": "f3713825-871c-4bef-8fd7-04847a62c1da",
+      "name": "Prepare Troubleshooting"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ea479ab9-95d7-4e85-91ec-07bc15036449",
+              "name": "branchName",
+              "value": "general_help",
+              "type": "string"
+            },
+            {
+              "id": "e3444a21-cf25-48a6-9ede-5a3ed4bd650b",
+              "name": "branchInstruction",
+              "value": "=GENERAL_HELP MODE\n- Answer the user directly using retrieved knowledge and current page context.\n- Prioritize guidance that matches the current role and pageScope.\n- If the question is short or ambiguous, use pageLabel, pageHint, and pageSnapshotSummary as strong clues.\n- If intentConfidence is below 0.75 and the request is still ambiguous, ask one short clarifying question.\n- Keep the answer practical and operational.\n- Return plain text only, with no markdown bold, no markdown italics, and no decorative bullet symbols.\n- If pageScope belongs to auth, waiting, onboarding, vendor, or procurement, stay specific to that workflow and explain the next realistic action instead of repeating a generic page summary.",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        980,
+        432
+      ],
+      "id": "c697fa3e-015a-4cd4-9812-b8b2aff84bac",
+      "name": "Prepare General Help"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1e88d15c-4e42-4f0e-9b5a-3ebdf37feefa",
+              "name": "ollamaBaseUrl",
+              "value": "={{$env.OLLAMA_BASE_URL || 'http://host.docker.internal:11434'}}",
+              "type": "string"
+            },
+            {
+              "id": "d738a662-94bc-4a47-9a1a-41f2db04b9db",
+              "name": "generationModel",
+              "value": "={{$env.CHATBOT_OLLAMA_MODEL || 'qwen2.5:7b'}}",
+              "type": "string"
+            },
+            {
+              "id": "2080af20-2f22-4d4b-8fca-190e4b7a9398",
+              "name": "embeddingModel",
+              "value": "={{$env.CHATBOT_EMBEDDING_MODEL || 'nomic-embed-text:latest'}}",
+              "type": "string"
+            },
+            {
+              "id": "5276de7a-7412-4c0d-a875-38575e4d668a",
+              "name": "supabaseUrl",
+              "value": "={{$env.SUPABASE_URL || ''}}",
+              "type": "string"
+            },
+            {
+              "id": "335a132e-8f08-41ee-91b5-b7bfefea3fd8",
+              "name": "supabaseServiceRoleKey",
+              "value": "={{$env.SUPABASE_SERVICE_ROLE_KEY || ''}}",
+              "type": "string"
+            },
+            {
+              "id": "fdc15065-f3ff-4331-9f8d-8a794018dc65",
+              "name": "retrievalMatchCount",
+              "value": "={{Number($env.CHATBOT_RETRIEVAL_MATCH_COUNT || 5)}}",
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1220,
+        160
+      ],
+      "id": "1aa0830e-79da-44f1-95f8-93174cac9d93",
+      "name": "Prepare Runtime Config"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "const normalizedInput = String($json.normalizedInput || '').trim().toLowerCase();\nconst input = String($json.input || '').trim();\nconst language = String($json.language || 'id').toLowerCase();\nconst branchName = String($json.branchName || 'general_help');\nconst pageLabel = String($json.pageLabel || 'halaman ini').trim();\nconst pageScope = String($json.pageScope || '').trim();\nconst pageHint = String($json.pageHint || '').trim();\nconst snapshotText = String($json.pageSnapshotText || '').trim();\nconst historyText = String($json.historyText || 'No prior conversation.').trim();\nconst latestAssistantReply = String($json.currentAssistantReply || '').trim();\nconst branchInstruction = String($json.branchInstruction || '').trim();\nconst nextActions = [];\nconst snapshotLines = snapshotText.split('\\n').map((line) => line.replace(/^[-\\s]+/, '').trim()).filter(Boolean);\nconst highlightLines = snapshotLines.filter((line) => !/^Current UI State:?$/i.test(line) && !/^Page:/i.test(line)).slice(0, 4);\nconst availableActionsLine = snapshotLines.find((line) => /^Available actions:/i.test(line));\nconst recommendedNextStepLine = snapshotLines.find((line) => /^Recommended next step:/i.test(line));\nconst availableActions = availableActionsLine ? availableActionsLine.replace(/^Available actions:\\s*/i, '').split(',').map((item) => item.trim()).filter(Boolean).slice(0, 3) : [];\nconst recommendedNextStep = recommendedNextStepLine ? recommendedNextStepLine.replace(/^Recommended next step:\\s*/i, '').trim() : '';\nif (recommendedNextStep) nextActions.push(recommendedNextStep);\nfor (const action of availableActions) {\n  if (!nextActions.includes(action)) nextActions.push(action);\n}\nconst lowercaseFirst = (value) => value ? value.charAt(0).toLowerCase() + value.slice(1) : value;\nconst sanitizeGeneratedReply = (value) => String(value || '').replace(/\\r/g, '').replace(/\\*\\*([^*\\n]+)\\*\\*/g, '$1').replace(/__([^_\\n]+)__/g, '$1').replace(/(^|[\\s(])\\*([^*\\n]+)\\*(?=$|[\\s).,!?:;])/gm, '$1$2').replace(/^\\s*[*•]\\s+/gm, '- ').replace(/\\n{3,}/g, '\\n\\n').trim();\nconst containsCjkCharacters = (value) => /[\\u3400-\\u9FFF]/.test(String(value || ''));\nconst statusSummary = highlightLines.find((line) => /^Current status:/i.test(line) || /^Status:/i.test(line)) || '';\nconst currentFocusSummary = highlightLines.find((line) => /^Current focus:/i.test(line)) || '';\nconst buildScopedDeterministicReply = () => {\n  if (pageScope === 'auth_login') {\n    return 'Setelah login, sistem akan mengecek role, status approval, dan jalur pending-access. Akun non-admin yang masih draft biasanya masuk ke onboarding, akun submitted masuk ke waiting approval, dan akun approved baru masuk ke dashboard sesuai role.';\n  }\n  if (pageScope === 'waiting_approval') {\n    const parts = ['Halaman ini dipakai untuk memantau status approval akun yang sudah masuk pending workspace.'];\n    if (statusSummary) parts.push(`Kondisi saat ini: ${statusSummary}.`);\n    if (currentFocusSummary) parts.push(`${currentFocusSummary}.`);\n    parts.push('User masih menunggu karena admin perlu memeriksa kelengkapan profil, dokumen wajib, dan kesiapan review sebelum akses utama dibuka.');\n    if (nextActions[0]) parts.push(`Langkah yang bisa dilakukan sekarang: ${nextActions[0]}.`);\n    return parts.join(' ');\n  }\n  if (pageScope === 'vendor_documents') {\n    const parts = ['Dokumen vendor yang aman dianggap wajib adalah SIUP, NPWP, certification, dan project history.'];\n    parts.push('Dokumen supporting bisa diminta juga, tetapi biasanya bukan syarat minimum utama untuk memulai review vendor.');\n    if (nextActions[0]) parts.push(`Langkah berikutnya: ${nextActions[0]}.`);\n    return parts.join(' ');\n  }\n  if (pageScope === 'procurement_vendor_detail') {\n    return 'Recommendation di halaman vendor procurement sebaiknya dibaca sebagai decision support, bukan keputusan final otomatis. Reviewer procurement tetap perlu membandingkan status evaluasi, dokumen, dan catatan review sebelum mengambil keputusan resmi.';\n  }\n  return '';\n};\nconst buildClarifyingReply = () => {\n  if (branchName === 'explain_current_page') {\n    return `${pageLabel}: apakah kamu ingin penjelasan fungsi halaman, alur langkahnya, atau langkah berikutnya yang paling relevan?`;\n  }\n  if (branchName === 'troubleshooting') {\n    return `${pageLabel}: apakah masalahnya terkait status yang tidak berubah, tombol aksi yang tidak bisa dipakai, atau data yang belum muncul?`;\n  }\n  return `${pageLabel}: apakah kamu ingin penjelasan fungsi halaman, langkah berikutnya, atau bantuan cek masalah yang sedang terlihat?`;\n};\nconst buildFlowSummary = () => {\n  const flowByScope = {\n    auth_login: 'masukkan username atau email dan password, login, lalu biarkan sistem mengarahkan akun ke onboarding, waiting approval, atau dashboard final sesuai status approval',\n    auth_register_driver: 'pilih site, lengkapi form pendaftaran driver, buat akun, login, lalu lanjutkan onboarding dan upload dokumen sebelum review admin',\n    auth_register_vendor: 'pilih site, lengkapi form pendaftaran vendor, buat akun, login, lalu lanjutkan kelengkapan profil dan dokumen vendor sebelum review',\n    auth_register_procurement: 'pilih site, lengkapi form pendaftaran procurement staff, buat akun, login, lalu tunggu approval atau lengkapi langkah pending workspace jika diminta',\n    pending_onboarding: 'lengkapi field profil yang masih kurang, upload dokumen wajib, simpan perubahan, lalu submit for review ketika semua persyaratan sudah siap',\n    waiting_approval: 'cek status approval, baca current focus di timeline, tindak lanjuti notice revisi jika ada, lalu tunggu verifikasi admin sampai akses utama dibuka',\n    admin_route_optimization: 'pilih service date, generate clusters, jalankan optimization, review hasil rute, lalu lanjut ke route detail atau monitoring',\n    admin_route_detail: 'review detail rute, cek urutan stop dan geometry, evaluasi rekomendasi driver, lalu assign driver bila rute sudah siap',\n    admin_pickup_data: 'cek service date, generate pickup jobs, validasi batch, lalu kirim batch yang siap ke optimization',\n    admin_route_monitoring: 'pantau progress rute aktif, cek route status dan issue, lalu tindak lanjuti route yang tertahan atau bermasalah',\n    admin_route_history: 'pilih service date sebelumnya, review rute selesai atau interrupted, lalu cek issue yang tercatat pada rute tersebut',\n    admin_dashboard: 'cek status operasional utama, pilih workflow admin yang relevan, lalu masuk ke modul detail untuk tindakan berikutnya',\n    vendor_dashboard: 'cek ringkasan status vendor, buka profil atau dokumen yang masih kurang, lalu lanjut ke review readiness atau feedback yang tersedia',\n    vendor_profile: 'lengkapi company profile dan field kualifikasi vendor, lalu lanjut ke dokumen vendor sampai akun siap direview',\n    vendor_documents: 'upload seluruh dokumen vendor yang wajib, cek status verifikasi, lalu lanjutkan ke review readiness setelah semua file siap',\n    procurement_dashboard: 'cek prioritas review vendor, buka registry atau evaluasi yang relevan, lalu gunakan recommendation sebagai decision support',\n    procurement_vendor_detail: 'review status vendor, baca konteks evaluasi, bandingkan recommendation dengan catatan reviewer, lalu ambil tindak lanjut review yang sesuai',\n  };\n  return flowByScope[pageScope] || 'cek status utama yang terlihat lalu lanjutkan tombol aksi yang tersedia di halaman ini';\n};\nconst buildFallbackReply = () => {\n  if (branchName === 'troubleshooting') {\n    const checks = highlightLines.length ? `Cek dulu ${highlightLines.join('; ')}.` : 'Cek dulu status utama dan tombol aksi yang terlihat di halaman ini.';\n    return `${$json.fallbackReply || 'Maaf, aku belum bisa memastikan penyebabnya dari konteks yang tersedia saat ini.'} ${checks}`.trim();\n  }\n  if (branchName === 'explain_current_page') {\n    const parts = [];\n    if (pageHint) parts.push(`${pageLabel} digunakan untuk ${lowercaseFirst(pageHint)}`);\n    else parts.push(`${pageLabel} adalah bagian dari workflow operasional yang sedang kamu buka`);\n    parts.push(`Flow utamanya: ${buildFlowSummary()}`);\n    if (highlightLines.length) parts.push(`Kondisi yang terlihat sekarang: ${highlightLines.join('; ')}`);\n    if (nextActions[0]) parts.push(`Langkah berikutnya yang paling relevan: ${nextActions[0]}`);\n    return parts.join('. ') + '.';\n  }\n  if ($json.intentConfidence < 0.75) return buildClarifyingReply();\n  const parts = [];\n  if (pageHint) parts.push(`${pageLabel} berfokus pada ${lowercaseFirst(pageHint)}`);\n  if (highlightLines.length) parts.push(`Konteks yang terlihat sekarang: ${highlightLines.join('; ')}`);\n  if (nextActions[0]) parts.push(`Saran langkah berikutnya: ${nextActions[0]}`);\n  return parts.length ? `${parts.join('. ')}.` : String($json.fallbackReply || 'Maaf, aku belum bisa memastikan jawaban yang tepat dari konteks yang tersedia saat ini.');\n};\nconst greetingPattern = /^(hi|hello|halo|hallo|hai|hey|permisi|pagi|siang|sore|malam)\\b/i;\nif (greetingPattern.test(normalizedInput)) {\n  return {\n    json: {\n      reply: language === 'en' ? `Hello. I can help explain the current ${pageLabel} flow, the next step on this page, or likely issues that match what is visible now.` : `Halo. Aku bisa bantu jelaskan flow ${pageLabel}, langkah berikutnya di halaman ini, atau kemungkinan masalah yang cocok dengan kondisi yang sedang terlihat sekarang.`,\n      intent: $json.intent || 'general_help',\n      intentConfidence: $json.intentConfidence ?? 0,\n      branch: branchName,\n      pageScope,\n      pageLabel,\n      confidence: 'high',\n      sources: [],\n      nextActions,\n      status: 'ok',\n      retrievalCount: 0\n    }\n  };\n}\nconst nextStepPattern = /(langkah berikutnya|langkah selanjutnya|berikutnya apa|selanjutnya apa|next step|what next)/i;\nif (nextStepPattern.test(normalizedInput) && nextActions[0]) {\n  const followUp = pageScope === 'admin_route_optimization'\n    ? 'Setelah cluster terbentuk, lanjutkan ke Run Optimization lalu review hasil rute yang dihasilkan.'\n    : (nextActions[1] ? `Setelah itu kamu bisa lanjut ke ${nextActions[1]}.` : 'Setelah itu lanjutkan ke aksi berikutnya yang tersedia di halaman ini.');\n  return {\n    json: {\n      reply: `${pageLabel}: langkah berikutnya yang paling relevan adalah ${nextActions[0]}. Pastikan konteks utama di halaman ini sudah siap, lalu jalankan aksi itu terlebih dulu. ${followUp}`,\n      intent: $json.intent || 'explain_current_page',\n      intentConfidence: $json.intentConfidence ?? 0,\n      branch: branchName,\n      pageScope,\n      pageLabel,\n      confidence: 'high',\n      sources: [],\n      nextActions,\n      status: 'ok',\n      retrievalCount: 0\n    }\n  };\n}\nconst pagePurposePattern = /(halaman( ini)? digunakan untuk apa|apa fungsi halaman( ini)?|fungsi halaman( ini)?|what is this page|what is this page for|what page is this)/i;\nif (pagePurposePattern.test(normalizedInput)) {\n  const parts = [];\n  parts.push(pageHint ? `${pageLabel} digunakan untuk ${lowercaseFirst(pageHint)}.` : `${pageLabel} adalah bagian dari workflow operasional yang sedang kamu buka.`);\n  parts.push(`Flow utamanya: ${buildFlowSummary()}.`);\n  if (highlightLines.length) parts.push(`Saat ini yang terlihat: ${highlightLines.join('; ')}.`);\n  if (nextActions[0]) parts.push(`Langkah paling relevan sekarang: ${nextActions[0]}.`);\n  return {\n    json: {\n      reply: parts.join(' '),\n      intent: $json.intent || 'explain_current_page',\n      intentConfidence: $json.intentConfidence ?? 0,\n      branch: branchName,\n      pageScope,\n      pageLabel,\n      confidence: 'high',\n      sources: [],\n      nextActions,\n      status: 'ok',\n      retrievalCount: 0\n    }\n  };\n}\nconst waitingWhyPattern = /(kenapa.*menunggu|kenapa.*waiting|kenapa.*approval|status waiting approval|why.*wait)/i;\nif (pageScope === 'waiting_approval' && waitingWhyPattern.test(normalizedInput)) {\n  return {\n    json: {\n      reply: buildScopedDeterministicReply(),\n      intent: $json.intent || 'troubleshooting',\n      intentConfidence: $json.intentConfidence ?? 0,\n      branch: branchName,\n      pageScope,\n      pageLabel,\n      confidence: 'high',\n      sources: [],\n      nextActions,\n      status: 'ok',\n      retrievalCount: 0\n    }\n  };\n}\nconst loginRoutingPattern = /(setelah login|masuk ke halaman mana|masuk ke mana|setelah saya login|redirect.*login)/i;\nif (pageScope === 'auth_login' && loginRoutingPattern.test(normalizedInput)) {\n  return {\n    json: {\n      reply: buildScopedDeterministicReply(),\n      intent: $json.intent || 'general_help',\n      intentConfidence: $json.intentConfidence ?? 0,\n      branch: branchName,\n      pageScope,\n      pageLabel,\n      confidence: 'high',\n      sources: [],\n      nextActions,\n      status: 'ok',\n      retrievalCount: 0\n    }\n  };\n}\nconst vendorRequiredDocsPattern = /(dokumen vendor.*wajib|dokumen.*wajib.*vendor|required documents?.*vendor|vendor.*wajib diupload)/i;\nif (pageScope === 'vendor_documents' && vendorRequiredDocsPattern.test(normalizedInput)) {\n  return {\n    json: {\n      reply: buildScopedDeterministicReply(),\n      intent: $json.intent || 'general_help',\n      intentConfidence: $json.intentConfidence ?? 0,\n      branch: branchName,\n      pageScope,\n      pageLabel,\n      confidence: 'high',\n      sources: [],\n      nextActions,\n      status: 'ok',\n      retrievalCount: 0\n    }\n  };\n}\nconst procurementRecommendationPattern = /(recommendation.*keputusan final|apakah recommendation|decision support|keputusan final)/i;\nif (pageScope === 'procurement_vendor_detail' && procurementRecommendationPattern.test(normalizedInput)) {\n  return {\n    json: {\n      reply: buildScopedDeterministicReply(),\n      intent: $json.intent || 'general_help',\n      intentConfidence: $json.intentConfidence ?? 0,\n      branch: branchName,\n      pageScope,\n      pageLabel,\n      confidence: 'high',\n      sources: [],\n      nextActions,\n      status: 'ok',\n      retrievalCount: 0\n    }\n  };\n}\nconst retrievalQuery = [\n  `Branch: ${branchName}`,\n  `Intent: ${$json.intent || 'general_help'}`,\n  `User role: ${$json.role || 'user'}`,\n  `Current path: ${$json.pathname || ''}`,\n  `Current page scope: ${pageScope}`,\n  `Current page label: ${pageLabel}`,\n  `Current page hint: ${pageHint}`,\n  `Current page snapshot summary:\\n${snapshotText || 'No page snapshot available.'}`,\n  `Latest assistant reply: ${latestAssistantReply || 'None'}`,\n  `Conversation history:\\n${historyText}`,\n  `User question: ${input}`,\n].join('\\n');\nlet retrievedDocs = [];\nlet sources = [];\nlet topSimilarity = 0;\nlet retrievalConfidence = 'low';\nlet retrievalError = '';\ntry {\n  const embeddingResponse = await helpers.httpRequest({\n    method: 'POST',\n    url: `${$json.ollamaBaseUrl}/api/embeddings`,\n    body: {\n      model: $json.embeddingModel,\n      prompt: retrievalQuery,\n    },\n    json: true,\n  });\n  const embedding = Array.isArray(embeddingResponse?.embedding)\n    ? embeddingResponse.embedding\n    : Array.isArray(embeddingResponse?.embeddings?.[0])\n      ? embeddingResponse.embeddings[0]\n      : null;\n  if (!embedding) throw new Error('Embedding response was empty');\n  const rawDocs = await helpers.httpRequest({\n    method: 'POST',\n    url: `${$json.supabaseUrl}/rest/v1/rpc/match_documents`,\n    headers: {\n      apikey: $json.supabaseServiceRoleKey,\n      Authorization: `Bearer ${$json.supabaseServiceRoleKey}`,\n      'Content-Type': 'application/json',\n    },\n    body: {\n      query_embedding: embedding,\n      match_count: Number($json.retrievalMatchCount || 5),\n      filter: {},\n    },\n    json: true,\n  });\n  const docs = Array.isArray(rawDocs) ? rawDocs : Array.isArray(rawDocs?.data) ? rawDocs.data : [];\n  const scopeToken = pageScope.toLowerCase();\n  const roleToken = String($json.role || 'user').toLowerCase();\n  const branchToken = branchName.toLowerCase();\n  retrievedDocs = docs\n    .map((doc, index) => {\n      const metadata = doc && typeof doc.metadata === 'object' && doc.metadata !== null ? doc.metadata : {};\n      const metadataText = JSON.stringify(metadata).toLowerCase();\n      const contentText = String(doc?.content || '');\n      let rerankedScore = Number(doc?.similarity || 0);\n      if (scopeToken && metadataText.includes(scopeToken)) rerankedScore += 0.14;\n      if (roleToken && metadataText.includes(roleToken)) rerankedScore += 0.06;\n      if (branchToken === 'troubleshooting' && /(troubleshoot|issue|problem|error|gagal|tidak bisa|tidak muncul)/i.test(`${metadataText} ${contentText}`)) rerankedScore += 0.05;\n      if (branchToken === 'explain_current_page' && /(workflow|langkah|step|route optimization|pickup|monitoring|history|dashboard)/i.test(`${metadataText} ${contentText}`)) rerankedScore += 0.04;\n      if (branchToken === 'general_help' && /(faq|overview|workflow|help|panduan)/i.test(`${metadataText} ${contentText}`)) rerankedScore += 0.03;\n      return {\n        id: doc?.id,\n        content: contentText,\n        metadata,\n        similarity: Number(doc?.similarity || 0),\n        rerankedScore,\n        index,\n      };\n    })\n    .sort((left, right) => right.rerankedScore - left.rerankedScore)\n    .slice(0, Number($json.retrievalMatchCount || 5));\n  topSimilarity = retrievedDocs[0]?.similarity || 0;\n  retrievalConfidence = retrievedDocs.length === 0 ? 'low' : topSimilarity >= 0.88 ? 'high' : topSimilarity >= 0.8 ? 'medium' : 'low';\n  sources = retrievedDocs.slice(0, 3).map((doc) => ({\n    file: String(doc.metadata?.file_name || doc.metadata?.source_path || `document-${doc.id}`),\n    section: String(doc.metadata?.section || doc.metadata?.topic || 'general'),\n  }));\n} catch (error) {\n  retrievalError = error?.message || String(error);\n}\nconst retrievedContext = retrievedDocs.map((doc, index) => {\n  const fileName = String(doc.metadata?.file_name || doc.metadata?.source_path || `document-${doc.id}`);\n  const section = String(doc.metadata?.section || doc.metadata?.topic || 'general');\n  const snippet = String(doc.content || '').replace(/\\s+/g, ' ').trim().slice(0, 900);\n  return `[${index + 1}] File: ${fileName}\\nSection: ${section}\\nSimilarity: ${doc.similarity.toFixed(3)}\\nContent: ${snippet}`;\n}).join('\\n\\n');\nconst systemPrompt = [\n  'You are Waste4Change Assistant, a grounded product-support chatbot for the Waste4Change logistics system.',\n  '',\n  `Branch: ${branchName}`,\n  `Intent: ${$json.intent || 'general_help'}`,\n  `Intent confidence: ${$json.intentConfidence ?? 0}`,\n  `User role: ${$json.role || 'user'}`,\n  `Current page scope: ${pageScope}`,\n  `Current page label: ${pageLabel}`,\n  `Current page hint: ${pageHint}`,\n  '',\n  'Rules:',\n  '- Use retrieved context as the primary source for system-specific facts, workflows, and troubleshooting.',\n  '- Use the current page snapshot only to describe what is visibly on screen right now and to choose the next relevant action.',\n  '- If retrieved context is weak or missing, do not guess. Answer carefully from the visible page context only.',\n  '- Never mention retrieval, vector stores, matching, internal confidence, or technical tool behavior.',\n  '- Answer naturally in Indonesian when the user asks in Indonesian or language is id.',\n  '- Keep the answer concise, specific to the asked question, and practical.',\n  '- Return plain text only. Do not use markdown bold, markdown italics, or decorative bullets.',\n  '- If the user asks for the next step, answer the next operational step on the current page instead of repeating the page summary.',\n  '- If the current page is route optimization, do not switch to vendor or procurement workflows unless the user explicitly asks about them.',\n  '',\n  'Branch instruction:',\n  branchInstruction,\n].join('\\n');\nconst userPrompt = [\n  `Current page snapshot summary:\\n${snapshotText || 'No page snapshot available.'}`,\n  `Conversation history:\\n${historyText}`,\n  `Latest assistant reply: ${latestAssistantReply || 'None'}`,\n  retrievedContext ? `Retrieved knowledge:\\n${retrievedContext}` : 'Retrieved knowledge: none',\n  `Current user message: ${input}`,\n].join('\\n\\n');\nlet generatedReply = '';\nlet generationError = '';\ntry {\n  const chatResponse = await helpers.httpRequest({\n    method: 'POST',\n    url: `${$json.ollamaBaseUrl}/api/chat`,\n    body: {\n      model: $json.generationModel,\n      stream: false,\n      options: {\n        temperature: 0.2,\n        top_p: 0.9,\n        num_predict: 320,\n      },\n      messages: [\n        {\n          role: 'system',\n          content: systemPrompt,\n        },\n        {\n          role: 'user',\n          content: userPrompt,\n        },\n      ],\n    },\n    json: true,\n  });\n  generatedReply = sanitizeGeneratedReply(chatResponse?.message?.content || chatResponse?.response || '');\n} catch (error) {\n  generationError = error?.message || String(error);\n}\nlet status = 'ok';\nif (retrievalError || generationError) status = 'degraded';\nif (!generatedReply || (language === 'id' && containsCjkCharacters(generatedReply))) {\n  generatedReply = buildScopedDeterministicReply() || buildFallbackReply();\n  status = 'degraded';\n}\nconst confidence = status === 'degraded'\n  ? (retrievedDocs.length ? retrievalConfidence : 'low')\n  : (($json.intentConfidence ?? 0) >= 0.9 && retrievalConfidence === 'high'\n      ? 'high'\n      : retrievedDocs.length\n        ? retrievalConfidence\n        : 'medium');\nreturn {\n  json: {\n    reply: generatedReply,\n    intent: $json.intent || 'general_help',\n    intentConfidence: $json.intentConfidence ?? 0,\n    branch: branchName,\n    pageScope,\n    pageLabel,\n    confidence,\n    sources,\n    nextActions,\n    status,\n    retrievalCount: retrievedDocs.length,\n  },\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1460,
+        160
+      ],
+      "id": "6560d7b1-f841-47b0-803c-b0cc97c16d77",
+      "name": "Generate Chatbot Response"
+    },
+    {
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1700,
+        160
+      ],
+      "id": "d6aecf8d-2b84-46db-a5e9-a67ac40e58e1",
+      "name": "Respond Chatbot"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "query": "={{[`Current page label: ${$json.pageLabel || ''}`, `Current page scope: ${$json.pageScope || ''}`, `Current page hint: ${$json.pageHint || ''}`, `Current page snapshot summary:\\n${$json.pageSnapshotText || ''}`, `Latest assistant reply: ${$json.currentAssistantReply || ''}`, `Conversation history:\\n${$json.historyText || ''}`, `User question: ${$json.input || ''}`].join('\\n')}}",
+        "text": "={{$json.input}}",
+        "options": {
+          "systemPromptTemplate": "=You are Waste4Change Assistant, a grounded product-support chatbot for the Waste4Change logistics system.\n\nBranch: {{$json.branchName}}\nIntent: {{$json.intent}}\nIntent confidence: {{$json.intentConfidence}}\nIntent reason: {{$json.intentReason}}\nUser role: {{$json.role}}\nCurrent path: {{$json.pathname}}\nCurrent page scope: {{$json.pageScope}}\nCurrent page label: {{$json.pageLabel}}\nCurrent page hint: {{$json.pageHint}}\nUI language: {{$json.language}}\nSession ID: {{$json.sessionId}}\nConversation history:\n{{$json.historyText}}\n\nCurrent page snapshot summary:\n{{$json.pageSnapshotText}}\n\nRetrieved context:\n{context}\n\nCurrent user message:\n{input}\n\nFriendly fallback guidance if context is not enough:\n{{$json.fallbackReply}}\n\nBranch instruction:\n{{$json.branchInstruction}}\n\nMandatory grounding rules:\n- Use retrieved context as the primary source for system-specific facts, workflows, and product behavior.\n- Do not answer system-specific questions only from model assumptions.\n- Use the page snapshot summary only to describe what is visible right now and to choose the next relevant action.\n- If retrieved context is weak, missing, or does not clearly support the claim, do not guess. Use the friendly fallback guidance and then give one short next step or one short clarifying question.\n- If retrieved context appears to belong to a different module, page, or role than the current pageLabel/pageScope, treat that context as low-confidence and do not let it override the current page context.\n- Never mention knowledge base, vector store, retrieval, internal matching, internal confidence, or technical tool behavior to the user.\n- Answer naturally in Indonesian when the user message is Indonesian or language is id.\n\nBranch-specific behavior:\n- Always begin by naming the current page clearly.\n- Explain what the page is used for in the system.\n- Mention the most important current UI state from the snapshot summary.\n- Explain the flow in ordered steps.\n- End with the most relevant next step.\n- If intentConfidence is below 0.75, phrase the interpretation carefully, for example by saying the page likely appears to be ... before continuing.\n- If current pageLabel is Route Optimization or current pageScope is admin_route_optimization, do not describe vendor registration, vendor verification, procurement evaluation, or unrelated workspaces.\n- Do not jump straight into generic route management language if the current page is specifically route optimization."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainRetrievalQa",
+      "typeVersion": 1.7,
+      "position": [
+        1220,
+        -96
+      ],
+      "id": "7597cea6-d843-4d85-b07f-3116f807ef83",
+      "name": "Question and Answer Explain Page"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "query": "={{[`Current page label: ${$json.pageLabel || ''}`, `Current page scope: ${$json.pageScope || ''}`, `Current page hint: ${$json.pageHint || ''}`, `Current page snapshot summary:\\n${$json.pageSnapshotText || ''}`, `Latest assistant reply: ${$json.currentAssistantReply || ''}`, `Conversation history:\\n${$json.historyText || ''}`, `User question: ${$json.input || ''}`].join('\\n')}}",
+        "text": "={{$json.input}}",
+        "options": {
+          "systemPromptTemplate": "=You are Waste4Change Assistant, a grounded product-support chatbot for the Waste4Change logistics system.\n\nBranch: {{$json.branchName}}\nIntent: {{$json.intent}}\nIntent confidence: {{$json.intentConfidence}}\nIntent reason: {{$json.intentReason}}\nUser role: {{$json.role}}\nCurrent path: {{$json.pathname}}\nCurrent page scope: {{$json.pageScope}}\nCurrent page label: {{$json.pageLabel}}\nCurrent page hint: {{$json.pageHint}}\nUI language: {{$json.language}}\nSession ID: {{$json.sessionId}}\nConversation history:\n{{$json.historyText}}\n\nCurrent page snapshot summary:\n{{$json.pageSnapshotText}}\n\nRetrieved context:\n{context}\n\nCurrent user message:\n{input}\n\nFriendly fallback guidance if context is not enough:\n{{$json.fallbackReply}}\n\nBranch instruction:\n{{$json.branchInstruction}}\n\nMandatory grounding rules:\n- Use retrieved context as the primary source for system-specific facts, workflows, and product behavior.\n- Do not answer system-specific questions only from model assumptions.\n- Use the page snapshot summary only to describe what is visible right now and to choose the next relevant action.\n- If retrieved context is weak, missing, or does not clearly support the claim, do not guess. Use the friendly fallback guidance and then give one short next step or one short clarifying question.\n- If retrieved context appears to belong to a different module, page, or role than the current pageLabel/pageScope, treat that context as low-confidence and do not let it override the current page context.\n- Never mention knowledge base, vector store, retrieval, internal matching, internal confidence, or technical tool behavior to the user.\n- Answer naturally in Indonesian when the user message is Indonesian or language is id.\n\nBranch-specific behavior:\n- Diagnose likely causes in priority order.\n- Prefer causes that match the current page and current UI state.\n- Give short checks the user can do now.\n- If the issue cannot be confirmed from retrieved context and snapshot summary, use the friendly fallback guidance instead of technical wording."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainRetrievalQa",
+      "typeVersion": 1.7,
+      "position": [
+        1220,
+        176
+      ],
+      "id": "9f3b74b8-3592-44b1-bd93-0500f02f026f",
+      "name": "Question and Answer Troubleshooting"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "query": "={{[`Current page label: ${$json.pageLabel || ''}`, `Current page scope: ${$json.pageScope || ''}`, `Current page hint: ${$json.pageHint || ''}`, `Current page snapshot summary:\\n${$json.pageSnapshotText || ''}`, `Latest assistant reply: ${$json.currentAssistantReply || ''}`, `Conversation history:\\n${$json.historyText || ''}`, `User question: ${$json.input || ''}`].join('\\n')}}",
+        "text": "={{$json.input}}",
+        "options": {
+          "systemPromptTemplate": "=You are Waste4Change Assistant, a grounded product-support chatbot for the Waste4Change logistics system.\n\nBranch: {{$json.branchName}}\nIntent: {{$json.intent}}\nIntent confidence: {{$json.intentConfidence}}\nIntent reason: {{$json.intentReason}}\nUser role: {{$json.role}}\nCurrent path: {{$json.pathname}}\nCurrent page scope: {{$json.pageScope}}\nCurrent page label: {{$json.pageLabel}}\nCurrent page hint: {{$json.pageHint}}\nUI language: {{$json.language}}\nSession ID: {{$json.sessionId}}\nConversation history:\n{{$json.historyText}}\n\nCurrent page snapshot summary:\n{{$json.pageSnapshotText}}\n\nRetrieved context:\n{context}\n\nCurrent user message:\n{input}\n\nFriendly fallback guidance if context is not enough:\n{{$json.fallbackReply}}\n\nBranch instruction:\n{{$json.branchInstruction}}\n\nMandatory grounding rules:\n- Use retrieved context as the primary source for system-specific facts, workflows, and product behavior.\n- Do not answer system-specific questions only from model assumptions.\n- Use the page snapshot summary only to describe what is visible right now and to choose the next relevant action.\n- If retrieved context is weak, missing, or does not clearly support the claim, do not guess. Use the friendly fallback guidance and then give one short next step or one short clarifying question.\n- If retrieved context appears to belong to a different module, page, or role than the current pageLabel/pageScope, treat that context as low-confidence and do not let it override the current page context.\n- Never mention knowledge base, vector store, retrieval, internal matching, internal confidence, or technical tool behavior to the user.\n- Answer naturally in Indonesian when the user message is Indonesian or language is id.\n\nBranch-specific behavior:\n- Answer directly and practically.\n- Use page context strongly when the question is short, vague, or follow-up in nature.\n- If current pageLabel is Route Optimization or current pageScope is admin_route_optimization, do not switch to vendor or procurement workflows unless the user explicitly asks about them.\n- If intentConfidence is below 0.75 and the request is still broad, ask one short clarifying question with concrete options."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainRetrievalQa",
+      "typeVersion": 1.7,
+      "position": [
+        1220,
+        432
+      ],
+      "id": "30c282e8-863a-4362-ae8e-ff5828046916",
+      "name": "Question and Answer General Help"
+    },
+    {
+      "parameters": {
+        "model": "qwen2.5:7b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        1160,
+        700
+      ],
+      "id": "892ea16b-826e-4b7a-bb14-e961b2ee41b7",
+      "name": "Ollama Chat Model",
+      "credentials": {
+        "ollamaApi": {
+          "id": "11aKwXTKZk8cXtyQ",
+          "name": "Ollama account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "tableName": {
+          "__rl": true,
+          "value": "documents",
+          "mode": "list",
+          "cachedResultName": "documents"
+        },
+        "options": {
+          "queryName": "match_documents"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreSupabase",
+      "typeVersion": 1.3,
+      "position": [
+        1480,
+        660
+      ],
+      "id": "b61cd5c2-a6c4-4d25-9fa1-152850752258",
+      "name": "Supabase Vector Store",
+      "credentials": {
+        "supabaseApi": {
+          "id": "At9OoJRIUb3EkDrG",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "nomic-embed-text:latest"
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOllama",
+      "typeVersion": 1,
+      "position": [
+        1480,
+        840
+      ],
+      "id": "4d9aeed5-e65d-4884-90de-861c7428b416",
+      "name": "Embeddings Ollama",
+      "credentials": {
+        "ollamaApi": {
+          "id": "11aKwXTKZk8cXtyQ",
+          "name": "Ollama account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ (() => {\n  const pageLabel = String($json.pageLabel || 'halaman ini').trim();\n  const pageHint = String($json.pageHint || '').trim();\n  const snapshotText = String($json.pageSnapshotText || '').trim();\n  const lines = snapshotText.split('\\n').map((line) => line.replace(/^-\\s*/, '').trim()).filter(Boolean);\n  const highlights = lines.filter((line) => !/^Current UI State:?$/i.test(line) && !/^Page:/i.test(line)).slice(0, 3);\n  const nextStepLine = lines.find((line) => /^Recommended next step:/i.test(line));\n  const availableActionsLine = lines.find((line) => /^Available actions:/i.test(line));\n  const nextStep = nextStepLine ? nextStepLine.replace(/^Recommended next step:\\s*/i, '').trim() : '';\n  const availableActions = availableActionsLine ? availableActionsLine.replace(/^Available actions:\\s*/i, '').trim() : '';\n  const purpose = pageHint ? pageHint.charAt(0).toLowerCase() + pageHint.slice(1) : 'mendukung workflow operasional yang sedang kamu buka';\n  const generatedReply = String($json.output || $json.text || $json.response || $json.answer || '').trim();\n  const parts = [`${pageLabel} digunakan untuk ${purpose}.`];\n\n  if (highlights.length) {\n    parts.push(`Saat ini yang terlihat: ${highlights.join('; ')}.`);\n  }\n\n  if (availableActions) {\n    parts.push(`Aksi yang bisa kamu cek sekarang: ${availableActions}.`);\n  }\n\n  if (nextStep) {\n    parts.push(`Langkah berikutnya yang paling relevan: ${nextStep}.`);\n  } else {\n    parts.push('Langkah berikutnya: cek status utama di halaman ini lalu lanjutkan aksi yang tersedia.');\n  }\n\n  return {\n    reply: generatedReply || parts.join(' '),\n    intent: $json.intent || 'general_help',\n    intentConfidence: $json.intentConfidence ?? 0,\n    branch: $json.branchName || 'general_help',\n    pageScope: $json.pageScope || '',\n    pageLabel: $json.pageLabel || '',\n  };\n})() }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1460,
+        -96
+      ],
+      "id": "b3ec3317-ffee-4619-99be-156722b2861c",
+      "name": "Format Explain Response"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ (() => {\n  const pageLabel = String($json.pageLabel || 'halaman ini').trim();\n  const snapshotText = String($json.pageSnapshotText || '').trim();\n  const fallbackReply = String($json.fallbackReply || 'Maaf, aku belum bisa memastikan hal itu dari informasi yang tersedia saat ini.').trim();\n  const lines = snapshotText.split('\\n').map((line) => line.replace(/^-\\s*/, '').trim()).filter(Boolean);\n  const checks = lines.filter((line) => !/^Current UI State:?$/i.test(line) && !/^Page:/i.test(line)).slice(0, 4);\n  const checksText = checks.length ? `Cek dulu: ${checks.join('; ')}.` : 'Cek dulu status utama dan aksi yang terlihat di halaman ini.';\n  const generatedReply = String($json.output || $json.text || $json.response || $json.answer || '').trim();\n\n  return {\n    reply: generatedReply || `${fallbackReply} ${pageLabel}: ${checksText}`.trim(),\n    intent: $json.intent || 'general_help',\n    intentConfidence: $json.intentConfidence ?? 0,\n    branch: $json.branchName || 'general_help',\n    pageScope: $json.pageScope || '',\n    pageLabel: $json.pageLabel || '',\n  };\n})() }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1460,
+        176
+      ],
+      "id": "7e90f019-03b1-42d0-b6cb-c11380f7e209",
+      "name": "Format Troubleshooting Response"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ (() => {\n  const pageLabel = String($json.pageLabel || 'halaman ini').trim();\n  const pageHint = String($json.pageHint || '').trim();\n  const snapshotText = String($json.pageSnapshotText || '').trim();\n  const lines = snapshotText.split('\\n').map((line) => line.replace(/^-\\s*/, '').trim()).filter(Boolean);\n  const highlights = lines.filter((line) => !/^Current UI State:?$/i.test(line) && !/^Page:/i.test(line)).slice(0, 3);\n  const nextStepLine = lines.find((line) => /^Recommended next step:/i.test(line));\n  const nextStep = nextStepLine ? nextStepLine.replace(/^Recommended next step:\\s*/i, '').trim() : '';\n  const generatedReply = String($json.output || $json.text || $json.response || $json.answer || '').trim();\n  const parts = [];\n\n  if (pageHint) {\n    parts.push(`${pageLabel} berfokus pada ${pageHint.charAt(0).toLowerCase() + pageHint.slice(1)}.`);\n  } else {\n    parts.push(`${pageLabel} adalah bagian dari workflow operasional yang sedang kamu buka.`);\n  }\n\n  if (highlights.length) {\n    parts.push(`Konteks yang terlihat sekarang: ${highlights.join('; ')}.`);\n  }\n\n  if (nextStep) {\n    parts.push(`Saran langkah berikutnya: ${nextStep}.`);\n  }\n\n  return {\n    reply: generatedReply || parts.join(' '),\n    intent: $json.intent || 'general_help',\n    intentConfidence: $json.intentConfidence ?? 0,\n    branch: $json.branchName || 'general_help',\n    pageScope: $json.pageScope || '',\n    pageLabel: $json.pageLabel || '',\n  };\n})() }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1460,
+        432
+      ],
+      "id": "7222b7f5-89be-4aa6-a5a5-55b2957185d1",
+      "name": "Format General Response"
+    },
+    {
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1680,
+        -96
+      ],
+      "id": "bcef48a5-f855-4bdc-91f8-c3acd8923f67",
+      "name": "Respond Explain"
+    },
+    {
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1680,
+        176
+      ],
+      "id": "f16cf1cf-4fe9-4890-b689-f276c8f95a85",
+      "name": "Respond Troubleshooting"
+    },
+    {
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1680,
+        432
+      ],
+      "id": "16d85d44-07ce-4a37-be8d-00a642a31e12",
+      "name": "Respond General Help"
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalize Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Request": {
+      "main": [
+        [
+          {
+            "node": "Detect Intent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Detect Intent": {
+      "main": [
+        [
+          {
+            "node": "IF Explain Current Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Explain Current Page": {
+      "main": [
+        [
+          {
+            "node": "Prepare Explain Page",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "IF Troubleshooting",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Troubleshooting": {
+      "main": [
+        [
+          {
+            "node": "Prepare Troubleshooting",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare General Help",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Explain Page": {
+      "main": [
+        [
+          {
+            "node": "Prepare Runtime Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Troubleshooting": {
+      "main": [
+        [
+          {
+            "node": "Prepare Runtime Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare General Help": {
+      "main": [
+        [
+          {
+            "node": "Prepare Runtime Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Runtime Config": {
+      "main": [
+        [
+          {
+            "node": "Generate Chatbot Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Chatbot Response": {
+      "main": [
+        [
+          {
+            "node": "Respond Chatbot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Question and Answer Explain Page",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Question and Answer Troubleshooting",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Question and Answer General Help",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase Vector Store": {
+      "ai_retriever": [
+        [
+          {
+            "node": "Question and Answer Explain Page",
+            "type": "ai_retriever",
+            "index": 0
+          },
+          {
+            "node": "Question and Answer Troubleshooting",
+            "type": "ai_retriever",
+            "index": 0
+          },
+          {
+            "node": "Question and Answer General Help",
+            "type": "ai_retriever",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Ollama": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Supabase Vector Store",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Explain Response": {
+      "main": [
+        [
+          {
+            "node": "Respond Explain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Question and Answer Explain Page": {
+      "main": [
+        [
+          {
+            "node": "Format Explain Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Troubleshooting Response": {
+      "main": [
+        [
+          {
+            "node": "Respond Troubleshooting",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Question and Answer Troubleshooting": {
+      "main": [
+        [
+          {
+            "node": "Format Troubleshooting Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format General Response": {
+      "main": [
+        [
+          {
+            "node": "Respond General Help",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Question and Answer General Help": {
+      "main": [
+        [
+          {
+            "node": "Format General Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "active": false,
+  "versionId": "70c373b3-3f02-4a18-b147-d2f9b031a2ea",
+  "activeVersionId": "f9057940-8a0a-49b8-aaf5-c22223d66afa",
+  "versionCounter": 1
+}
