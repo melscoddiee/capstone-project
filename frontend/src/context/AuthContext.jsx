@@ -189,7 +189,6 @@ export function AuthProvider({ children }) {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
-      // Supabase warns that async work inside this callback can deadlock the client.
       window.setTimeout(() => {
         if (!mountedRef.current) {
           return

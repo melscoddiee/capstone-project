@@ -7,6 +7,7 @@ import ApprovalRedirectScreen from "../../components/ui/ApprovalRedirectScreen"
 import ConfirmDialog from "../../components/ui/ConfirmDialog"
 import NoticeBanner from "../../components/ui/NoticeBanner"
 import { useAuth } from "../../hooks/useAuth"
+import { useRegisterPageSnapshot } from "../../hooks/usePageSnapshot"
 import { getMyVendorProfile } from "../../lib/vendorsApi"
 import {
   LOW_EGRESS_MODE_ENABLED,
@@ -340,6 +341,68 @@ export default function WaitingApproval() {
     () => buildReviewNotice(user?.status, user?.review_note),
     [user?.review_note, user?.status]
   )
+  const waitingApprovalSnapshot = useMemo(() => {
+    const statusLabel = formatStatusLabel(progress.status, progress.siteBlocked)
+    const nextRecommendedStep = progress.siteBlocked
+      ? "Buka profil pending untuk cek scope site dan pastikan akun memang berada dalam area implementasi yang didukung."
+      : progress.status === APPROVAL_STATUS.SEND_BACK
+        ? "Buka langkah profile atau upload document yang sedang ditandai, revisi data, lalu submit ulang ke admin."
+        : progress.status === APPROVAL_STATUS.ON_HOLD
+          ? "Tunggu informasi lanjutan dari admin dan cek notice terbaru di halaman ini."
+          : progress.status === APPROVAL_STATUS.REJECTED
+            ? "Baca catatan review dengan teliti lalu lanjutkan hanya jika admin meminta pengajuan ulang."
+            : progress.status === APPROVAL_STATUS.SUBMITTED
+              ? "Tunggu verifikasi admin sambil pantau status dan langkah yang sedang aktif di timeline."
+              : currentStep?.ctaPath === "/waiting-approval"
+                ? "Lengkapi langkah onboarding yang belum selesai agar akun bisa masuk tahap review."
+                : `Buka ${currentStep?.title || "langkah aktif"} dan selesaikan persyaratan yang masih tertahan.`
+
+    return {
+      pageTitle: "Waiting Approval",
+      visibleActions: [
+        currentStep?.ctaLabel,
+        ...timeline
+          .filter((item) => !item.disabled)
+          .slice(0, 3)
+          .map((item) => item.ctaLabel),
+      ].filter(Boolean),
+      summaryCards: [
+        { label: "Status", value: statusLabel },
+        { label: "Role", value: roleLabel },
+        { label: "Progress", value: `${completedSteps}/${timeline.length} steps complete` },
+        { label: "Current focus", value: currentStep?.title || "-" },
+        { label: "Site", value: siteLabel },
+      ],
+      pageState: {
+        status: progress.siteBlocked ? "blocked" : progress.status || "draft",
+      },
+      pageData: {
+        role: progress.role,
+        site: siteLabel,
+        currentTimelineStep: currentStep?.title || "",
+        currentTimelineAction: currentStep?.ctaLabel || "",
+        profileComplete: progress.profileComplete ? "yes" : "no",
+        documentsComplete: progress.documentsComplete ? "yes" : "no",
+        reviewNotice: reviewNotice?.title || "",
+        nextRecommendedStep,
+      },
+    }
+  }, [
+    completedSteps,
+    currentStep?.ctaLabel,
+    currentStep?.ctaPath,
+    currentStep?.title,
+    progress.documentsComplete,
+    progress.profileComplete,
+    progress.role,
+    progress.siteBlocked,
+    progress.status,
+    reviewNotice?.title,
+    roleLabel,
+    siteLabel,
+    timeline,
+  ])
+  useRegisterPageSnapshot(waitingApprovalSnapshot)
 
   useEffect(() => {
     let active = true

@@ -6,6 +6,7 @@ import Button from "../../components/ui/Button"
 import NoticeBanner from "../../components/ui/NoticeBanner"
 import truckImage from "../../assets/images/truck.jpg"
 import { useAuth } from "../../hooks/useAuth"
+import { useRegisterPageSnapshot } from "../../hooks/usePageSnapshot"
 import { usePreferences } from "../../hooks/usePreferences"
 import { getPendingRoute, normalizeRole } from "../../utils/authFlow"
 import { validateIdentifier, validatePassword } from "../../utils/authValidation"
@@ -119,6 +120,64 @@ export default function Login() {
   const canSubmit = Object.values(fieldErrors).every((error) => !error)
   const visibleError =
     Object.entries(fieldErrors).find(([field, error]) => error && touched[field])?.[1] || ""
+  const loginSnapshot = useMemo(() => {
+    const identifierMode = identifier.includes("@")
+      ? "email"
+      : identifier.trim()
+        ? "username"
+        : "empty"
+    const roleLabel = roleHint
+      ? roleHint.replace(/_/g, " ")
+      : "general"
+    const formReady = Boolean(identifier.trim() && password.trim() && canSubmit)
+    const nextRecommendedStep = loading
+      ? "Tunggu proses autentikasi selesai."
+      : formReady
+        ? "Klik Login untuk masuk. Sistem akan mengarahkan akun ke pending workspace atau dashboard yang sesuai status approval."
+        : identifier.trim()
+          ? "Lengkapi password lalu login."
+          : "Masukkan username atau email, lalu isi password untuk login."
+
+    return {
+      pageTitle: roleHint ? `${roleCopy.title} Login` : "Login",
+      visibleActions: [
+        "Login",
+        "Forgot Password",
+        roleHint ? `Role: ${roleLabel}` : "Choose role",
+      ],
+      summaryCards: [
+        { label: "Role hint", value: roleLabel },
+        { label: "Identifier mode", value: identifierMode },
+        { label: "Form status", value: formReady ? "ready" : "awaiting input" },
+        { label: "Notice", value: activeNotice ? activeNoticeTone : "none" },
+      ],
+      pageState: {
+        status: loading
+          ? "authenticating"
+          : formReady
+            ? "ready_to_sign_in"
+            : "awaiting_credentials",
+      },
+      pageData: {
+        identifierMode,
+        roleHint: roleHint || "general",
+        forgotPasswordHref,
+        loginNotice: activeNotice || "",
+        nextRecommendedStep,
+      },
+    }
+  }, [
+    activeNotice,
+    activeNoticeTone,
+    canSubmit,
+    forgotPasswordHref,
+    identifier,
+    loading,
+    password,
+    roleCopy.title,
+    roleHint,
+  ])
+  useRegisterPageSnapshot(loginSnapshot)
 
   const handleLogin = async () => {
     if (!canSubmit) {

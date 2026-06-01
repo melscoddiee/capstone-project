@@ -1,10 +1,11 @@
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { supabase } from "../../lib/supabase"
 import Input from "../../components/ui/Input"
 import Button from "../../components/ui/Button"
 import Select from "../../components/ui/Select"
 import NoticeBanner from "../../components/ui/NoticeBanner"
 import { useNavigate } from "react-router-dom"
+import { useRegisterPageSnapshot } from "../../hooks/usePageSnapshot"
 import { usePreferences } from "../../hooks/usePreferences"
 import { APPROVAL_STATUS } from "../../utils/authFlow"
 import {
@@ -69,6 +70,60 @@ export default function RegisterLayout({ role }) {
 
   const visibleError =
     Object.entries(fieldErrors).find(([field, error]) => error && touched[field])?.[1] || ""
+  const roleLabel = useMemo(() => {
+    if (role === "procurement") return "procurement staff"
+    return String(role || "account").replace(/_/g, " ")
+  }, [role])
+  const completedFields = useMemo(
+    () => Object.values(form).filter((value) => String(value || "").trim()).length,
+    [form]
+  )
+  const registrationSnapshot = useMemo(() => {
+    const nextRecommendedStep = loading
+      ? "Tunggu proses pembuatan akun selesai."
+      : isFormValid
+        ? "Klik Create Account untuk mengirim pendaftaran, lalu login setelah akun disetujui."
+        : form.site
+          ? "Lengkapi field wajib dan pastikan password memenuhi aturan sebelum membuat akun."
+          : "Pilih operational site lebih dulu, lalu lengkapi data akun."
+
+    return {
+      pageTitle: `Register ${roleLabel}`,
+      visibleActions: [
+        "Create Account",
+        "Select Site",
+        "Back",
+      ],
+      summaryCards: [
+        { label: "Target role", value: roleLabel },
+        { label: "Selected site", value: form.site || "not selected" },
+        { label: "Completed fields", value: `${completedFields}/7` },
+        { label: "Form status", value: isFormValid ? "ready" : "incomplete" },
+      ],
+      pageState: {
+        status: loading
+          ? "creating_account"
+          : isFormValid
+            ? "ready_to_submit_registration"
+            : "registration_form_incomplete",
+      },
+      pageData: {
+        targetRole: roleLabel,
+        selectedSite: form.site || "",
+        formError: visibleError || feedback.message || "",
+        nextRecommendedStep,
+      },
+    }
+  }, [
+    completedFields,
+    feedback.message,
+    form.site,
+    isFormValid,
+    loading,
+    roleLabel,
+    visibleError,
+  ])
+  useRegisterPageSnapshot(registrationSnapshot)
 
   const buildProfilePayload = (userId) => ({
     id: userId,
