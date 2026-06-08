@@ -178,28 +178,28 @@ function validatePlateNumber(value) {
 
 function DetailRow({ icon, label, value }) {
   return (
-    <div className="grid gap-3 border-b border-slate-100 py-4 last:border-b-0 sm:grid-cols-[220px_1fr]">
-      <div className="flex items-center gap-3 text-slate-600">
-        <span className="inline-flex h-9 w-9 items-center justify-center rounded-2xl bg-sky-50 text-sky-700">
+    <div className="grid gap-3 border-b border-slate-100 py-4 last:border-b-0 dark:border-slate-700/70 sm:grid-cols-[220px_1fr]">
+      <div className="flex items-center gap-3 text-slate-600 dark:text-slate-300">
+        <span className="inline-flex h-9 w-9 items-center justify-center rounded-2xl bg-sky-50 text-sky-700 dark:border dark:border-sky-300/50 dark:bg-transparent dark:text-sky-100">
           <DashboardIcon name={icon} className="h-4 w-4" />
         </span>
         <span className="text-sm font-medium">{label}</span>
       </div>
-      <div className="text-sm font-semibold text-slate-900">{value || "-"}</div>
+      <div className="text-sm font-semibold text-slate-900 dark:text-white">{value || "-"}</div>
     </div>
   )
 }
 
 function SectionCard({ icon, title, description, children }) {
   return (
-    <section className="rounded-[32px] bg-white p-6 shadow-sm ring-1 ring-slate-100 lg:p-8">
+    <section className="rounded-[32px] border border-slate-200/80 bg-white p-6 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none lg:p-8">
       <div className="flex items-center gap-3">
-        <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-sky-50 text-sky-700">
+        <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-sky-50 text-sky-700 dark:border dark:border-sky-300/50 dark:bg-transparent dark:text-sky-100">
           <DashboardIcon name={icon} className="h-5 w-5" />
         </span>
         <div>
-          <p className="text-2xl font-semibold text-slate-900">{title}</p>
-          {description ? <p className="text-sm text-slate-500">{description}</p> : null}
+          <p className="text-2xl font-semibold text-slate-900 dark:text-white">{title}</p>
+          {description ? <p className="text-sm text-slate-500 dark:text-slate-400">{description}</p> : null}
         </div>
       </div>
       <div className="mt-6">{children}</div>
@@ -210,7 +210,7 @@ function SectionCard({ icon, title, description, children }) {
 function FieldBlock({ label, required = false, children }) {
   return (
     <div>
-      <p className="mb-2 text-sm font-semibold text-slate-700">
+      <p className="mb-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
         {label}
         {required ? <span className="text-rose-500"> *</span> : null}
       </p>
@@ -223,18 +223,18 @@ function DocumentStatusCard({ label, uploaded, onOpen }) {
   return (
     <div
       className={`rounded-[26px] border px-4 py-5 ${
-        uploaded ? "border-emerald-200 bg-emerald-50" : "border-slate-200 bg-slate-50"
+        uploaded ? "border-emerald-200 bg-emerald-50 dark:bg-transparent" : "border-slate-200 bg-slate-50 dark:border-slate-700/70 dark:bg-slate-950"
       }`}
     >
       <span
         className={`inline-flex h-12 w-12 items-center justify-center rounded-2xl ${
-          uploaded ? "bg-emerald-100 text-emerald-700" : "bg-slate-200 text-slate-500"
+          uploaded ? "bg-emerald-100 text-emerald-700" : "bg-slate-200 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
         }`}
       >
         <DashboardIcon name={uploaded ? "shield" : "file"} className="h-5 w-5" />
       </span>
-      <p className="mt-4 text-base font-semibold text-slate-900">{label}</p>
-      <p className="mt-1 text-sm text-slate-500">{uploaded ? "Uploaded" : "Missing"}</p>
+      <p className="mt-4 text-base font-semibold text-slate-900 dark:text-white">{label}</p>
+      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{uploaded ? "Uploaded" : "Missing"}</p>
       {uploaded && onOpen ? (
         <button
           type="button"
@@ -879,7 +879,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
       <button
         type="button"
         onClick={() => requestConfirm("cancel")}
-        className="inline-flex h-11 items-center justify-center rounded-2xl border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+        className="inline-flex h-11 items-center justify-center rounded-2xl border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700/80 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-white/5"
       >
         Cancel
       </button>
@@ -887,8 +887,10 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
         type="button"
         onClick={() => requestConfirm("save")}
         disabled={saving}
-        className={`inline-flex h-11 items-center justify-center rounded-2xl px-5 text-sm font-semibold text-white transition ${
-          saving ? "cursor-not-allowed bg-slate-300" : "bg-teal-600 hover:bg-teal-700"
+        className={`inline-flex h-11 items-center justify-center rounded-2xl border px-5 text-sm font-semibold transition ${
+          saving
+            ? "cursor-not-allowed border-slate-300 bg-slate-100 text-slate-400 dark:border-slate-700 dark:bg-transparent dark:text-slate-500"
+            : "border-teal-300 bg-teal-50 text-teal-700 ring-1 ring-teal-200 hover:bg-teal-100 dark:bg-transparent dark:text-teal-100 dark:ring-teal-300/70 dark:hover:bg-teal-400/10"
         }`}
       >
         {saving ? "Saving..." : "Save"}
@@ -900,8 +902,8 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
           disabled={saving || isDriverOutOfScope}
           className={`rounded-2xl px-5 py-3 text-sm font-semibold transition ${
             saving || isDriverOutOfScope
-              ? "cursor-not-allowed bg-slate-300 text-white"
-              : "bg-slate-900 text-white hover:bg-slate-800"
+              ? "cursor-not-allowed border border-slate-300 bg-slate-100 text-slate-400 dark:border-slate-700 dark:bg-transparent dark:text-slate-500"
+              : "border border-teal-300 bg-teal-50 text-teal-700 ring-1 ring-teal-200 hover:bg-teal-100 dark:bg-transparent dark:text-teal-100 dark:ring-teal-300/70 dark:hover:bg-teal-400/10"
           }`}
         >
           Submit
@@ -962,7 +964,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
           ) : null}
 
           {isDriverOutOfScope ? (
-            <section className="rounded-[32px] border border-amber-200 bg-amber-50 p-6 shadow-sm ring-1 ring-amber-100">
+            <section className="rounded-[32px] border border-amber-200 bg-amber-50 p-6 shadow-sm ring-1 ring-amber-100 dark:border-amber-300/70 dark:bg-transparent dark:ring-amber-300/30">
               <div className="flex items-start gap-4">
                 <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
                   <DashboardIcon name="alert" className="h-5 w-5" />
@@ -981,7 +983,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
             </section>
           ) : null}
 
-          <section className="rounded-[32px] bg-white p-6 shadow-sm ring-1 ring-slate-100 lg:p-8">
+          <section className="rounded-[32px] border border-slate-200/80 bg-white p-6 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none lg:p-8">
             <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
                 <div className="relative h-32 w-32 shrink-0 overflow-hidden rounded-full border-4 border-slate-100 bg-slate-100 shadow-sm">
@@ -1002,7 +1004,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
                 </div>
 
                 <div>
-                  <p className="text-2xl font-semibold text-slate-900">{overviewTitle}</p>
+                  <p className="text-2xl font-semibold text-slate-900 dark:text-white">{overviewTitle}</p>
                   <p className="mt-2 text-sm text-slate-400">
                     {showProfilePhotoSection ? "JPG, PNG" : `${roleLabel} onboarding`}
                   </p>
@@ -1695,13 +1697,13 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
           </div>
         </SectionCard>
 
-        <section className="rounded-[32px] bg-white p-6 shadow-sm ring-1 ring-slate-100">
+        <section className="rounded-[32px] border border-slate-200/80 bg-white p-6 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <p className="text-2xl font-semibold text-slate-900">
+              <p className="text-2xl font-semibold text-slate-900 dark:text-white">
                 {isPendingWorkspace ? "Onboarding Actions" : "Profile Actions"}
               </p>
-              <p className="mt-1 text-sm text-slate-500">
+              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                 {isPendingWorkspace
                   ? "Reopen edit mode whenever you need to complete, update, or upload onboarding data."
                   : "Open edit mode whenever you need to update profile details or supporting documents."}
@@ -1719,8 +1721,8 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
                 disabled={!canEditPendingProfile}
                 className={`rounded-2xl px-5 py-3 text-sm font-semibold transition ${
                   canEditPendingProfile
-                    ? "border border-slate-200 text-slate-700 hover:bg-slate-50"
-                    : "cursor-not-allowed border border-slate-200 bg-slate-100 text-slate-400"
+                    ? "border border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700/80 dark:text-slate-200 dark:hover:bg-white/5"
+                    : "cursor-not-allowed border border-slate-200 bg-slate-100 text-slate-400 dark:border-slate-700 dark:bg-transparent dark:text-slate-500"
                 }`}
               >
                 {isPendingWorkspace
@@ -1741,8 +1743,8 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
                   }
                   className={`rounded-2xl px-5 py-3 text-sm font-semibold transition ${
                     saving || isDriverOutOfScope || hasFieldErrors || missingRequiredDocument
-                      ? "cursor-not-allowed bg-slate-300 text-white"
-                      : "bg-teal-600 text-white hover:bg-teal-700"
+                      ? "cursor-not-allowed border border-slate-300 bg-slate-100 text-slate-400 dark:border-slate-700 dark:bg-transparent dark:text-slate-500"
+                      : "border border-teal-300 bg-teal-50 text-teal-700 ring-1 ring-teal-200 hover:bg-teal-100 dark:bg-transparent dark:text-teal-100 dark:ring-teal-300/70 dark:hover:bg-teal-400/10"
                   }`}
                 >
                   Submit for Review
