@@ -1,0 +1,1281 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Procurement Staff Revised Mockup</title>
+    <style>
+      :root {
+        --bg: #f1f5f9;
+        --panel: #ffffff;
+        --ink: #101827;
+        --muted: #667085;
+        --line: #e2e8f0;
+        --soft: #f8fafc;
+        --teal: #1f6c78;
+        --teal-hover: #1a5d67;
+        --teal-soft: #e6f3f4;
+        --amber: #b7791f;
+        --amber-soft: #fff7e6;
+        --rose: #c2415b;
+        --rose-soft: #fff1f3;
+        --blue: #2563a8;
+        --blue-soft: #edf5ff;
+        --green: #14764f;
+        --green-soft: #e9f7ef;
+        font-family:
+          Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+      }
+
+      button,
+      input,
+      select {
+        font: inherit;
+      }
+
+      .shell {
+        min-height: 100vh;
+        display: grid;
+        grid-template-columns: 256px minmax(0, 1fr);
+      }
+
+      .sidebar {
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        background: var(--teal);
+        color: #ffffff;
+        padding: 20px 16px;
+      }
+
+      .brand {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        padding: 0 4px 26px;
+      }
+
+      .brand-mark {
+        width: 40px;
+        height: 40px;
+        border-radius: 14px;
+        background: rgba(255, 255, 255, 0.14);
+        display: grid;
+        place-items: center;
+        font-weight: 800;
+      }
+
+      .brand-title {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 800;
+      }
+
+      .brand-subtitle {
+        margin: 3px 0 0;
+        color: rgba(255, 255, 255, 0.65);
+        font-size: 12px;
+      }
+
+      .menu {
+        display: grid;
+        gap: 8px;
+      }
+
+      .menu-button {
+        width: 100%;
+        border: 0;
+        border-radius: 16px;
+        background: transparent;
+        color: rgba(255, 255, 255, 0.88);
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 14px;
+        cursor: pointer;
+        text-align: left;
+        font-weight: 700;
+        font-size: 14px;
+      }
+
+      .menu-button:hover,
+      .menu-button.active {
+        background: #ffffff;
+        color: var(--teal);
+        box-shadow: 0 12px 24px rgba(15, 23, 42, 0.12);
+      }
+
+      .menu-icon {
+        width: 36px;
+        height: 36px;
+        border-radius: 14px;
+        background: rgba(255, 255, 255, 0.12);
+        display: grid;
+        place-items: center;
+      }
+
+      .menu-button.active .menu-icon {
+        background: rgba(31, 108, 120, 0.10);
+      }
+
+      .sidebar-footer {
+        position: absolute;
+        left: 16px;
+        right: 16px;
+        bottom: 22px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: 16px;
+        padding: 14px;
+        background: rgba(255, 255, 255, 0.10);
+      }
+
+      .sidebar-footer p {
+        margin: 0;
+      }
+
+      .sidebar-footer .small {
+        color: rgba(255, 255, 255, 0.65);
+        font-size: 12px;
+        font-weight: 700;
+        text-transform: uppercase;
+      }
+
+      .sidebar-footer .big {
+        margin-top: 6px;
+        font-size: 24px;
+        font-weight: 800;
+      }
+
+      .content {
+        padding: 28px;
+      }
+
+      .topbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 18px;
+        margin-bottom: 24px;
+      }
+
+      .eyebrow {
+        color: var(--teal);
+        text-transform: uppercase;
+        letter-spacing: 0.14em;
+        font-size: 12px;
+        font-weight: 800;
+        margin: 0 0 8px;
+      }
+
+      h1,
+      h2,
+      h3,
+      p {
+        margin-top: 0;
+      }
+
+      h1 {
+        margin-bottom: 0;
+        font-size: 34px;
+        line-height: 1.15;
+        letter-spacing: 0;
+      }
+
+      .topbar-copy {
+        margin: 8px 0 0;
+        max-width: 780px;
+        color: var(--muted);
+        line-height: 1.6;
+      }
+
+      .top-actions {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+
+      .icon-btn {
+        width: 42px;
+        height: 42px;
+        border-radius: 14px;
+        border: 1px solid var(--line);
+        background: var(--panel);
+        color: var(--teal);
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+      }
+
+      .account-pill {
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: var(--panel);
+        padding: 10px 14px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        white-space: nowrap;
+        box-shadow: 0 10px 24px rgba(16, 24, 39, 0.06);
+      }
+
+      .avatar {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        background: var(--teal-soft);
+        color: var(--teal);
+        display: grid;
+        place-items: center;
+        font-weight: 800;
+      }
+
+      .grid {
+        display: grid;
+        gap: 18px;
+      }
+
+      .grid-4 {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+
+      .grid-main {
+        grid-template-columns: minmax(0, 1.1fr) minmax(340px, 0.72fr);
+      }
+
+      .grid-2 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .card {
+        background: var(--panel);
+        border: 1px solid rgba(226, 232, 240, 0.95);
+        border-radius: 12px;
+        box-shadow: 0 10px 24px rgba(16, 24, 39, 0.05);
+      }
+
+      .card-pad {
+        padding: 20px;
+      }
+
+      .hero {
+        padding: 22px;
+      }
+
+      .hero-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 360px;
+        gap: 18px;
+        align-items: stretch;
+      }
+
+      .hero-title {
+        font-size: 26px;
+        line-height: 1.22;
+        margin: 8px 0 8px;
+      }
+
+      .hero-copy {
+        color: var(--muted);
+        line-height: 1.65;
+        margin-bottom: 18px;
+      }
+
+      .action-strip {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+
+      .button {
+        height: 42px;
+        border-radius: 12px;
+        border: 1px solid transparent;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 0 16px;
+        font-size: 14px;
+        font-weight: 800;
+        cursor: pointer;
+      }
+
+      .button.primary {
+        background: var(--teal);
+        color: #ffffff;
+      }
+
+      .button.primary:hover {
+        background: var(--teal-hover);
+      }
+
+      .button.secondary {
+        border-color: var(--line);
+        background: #ffffff;
+        color: #334155;
+      }
+
+      .metric {
+        padding: 18px;
+      }
+
+      .metric-top {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .metric-label {
+        color: #94a3b8;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        font-size: 11px;
+        font-weight: 800;
+        margin-bottom: 8px;
+      }
+
+      .metric-value {
+        font-size: 30px;
+        font-weight: 800;
+        margin-bottom: 5px;
+      }
+
+      .metric-helper {
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.5;
+        margin: 0;
+      }
+
+      .metric-icon {
+        width: 42px;
+        height: 42px;
+        border-radius: 12px;
+        display: grid;
+        place-items: center;
+        background: var(--teal-soft);
+        color: var(--teal);
+        font-weight: 900;
+      }
+
+      .panel-title-row {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 14px;
+        margin-bottom: 16px;
+      }
+
+      .panel-title {
+        font-size: 20px;
+        margin-bottom: 4px;
+      }
+
+      .panel-subtitle {
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.5;
+        margin-bottom: 0;
+      }
+
+      .queue {
+        display: grid;
+        gap: 10px;
+      }
+
+      .queue-item {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 14px;
+        display: grid;
+        grid-template-columns: 44px minmax(0, 1fr) auto;
+        gap: 12px;
+        align-items: center;
+        background: #ffffff;
+      }
+
+      .queue-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 12px;
+        display: grid;
+        place-items: center;
+        font-weight: 900;
+      }
+
+      .tone-rose {
+        background: var(--rose-soft);
+        color: var(--rose);
+      }
+
+      .tone-amber {
+        background: var(--amber-soft);
+        color: var(--amber);
+      }
+
+      .tone-teal {
+        background: var(--teal-soft);
+        color: var(--teal);
+      }
+
+      .tone-green {
+        background: var(--green-soft);
+        color: var(--green);
+      }
+
+      .queue-title {
+        font-weight: 800;
+        margin-bottom: 4px;
+      }
+
+      .queue-detail {
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.5;
+        margin-bottom: 0;
+      }
+
+      .badge {
+        border-radius: 999px;
+        padding: 6px 10px;
+        font-size: 12px;
+        font-weight: 800;
+        white-space: nowrap;
+      }
+
+      .badge.rose {
+        background: var(--rose-soft);
+        color: var(--rose);
+      }
+
+      .badge.amber {
+        background: var(--amber-soft);
+        color: var(--amber);
+      }
+
+      .badge.green {
+        background: var(--green-soft);
+        color: var(--green);
+      }
+
+      .badge.blue {
+        background: var(--blue-soft);
+        color: var(--blue);
+      }
+
+      .tabs {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 14px;
+      }
+
+      .tab {
+        border: 1px solid var(--line);
+        background: #ffffff;
+        color: #475569;
+        border-radius: 999px;
+        padding: 8px 12px;
+        font-size: 13px;
+        font-weight: 800;
+      }
+
+      .tab.active {
+        background: var(--teal);
+        color: #ffffff;
+        border-color: var(--teal);
+      }
+
+      .table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+
+      .table th {
+        text-align: left;
+        color: #64748b;
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        padding: 12px 10px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .table td {
+        padding: 14px 10px;
+        border-bottom: 1px solid #eef2f7;
+        font-size: 14px;
+        vertical-align: middle;
+      }
+
+      .vendor-name {
+        font-weight: 800;
+        margin-bottom: 4px;
+      }
+
+      .vendor-meta {
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .mini-bars {
+        display: grid;
+        gap: 10px;
+      }
+
+      .bar-row {
+        display: grid;
+        grid-template-columns: 96px minmax(0, 1fr) 36px;
+        gap: 10px;
+        align-items: center;
+        font-size: 13px;
+        font-weight: 700;
+        color: #475569;
+      }
+
+      .bar-track {
+        height: 10px;
+        background: #edf2f7;
+        border-radius: 999px;
+        overflow: hidden;
+      }
+
+      .bar-fill {
+        height: 100%;
+        border-radius: 999px;
+        background: var(--teal);
+      }
+
+      .note {
+        border-radius: 12px;
+        border: 1px solid var(--blue-soft);
+        background: #f8fbff;
+        padding: 14px;
+        color: #31577d;
+        line-height: 1.55;
+        font-size: 14px;
+        margin-bottom: 0;
+      }
+
+      .view[hidden] {
+        display: none;
+      }
+
+      .section-stack {
+        display: grid;
+        gap: 18px;
+      }
+
+      .screen-header {
+        padding: 22px;
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 18px;
+      }
+
+      .split {
+        display: grid;
+        grid-template-columns: minmax(0, 0.75fr) minmax(360px, 1fr);
+        gap: 18px;
+      }
+
+      .form-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+      }
+
+      .field {
+        display: grid;
+        gap: 7px;
+      }
+
+      .field label {
+        color: #64748b;
+        font-size: 12px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+      }
+
+      .field input,
+      .field select {
+        height: 42px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 0 12px;
+        color: #334155;
+        background: #ffffff;
+      }
+
+      .criteria-row {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 14px;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 120px;
+        gap: 14px;
+        align-items: center;
+      }
+
+      .weight-track {
+        height: 10px;
+        border-radius: 999px;
+        background: #edf2f7;
+        overflow: hidden;
+      }
+
+      .weight-fill {
+        height: 100%;
+        border-radius: 999px;
+        background: var(--teal);
+      }
+
+      @media (max-width: 1100px) {
+        .shell {
+          grid-template-columns: 86px minmax(0, 1fr);
+        }
+
+        .brand-title,
+        .brand-subtitle,
+        .menu-label,
+        .sidebar-footer {
+          display: none;
+        }
+
+        .menu-button {
+          justify-content: center;
+          padding: 10px;
+        }
+
+        .hero-grid,
+        .grid-main,
+        .split,
+        .grid-4 {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      @media (max-width: 760px) {
+        .shell {
+          display: block;
+        }
+
+        .sidebar {
+          position: relative;
+          height: auto;
+        }
+
+        .content {
+          padding: 18px;
+        }
+
+        .topbar,
+        .panel-title-row,
+        .queue-item,
+        .screen-header,
+        .form-grid,
+        .criteria-row {
+          grid-template-columns: 1fr;
+          flex-direction: column;
+          align-items: stretch;
+        }
+
+        .grid-2 {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-mark">VD</div>
+          <div>
+            <p class="brand-title">Vendor DSS</p>
+            <p class="brand-subtitle">Procurement workspace</p>
+          </div>
+        </div>
+
+        <nav class="menu" aria-label="Procurement navigation">
+          <button class="menu-button active" type="button" data-view="dashboard"><span class="menu-icon">⌂</span><span class="menu-label">Dashboard</span></button>
+          <button class="menu-button" type="button" data-view="review"><span class="menu-icon">▣</span><span class="menu-label">Vendor Review</span></button>
+          <button class="menu-button" type="button" data-view="evaluation"><span class="menu-icon">✓</span><span class="menu-label">Evaluation</span></button>
+          <button class="menu-button" type="button" data-view="ranking"><span class="menu-icon">★</span><span class="menu-label">Ranking & Recommendation</span></button>
+          <button class="menu-button" type="button" data-view="analytics"><span class="menu-icon">↗</span><span class="menu-label">Analytics</span></button>
+          <button class="menu-button" type="button" data-view="criteria"><span class="menu-icon">⚙</span><span class="menu-label">Criteria</span></button>
+          <button class="menu-button" type="button" data-view="profile"><span class="menu-icon">○</span><span class="menu-label">Profile</span></button>
+        </nav>
+
+        <div class="sidebar-footer">
+          <p class="small">Today's queue</p>
+          <p class="big">12 tasks</p>
+          <p class="brand-subtitle">5 urgent vendor actions</p>
+        </div>
+      </aside>
+
+      <main class="content">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">Procurement Home</p>
+            <h1 id="screen-title">Daily vendor decision center</h1>
+            <p class="topbar-copy" id="screen-copy">
+              Prioritize vendor reviews, monthly evaluations, and follow-up decisions before opening deeper DSS analytics.
+            </p>
+          </div>
+
+          <div class="top-actions">
+            <button class="icon-btn" title="Collapse sidebar">☰</button>
+            <button class="icon-btn" title="Back home">⌂</button>
+            <button class="icon-btn" title="Logout">↪</button>
+            <div class="account-pill">
+              <div class="avatar">P</div>
+              <div>
+                <div style="font-size: 13px; font-weight: 800">Procurement Staff</div>
+                <div style="font-size: 12px; color: var(--muted)">Vendor Governance</div>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <section class="view" data-view-panel="dashboard">
+        <section class="card hero">
+          <div class="hero-grid">
+            <div>
+              <p class="eyebrow">Next best action</p>
+              <h2 class="hero-title">Review 3 vendors with rejected or missing required documents</h2>
+              <p class="hero-copy">
+                These vendors block the approval queue. Start with rejected documents, then move to vendors ready for monthly evaluation.
+              </p>
+              <div class="action-strip">
+                <button class="button primary">Review Vendor Queue</button>
+                <button class="button secondary">Start Monthly Evaluation</button>
+                <button class="button secondary">Open Recommendations</button>
+              </div>
+            </div>
+
+            <div class="card card-pad" style="background: var(--soft); box-shadow: none">
+              <p class="metric-label">Decision summary</p>
+              <div class="grid grid-2">
+                <div>
+                  <div class="metric-value">5</div>
+                  <p class="metric-helper">need review</p>
+                </div>
+                <div>
+                  <div class="metric-value">7</div>
+                  <p class="metric-helper">ready to evaluate</p>
+                </div>
+                <div>
+                  <div class="metric-value">2</div>
+                  <p class="metric-helper">need follow-up</p>
+                </div>
+                <div>
+                  <div class="metric-value">1</div>
+                  <p class="metric-helper">recommended shortlist</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <div style="height: 18px"></div>
+
+        <section class="grid grid-4">
+          <div class="card metric">
+            <div class="metric-top">
+              <div>
+                <p class="metric-label">Pending reviews</p>
+                <div class="metric-value">5</div>
+                <p class="metric-helper">Documents or account notes need action.</p>
+              </div>
+              <div class="metric-icon">!</div>
+            </div>
+          </div>
+          <div class="card metric">
+            <div class="metric-top">
+              <div>
+                <p class="metric-label">Ready evaluation</p>
+                <div class="metric-value">7</div>
+                <p class="metric-helper">Approved vendors ready for KPI scoring.</p>
+              </div>
+              <div class="metric-icon">✓</div>
+            </div>
+          </div>
+          <div class="card metric">
+            <div class="metric-top">
+              <div>
+                <p class="metric-label">Due this month</p>
+                <div class="metric-value">4</div>
+                <p class="metric-helper">Monthly monitoring reviews still open.</p>
+              </div>
+              <div class="metric-icon">◷</div>
+            </div>
+          </div>
+          <div class="card metric">
+            <div class="metric-top">
+              <div>
+                <p class="metric-label">Need follow-up</p>
+                <div class="metric-value">2</div>
+                <p class="metric-helper">Poor or incomplete vendors needing notes.</p>
+              </div>
+              <div class="metric-icon">↗</div>
+            </div>
+          </div>
+        </section>
+
+        <div style="height: 18px"></div>
+
+        <section class="grid grid-main">
+          <div class="card card-pad">
+            <div class="panel-title-row">
+              <div>
+                <h2 class="panel-title">Work queue</h2>
+                <p class="panel-subtitle">Operational tasks first. Analytics can wait until blocked decisions are handled.</p>
+              </div>
+              <button class="button secondary">View All</button>
+            </div>
+
+            <div class="tabs">
+              <button class="tab active">All tasks</button>
+              <button class="tab">Document review</button>
+              <button class="tab">Evaluation due</button>
+              <button class="tab">Follow-up</button>
+            </div>
+
+            <div class="queue">
+              <div class="queue-item">
+                <div class="queue-icon tone-rose">!</div>
+                <div>
+                  <p class="queue-title">PT Cakra Logistik - NPWP rejected</p>
+                  <p class="queue-detail">Vendor uploaded a blurred tax document. Request replacement or reject account review.</p>
+                </div>
+                <span class="badge rose">Urgent</span>
+              </div>
+
+              <div class="queue-item">
+                <div class="queue-icon tone-amber">◷</div>
+                <div>
+                  <p class="queue-title">Bali Freight Partner - monthly evaluation due</p>
+                  <p class="queue-detail">Last KPI review was 34 days ago. Vendor is approved and ready for scoring.</p>
+                </div>
+                <span class="badge amber">Due</span>
+              </div>
+
+              <div class="queue-item">
+                <div class="queue-icon tone-teal">✓</div>
+                <div>
+                  <p class="queue-title">EcoMove Indonesia - ready for shortlist</p>
+                  <p class="queue-detail">Good performance category, complete documents, and strongest route coverage.</p>
+                </div>
+                <span class="badge green">Ready</span>
+              </div>
+
+              <div class="queue-item">
+                <div class="queue-icon tone-green">↗</div>
+                <div>
+                  <p class="queue-title">Nusantara Cargo - follow-up recommendation</p>
+                  <p class="queue-detail">Average category with late response trend. Add procurement note before next selection.</p>
+                </div>
+                <span class="badge blue">Review</span>
+              </div>
+            </div>
+          </div>
+
+          <aside class="grid">
+            <div class="card card-pad">
+              <div class="panel-title-row">
+                <div>
+                  <h2 class="panel-title">Recommendation snapshot</h2>
+                  <p class="panel-subtitle">Shortlist guidance without opening full ranking.</p>
+                </div>
+              </div>
+              <div class="queue">
+                <div class="queue-item" style="grid-template-columns: 44px minmax(0, 1fr)">
+                  <div class="queue-icon tone-green">1</div>
+                  <div>
+                    <p class="queue-title">EcoMove Indonesia</p>
+                    <p class="queue-detail">Score 91, Good category, low document risk.</p>
+                  </div>
+                </div>
+                <div class="queue-item" style="grid-template-columns: 44px minmax(0, 1fr)">
+                  <div class="queue-icon tone-teal">2</div>
+                  <div>
+                    <p class="queue-title">Satria Trans</p>
+                    <p class="queue-detail">Score 84, strong fleet capacity.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card card-pad">
+              <h2 class="panel-title">Category health</h2>
+              <p class="panel-subtitle">Support signal summary for procurement judgment.</p>
+              <div style="height: 16px"></div>
+              <div class="mini-bars">
+                <div class="bar-row">
+                  <span>Good</span>
+                  <div class="bar-track"><div class="bar-fill" style="width: 58%; background: var(--green)"></div></div>
+                  <span>14</span>
+                </div>
+                <div class="bar-row">
+                  <span>Average</span>
+                  <div class="bar-track"><div class="bar-fill" style="width: 32%; background: var(--amber)"></div></div>
+                  <span>8</span>
+                </div>
+                <div class="bar-row">
+                  <span>Poor</span>
+                  <div class="bar-track"><div class="bar-fill" style="width: 10%; background: var(--rose)"></div></div>
+                  <span>2</span>
+                </div>
+              </div>
+            </div>
+          </aside>
+        </section>
+
+        <div style="height: 18px"></div>
+
+        <section class="card card-pad">
+          <div class="panel-title-row">
+            <div>
+              <h2 class="panel-title">Vendor decision table</h2>
+              <p class="panel-subtitle">Compact operational table: status, blocker, next action, and decision support signal.</p>
+            </div>
+            <button class="button secondary">Export</button>
+          </div>
+
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Vendor</th>
+                <th>Account</th>
+                <th>Document status</th>
+                <th>Evaluation</th>
+                <th>Next action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <div class="vendor-name">PT Cakra Logistik</div>
+                  <div class="vendor-meta">Jakarta - freight transportation</div>
+                </td>
+                <td><span class="badge amber">On Hold</span></td>
+                <td><span class="badge rose">NPWP rejected</span></td>
+                <td>Not ready</td>
+                <td><button class="button secondary">Request Revision</button></td>
+              </tr>
+              <tr>
+                <td>
+                  <div class="vendor-name">EcoMove Indonesia</div>
+                  <div class="vendor-meta">Bali - last mile delivery</div>
+                </td>
+                <td><span class="badge green">Approved</span></td>
+                <td><span class="badge green">Verified</span></td>
+                <td>Good - score 91</td>
+                <td><button class="button primary">Shortlist</button></td>
+              </tr>
+              <tr>
+                <td>
+                  <div class="vendor-name">Bali Freight Partner</div>
+                  <div class="vendor-meta">Bali - warehouse distribution</div>
+                </td>
+                <td><span class="badge green">Approved</span></td>
+                <td><span class="badge green">Verified</span></td>
+                <td>Due this month</td>
+                <td><button class="button secondary">Start Evaluation</button></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div style="height: 14px"></div>
+          <p class="note">
+            AHP score and prediction category should support procurement decisions, but the primary workflow stays focused on review blockers, evaluation due dates, and next actions.
+          </p>
+        </section>
+        </section>
+
+        <section class="view section-stack" data-view-panel="review" hidden>
+          <section class="card screen-header">
+            <div>
+              <p class="eyebrow">Vendor Review</p>
+              <h2 class="hero-title">Qualification and document review queue</h2>
+              <p class="hero-copy">
+                Put rejected and missing required documents first, then approve vendors only when account readiness is clear.
+              </p>
+            </div>
+            <button class="button primary">Refresh Queue</button>
+          </section>
+
+          <section class="grid grid-4">
+            <div class="card metric"><p class="metric-label">Rejected docs</p><div class="metric-value">3</div><p class="metric-helper">Need clear admin reason.</p></div>
+            <div class="card metric"><p class="metric-label">Missing required</p><div class="metric-value">4</div><p class="metric-helper">Blocking approval review.</p></div>
+            <div class="card metric"><p class="metric-label">Pending verify</p><div class="metric-value">9</div><p class="metric-helper">Uploaded and waiting.</p></div>
+            <div class="card metric"><p class="metric-label">Ready approve</p><div class="metric-value">2</div><p class="metric-helper">Complete profile and documents.</p></div>
+          </section>
+
+          <section class="split">
+            <div class="card card-pad">
+              <div class="panel-title-row">
+                <div>
+                  <h2 class="panel-title">Priority vendors</h2>
+                  <p class="panel-subtitle">Review blockers before opening low-risk profiles.</p>
+                </div>
+              </div>
+              <div class="queue">
+                <div class="queue-item">
+                  <div class="queue-icon tone-rose">!</div>
+                  <div><p class="queue-title">PT Cakra Logistik</p><p class="queue-detail">NPWP rejected. Reason needed before vendor can upload correction.</p></div>
+                  <span class="badge rose">Rejected</span>
+                </div>
+                <div class="queue-item">
+                  <div class="queue-icon tone-amber">?</div>
+                  <div><p class="queue-title">Metro Supply Chain</p><p class="queue-detail">Logistics capability document missing from required files.</p></div>
+                  <span class="badge amber">Missing</span>
+                </div>
+                <div class="queue-item">
+                  <div class="queue-icon tone-green">✓</div>
+                  <div><p class="queue-title">Satria Trans</p><p class="queue-detail">All required documents verified. Ready for approval decision.</p></div>
+                  <span class="badge green">Ready</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="card card-pad">
+              <h2 class="panel-title">Review detail preview</h2>
+              <p class="panel-subtitle">Document evidence and decision note stay together.</p>
+              <div style="height: 14px"></div>
+              <div class="queue">
+                <div class="queue-item" style="grid-template-columns: 44px minmax(0, 1fr)">
+                  <div class="queue-icon tone-rose">PDF</div>
+                  <div><p class="queue-title">Tax ID (NPWP)</p><p class="queue-detail">File is blurred. Request replacement with readable company tax number.</p></div>
+                </div>
+                <div class="form-grid">
+                  <div class="field"><label>Decision</label><select><option>Request revision</option><option>Verify document</option><option>Reject account</option></select></div>
+                  <div class="field"><label>Reason template</label><select><option>Unreadable document</option><option>Expired document</option><option>Wrong file uploaded</option></select></div>
+                </div>
+                <button class="button primary">Send Review Note</button>
+              </div>
+            </div>
+          </section>
+        </section>
+
+        <section class="view section-stack" data-view-panel="evaluation" hidden>
+          <section class="card screen-header">
+            <div>
+              <p class="eyebrow">Monthly Monitoring</p>
+              <h2 class="hero-title">Guided KPI evaluation workspace</h2>
+              <p class="hero-copy">Score vendors that are ready, due, or showing performance risk. Drafts are kept per vendor.</p>
+            </div>
+            <button class="button primary">Start Evaluation</button>
+          </section>
+
+          <section class="grid grid-main">
+            <div class="card card-pad">
+              <div class="panel-title-row">
+                <div><h2 class="panel-title">Evaluation queue</h2><p class="panel-subtitle">Ready vendors sorted by overdue status.</p></div>
+              </div>
+              <table class="table">
+                <thead><tr><th>Vendor</th><th>Status</th><th>Last review</th><th>Action</th></tr></thead>
+                <tbody>
+                  <tr><td><div class="vendor-name">Bali Freight Partner</div><div class="vendor-meta">Warehouse distribution</div></td><td><span class="badge amber">Due</span></td><td>34 days ago</td><td><button class="button primary">Score</button></td></tr>
+                  <tr><td><div class="vendor-name">Nusantara Cargo</div><div class="vendor-meta">Freight transportation</div></td><td><span class="badge blue">Draft</span></td><td>21 days ago</td><td><button class="button secondary">Continue</button></td></tr>
+                  <tr><td><div class="vendor-name">EcoMove Indonesia</div><div class="vendor-meta">Last mile delivery</div></td><td><span class="badge green">Current</span></td><td>8 days ago</td><td><button class="button secondary">View</button></td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="card card-pad">
+              <h2 class="panel-title">Scoring drawer preview</h2>
+              <p class="panel-subtitle">AHP result is calculated after procurement-owned KPI input.</p>
+              <div style="height: 16px"></div>
+              <div class="form-grid">
+                <div class="field"><label>Delivery quality</label><input value="88" /></div>
+                <div class="field"><label>Response time</label><input value="76" /></div>
+                <div class="field"><label>Compliance</label><input value="92" /></div>
+                <div class="field"><label>Cost fit</label><input value="81" /></div>
+              </div>
+              <div style="height: 14px"></div>
+              <p class="note">Projected score 84.2. Support category: Average. Add a procurement note before publishing.</p>
+            </div>
+          </section>
+        </section>
+
+        <section class="view section-stack" data-view-panel="ranking" hidden>
+          <section class="card screen-header">
+            <div>
+              <p class="eyebrow">Ranking & Recommendation</p>
+              <h2 class="hero-title">Shortlist decision support</h2>
+              <p class="hero-copy">Compare qualified vendors with score, category, route fit, and blocker summary in one table.</p>
+            </div>
+            <button class="button primary">Create Shortlist</button>
+          </section>
+
+          <section class="grid grid-2">
+            <div class="card card-pad">
+              <h2 class="panel-title">Top recommended</h2>
+              <div class="queue">
+                <div class="queue-item"><div class="queue-icon tone-green">1</div><div><p class="queue-title">EcoMove Indonesia</p><p class="queue-detail">Score 91, Good category, verified documents.</p></div><span class="badge green">Shortlist</span></div>
+                <div class="queue-item"><div class="queue-icon tone-teal">2</div><div><p class="queue-title">Satria Trans</p><p class="queue-detail">Score 84, strong capacity, no active blocker.</p></div><span class="badge blue">Backup</span></div>
+              </div>
+            </div>
+            <div class="card card-pad">
+              <h2 class="panel-title">Selection rationale</h2>
+              <p class="note">Recommendation should explain why the vendor is fit: service coverage, verified documents, score, and active risk. This avoids “black box” ranking decisions.</p>
+            </div>
+          </section>
+
+          <section class="card card-pad">
+            <table class="table">
+              <thead><tr><th>Vendor</th><th>Score</th><th>Category</th><th>Risk</th><th>Recommendation</th></tr></thead>
+              <tbody>
+                <tr><td>EcoMove Indonesia</td><td>91</td><td><span class="badge green">Good</span></td><td>Low</td><td>Preferred</td></tr>
+                <tr><td>Satria Trans</td><td>84</td><td><span class="badge green">Good</span></td><td>Low</td><td>Backup</td></tr>
+                <tr><td>Nusantara Cargo</td><td>73</td><td><span class="badge amber">Average</span></td><td>Medium</td><td>Follow-up</td></tr>
+              </tbody>
+            </table>
+          </section>
+        </section>
+
+        <section class="view section-stack" data-view-panel="analytics" hidden>
+          <section class="card screen-header">
+            <div>
+              <p class="eyebrow">Analytics</p>
+              <h2 class="hero-title">Vendor health trends</h2>
+              <p class="hero-copy">This screen is for deeper analysis after daily review and evaluation work is clear.</p>
+            </div>
+            <button class="button secondary">Open Ranking</button>
+          </section>
+
+          <section class="grid grid-2">
+            <div class="card card-pad">
+              <h2 class="panel-title">Category distribution</h2>
+              <div class="mini-bars">
+                <div class="bar-row"><span>Good</span><div class="bar-track"><div class="bar-fill" style="width: 58%; background: var(--green)"></div></div><span>14</span></div>
+                <div class="bar-row"><span>Average</span><div class="bar-track"><div class="bar-fill" style="width: 32%; background: var(--amber)"></div></div><span>8</span></div>
+                <div class="bar-row"><span>Poor</span><div class="bar-track"><div class="bar-fill" style="width: 10%; background: var(--rose)"></div></div><span>2</span></div>
+              </div>
+            </div>
+            <div class="card card-pad">
+              <h2 class="panel-title">Evaluation trend</h2>
+              <div class="mini-bars">
+                <div class="bar-row"><span>Jan</span><div class="bar-track"><div class="bar-fill" style="width: 70%"></div></div><span>76</span></div>
+                <div class="bar-row"><span>Feb</span><div class="bar-track"><div class="bar-fill" style="width: 78%"></div></div><span>82</span></div>
+                <div class="bar-row"><span>Mar</span><div class="bar-track"><div class="bar-fill" style="width: 74%"></div></div><span>79</span></div>
+              </div>
+            </div>
+          </section>
+        </section>
+
+        <section class="view section-stack" data-view-panel="criteria" hidden>
+          <section class="card screen-header">
+            <div>
+              <p class="eyebrow">Criteria</p>
+              <h2 class="hero-title">Evaluation criteria reference</h2>
+              <p class="hero-copy">Procurement can see how business judgment is weighted before monthly vendor scoring.</p>
+            </div>
+            <button class="button secondary">Request Criteria Change</button>
+          </section>
+
+          <section class="card card-pad">
+            <div class="queue">
+              <div class="criteria-row"><div><p class="queue-title">Delivery performance</p><p class="queue-detail">Timeliness, fulfillment consistency, and operational reliability.</p></div><div><p class="metric-label">35%</p><div class="weight-track"><div class="weight-fill" style="width: 35%"></div></div></div></div>
+              <div class="criteria-row"><div><p class="queue-title">Compliance readiness</p><p class="queue-detail">Document validity, legal profile, and required evidence.</p></div><div><p class="metric-label">25%</p><div class="weight-track"><div class="weight-fill" style="width: 25%"></div></div></div></div>
+              <div class="criteria-row"><div><p class="queue-title">Commercial fit</p><p class="queue-detail">Pricing model, payment term, and cost competitiveness.</p></div><div><p class="metric-label">20%</p><div class="weight-track"><div class="weight-fill" style="width: 20%"></div></div></div></div>
+              <div class="criteria-row"><div><p class="queue-title">Service capability</p><p class="queue-detail">Fleet capacity, coverage area, and backup unit readiness.</p></div><div><p class="metric-label">20%</p><div class="weight-track"><div class="weight-fill" style="width: 20%"></div></div></div></div>
+            </div>
+          </section>
+        </section>
+
+        <section class="view section-stack" data-view-panel="profile" hidden>
+          <section class="card screen-header">
+            <div>
+              <p class="eyebrow">Profile</p>
+              <h2 class="hero-title">Procurement staff profile</h2>
+              <p class="hero-copy">Keep account identity separate from operational vendor decision pages.</p>
+            </div>
+            <button class="button primary">Save Profile</button>
+          </section>
+
+          <section class="split">
+            <div class="card card-pad">
+              <h2 class="panel-title">Account information</h2>
+              <div class="form-grid">
+                <div class="field"><label>Full name</label><input value="Procurement Staff" /></div>
+                <div class="field"><label>Role</label><input value="Vendor Governance" /></div>
+                <div class="field"><label>Email</label><input value="procurement@example.com" /></div>
+                <div class="field"><label>Site</label><input value="Jakarta" /></div>
+              </div>
+            </div>
+            <div class="card card-pad">
+              <h2 class="panel-title">Responsibility note</h2>
+              <p class="note">AHP scores and prediction categories are decision support signals. Procurement remains responsible for reviewing evidence and making final vendor decisions.</p>
+            </div>
+          </section>
+        </section>
+      </main>
+    </div>
+    <script>
+      const screenCopy = {
+        dashboard: [
+          "Daily vendor decision center",
+          "Prioritize vendor reviews, monthly evaluations, and follow-up decisions before opening deeper DSS analytics.",
+        ],
+        review: [
+          "Vendor review workspace",
+          "Verify required files, request revisions, and approve vendors only when blockers are clear.",
+        ],
+        evaluation: [
+          "Monthly evaluation workspace",
+          "Score ready vendors, continue drafts, and publish procurement-owned feedback.",
+        ],
+        ranking: [
+          "Ranking and recommendation",
+          "Compare qualified vendors and prepare shortlists with transparent rationale.",
+        ],
+        analytics: [
+          "Vendor analytics",
+          "Analyze category health and score trends after operational queues are handled.",
+        ],
+        criteria: [
+          "Evaluation criteria",
+          "Review the business weights behind procurement scoring.",
+        ],
+        profile: [
+          "Procurement profile",
+          "Manage staff identity and responsibility context.",
+        ],
+      }
+
+      const titleEl = document.querySelector("#screen-title")
+      const copyEl = document.querySelector("#screen-copy")
+      const buttons = document.querySelectorAll("[data-view]")
+      const panels = document.querySelectorAll("[data-view-panel]")
+
+      buttons.forEach((button) => {
+        button.addEventListener("click", () => {
+          const view = button.dataset.view
+          buttons.forEach((item) => item.classList.toggle("active", item === button))
+          panels.forEach((panel) => {
+            panel.hidden = panel.dataset.viewPanel !== view
+          })
+          titleEl.textContent = screenCopy[view][0]
+          copyEl.textContent = screenCopy[view][1]
+          window.scrollTo({ top: 0, behavior: "smooth" })
+        })
+      })
+    </script>
+  </body>
+</html>
