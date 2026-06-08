@@ -4,7 +4,7 @@ function ChevronIcon({ open }) {
   return (
     <svg
       viewBox="0 0 20 20"
-      className={`h-5 w-5 text-slate-500 transition ${open ? "rotate-180" : ""}`}
+      className={`h-5 w-5 text-slate-500 transition dark:text-slate-400 ${open ? "rotate-180" : ""}`}
       aria-hidden="true"
     >
       <path
@@ -105,21 +105,21 @@ export default function Select({
         type="button"
         disabled={disabled}
         onClick={() => setOpen((current) => !current)}
-        className={`flex w-full items-center justify-between gap-3 rounded-2xl border bg-white px-4 py-3 text-left text-sm text-slate-700 outline-none transition disabled:cursor-not-allowed disabled:opacity-60 ${
+        className={`flex w-full items-center justify-between gap-3 rounded-2xl border bg-white px-4 py-3 text-left text-sm text-slate-700 outline-none transition disabled:cursor-not-allowed disabled:opacity-60 dark:bg-slate-950 dark:text-slate-100 ${
           error
-            ? "border-rose-500 focus:border-rose-500 focus:ring-2 focus:ring-rose-100"
-            : "border-slate-200 focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+            ? "border-rose-500 focus:border-rose-500 focus:ring-2 focus:ring-rose-100 dark:focus:ring-rose-500/20"
+            : "border-slate-200 focus:border-teal-500 focus:ring-2 focus:ring-teal-100 dark:border-slate-700 dark:focus:ring-teal-400/20"
         } ${className}`}
         {...props}
       >
-        <span className={`block truncate ${selectedOption ? "text-slate-700" : "text-slate-400"}`}>
+        <span className={`block truncate ${selectedOption ? "text-slate-700 dark:text-slate-100" : "text-slate-400 dark:text-slate-500"}`}>
           {displayLabel}
         </span>
         <ChevronIcon open={open} />
       </button>
 
       {open && !disabled ? (
-        <div className="absolute left-0 right-0 top-[calc(100%+8px)] z-50 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_18px_50px_rgba(15,23,42,0.12)]">
+        <div className="absolute left-0 right-0 top-[calc(100%+8px)] z-50 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_18px_50px_rgba(15,23,42,0.12)] dark:border-slate-700/80 dark:bg-slate-950 dark:shadow-[0_18px_50px_rgba(0,0,0,0.34)]">
           <div ref={listRef} className="max-h-72 overflow-y-auto overscroll-contain py-2">
             {options.map((option) => {
               const active = String(option.value) === String(selectedValue)
@@ -130,10 +130,10 @@ export default function Select({
                   disabled={option.disabled}
                   onClick={() => handleSelect(option.value)}
                   data-active={active ? "true" : "false"}
-                  className={`flex w-full items-center px-4 py-3 text-left text-sm transition ${
+                  className={`mx-2 flex w-[calc(100%-1rem)] items-center rounded-xl border px-3 py-3 text-left text-sm transition ${
                     active
-                      ? "bg-teal-50 font-semibold text-teal-700"
-                      : "text-slate-700 hover:bg-slate-50"
+                      ? "border-teal-200 bg-teal-50 font-semibold text-teal-700 dark:border-teal-300/70 dark:bg-transparent dark:text-teal-100"
+                      : "border-transparent text-slate-700 hover:border-slate-200 hover:bg-slate-50 dark:text-slate-200 dark:hover:border-slate-700/80 dark:hover:bg-white/5"
                   } ${option.disabled ? "cursor-not-allowed opacity-50" : ""}`}
                 >
                   <span className="truncate">{option.label}</span>
@@ -145,7 +145,7 @@ export default function Select({
       ) : null}
 
       {error ? <p className="mt-2 text-sm text-rose-600">{error}</p> : null}
-      {!error && hint ? <p className="mt-2 text-sm text-slate-500">{hint}</p> : null}
+      {!error && hint ? <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{hint}</p> : null}
     </div>
   )
 }

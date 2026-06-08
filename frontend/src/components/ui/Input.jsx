@@ -52,12 +52,12 @@ export default function Input({
           onChange={onChange}
           value={value}
           aria-invalid={Boolean(error)}
-          className={`w-full rounded-xl border px-4 py-3 focus:outline-none focus:ring-2 ${
+          className={`w-full rounded-xl border bg-white px-4 py-3 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 dark:bg-slate-900/70 dark:text-slate-100 dark:placeholder:text-slate-500 ${
             hasPasswordToggle ? "pr-14" : ""
           } ${className} ${
             error
-              ? "border-rose-500 focus:border-rose-500 focus:ring-rose-200"
-              : "border-teal-500 focus:border-teal-500 focus:ring-teal-400"
+              ? "border-rose-500 focus:border-rose-500 focus:ring-rose-200 dark:focus:ring-rose-500/20"
+              : "border-teal-500 focus:border-teal-500 focus:ring-teal-400 dark:focus:ring-teal-400/20"
           }`}
           {...props}
         />
@@ -66,7 +66,7 @@ export default function Input({
           <button
             type="button"
             onClick={() => setIsPasswordVisible((current) => !current)}
-            className={`absolute inset-y-0 right-3 inline-flex items-center justify-center text-teal-700/70 transition hover:text-teal-700 ${toggleButtonClassName}`}
+            className={`absolute inset-y-0 right-3 inline-flex items-center justify-center text-teal-700/70 transition hover:text-teal-700 dark:text-teal-200/70 dark:hover:text-teal-100 ${toggleButtonClassName}`}
             aria-label={isPasswordVisible ? toggleLabels.hide : toggleLabels.show}
           >
             {isPasswordVisible ? <EyeOpenIcon />:<EyeClosedIcon />}
@@ -75,7 +75,7 @@ export default function Input({
       </div>
 
       {error ? <p className="mt-2 text-sm text-rose-600">{error}</p> : null}
-      {!error && hint ? <p className="mt-2 text-sm text-slate-500">{hint}</p> : null}
+      {!error && hint ? <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{hint}</p> : null}
     </div>
   )
 }

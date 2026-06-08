@@ -35,21 +35,21 @@ export default function ConfirmDialog({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-[30px] bg-white p-6 shadow-[0_28px_80px_rgba(15,23,42,0.22)]"
+        className="w-full max-w-lg rounded-[30px] bg-white p-6 shadow-[0_28px_80px_rgba(15,23,42,0.22)] dark:border dark:border-white/10 dark:bg-slate-950"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4">
           <div>
             {title ? (
-              <h2 className="text-xl font-semibold text-slate-900">{title}</h2>
+              <h2 className="text-xl font-semibold text-slate-900 dark:text-white">{title}</h2>
             ) : null}
-            <p className="mt-2 text-sm leading-7 text-slate-600">{message}</p>
+            <p className="mt-2 text-sm leading-7 text-slate-600 dark:text-slate-300">{message}</p>
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-slate-200 text-slate-400 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-600"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-slate-200 text-slate-400 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-600 dark:border-white/10 dark:text-slate-400 dark:hover:bg-white/8 dark:hover:text-white"
             aria-label="Close dialog"
           >
             <CloseIcon />
@@ -60,7 +60,7 @@ export default function ConfirmDialog({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-[18px] border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50"
+            className="rounded-[18px] border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/8"
           >
             {cancelLabel}
           </button>
