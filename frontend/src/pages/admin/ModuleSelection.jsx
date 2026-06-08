@@ -4,7 +4,6 @@ import { useNavigate } from "react-router-dom"
 import routeImage from "../../assets/images/route.jpg"
 import vendorImage from "../../assets/images/vendor-module.png"
 import accountImage from "../../assets/images/acc-module.png"
-import truckImage from "../../assets/images/truck.jpg"
 import { useAuth } from "../../context/AuthContext"
 import { getEffectiveRole } from "../../utils/authFlow"
 
@@ -43,14 +42,14 @@ function ModuleCard({ title, image, artwork, onClick }) {
     <button
       type="button"
       onClick={onClick}
-      className="group rounded-[30px] bg-white p-6 text-center shadow-[0_14px_30px_rgba(15,23,42,0.16)] transition hover:-translate-y-1 hover:shadow-[0_18px_36px_rgba(15,23,42,0.22)]"
+      className="group rounded-[30px] border border-teal-200/80 bg-white p-6 text-center shadow-[0_14px_30px_rgba(15,23,42,0.12)] transition hover:-translate-y-1 hover:border-teal-300 hover:shadow-[0_18px_36px_rgba(15,23,42,0.16)] dark:border-teal-400/55 dark:bg-slate-950 dark:shadow-none dark:hover:border-teal-300"
     >
-      <p className="text-xl font-semibold uppercase tracking-tight text-[#2F7F8E]">{title}</p>
+      <p className="text-xl font-semibold uppercase tracking-tight text-[#2F7F8E] dark:text-teal-200">{title}</p>
       {artwork || (
         <img
           src={image}
           alt={title}
-          className="mx-auto mt-8 h-50 w-full rounded-[24px] object-cover transition group-hover:scale-[1.02]"
+          className="mx-auto mt-8 h-50 w-full rounded-[24px] border border-slate-200/80 object-cover transition group-hover:scale-[1.02] dark:border-slate-700/70"
         />
       )}
     </button>
@@ -73,13 +72,13 @@ export default function ModuleSelection() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f5f7fb] px-4 py-8 text-slate-900 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-[#f5f7fb] px-4 py-8 text-slate-900 dark:bg-[#071321] dark:text-slate-100 sm:px-6 lg:px-8">
       {/* <div className="mx-auto max-w-7xl rounded-[36px] bg-white px-6 py-14 shadow-[0_28px_70px_rgba(15,23,42,0.08)] ring-1 ring-slate-100 sm:px-10 lg:px-14 lg:py-20"> */}
         <div className="text-center">
-          <h1 className="mx-auto max-w-4xl text-5xl font-semibold leading-tight text-teal-700 sm:text-6xl">
+          <h1 className="mx-auto max-w-4xl text-5xl font-semibold leading-tight text-teal-700 dark:text-teal-200 sm:text-6xl">
             Smart Logistic Management System
           </h1>
-          <p className="mt-4 text-2xl text-teal-700">Select Module to start</p>
+          <p className="mt-4 text-2xl text-teal-700 dark:text-teal-200">Select Module to start</p>
         </div>
 
         <div className="mx-auto mt-14 grid max-w-6xl gap-8 lg:grid-cols-3">

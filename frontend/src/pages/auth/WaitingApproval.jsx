@@ -107,7 +107,7 @@ function buildTimeline(progress) {
   const approved = status === APPROVAL_STATUS.APPROVED
   const isVendor = progress.role === "vendor"
   const profilePath = isVendor ? "/vendor/setup" : "/onboarding"
-  const documentsPath = isVendor ? "/vendor/documents" : "/onboarding"
+  const documentsPath = isVendor ? "/vendor/setup?section=documents" : "/onboarding"
   const waitingAdmin = [
     APPROVAL_STATUS.SUBMITTED,
     APPROVAL_STATUS.SEND_BACK,

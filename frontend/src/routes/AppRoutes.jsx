@@ -57,8 +57,6 @@ const ProcurementProfile = lazy(() => import("../pages/procurement-staff/Procure
 
 const VendorDashboardLegacy = lazy(() => import("../pages/vendor/VendorDashboardLegacy"))
 const VendorProfile = lazy(() => import("../pages/vendor/VendorProfile"))
-const VendorDocuments = lazy(() => import("../pages/vendor/VendorDocuments"))
-const VendorAnalytics = lazy(() => import("../pages/vendor/VendorAnalytics"))
 const VendorNotifications = lazy(() => import("../pages/vendor/VendorNotifications"))
 const VendorFeedback = lazy(() => import("../pages/vendor/VendorFeedback"))
 
@@ -397,7 +395,7 @@ export default function AppRoutes() {
           <Route
             path="/vendor/dashboard"
             element={
-              <ProtectedRoute user={user} loading={loading}>
+              <ProtectedRoute user={user} loading={loading} allowedRole="vendor">
                 <VendorDashboardLegacy />
               </ProtectedRoute>
             }
@@ -413,7 +411,7 @@ export default function AppRoutes() {
           <Route
             path="/vendor/profile"
             element={
-              <ProtectedRoute user={user} loading={loading}>
+              <ProtectedRoute user={user} loading={loading} requireApproved={false}>
                 <VendorProfile />
               </ProtectedRoute>
             }
@@ -422,22 +420,22 @@ export default function AppRoutes() {
             path="/vendor/documents"
             element={
               <ProtectedRoute user={user} loading={loading} requireApproved={false}>
-                <VendorDocuments />
+                <Navigate to="/vendor/profile?section=documents" replace />
               </ProtectedRoute>
             }
           />
           <Route
             path="/vendor/analytics"
             element={
-              <ProtectedRoute user={user} loading={loading}>
-                <VendorAnalytics />
+              <ProtectedRoute user={user} loading={loading} allowedRole="vendor">
+                <Navigate to="/vendor/feedback" replace />
               </ProtectedRoute>
             }
           />
           <Route
             path="/vendor/notifications"
             element={
-              <ProtectedRoute user={user} loading={loading}>
+              <ProtectedRoute user={user} loading={loading} allowedRole="vendor">
                 <VendorNotifications />
               </ProtectedRoute>
             }
@@ -445,7 +443,7 @@ export default function AppRoutes() {
           <Route
             path="/vendor/feedback"
             element={
-              <ProtectedRoute user={user} loading={loading}>
+              <ProtectedRoute user={user} loading={loading} allowedRole="vendor">
                 <VendorFeedback />
               </ProtectedRoute>
             }
