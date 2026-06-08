@@ -29,15 +29,15 @@ export default function VendorFeedback() {
   }, [])
 
   return (
-    <PortalLayout brand="Vendor Workspace" accountLabel="Evaluation Feedback" menu={VENDOR_MENU}>
+    <PortalLayout brand="Vendor Workspace" accountLabel="Performance Feedback" menu={VENDOR_MENU}>
       <div className="space-y-6">
-        <div className="rounded-[32px] bg-white p-8 shadow-sm ring-1 ring-slate-100">
+        <div className="rounded-[32px] border border-slate-200/80 bg-white p-8 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
           <p className="text-sm font-semibold uppercase tracking-[0.2em] text-slate-400">
-            Vendor Feedback
+            Performance Feedback
           </p>
-          <h1 className="mt-3 text-4xl font-semibold text-slate-900">Latest Evaluation Result</h1>
-          <p className="mt-4 max-w-3xl text-lg text-slate-500">
-            View your latest performance category, summarized insight, and improvement recommendation.
+          <h1 className="mt-3 text-4xl font-semibold text-slate-900 dark:text-white">Latest performance feedback</h1>
+          <p className="mt-4 max-w-3xl text-lg text-slate-500 dark:text-slate-400">
+            View your latest performance category, procurement note, and the next improvement action.
           </p>
         </div>
 

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
-import { useNavigate } from "react-router-dom"
+import { useNavigate, useSearchParams } from "react-router-dom"
 
 import DashboardIcon from "../../components/layout/DashboardIcon"
 import PendingWorkspaceLayout from "../../components/layout/PendingWorkspaceLayout"
@@ -14,7 +14,6 @@ import {
   ALL_VENDOR_DOCUMENTS,
   REQUIRED_VENDOR_DOCUMENTS,
   getVendorDocumentDefinition,
-  getVendorDocumentLabel,
   getVendorDocumentRequirementLabel,
 } from "../../lib/vendorDocuments"
 import {
@@ -96,6 +95,15 @@ const BACKUP_UNIT_OPTIONS = [
   { value: "no", label: "No backup unit yet" },
 ]
 
+const PROFILE_SECTIONS = [
+  { id: "company", label: "Company Info", icon: "building" },
+  { id: "fleet", label: "Service & Fleet", icon: "activity" },
+  { id: "commercial", label: "Commercial Info", icon: "clipboard" },
+  { id: "documents", label: "Documents", icon: "file" },
+  { id: "review", label: "Review Summary", icon: "shield" },
+  { id: "security", label: "Security", icon: "user" },
+]
+
 const ACCEPTED_TYPES = ["application/pdf", "image/jpeg", "image/png"]
 const MAX_FILE_SIZE = 5 * 1024 * 1024
 
@@ -114,20 +122,78 @@ function serializeMultiValue(value) {
   return value.length ? value.join(", ") : null
 }
 
-function formatDate(value) {
-  if (!value) {
-    return "-"
-  }
-
-  return new Date(value).toLocaleDateString("id-ID", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  })
-}
-
 function getDocumentPreviewUrl(document) {
   return document?.file_url || ""
+}
+
+function hasValue(value) {
+  if (Array.isArray(value)) {
+    return value.length > 0
+  }
+  return String(value ?? "").trim().length > 0
+}
+
+function getSectionCompletion(sectionId, form, documentsByType) {
+  const sectionFields = {
+    company: [
+      "company_name",
+      "contact_person",
+      "email",
+      "phone",
+      "business_type",
+      "tax_number",
+      "address",
+    ],
+    fleet: ["vehicle_type", "service_type", "capacity_unit", "fleet_count", "service_coverage"],
+    commercial: ["pricing_model", "payment_term", "price_range_min", "price_range_max"],
+  }
+
+  if (sectionId === "documents") {
+    const completed = REQUIRED_VENDOR_DOCUMENTS.filter((documentType) => documentsByType[documentType]).length
+    return {
+      completed,
+      total: REQUIRED_VENDOR_DOCUMENTS.length,
+      missing: REQUIRED_VENDOR_DOCUMENTS.filter((documentType) => !documentsByType[documentType]),
+    }
+  }
+
+  const fields = sectionFields[sectionId] || []
+  const completed = fields.filter((field) => hasValue(form[field])).length
+  return {
+    completed,
+    total: fields.length,
+    missing: fields.filter((field) => !hasValue(form[field])),
+  }
+}
+
+function getSectionStatus(sectionId, form, documentsByType) {
+  const completion = getSectionCompletion(sectionId, form, documentsByType)
+  if (!completion.total) {
+    return "Ready"
+  }
+  if (completion.completed === completion.total) {
+    return "Complete"
+  }
+  return `${completion.total - completion.completed} missing`
+}
+
+function buildSaveBlockers(form, documentsByType) {
+  const blockers = []
+  const labels = {
+    company: "Company Info",
+    fleet: "Service & Fleet",
+    commercial: "Commercial Info",
+    documents: "Documents",
+  }
+
+  ;["company", "fleet", "commercial", "documents"].forEach((sectionId) => {
+    const completion = getSectionCompletion(sectionId, form, documentsByType)
+    if (completion.completed < completion.total) {
+      blockers.push(`${labels[sectionId]} (${completion.total - completion.completed} missing)`)
+    }
+  })
+
+  return blockers
 }
 
 function StatusBadge({ status }) {
@@ -149,14 +215,14 @@ function StatusBadge({ status }) {
 
 function SectionCard({ icon, title, description, children }) {
   return (
-    <section className="rounded-[32px] bg-white p-6 shadow-sm ring-1 ring-slate-100 lg:p-8">
+    <section className="rounded-[32px] border border-slate-200/80 bg-white p-6 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none lg:p-8">
       <div className="flex items-center gap-3">
-        <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-sky-50 text-sky-700">
+        <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-sky-50 text-sky-700 dark:border dark:border-sky-300/45 dark:bg-transparent dark:text-sky-100">
           <DashboardIcon name={icon} className="h-5 w-5" />
         </span>
         <div>
-          <p className="text-2xl font-semibold text-slate-900">{title}</p>
-          {description ? <p className="text-sm text-slate-500">{description}</p> : null}
+          <p className="text-2xl font-semibold text-slate-900 dark:text-white">{title}</p>
+          {description ? <p className="text-sm text-slate-500 dark:text-slate-400">{description}</p> : null}
         </div>
       </div>
       <div className="mt-6">{children}</div>
@@ -167,7 +233,7 @@ function SectionCard({ icon, title, description, children }) {
 function FieldBlock({ label, required = false, children }) {
   return (
     <div>
-      <p className="mb-2 text-sm font-semibold text-slate-700">
+      <p className="mb-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
         {label}
         {required ? <span className="text-rose-500"> *</span> : null}
       </p>
@@ -208,15 +274,15 @@ function SearchableMultiSelect({
   return (
     <FieldBlock label={label} required={required}>
       <div className="relative space-y-3">
-        {helper ? <p className="text-sm text-slate-500">{helper}</p> : null}
+        {helper ? <p className="text-sm text-slate-500 dark:text-slate-400">{helper}</p> : null}
 
         <button
           type="button"
           onClick={() => !disabled && setOpen((current) => !current)}
           disabled={disabled}
-          className="flex min-h-[48px] w-full items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-left text-sm text-slate-700 outline-none transition hover:border-teal-200 focus:border-teal-500 focus:ring-2 focus:ring-teal-100 disabled:cursor-not-allowed disabled:bg-slate-50"
+          className="flex min-h-[48px] w-full items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-left text-sm text-slate-700 outline-none transition hover:border-teal-200 focus:border-teal-500 focus:ring-2 focus:ring-teal-100 disabled:cursor-not-allowed disabled:bg-slate-50 dark:border-slate-700/80 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-teal-400/20 dark:disabled:bg-slate-900"
         >
-          <span className={value.length ? "font-semibold text-slate-800" : "text-slate-400"}>
+          <span className={value.length ? "font-semibold text-slate-800 dark:text-white" : "text-slate-400 dark:text-slate-500"}>
             {value.length ? `${value.length} selected` : placeholder || "Select options"}
           </span>
           <DashboardIcon
@@ -225,13 +291,13 @@ function SearchableMultiSelect({
           />
         </button>
 
-        <div className="min-h-[42px] rounded-2xl bg-slate-50 px-3 py-2">
+        <div className="min-h-[42px] rounded-2xl bg-slate-50 px-3 py-2 dark:border dark:border-slate-700/70 dark:bg-slate-950">
           {value.length ? (
             <div className="flex flex-wrap gap-2">
               {value.map((item) => (
                 <span
                   key={item}
-                  className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-600 ring-1 ring-slate-200"
+                  className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-600 ring-1 ring-slate-200 dark:bg-transparent dark:text-slate-200 dark:ring-slate-600"
                 >
                   {item}
                   <button
@@ -252,14 +318,14 @@ function SearchableMultiSelect({
         </div>
 
         {open ? (
-          <div className="absolute left-0 right-0 z-30 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl">
-            <div className="flex h-10 items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3">
+          <div className="absolute left-0 right-0 z-30 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl dark:border-slate-700/80 dark:bg-slate-950">
+            <div className="flex h-10 items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 dark:border-slate-700/80 dark:bg-slate-950">
               <DashboardIcon name="search" className="h-4 w-4 text-slate-400" />
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder={`Search ${label.toLowerCase()}`}
-                className="w-full bg-transparent text-sm text-slate-700 outline-none placeholder:text-slate-400"
+                className="w-full bg-transparent text-sm text-slate-700 outline-none placeholder:text-slate-400 dark:text-slate-100 dark:placeholder:text-slate-500"
               />
             </div>
 
@@ -273,10 +339,10 @@ function SearchableMultiSelect({
                       key={option}
                       type="button"
                       onClick={() => toggleOption(option)}
-                      className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-semibold transition ${
+                      className={`flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-left text-sm font-semibold transition ${
                         selected
-                          ? "bg-teal-50 text-teal-700"
-                          : "text-slate-600 hover:bg-slate-50"
+                          ? "border-teal-200 bg-teal-50 text-teal-700 dark:border-teal-300/70 dark:bg-transparent dark:text-teal-100"
+                          : "border-transparent text-slate-600 hover:border-slate-200 hover:bg-slate-50 dark:text-slate-300 dark:hover:border-slate-700/80 dark:hover:bg-white/5"
                       }`}
                     >
                       {option}
@@ -297,9 +363,11 @@ function SearchableMultiSelect({
 
 export default function VendorProfile() {
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
   const { user, refreshUser } = useAuth()
   const [vendor, setVendor] = useState(null)
   const [form, setForm] = useState(EMPTY_FORM)
+  const [activeSection, setActiveSection] = useState(() => searchParams.get("section") || "company")
   const [selectedFiles, setSelectedFiles] = useState({})
   const [docErrors, setDocErrors] = useState({})
   const [saving, setSaving] = useState(false)
@@ -311,6 +379,13 @@ export default function VendorProfile() {
   const userId = user?.id || ""
   const userEmail = user?.email || ""
   const userPhone = user?.phone || ""
+
+  useEffect(() => {
+    const nextSection = searchParams.get("section")
+    if (nextSection && PROFILE_SECTIONS.some((section) => section.id === nextSection)) {
+      setActiveSection(nextSection)
+    }
+  }, [searchParams])
 
   useEffect(() => {
     if (!effectiveRole) {
@@ -383,6 +458,11 @@ export default function VendorProfile() {
     }, {})
   }, [vendor])
 
+  function openSection(sectionId) {
+    setActiveSection(sectionId)
+    setSearchParams({ section: sectionId })
+  }
+
   function updateField(field, value) {
     setForm((current) => ({ ...current, [field]: value }))
   }
@@ -430,6 +510,16 @@ export default function VendorProfile() {
 
   async function handleSave(event) {
     event.preventDefault()
+    const blockers = buildSaveBlockers(form, documentsByType)
+    if (blockers.length) {
+      setFeedback({
+        tone: "warning",
+        message: `Some required information is still missing: ${blockers.join(", ")}.`,
+      })
+      openSection("review")
+      return
+    }
+
     setSaving(true)
     setFeedback({ tone: "", message: "" })
 
@@ -509,15 +599,294 @@ export default function VendorProfile() {
     (documentType) => documentsByType[documentType]
   ).length
 
+  const renderCompanySection = () => (
+    <SectionCard
+      icon="building"
+      title="Company Info"
+      description="Basic company identity used by procurement to review your vendor account."
+    >
+      <div className="grid gap-4 md:grid-cols-2">
+        <FieldBlock label="Company Name" required>
+          <Input value={form.company_name} placeholder="Company Name" onChange={(event) => updateField("company_name", event.target.value)} />
+        </FieldBlock>
+        <FieldBlock label="Contact Person" required>
+          <Input value={form.contact_person} placeholder="Contact Person" onChange={(event) => updateField("contact_person", event.target.value)} />
+        </FieldBlock>
+        <FieldBlock label="Business Email" required>
+          <Input type="email" value={form.email} placeholder="Business Email" onChange={(event) => updateField("email", event.target.value)} />
+        </FieldBlock>
+        <FieldBlock label="Phone Number" required>
+          <Input value={form.phone} placeholder="Phone Number" onChange={(event) => updateField("phone", event.target.value)} />
+        </FieldBlock>
+        <FieldBlock label="Business Type" required>
+          <Input value={form.business_type} placeholder="Business Type" onChange={(event) => updateField("business_type", event.target.value)} />
+        </FieldBlock>
+        <FieldBlock label="Tax Number / NPWP" required>
+          <Input value={form.tax_number} placeholder="Tax Number / NPWP" onChange={(event) => updateField("tax_number", event.target.value)} />
+        </FieldBlock>
+        <div className="md:col-span-2">
+          <FieldBlock label="Company Address" required>
+            <textarea
+              value={form.address}
+              onChange={(event) => updateField("address", event.target.value)}
+              rows={4}
+              placeholder="Office address or operational address"
+              className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 dark:border-slate-700/80 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-teal-400/20"
+            />
+          </FieldBlock>
+        </div>
+      </div>
+    </SectionCard>
+  )
+
+  const renderFleetSection = () => (
+    <SectionCard
+      icon="activity"
+      title="Service & Fleet"
+      description="Tell procurement what services, coverage, vehicles, and operating capacity you can support."
+    >
+      <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
+        <div className="space-y-6">
+          <SearchableMultiSelect
+            label="Vehicle Type"
+            helper="Choose every fleet type your company can support."
+            options={VEHICLE_TYPE_OPTIONS}
+            value={form.vehicle_type}
+            onChange={(value) => updateField("vehicle_type", value)}
+            disabled={saving}
+            placeholder="Select vehicle types"
+            required
+          />
+          <SearchableMultiSelect
+            label="Service Type"
+            helper="Select the logistics service categories you provide."
+            options={SERVICE_TYPE_OPTIONS}
+            value={form.service_type}
+            onChange={(value) => updateField("service_type", value)}
+            disabled={saving}
+            placeholder="Select service types"
+            required
+          />
+          <div className="grid gap-4 md:grid-cols-2">
+            <FieldBlock label="Capacity Unit" required>
+              <Select value={form.capacity_unit} onChange={(event) => updateField("capacity_unit", event.target.value)} disabled={saving}>
+                <option value="">Select capacity range</option>
+                {CAPACITY_UNIT_OPTIONS.map((option) => <option key={option} value={option}>{option}</option>)}
+              </Select>
+            </FieldBlock>
+            <FieldBlock label="Fleet Count" required>
+              <Input type="number" min="0" placeholder="Number of active fleet units" value={form.fleet_count} onChange={(event) => updateField("fleet_count", event.target.value)} />
+            </FieldBlock>
+            <FieldBlock label="Backup Unit Availability">
+              <Select value={form.backup_unit_available} onChange={(event) => updateField("backup_unit_available", event.target.value)} disabled={saving}>
+                <option value="">Select backup unit status</option>
+                {BACKUP_UNIT_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </Select>
+            </FieldBlock>
+            <FieldBlock label="Years in Operation">
+              <Input type="number" min="0" placeholder="Company operation years" value={form.years_in_operation} onChange={(event) => updateField("years_in_operation", event.target.value)} />
+            </FieldBlock>
+          </div>
+          <FieldBlock label="Service Coverage" required>
+            <textarea
+              value={form.service_coverage}
+              onChange={(event) => updateField("service_coverage", event.target.value)}
+              rows={4}
+              placeholder="Cities, zones, or service corridors you can reliably cover."
+              className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 dark:border-slate-700/80 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-teal-400/20"
+            />
+          </FieldBlock>
+        </div>
+        <aside className="rounded-2xl border border-slate-100 bg-slate-50 p-5 dark:border-slate-700/70 dark:bg-slate-950">
+          <div className="flex items-center gap-3">
+            <DashboardIcon name="info" className="h-5 w-5 text-teal-700" />
+            <p className="font-semibold text-slate-900 dark:text-white">Capability preview</p>
+          </div>
+          <div className="mt-5 space-y-4 text-sm leading-6 text-slate-600 dark:text-slate-400">
+            <p><span className="font-semibold text-slate-900 dark:text-white">Vehicles:</span> {form.vehicle_type.length ? form.vehicle_type.join(", ") : "Not selected"}</p>
+            <p><span className="font-semibold text-slate-900 dark:text-white">Services:</span> {form.service_type.length ? form.service_type.join(", ") : "Not selected"}</p>
+            <p><span className="font-semibold text-slate-900 dark:text-white">Capacity:</span> {form.capacity_unit || "Not selected"}</p>
+            <p><span className="font-semibold text-slate-900 dark:text-white">Fleet:</span> {form.fleet_count || "Not set"}</p>
+            <p><span className="font-semibold text-slate-900 dark:text-white">Coverage:</span> {form.service_coverage || "Not set"}</p>
+          </div>
+        </aside>
+      </div>
+    </SectionCard>
+  )
+
+  const renderCommercialSection = () => (
+    <SectionCard
+      icon="clipboard"
+      title="Commercial Info"
+      description="Pricing and commercial terms help procurement understand your offer before review."
+    >
+      <div className="grid gap-4 md:grid-cols-2">
+        <FieldBlock label="Pricing Model" required>
+          <Select value={form.pricing_model} onChange={(event) => updateField("pricing_model", event.target.value)} disabled={saving}>
+            <option value="">Select pricing model</option>
+            {PRICING_MODEL_OPTIONS.map((option) => <option key={option} value={option}>{option}</option>)}
+          </Select>
+        </FieldBlock>
+        <FieldBlock label="Payment Term" required>
+          <Select value={form.payment_term} onChange={(event) => updateField("payment_term", event.target.value)} disabled={saving}>
+            <option value="">Select payment term</option>
+            {PAYMENT_TERM_OPTIONS.map((option) => <option key={option} value={option}>{option}</option>)}
+          </Select>
+        </FieldBlock>
+        <FieldBlock label="Price Range Min (IDR)" required>
+          <Input type="number" min="0" placeholder="Minimum quoted price" value={form.price_range_min} onChange={(event) => updateField("price_range_min", event.target.value)} />
+        </FieldBlock>
+        <FieldBlock label="Price Range Max (IDR)" required>
+          <Input type="number" min="0" placeholder="Maximum quoted price" value={form.price_range_max} onChange={(event) => updateField("price_range_max", event.target.value)} />
+        </FieldBlock>
+        <FieldBlock label="Lead Time Commitment">
+          <Input placeholder="Example: 24 hours for standard dispatch" value={form.lead_time_commitment} onChange={(event) => updateField("lead_time_commitment", event.target.value)} />
+        </FieldBlock>
+        <FieldBlock label="Project Reference Count">
+          <Input type="number" min="0" placeholder="Number of relevant references or projects" value={form.project_reference_count} onChange={(event) => updateField("project_reference_count", event.target.value)} />
+        </FieldBlock>
+        <FieldBlock label="Certification Details">
+          <textarea value={form.certification_details} onChange={(event) => updateField("certification_details", event.target.value)} rows={5} placeholder="Summarize active certifications." className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 dark:border-slate-700/80 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-teal-400/20" />
+        </FieldBlock>
+        <FieldBlock label="Project Reference">
+          <textarea value={form.project_history} onChange={(event) => updateField("project_history", event.target.value)} rows={5} placeholder="Describe key projects or relevant logistics experience." className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 dark:border-slate-700/80 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-teal-400/20" />
+        </FieldBlock>
+      </div>
+    </SectionCard>
+  )
+
+  const renderDocumentsSection = () => {
+    const sortedDocumentTypes = [...ALL_VENDOR_DOCUMENTS].sort((first, second) => {
+      const firstDocument = documentsByType[first]
+      const secondDocument = documentsByType[second]
+      const rank = (document) => {
+        if (document?.status === "rejected") return 0
+        if (!document) return 1
+        if (document.status === "pending") return 2
+        return 3
+      }
+      return rank(firstDocument) - rank(secondDocument)
+    })
+
+    return (
+      <SectionCard
+        icon="file"
+        title="Documents"
+        description="Required documents are reviewed by procurement. Fix rejected or missing documents first."
+      >
+        <div className="mb-6 grid gap-4 md:grid-cols-3">
+          <div className="rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-600 dark:border dark:border-slate-700/70 dark:bg-slate-950 dark:text-slate-400">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Required uploaded</p>
+            <p className="mt-2 text-2xl font-semibold text-slate-900">{requiredUploadedCount}/{REQUIRED_VENDOR_DOCUMENTS.length}</p>
+          </div>
+          <div className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">
+            <p className="text-xs font-semibold uppercase tracking-wide">Rejected</p>
+            <p className="mt-2 text-2xl font-semibold">{(vendor?.documents || []).filter((item) => item.status === "rejected").length}</p>
+          </div>
+          <div className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-700">
+            <p className="text-xs font-semibold uppercase tracking-wide">Pending review</p>
+            <p className="mt-2 text-2xl font-semibold">{(vendor?.documents || []).filter((item) => item.status === "pending").length}</p>
+          </div>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          {sortedDocumentTypes.map((documentType) => {
+            const definition = getVendorDocumentDefinition(documentType)
+            const existingDocument = documentsByType[documentType]
+            const requirementLabel = getVendorDocumentRequirementLabel(documentType)
+
+            return (
+              <UploadBox
+                key={documentType}
+                label={definition.label}
+                required={requirementLabel === "Required"}
+                requirementLabel={requirementLabel}
+                file={selectedFiles[documentType]}
+                previewUrl={getDocumentPreviewUrl(existingDocument)}
+                accept=".pdf,.jpg,.jpeg,.png"
+                helperText={`${definition.description} • PDF, JPG, PNG`}
+                actionLabel={existingDocument?.status === "rejected" ? "Replace" : "Change"}
+                emptyActionLabel="Upload"
+                statusLabel={
+                  selectedFiles[documentType] || existingDocument?.file_url
+                    ? existingDocument?.status === "verified" || existingDocument?.status === "approved"
+                      ? "Verified"
+                      : existingDocument?.status === "rejected"
+                      ? "Rejected"
+                      : "Uploaded"
+                    : ""
+                }
+                error={docErrors[documentType] || existingDocument?.reject_reason || ""}
+                onOpen={existingDocument?.file_url ? () => window.open(existingDocument.file_url, "_blank", "noopener,noreferrer") : null}
+                onChange={(file) => handleSelectFile(documentType, file)}
+              />
+            )
+          })}
+        </div>
+      </SectionCard>
+    )
+  }
+
+  const renderReviewSection = () => {
+    const reviewItems = [
+      ["Company Info", getSectionStatus("company", form, documentsByType)],
+      ["Service & Fleet", getSectionStatus("fleet", form, documentsByType)],
+      ["Commercial Info", getSectionStatus("commercial", form, documentsByType)],
+      ["Documents", getSectionStatus("documents", form, documentsByType)],
+      ["Procurement Review", vendor?.ready_for_evaluation ? "Ready" : "Waiting"],
+    ]
+
+    return (
+      <SectionCard
+        icon="shield"
+        title="Review Summary"
+        description="A simple view of what is complete and what still needs attention before procurement review."
+      >
+        <div className="grid gap-3">
+          {reviewItems.map(([label, status]) => (
+            <div key={label} className="flex flex-col gap-3 rounded-xl border border-slate-100 bg-slate-50 px-4 py-3 dark:border-slate-700/70 dark:bg-slate-950 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="font-semibold text-slate-900 dark:text-white">{label}</p>
+                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                  {label === "Procurement Review" ? "Review can continue after required profile and documents are complete." : "Required setup section"}
+                </p>
+              </div>
+              <span className={`inline-flex w-fit rounded-full px-3 py-1 text-xs font-semibold ${
+                status === "Complete" || status === "Ready"
+                  ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
+                  : status === "Waiting"
+                  ? "bg-amber-50 text-amber-700 ring-1 ring-amber-200"
+                  : "bg-rose-50 text-rose-700 ring-1 ring-rose-200"
+              }`}>
+                {status}
+              </span>
+            </div>
+          ))}
+        </div>
+        <div className="mt-5 rounded-xl border border-sky-100 bg-sky-50 px-4 py-3 text-sm leading-6 text-sky-700 dark:border-sky-300/50 dark:bg-slate-950 dark:text-sky-100">
+          {vendor?.review_note || "No reviewer note yet. Save your profile and documents so procurement can continue the review."}
+        </div>
+      </SectionCard>
+    )
+  }
+
+  const renderActiveSection = () => {
+    if (activeSection === "fleet") return renderFleetSection()
+    if (activeSection === "commercial") return renderCommercialSection()
+    if (activeSection === "documents") return renderDocumentsSection()
+    if (activeSection === "review") return renderReviewSection()
+    if (activeSection === "security") return <AccountSecurityPanel accountType="vendor" />
+    return renderCompanySection()
+  }
+
   const pageContent = (
     <div className="space-y-6">
-      <section className="rounded-[32px] bg-white p-6 shadow-sm ring-1 ring-slate-100 lg:p-8">
+      <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none lg:p-8">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <p className="text-sm font-semibold uppercase text-teal-600">Vendor Qualification</p>
-            <h1 className="mt-3 text-4xl font-semibold text-slate-900">Qualification setup</h1>
-            <p className="mt-4 max-w-3xl text-base leading-7 text-slate-500">
-              Complete the qualification package, logistics capability, and initial commercial offer in one place so procurement can review the vendor faster.
+            <p className="text-sm font-semibold uppercase tracking-wide text-teal-600">Company Profile</p>
+            <h1 className="mt-3 text-4xl font-semibold text-slate-900 dark:text-white">Complete your vendor profile</h1>
+            <p className="mt-4 max-w-3xl text-base leading-7 text-slate-500 dark:text-slate-400">
+              Manage company data, service capacity, documents, review readiness, and account security in one place.
             </p>
           </div>
           <StatusBadge status={vendor?.status || "pending"} />
@@ -531,455 +900,68 @@ export default function VendorProfile() {
       />
 
       {loading ? (
-        <div className="rounded-[32px] bg-white p-8 text-slate-400 shadow-sm ring-1 ring-slate-100">
-          Loading vendor profile...
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-8 text-slate-400 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
+          Loading company profile...
         </div>
       ) : (
-        <div className="space-y-6">
-          <section className="rounded-[32px] bg-white p-6 shadow-sm ring-1 ring-slate-100 lg:p-8">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-              <div>
-                <p className="text-sm font-semibold uppercase text-slate-400">Phase 1 Qualification</p>
-                <p className="mt-2 text-xl font-semibold text-slate-900">
-                  Complete qualification data and documents in one place
-                </p>
-                <p className="mt-2 text-sm leading-6 text-slate-500">
-                  This page follows the same qualification state used by the waiting approval dashboard and procurement review queue, without splitting profile and document upload into repeated steps.
-                </p>
+        <form onSubmit={handleSave} className="space-y-6">
+          <section className="sticky top-4 z-20 rounded-2xl border border-slate-200/80 bg-white/95 p-4 shadow-sm ring-0 backdrop-blur dark:border-slate-700/70 dark:bg-slate-950/95 dark:shadow-none">
+            <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+              <div className="flex flex-wrap gap-2">
+                {PROFILE_SECTIONS.map((section) => (
+                  <button
+                    key={section.id}
+                    type="button"
+                    onClick={() => openSection(section.id)}
+                    className={`inline-flex h-10 items-center gap-2 rounded-xl px-3 text-sm font-semibold transition ${
+                      activeSection === section.id
+                        ? "border border-teal-300 bg-teal-50 text-teal-700 ring-1 ring-teal-200 dark:bg-transparent dark:text-teal-100 dark:ring-teal-300/70"
+                        : "border border-slate-200 bg-white text-slate-600 hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700 dark:border-slate-700/80 dark:bg-slate-950 dark:text-slate-300 dark:hover:border-teal-400/50 dark:hover:bg-teal-400/10 dark:hover:text-teal-100"
+                    }`}
+                  >
+                    <DashboardIcon name={section.icon} className="h-4 w-4" />
+                    {section.label}
+                    {section.id !== "review" && section.id !== "security" ? (
+                      <span className={`rounded-full px-2 py-0.5 text-[11px] ${
+                        activeSection === section.id ? "bg-teal-100 text-teal-700 dark:bg-transparent dark:text-teal-100" : "bg-slate-100 text-slate-500 dark:bg-transparent dark:text-slate-400"
+                      }`}>
+                        {getSectionStatus(section.id, form, documentsByType)}
+                      </span>
+                    ) : null}
+                  </button>
+                ))}
               </div>
-            </div>
-            <div className="mt-5 grid gap-4 md:grid-cols-3">
-              <div className="rounded-2xl bg-slate-50 px-4 py-4">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                  Required uploaded
-                </p>
-                <p className="mt-2 text-2xl font-semibold text-slate-900">
-                  {requiredUploadedCount}/{REQUIRED_VENDOR_DOCUMENTS.length}
-                </p>
-              </div>
-              <div className="rounded-2xl bg-slate-50 px-4 py-4">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                  Approval state
-                </p>
-                <p className="mt-2 text-2xl font-semibold text-slate-900 capitalize">
-                  {vendor?.status || "pending"}
-                </p>
-              </div>
-              <div className="rounded-2xl bg-slate-50 px-4 py-4">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                  Latest review note
-                </p>
-                <p className="mt-2 text-sm leading-6 text-slate-600">
-                  {vendor?.review_note || "No reviewer note yet. Save and submit the profile so procurement can continue the approval review."}
-                </p>
-              </div>
+              <button
+                type="submit"
+                disabled={saving}
+                className={`inline-flex h-11 items-center justify-center rounded-xl px-5 text-sm font-semibold text-white transition ${
+                  saving ? "cursor-not-allowed bg-slate-300" : "bg-teal-600 hover:bg-teal-700"
+                }`}
+              >
+                {saving ? "Saving..." : hasSelectedDocuments ? "Save Changes + Documents" : "Save Changes"}
+              </button>
             </div>
           </section>
 
-          <form onSubmit={handleSave} className="space-y-6">
-            <SectionCard
-              icon="building"
-              title="Company Core Data"
-              description="Core legal identity and contact data used in vendor qualification."
-            >
-              <div className="grid gap-4 md:grid-cols-2">
-                <FieldBlock label="Company Name" required>
-                  <Input
-                    placeholder="Company Name"
-                    value={form.company_name}
-                    onChange={(event) => updateField("company_name", event.target.value)}
-                  />
-                </FieldBlock>
+          <section className="grid gap-4 md:grid-cols-3">
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Required documents</p>
+              <p className="mt-2 text-2xl font-semibold text-slate-900 dark:text-white">{requiredUploadedCount}/{REQUIRED_VENDOR_DOCUMENTS.length}</p>
+              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Uploaded required files</p>
+            </div>
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Account readiness</p>
+              <p className="mt-2 text-2xl font-semibold capitalize text-slate-900 dark:text-white">{vendor?.ready_for_evaluation ? "Ready" : "In progress"}</p>
+              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">For procurement review</p>
+            </div>
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Latest note</p>
+              <p className="mt-2 line-clamp-2 text-sm leading-6 text-slate-600 dark:text-slate-400">{vendor?.review_note || "No reviewer note yet."}</p>
+            </div>
+          </section>
 
-                <FieldBlock label="Contact Person" required>
-                  <Input
-                    placeholder="Contact Person"
-                    value={form.contact_person}
-                    onChange={(event) => updateField("contact_person", event.target.value)}
-                  />
-                </FieldBlock>
-
-                <FieldBlock label="Business Email" required>
-                  <Input
-                    type="email"
-                    placeholder="Business Email"
-                    value={form.email}
-                    onChange={(event) => updateField("email", event.target.value)}
-                  />
-                </FieldBlock>
-
-                <FieldBlock label="Phone Number" required>
-                  <Input
-                    placeholder="Phone Number"
-                    value={form.phone}
-                    onChange={(event) => updateField("phone", event.target.value)}
-                  />
-                </FieldBlock>
-
-                <FieldBlock label="Business Type" required>
-                  <Input
-                    placeholder="Business Type"
-                    value={form.business_type}
-                    onChange={(event) => updateField("business_type", event.target.value)}
-                  />
-                </FieldBlock>
-
-                <FieldBlock label="Tax Number / NPWP" required>
-                  <Input
-                    placeholder="Tax Number / NPWP"
-                    value={form.tax_number}
-                    onChange={(event) => updateField("tax_number", event.target.value)}
-                  />
-                </FieldBlock>
-
-                <div className="md:col-span-2">
-                  <FieldBlock label="Address" required>
-                    <textarea
-                      value={form.address}
-                      onChange={(event) => updateField("address", event.target.value)}
-                      rows={4}
-                      placeholder="Office address or operational address"
-                      className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
-                    />
-                  </FieldBlock>
-                </div>
-              </div>
-            </SectionCard>
-
-            <SectionCard
-              icon="activity"
-              title="Logistics Capability"
-              description="Operational capability used by procurement to match the vendor with logistics requirements."
-            >
-              <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
-                <div className="space-y-6">
-                  <SearchableMultiSelect
-                    label="Vehicle Type"
-                    helper="Choose every fleet type your company can support."
-                    options={VEHICLE_TYPE_OPTIONS}
-                    value={form.vehicle_type}
-                    onChange={(value) => updateField("vehicle_type", value)}
-                    disabled={saving}
-                    placeholder="Select vehicle types"
-                    required
-                  />
-
-                  <SearchableMultiSelect
-                    label="Service Type"
-                    helper="Select the logistics service categories you provide."
-                    options={SERVICE_TYPE_OPTIONS}
-                    value={form.service_type}
-                    onChange={(value) => updateField("service_type", value)}
-                    disabled={saving}
-                    placeholder="Select service types"
-                    required
-                  />
-
-                  <FieldBlock label="Capacity Unit" required>
-                    <Select
-                      value={form.capacity_unit}
-                      onChange={(event) => updateField("capacity_unit", event.target.value)}
-                      disabled={saving}
-                    >
-                      <option value="">Select capacity range</option>
-                      {CAPACITY_UNIT_OPTIONS.map((option) => (
-                        <option key={option} value={option}>
-                          {option}
-                        </option>
-                      ))}
-                    </Select>
-                  </FieldBlock>
-
-                  <FieldBlock label="Fleet Count">
-                    <Input
-                      type="number"
-                      min="0"
-                      placeholder="Number of active fleet units"
-                      value={form.fleet_count}
-                      onChange={(event) => updateField("fleet_count", event.target.value)}
-                    />
-                  </FieldBlock>
-
-                  <FieldBlock label="Service Coverage" required>
-                    <textarea
-                      value={form.service_coverage}
-                      onChange={(event) => updateField("service_coverage", event.target.value)}
-                      rows={4}
-                      placeholder="Cities, zones, or service corridors you can reliably cover."
-                      className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
-                    />
-                  </FieldBlock>
-
-                  <FieldBlock label="Backup Unit Availability">
-                    <Select
-                      value={form.backup_unit_available}
-                      onChange={(event) => updateField("backup_unit_available", event.target.value)}
-                      disabled={saving}
-                    >
-                      <option value="">Select backup unit status</option>
-                      {BACKUP_UNIT_OPTIONS.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </Select>
-                  </FieldBlock>
-                </div>
-
-                <aside className="rounded-[26px] border border-slate-100 bg-slate-50 p-5">
-                  <div className="flex items-center gap-3">
-                    <DashboardIcon name="info" className="h-5 w-5 text-teal-700" />
-                    <p className="font-semibold text-slate-900">Capability preview</p>
-                  </div>
-                  <div className="mt-5 space-y-4">
-                    <div>
-                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                        Vehicles
-                      </p>
-                      <p className="mt-2 text-sm leading-6 text-slate-600">
-                        {form.vehicle_type.length ? form.vehicle_type.join(", ") : "Not selected"}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                        Services
-                      </p>
-                      <p className="mt-2 text-sm leading-6 text-slate-600">
-                        {form.service_type.length ? form.service_type.join(", ") : "Not selected"}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                        Capacity
-                      </p>
-                      <p className="mt-2 text-sm leading-6 text-slate-600">
-                        {form.capacity_unit || "Not selected"}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                        Coverage
-                      </p>
-                      <p className="mt-2 text-sm leading-6 text-slate-600">
-                        {form.service_coverage || "Not set"}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                        Fleet Count
-                      </p>
-                      <p className="mt-2 text-sm leading-6 text-slate-600">
-                        {form.fleet_count || "Not set"}
-                      </p>
-                    </div>
-                  </div>
-                </aside>
-              </div>
-            </SectionCard>
-
-            <SectionCard
-              icon="clipboard"
-              title="Commercial Offer"
-              description="Initial commercial offer used in qualification and vendor selection."
-            >
-              <div className="grid gap-4 md:grid-cols-2">
-                <FieldBlock label="Pricing Model" required>
-                  <Select
-                    value={form.pricing_model}
-                    onChange={(event) => updateField("pricing_model", event.target.value)}
-                    disabled={saving}
-                  >
-                    <option value="">Select pricing model</option>
-                    {PRICING_MODEL_OPTIONS.map((option) => (
-                      <option key={option} value={option}>
-                        {option}
-                      </option>
-                    ))}
-                  </Select>
-                </FieldBlock>
-
-                <FieldBlock label="Payment Term" required>
-                  <Select
-                    value={form.payment_term}
-                    onChange={(event) => updateField("payment_term", event.target.value)}
-                    disabled={saving}
-                  >
-                    <option value="">Select payment term</option>
-                    {PAYMENT_TERM_OPTIONS.map((option) => (
-                      <option key={option} value={option}>
-                        {option}
-                      </option>
-                    ))}
-                  </Select>
-                </FieldBlock>
-
-                <FieldBlock label="Price Range Min (IDR)" required>
-                  <Input
-                    type="number"
-                    min="0"
-                    placeholder="Minimum quoted price"
-                    value={form.price_range_min}
-                    onChange={(event) => updateField("price_range_min", event.target.value)}
-                  />
-                </FieldBlock>
-
-                <FieldBlock label="Price Range Max (IDR)" required>
-                  <Input
-                    type="number"
-                    min="0"
-                    placeholder="Maximum quoted price"
-                    value={form.price_range_max}
-                    onChange={(event) => updateField("price_range_max", event.target.value)}
-                  />
-                </FieldBlock>
-
-                <FieldBlock label="Lead Time Commitment">
-                  <Input
-                    placeholder="Example: 24 hours for standard dispatch"
-                    value={form.lead_time_commitment}
-                    onChange={(event) => updateField("lead_time_commitment", event.target.value)}
-                  />
-                </FieldBlock>
-
-                <FieldBlock label="Years in Operation">
-                  <Input
-                    type="number"
-                    min="0"
-                    placeholder="How many years has the company operated?"
-                    value={form.years_in_operation}
-                    onChange={(event) => updateField("years_in_operation", event.target.value)}
-                  />
-                </FieldBlock>
-
-                <FieldBlock label="Project Reference Count">
-                  <Input
-                    type="number"
-                    min="0"
-                    placeholder="Number of relevant references or projects"
-                    value={form.project_reference_count}
-                    onChange={(event) => updateField("project_reference_count", event.target.value)}
-                  />
-                </FieldBlock>
-              </div>
-            </SectionCard>
-
-            <SectionCard
-              icon="shield"
-              title="Supporting Notes"
-              description="Optional notes that strengthen qualification review if your company has extra credentials or references."
-            >
-              <div className="grid gap-4 lg:grid-cols-2">
-                <FieldBlock label="Certification Details">
-                  <textarea
-                    value={form.certification_details}
-                    onChange={(event) =>
-                      updateField("certification_details", event.target.value)
-                    }
-                    rows={5}
-                    placeholder="Summarize active certifications, issuing body, and validity period."
-                    className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
-                  />
-                </FieldBlock>
-
-                <FieldBlock label="Project Reference">
-                  <textarea
-                    value={form.project_history}
-                    onChange={(event) => updateField("project_history", event.target.value)}
-                    rows={5}
-                    placeholder="Describe key projects, client references, or relevant logistics experience."
-                    className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
-                  />
-                </FieldBlock>
-              </div>
-            </SectionCard>
-
-            <SectionCard
-              icon="file"
-              title="Qualification Documents"
-              description="Upload the required, conditional, and optional qualification files in one place. Required files block qualification approval until they are uploaded and verified."
-            >
-              <div className="mb-6 rounded-2xl bg-slate-50 px-4 py-3 text-sm text-slate-600">
-                {REQUIRED_VENDOR_DOCUMENTS.filter((item) => documentsByType[item]).length}/
-                {REQUIRED_VENDOR_DOCUMENTS.length} required files uploaded
-              </div>
-              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-                {ALL_VENDOR_DOCUMENTS.map((documentType) => {
-                  const definition = getVendorDocumentDefinition(documentType)
-                  const existingDocument = documentsByType[documentType]
-                  const requirementLabel = getVendorDocumentRequirementLabel(documentType)
-
-                  return (
-                    <UploadBox
-                      key={documentType}
-                      label={definition.label}
-                      required={requirementLabel === "Required"}
-                      requirementLabel={requirementLabel}
-                      file={selectedFiles[documentType]}
-                      previewUrl={getDocumentPreviewUrl(existingDocument)}
-                      accept=".pdf,.jpg,.jpeg,.png"
-                      helperText={`${definition.description} • PDF, JPG, PNG`}
-                      actionLabel="Change"
-                      emptyActionLabel="Upload"
-                      statusLabel={
-                        selectedFiles[documentType] || existingDocument?.file_url
-                          ? existingDocument?.status === "verified" ||
-                            existingDocument?.status === "approved"
-                            ? "Verified"
-                            : "Uploaded"
-                          : ""
-                      }
-                      error={docErrors[documentType] || ""}
-                      onOpen={
-                        existingDocument?.file_url
-                          ? () => window.open(existingDocument.file_url, "_blank", "noopener,noreferrer")
-                          : null
-                      }
-                      onChange={(file) => handleSelectFile(documentType, file)}
-                    />
-                  )
-                })}
-              </div>
-            </SectionCard>
-
-            <section className="rounded-[32px] bg-white p-6 shadow-sm ring-1 ring-slate-100">
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                <div>
-                  <p className="text-2xl font-semibold text-slate-900">Registration Actions</p>
-                  <p className="mt-1 text-sm text-slate-500">
-                    Save the current qualification form and any selected documents in one action.
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap gap-3">
-                  {isApprovedVendor ? (
-                    <button
-                      type="button"
-                      onClick={() => navigate("/vendor/documents")}
-                      className="inline-flex h-11 items-center justify-center rounded-2xl border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
-                    >
-                      Open Full Documents Page
-                    </button>
-                  ) : null}
-                  <button
-                    type="submit"
-                    disabled={saving}
-                    className={`inline-flex h-11 items-center justify-center rounded-2xl px-5 text-sm font-semibold text-white transition ${
-                      saving ? "cursor-not-allowed bg-slate-300" : "bg-teal-600 hover:bg-teal-700"
-                    }`}
-                  >
-                    {saving
-                      ? "Saving..."
-                      : hasSelectedDocuments
-                        ? "Save Profile + Documents"
-                        : "Save Profile"}
-                  </button>
-                </div>
-              </div>
-            </section>
-          </form>
-
-          <AccountSecurityPanel accountType="vendor" />
-        </div>
+          {renderActiveSection()}
+        </form>
       )}
     </div>
   )

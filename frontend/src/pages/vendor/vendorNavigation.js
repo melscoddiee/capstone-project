@@ -1,7 +1,16 @@
 export const VENDOR_MENU = [
-  { label: "Dashboard", path: "/vendor/dashboard", icon: "dashboard" },
-  { label: "Qualification Setup", path: "/vendor/profile", icon: "building" },
-  { label: "Qualification Files", path: "/vendor/documents", icon: "upload" },
-  { label: "Analytics", path: "/vendor/analytics", icon: "barChart" },
-  { label: "Approval Status", path: "/vendor/notifications", icon: "bell" },
+  { label: "Home", path: "/vendor/dashboard", icon: "dashboard" },
+  {
+    label: "Company Profile",
+    path: "/vendor/profile",
+    icon: "building",
+    match: ["/vendor/profile", "/vendor/setup", "/vendor/documents"],
+  },
+  {
+    label: "Performance Feedback",
+    path: "/vendor/feedback",
+    icon: "barChart",
+    match: ["/vendor/feedback", "/vendor/analytics"],
+  },
+  { label: "Notifications", path: "/vendor/notifications", icon: "bell" },
 ]

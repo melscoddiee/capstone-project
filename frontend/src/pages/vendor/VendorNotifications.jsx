@@ -104,8 +104,10 @@ function NotificationCard({ notification, read, onToggle }) {
     <button
       type="button"
       onClick={() => onToggle(notification.id)}
-      className={`flex w-full gap-4 rounded-lg border p-4 text-left transition hover:-translate-y-0.5 hover:shadow-sm ${
-        read ? "border-slate-100 bg-white" : "border-teal-200 bg-teal-50/50"
+      className={`flex w-full gap-4 rounded-lg border p-4 text-left transition hover:-translate-y-0.5 hover:shadow-sm dark:hover:shadow-none ${
+        read
+          ? "border-slate-100 bg-white dark:border-slate-700/70 dark:bg-slate-950"
+          : "border-teal-200 bg-teal-50/50 dark:border-teal-300/70 dark:bg-transparent"
       }`}
     >
       <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${tones[notification.tone] || tones.teal}`}>
@@ -113,14 +115,14 @@ function NotificationCard({ notification, read, onToggle }) {
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-3">
-          <p className="font-semibold text-slate-900">{notification.title}</p>
+          <p className="font-semibold text-slate-900 dark:text-white">{notification.title}</p>
           {!read ? (
-            <span className="rounded-full bg-teal-600 px-2 py-0.5 text-xs font-semibold uppercase text-white">
+            <span className="rounded-full border border-teal-300 bg-teal-50 px-2 py-0.5 text-xs font-semibold uppercase text-teal-700 ring-1 ring-teal-200 dark:bg-transparent dark:text-teal-100 dark:ring-teal-300/70">
               New
             </span>
           ) : null}
         </div>
-        <p className="mt-1 text-sm leading-6 text-slate-500">{notification.message}</p>
+        <p className="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">{notification.message}</p>
         <p className="mt-2 text-xs font-semibold uppercase text-slate-400">
           {formatDate(notification.time)}
         </p>
@@ -205,19 +207,19 @@ export default function VendorNotifications() {
   return (
     <PortalLayout brand="Vendor Workspace" accountLabel="Notifications" menu={VENDOR_MENU}>
       <div className="space-y-6">
-        <section className="rounded-lg bg-white p-8 shadow-sm ring-1 ring-slate-100">
+        <section className="rounded-lg border border-slate-200/80 bg-white p-8 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div>
               <p className="text-sm font-semibold uppercase text-teal-600">Notification Center</p>
-              <h1 className="mt-3 text-4xl font-semibold text-slate-900">Vendor notifications</h1>
-              <p className="mt-4 max-w-3xl text-base leading-7 text-slate-500">
-                Track approval updates, document verification, evaluation outcomes, and ML insight summaries.
+              <h1 className="mt-3 text-4xl font-semibold text-slate-900 dark:text-white">Vendor notifications</h1>
+              <p className="mt-4 max-w-3xl text-base leading-7 text-slate-500 dark:text-slate-400">
+                Track approval updates, document verification, performance feedback, and admin review notes.
               </p>
             </div>
             <button
               type="button"
               onClick={markAllRead}
-              className="inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-teal-700"
+              className="inline-flex items-center gap-2 rounded-lg border border-teal-300 bg-teal-50 px-4 py-3 text-sm font-semibold text-teal-700 ring-1 ring-teal-200 transition hover:bg-teal-100 dark:bg-transparent dark:text-teal-100 dark:ring-teal-300/70 dark:hover:bg-teal-400/10"
             >
               <DashboardIcon name="check" className="h-4 w-4" />
               Mark All Read
@@ -232,23 +234,23 @@ export default function VendorNotifications() {
         ) : null}
 
         {loading ? (
-          <div className="rounded-lg bg-white p-8 text-slate-400 shadow-sm ring-1 ring-slate-100">
+          <div className="rounded-lg border border-slate-200/80 bg-white p-8 text-slate-400 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:text-slate-500 dark:shadow-none">
             Loading notifications...
           </div>
         ) : (
           <>
             <div className="grid gap-4 md:grid-cols-3">
-              <div className="rounded-lg bg-white p-5 shadow-sm ring-1 ring-slate-100">
+              <div className="rounded-lg border border-slate-200/80 bg-white p-5 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
                 <p className="text-sm font-semibold uppercase text-slate-400">Unread</p>
                 <p className="mt-4 text-3xl font-semibold text-slate-900">{unreadCount}</p>
               </div>
-              <div className="rounded-lg bg-white p-5 shadow-sm ring-1 ring-slate-100">
+              <div className="rounded-lg border border-slate-200/80 bg-white p-5 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
                 <p className="text-sm font-semibold uppercase text-slate-400">Total Updates</p>
                 <p className="mt-4 text-3xl font-semibold text-slate-900">{notifications.length}</p>
               </div>
-              <div className="rounded-lg bg-white p-5 shadow-sm ring-1 ring-slate-100">
+              <div className="rounded-lg border border-slate-200/80 bg-white p-5 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
                 <p className="text-sm font-semibold uppercase text-slate-400">Latest</p>
-                <p className="mt-4 text-base font-semibold text-slate-900">
+                <p className="mt-4 text-base font-semibold text-slate-900 dark:text-white">
                   {notifications[0]?.title || "No updates"}
                 </p>
               </div>

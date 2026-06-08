@@ -68,9 +68,9 @@ function KpiSummaryCard({ label, category }) {
       : "bg-amber-500"
 
   return (
-    <div className="rounded-lg border border-slate-100 bg-white p-4 shadow-sm">
+    <div className="rounded-lg border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm font-semibold text-slate-700">{label}</p>
+        <p className="text-sm font-semibold text-slate-700 dark:text-slate-100">{label}</p>
         <span className="inline-flex rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-600">
           Status: {status}
         </span>
@@ -78,7 +78,7 @@ function KpiSummaryCard({ label, category }) {
       <div className="mt-4 h-2 rounded-full bg-slate-100">
         <div className={`h-2 rounded-full ${color}`} style={{ width: `${width}%` }} />
       </div>
-      <p className="mt-3 text-sm leading-6 text-slate-500">{getKpiDetail(label, category)}</p>
+      <p className="mt-3 text-sm leading-6 text-slate-500 dark:text-slate-400">{getKpiDetail(label, category)}</p>
     </div>
   )
 }
@@ -91,8 +91,8 @@ function TimelinePoint({ title, detail, time, active }) {
         <div className="h-full min-h-14 w-px bg-slate-200" />
       </div>
       <div className="pb-5">
-        <p className="font-semibold text-slate-900">{title}</p>
-        <p className="mt-1 text-sm leading-6 text-slate-500">{detail}</p>
+        <p className="font-semibold text-slate-900 dark:text-white">{title}</p>
+        <p className="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">{detail}</p>
         <p className="mt-2 text-xs font-semibold uppercase text-slate-400">{time}</p>
       </div>
     </div>
@@ -161,10 +161,10 @@ export default function VendorAnalytics() {
   return (
     <PortalLayout brand="Vendor Workspace" accountLabel="Analytics" menu={VENDOR_MENU}>
       <div className="space-y-6">
-        <section className="rounded-lg bg-white p-8 shadow-sm ring-1 ring-slate-100">
+        <section className="rounded-lg border border-slate-200/80 bg-white p-8 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
           <p className="text-sm font-semibold uppercase text-teal-600">Vendor Analytics</p>
-          <h1 className="mt-3 text-4xl font-semibold text-slate-900">Performance analytics</h1>
-          <p className="mt-4 max-w-3xl text-base leading-7 text-slate-500">
+          <h1 className="mt-3 text-4xl font-semibold text-slate-900 dark:text-white">Performance analytics</h1>
+          <p className="mt-4 max-w-3xl text-base leading-7 text-slate-500 dark:text-slate-400">
             Review summarized DSS insights, verification health, and non-confidential performance trends.
           </p>
         </section>
@@ -176,31 +176,31 @@ export default function VendorAnalytics() {
         ) : null}
 
         {loading ? (
-          <div className="rounded-lg bg-white p-8 text-slate-400 shadow-sm ring-1 ring-slate-100">
+          <div className="rounded-lg border border-slate-200/80 bg-white p-8 text-slate-400 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:text-slate-500 dark:shadow-none">
             Loading analytics...
           </div>
         ) : (
           <>
             <div className="grid gap-5 lg:grid-cols-4">
-              <div className="rounded-lg bg-white p-5 shadow-sm ring-1 ring-slate-100">
+              <div className="rounded-lg border border-slate-200/80 bg-white p-5 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
                 <p className="text-sm font-semibold uppercase text-slate-400">Prediction</p>
                 <div className="mt-4">
                   <PerformanceCategoryBadge category={category} />
                 </div>
                 <p className="mt-4 text-sm leading-6 text-slate-500">{performance?.insight || "Awaiting evaluation insight."}</p>
               </div>
-              <div className="rounded-lg bg-white p-5 shadow-sm ring-1 ring-slate-100">
+              <div className="rounded-lg border border-slate-200/80 bg-white p-5 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
                 <p className="text-sm font-semibold uppercase text-slate-400">Recommendation</p>
-                <p className="mt-4 text-base font-semibold leading-7 text-slate-900">
+                <p className="mt-4 text-base font-semibold leading-7 text-slate-900 dark:text-white">
                   {performance?.recommendation || "Awaiting procurement evaluation."}
                 </p>
               </div>
-              <div className="rounded-lg bg-white p-5 shadow-sm ring-1 ring-slate-100">
+              <div className="rounded-lg border border-slate-200/80 bg-white p-5 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
                 <p className="text-sm font-semibold uppercase text-slate-400">Documents</p>
                 <p className="mt-4 text-3xl font-semibold text-slate-900">{documentCoverage.verified}</p>
                 <p className="mt-2 text-sm text-slate-500">Verified documents</p>
               </div>
-              <div className="rounded-lg bg-white p-5 shadow-sm ring-1 ring-slate-100">
+              <div className="rounded-lg border border-slate-200/80 bg-white p-5 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
                 <p className="text-sm font-semibold uppercase text-slate-400">Readiness</p>
                 <p className="mt-4 text-3xl font-semibold text-slate-900">
                   {vendor?.ready_for_evaluation ? "Ready" : "In Progress"}
@@ -210,12 +210,12 @@ export default function VendorAnalytics() {
             </div>
 
             <div className="grid gap-6 xl:grid-cols-[1fr_0.85fr]">
-              <section className="rounded-lg bg-white p-6 shadow-sm ring-1 ring-slate-100">
+              <section className="rounded-lg border border-slate-200/80 bg-white p-6 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
                 <div className="flex items-center gap-3">
                   <DashboardIcon name="barChart" className="h-5 w-5 text-teal-700" />
-                  <p className="text-xl font-semibold text-slate-900">KPI Summary</p>
+                  <p className="text-xl font-semibold text-slate-900 dark:text-white">KPI Summary</p>
                 </div>
-                <p className="mt-2 text-sm leading-6 text-slate-500">
+                <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
                   Vendor analytics uses qualitative categories only. Internal KPI scores and AHP weights remain procurement-only.
                 </p>
                 <div className="mt-5 space-y-4">
@@ -225,10 +225,10 @@ export default function VendorAnalytics() {
                 </div>
               </section>
 
-              <section className="rounded-lg bg-white p-6 shadow-sm ring-1 ring-slate-100">
+              <section className="rounded-lg border border-slate-200/80 bg-white p-6 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
                 <div className="flex items-center gap-3">
                   <DashboardIcon name="activity" className="h-5 w-5 text-teal-700" />
-                  <p className="text-xl font-semibold text-slate-900">Evaluation Trend</p>
+                  <p className="text-xl font-semibold text-slate-900 dark:text-white">Evaluation Trend</p>
                 </div>
                 <div className="mt-6">
                   <TimelinePoint
@@ -253,7 +253,7 @@ export default function VendorAnalytics() {
               </section>
             </div>
 
-            <section className="rounded-lg border border-sky-100 bg-sky-50 p-6 text-sm leading-6 text-sky-700">
+            <section className="rounded-lg border border-sky-100 bg-sky-50 p-6 text-sm leading-6 text-sky-700 dark:border-sky-300/70 dark:bg-transparent dark:text-sky-100">
               <p className="font-semibold text-sky-900">DSS Transparency Note</p>
               <p className="mt-2">
                 This page summarizes your vendor performance direction without showing raw KPI calculations, internal procurement comments, vendor ranking, or AHP weighting details.

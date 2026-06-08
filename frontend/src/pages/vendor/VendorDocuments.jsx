@@ -87,10 +87,10 @@ function JourneySteps({ currentStep }) {
             key={step}
             className={`rounded-lg border px-4 py-3 ${
               isActive
-                ? "border-teal-200 bg-teal-50"
+                ? "border-teal-200 bg-teal-50 dark:bg-transparent"
                 : isDone
-                  ? "border-emerald-200 bg-emerald-50"
-                  : "border-slate-200 bg-white"
+                  ? "border-emerald-200 bg-emerald-50 dark:bg-transparent"
+                  : "border-slate-200 bg-white dark:border-slate-700/70 dark:bg-slate-950"
             }`}
           >
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Step {index + 1}</p>
@@ -127,37 +127,37 @@ function DocumentCard({
   const definition = getVendorDocumentDefinition(documentType)
 
   return (
-    <div className="rounded-lg border border-slate-100 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+    <div className="rounded-lg border border-slate-200/80 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none dark:hover:border-teal-400/50">
       <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-teal-50 text-teal-700 dark:border dark:border-teal-300/50 dark:bg-transparent dark:text-teal-100">
               <DashboardIcon name="file" className="h-5 w-5" />
             </div>
             <div>
-              <p className="font-semibold text-slate-900">{definition.label}</p>
+              <p className="font-semibold text-slate-900 dark:text-white">{definition.label}</p>
               <p className="mt-1 text-xs uppercase text-slate-400">
                 {getVendorDocumentRequirementLabel(documentType)}
               </p>
             </div>
             <StatusBadge status={status} />
           </div>
-          <p className="mt-3 text-sm leading-6 text-slate-500">{definition.description}</p>
+          <p className="mt-3 text-sm leading-6 text-slate-500 dark:text-slate-400">{definition.description}</p>
 
           <div className="mt-4 grid gap-3 text-sm text-slate-500 sm:grid-cols-3">
-            <div className="rounded-lg bg-slate-50 p-3">
+            <div className="rounded-lg border border-slate-100 bg-slate-50 p-3 dark:border-slate-700/70 dark:bg-slate-950">
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Filename</p>
               <p className="mt-1 truncate font-medium text-slate-700">
                 {selectedFile?.name || getFileName(existingDocument?.file_url)}
               </p>
             </div>
-            <div className="rounded-lg bg-slate-50 p-3">
+            <div className="rounded-lg border border-slate-100 bg-slate-50 p-3 dark:border-slate-700/70 dark:bg-slate-950">
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Upload Date</p>
               <p className="mt-1 font-medium text-slate-700">
                 {formatDate(existingDocument?.updated_at || existingDocument?.created_at)}
               </p>
             </div>
-            <div className="rounded-lg bg-slate-50 p-3">
+            <div className="rounded-lg border border-slate-100 bg-slate-50 p-3 dark:border-slate-700/70 dark:bg-slate-950">
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Verification</p>
               <div className="mt-1">
                 <StatusBadge status={status} />
@@ -166,17 +166,17 @@ function DocumentCard({
           </div>
 
           <div className="mt-3 grid gap-3 text-sm text-slate-500 sm:grid-cols-3">
-            <div className="rounded-lg bg-slate-50 p-3">
+            <div className="rounded-lg border border-slate-100 bg-slate-50 p-3 dark:border-slate-700/70 dark:bg-slate-950">
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Expiry Date</p>
               <p className="mt-1 font-medium text-slate-700">{formatDate(existingDocument?.expiry_date)}</p>
             </div>
-            <div className="rounded-lg bg-slate-50 p-3">
+            <div className="rounded-lg border border-slate-100 bg-slate-50 p-3 dark:border-slate-700/70 dark:bg-slate-950">
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Evidence Status</p>
               <p className="mt-1 font-medium text-slate-700">
                 {formatLabel(existingDocument?.evidence_status)}
               </p>
             </div>
-            <div className="rounded-lg bg-slate-50 p-3">
+            <div className="rounded-lg border border-slate-100 bg-slate-50 p-3 dark:border-slate-700/70 dark:bg-slate-950">
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Resubmissions</p>
               <p className="mt-1 font-medium text-slate-700">{existingDocument?.resubmission_count ?? 0}</p>
             </div>
@@ -231,10 +231,10 @@ function DocumentCard({
             type="file"
             accept=".pdf,.jpg,.jpeg,.png"
             onChange={(event) => onSelectFile(documentType, event.target.files?.[0] || null)}
-            className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600 file:mr-4 file:rounded-lg file:border-0 file:bg-teal-50 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-teal-700"
+            className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600 file:mr-4 file:rounded-lg file:border-0 file:bg-teal-50 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-teal-700 dark:border-slate-700/80 dark:bg-slate-950 dark:text-slate-200 dark:file:bg-transparent dark:file:text-teal-100"
           />
           {selectedFile ? (
-            <div className="rounded-lg border border-teal-100 bg-teal-50 px-3 py-2">
+            <div className="rounded-lg border border-teal-100 bg-teal-50 px-3 py-2 dark:border-teal-300/70 dark:bg-transparent">
               <p className="truncate text-xs font-semibold text-teal-700">
                 Ready to save: {selectedFile.name}
               </p>
@@ -424,19 +424,19 @@ export default function VendorDocuments() {
 
   const pageContent = (
     <div className="space-y-6">
-        <section className="rounded-lg bg-white p-8 shadow-sm ring-1 ring-slate-100">
+        <section className="rounded-lg border border-slate-200/80 bg-white p-8 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div>
               <p className="text-sm font-semibold uppercase text-teal-600">Qualification Documents</p>
-              <h1 className="mt-3 text-4xl font-semibold text-slate-900">Qualification files</h1>
-              <p className="mt-4 max-w-3xl text-base leading-7 text-slate-500">
+              <h1 className="mt-3 text-4xl font-semibold text-slate-900 dark:text-white">Qualification files</h1>
+              <p className="mt-4 max-w-3xl text-base leading-7 text-slate-500 dark:text-slate-400">
                 Upload the core qualification files used during procurement approval and vendor selection preparation, then track verification status in one place.
               </p>
             </div>
             <button
               type="button"
               onClick={() => navigate(isApprovedVendor ? "/vendor/profile" : "/vendor/setup")}
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700 dark:border-slate-700/80 dark:text-slate-200 dark:hover:border-teal-400/50 dark:hover:bg-teal-400/10 dark:hover:text-teal-100"
             >
               <DashboardIcon name="building" className="h-4 w-4" />
               Edit Profile
@@ -457,24 +457,24 @@ export default function VendorDocuments() {
         ) : null}
 
         {loading ? (
-          <div className="rounded-lg bg-white p-8 text-slate-400 shadow-sm ring-1 ring-slate-100">
+          <div className="rounded-lg border border-slate-200/80 bg-white p-8 text-slate-400 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:text-slate-500 dark:shadow-none">
             Loading document status...
           </div>
         ) : (
           <>
-            <section className="rounded-lg bg-white p-6 shadow-sm ring-1 ring-slate-100">
+            <section className="rounded-lg border border-slate-200/80 bg-white p-6 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
               <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                 <div>
                   <p className="text-sm font-semibold uppercase text-slate-400">Qualification Journey</p>
-                  <p className="mt-2 text-xl font-semibold text-slate-900">
+                  <p className="mt-2 text-xl font-semibold text-slate-900 dark:text-white">
                     Current step: {vendor?.current_journey_step || "documents"}
                   </p>
-                  <p className="mt-2 text-sm leading-6 text-slate-500">
+                  <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
                     This document page follows the same qualification state used by the waiting approval dashboard and procurement review queue.
                   </p>
                 </div>
                 {vendor?.review_note ? (
-                  <div className="max-w-xl rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+                  <div className="max-w-xl rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600 dark:border-slate-700/70 dark:bg-slate-950 dark:text-slate-400">
                     <span className="font-semibold text-slate-900">Latest review note:</span> {vendor.review_note}
                   </div>
                 ) : null}
@@ -491,7 +491,7 @@ export default function VendorDocuments() {
                 ["Rejected", rejectedCount, "rejected"],
                 ["Required Uploaded", REQUIRED_VENDOR_DOCUMENTS.filter((item) => documentsByType[item]).length, "verified"],
               ].map(([label, value, status]) => (
-                <div key={label} className="rounded-lg bg-white p-5 shadow-sm ring-1 ring-slate-100">
+                <div key={label} className="rounded-lg border border-slate-200/80 bg-white p-5 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
                   <p className="text-sm font-semibold uppercase text-slate-400">{label}</p>
                   <p className="mt-4 text-3xl font-semibold text-slate-900">{value}</p>
                   <div className="mt-3">
@@ -502,14 +502,14 @@ export default function VendorDocuments() {
             </div>
 
             {vendor?.review_history?.length ? (
-              <section className="rounded-lg bg-white p-6 shadow-sm ring-1 ring-slate-100">
+            <section className="rounded-lg border border-slate-200/80 bg-white p-6 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
                 <div className="flex items-center gap-3">
                   <DashboardIcon name="bell" className="h-5 w-5 text-teal-700" />
                   <p className="text-xl font-semibold text-slate-900">Recent Audit Trail</p>
                 </div>
                 <div className="mt-5 space-y-3">
                   {vendor.review_history.slice(0, 4).map((item) => (
-                    <div key={item.review_id} className="rounded-lg border border-slate-100 bg-slate-50 px-4 py-3">
+                    <div key={item.review_id} className="rounded-lg border border-slate-100 bg-slate-50 px-4 py-3 dark:border-slate-700/70 dark:bg-slate-950">
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <p className="font-semibold text-slate-900">
                           {formatLabel(item.entity_type)} • {formatLabel(item.action)}
@@ -527,7 +527,7 @@ export default function VendorDocuments() {
               </section>
             ) : null}
 
-            <section className="rounded-lg border border-slate-100 bg-white p-5 shadow-sm">
+            <section className="rounded-lg border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
               <div>
                 <p className="font-semibold text-slate-900">Document categories</p>
                 <p className="mt-1 text-sm leading-6 text-slate-500">
@@ -536,7 +536,7 @@ export default function VendorDocuments() {
               </div>
               <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
                 {VENDOR_DOCUMENT_DEFINITIONS.map((item) => (
-                  <div key={item.type} className="rounded-xl border border-slate-100 bg-slate-50 px-4 py-3">
+                  <div key={item.type} className="rounded-xl border border-slate-100 bg-slate-50 px-4 py-3 dark:border-slate-700/70 dark:bg-slate-950">
                     <p className="text-sm font-semibold text-slate-900">{item.label}</p>
                     <p className="mt-1 text-xs uppercase tracking-wide text-slate-400">
                       {getVendorDocumentRequirementLabel(item.type)}
@@ -560,7 +560,7 @@ export default function VendorDocuments() {
               ))}
             </section>
 
-            <section className="rounded-lg border border-slate-100 bg-white p-5 shadow-sm">
+            <section className="rounded-lg border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
               <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                 <div>
                   <p className="font-semibold text-slate-900">Save document updates</p>
@@ -574,7 +574,7 @@ export default function VendorDocuments() {
                   type="button"
                   onClick={handleSaveAll}
                   disabled={!selectedCount || savingAll || Boolean(uploadingDocument)}
-                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-teal-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-teal-300 bg-teal-50 px-5 py-3 text-sm font-semibold text-teal-700 ring-1 ring-teal-200 transition hover:bg-teal-100 disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-100 disabled:text-slate-400 disabled:ring-0 dark:bg-transparent dark:text-teal-100 dark:ring-teal-300/70 dark:hover:bg-teal-400/10 dark:disabled:border-slate-700 dark:disabled:bg-transparent dark:disabled:text-slate-500"
                 >
                   <DashboardIcon name="upload" className="h-4 w-4" />
                   {savingAll || uploadingDocument
