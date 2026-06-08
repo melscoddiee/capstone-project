@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom"
 
 import DashboardIcon from "../../components/layout/DashboardIcon"
 import ProcurementLayout from "../../components/layout/ProcurementLayout"
-import { getVendorEvaluationRanking, listVendors } from "../../lib/vendorsApi"
+import { getVendorDashboardSummary, getVendorEvaluationRanking } from "../../lib/vendorsApi"
 
 const CATEGORY_STYLES = {
   Good: "bg-emerald-50 text-emerald-700 ring-emerald-200",
@@ -146,7 +146,7 @@ function MiniTrend({ rankings }) {
 
 export default function VendorRanking() {
   const navigate = useNavigate()
-  const [vendors, setVendors] = useState([])
+  const [summary, setSummary] = useState(null)
   const [rankings, setRankings] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
@@ -158,11 +158,11 @@ export default function VendorRanking() {
       setError("")
 
       try {
-        const [vendorData, rankingData] = await Promise.all([
-          listVendors(),
+        const [summaryData, rankingData] = await Promise.all([
+          getVendorDashboardSummary(),
           getVendorEvaluationRanking(),
         ])
-        setVendors(vendorData)
+        setSummary(summaryData)
         setRankings(rankingData)
       } catch (nextError) {
         setError(nextError.message)
@@ -174,12 +174,17 @@ export default function VendorRanking() {
     loadRanking()
   }, [])
 
-  const goodCount = rankings.filter((item) => item.status === "Good").length
-  const averageCount = rankings.filter((item) => item.status === "Average").length
-  const poorCount = rankings.filter((item) => item.status === "Poor").length
-  const averageScore = rankings.length
-    ? Number((rankings.reduce((sum, item) => sum + Number(item.total_score || 0), 0) / rankings.length).toFixed(1))
-    : 0
+  const vendorSummary = summary?.vendors || {}
+  const evaluationSummary = summary?.evaluations || {}
+  const totalVendorCount = vendorSummary.total ?? 0
+  const goodCount = evaluationSummary.good ?? rankings.filter((item) => item.status === "Good").length
+  const averageCount = evaluationSummary.average ?? rankings.filter((item) => item.status === "Average").length
+  const poorCount = evaluationSummary.poor ?? rankings.filter((item) => item.status === "Poor").length
+  const averageScore = evaluationSummary.average_score ?? (
+    rankings.length
+      ? Number((rankings.reduce((sum, item) => sum + Number(item.total_score || 0), 0) / rankings.length).toFixed(1))
+      : 0
+  )
   const topVendor = rankings[0]
   const filteredRankings = rankings.filter((item) => categoryFilter === "all" || item.status === categoryFilter)
   const distributionRows = [
@@ -195,13 +200,13 @@ export default function VendorRanking() {
           <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
             <div>
               <p className="text-sm font-semibold uppercase tracking-wide text-teal-600">
-                Vendor Ranking
+                Ranking & Recommendation
               </p>
               <h1 className="mt-3 text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
                 Procurement decision ranking
               </h1>
               <p className="mt-4 max-w-3xl text-base leading-7 text-slate-500">
-                Compare vendor KPI scores, ML categories, risk level, and procurement recommendations without crowding the evaluation workflow.
+                Compare vendor KPI scores, performance categories, risk level, and procurement recommendations without crowding the evaluation workflow.
               </p>
             </div>
 
@@ -223,7 +228,7 @@ export default function VendorRanking() {
         ) : null}
 
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          <StatCard label="Evaluated Vendors" value={rankings.length} helper={`${vendors.length} vendors in the system`} icon="users" tone="teal" />
+          <StatCard label="Evaluated Vendors" value={rankings.length} helper={`${totalVendorCount} vendors in the system`} icon="users" tone="teal" />
           <StatCard label="Average KPI" value={averageScore || "-"} helper="Mean latest score across evaluated vendors" icon="activity" tone="amber" />
           <StatCard label="Good Vendors" value={goodCount} helper="Strong DSS performance category" icon="star" tone="emerald" />
           <StatCard label="Improvement Needed" value={poorCount} helper="Poor category vendors requiring corrective review" icon="alert" tone="rose" />

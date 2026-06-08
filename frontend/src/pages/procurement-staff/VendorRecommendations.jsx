@@ -5,7 +5,7 @@ import { ApprovalPagination } from "../../components/admin/ApprovalWorkspace"
 import DashboardIcon from "../../components/layout/DashboardIcon"
 import ProcurementLayout from "../../components/layout/ProcurementLayout"
 import { formatQualificationLabel, formatSelectionLabel } from "../../components/admin/vendorReviewUtils"
-import { listAllVendors, listVendorsPage } from "../../lib/vendorsApi"
+import { getVendorDashboardSummary, listVendorsPage } from "../../lib/vendorsApi"
 
 function Badge({ value, tone = "slate" }) {
   const tones = {
@@ -45,7 +45,7 @@ function getRiskTone(label) {
 export default function VendorRecommendations() {
   const navigate = useNavigate()
   const [vendors, setVendors] = useState([])
-  const [summaryVendors, setSummaryVendors] = useState([])
+  const [summaryData, setSummaryData] = useState(null)
   const [pageData, setPageData] = useState(null)
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
@@ -85,12 +85,12 @@ export default function VendorRecommendations() {
 
     async function loadSummary() {
       try {
-        const data = await listAllVendors()
+        const data = await getVendorDashboardSummary()
         if (!active) return
-        setSummaryVendors(data)
+        setSummaryData(data)
       } catch {
         if (!active) return
-        setSummaryVendors([])
+        setSummaryData(null)
       }
     }
 
@@ -100,46 +100,42 @@ export default function VendorRecommendations() {
     }
   }, [])
 
-  const qualifiedVendors = useMemo(
-    () => summaryVendors.filter((vendor) => vendor.qualification_status !== "not_qualified"),
-    [summaryVendors]
-  )
   const tableVendors = useMemo(
     () => vendors.filter((vendor) => vendor.qualification_status !== "not_qualified"),
     [vendors]
   )
-  const preferredVendors = qualifiedVendors.filter((vendor) => vendor.selection_status === "preferred")
-  const cautionVendors = qualifiedVendors.filter((vendor) => vendor.selection_status === "consider_with_caution")
-  const topVendor = [...qualifiedVendors].sort(
-    (a, b) => Number(b.selection_score || 0) - Number(a.selection_score || 0)
-  )[0]
+  const selectionSummary = summaryData?.selection || {}
+  const qualifiedCount = selectionSummary.qualified_candidates ?? 0
+  const preferredCount = selectionSummary.preferred ?? 0
+  const cautionCount = selectionSummary.consider_with_caution ?? 0
+  const topVendor = selectionSummary.top_candidate
 
   return (
     <ProcurementLayout>
       <div className="space-y-6">
-        <section className="rounded-[32px] bg-white p-8 shadow-sm ring-1 ring-slate-100">
-          <h1 className="text-3xl font-semibold text-slate-900">Vendor Selection Recommendation</h1>
-          <p className="mt-3 max-w-3xl text-slate-500">
-            Compare qualified vendor candidates using qualification status, initial AHP selection score, onboarding risk, and recommendation output before deciding who should be shortlisted.
+        <section className="rounded-[32px] border border-slate-200/80 bg-white p-8 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
+          <h1 className="text-3xl font-semibold text-slate-900 dark:text-white">Ranking & Recommendation</h1>
+          <p className="mt-3 max-w-3xl text-slate-500 dark:text-slate-400">
+            Compare qualified vendor candidates using approval status, evaluation score, onboarding risk, and recommendation output before deciding who should be shortlisted.
           </p>
         </section>
 
         <section className="grid gap-4 md:grid-cols-4">
-          <div className="rounded-[28px] bg-white p-5 shadow-sm ring-1 ring-slate-100">
+          <div className="rounded-[28px] border border-slate-200/80 bg-white p-5 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
             <p className="text-sm text-slate-400">Qualified Candidates</p>
-            <p className="mt-2 text-3xl font-semibold text-slate-900">{qualifiedVendors.length}</p>
+            <p className="mt-2 text-3xl font-semibold text-slate-900 dark:text-white">{qualifiedCount}</p>
           </div>
-          <div className="rounded-[28px] bg-white p-5 shadow-sm ring-1 ring-slate-100">
+          <div className="rounded-[28px] border border-slate-200/80 bg-white p-5 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
             <p className="text-sm text-slate-400">Preferred Vendors</p>
-            <p className="mt-2 text-3xl font-semibold text-emerald-700">{preferredVendors.length}</p>
+            <p className="mt-2 text-3xl font-semibold text-emerald-700">{preferredCount}</p>
           </div>
-          <div className="rounded-[28px] bg-white p-5 shadow-sm ring-1 ring-slate-100">
+          <div className="rounded-[28px] border border-slate-200/80 bg-white p-5 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
             <p className="text-sm text-slate-400">Need Caution</p>
-            <p className="mt-2 text-3xl font-semibold text-amber-700">{cautionVendors.length}</p>
+            <p className="mt-2 text-3xl font-semibold text-amber-700">{cautionCount}</p>
           </div>
-          <div className="rounded-[28px] bg-white p-5 shadow-sm ring-1 ring-slate-100">
+          <div className="rounded-[28px] border border-slate-200/80 bg-white p-5 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
             <p className="text-sm text-slate-400">Top Candidate</p>
-            <p className="mt-2 text-lg font-semibold text-slate-900">{topVendor?.company_name || topVendor?.name || "-"}</p>
+            <p className="mt-2 text-lg font-semibold text-slate-900 dark:text-white">{topVendor?.name || "-"}</p>
           </div>
         </section>
 
@@ -147,7 +143,7 @@ export default function VendorRecommendations() {
           <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>
         ) : null}
 
-        <section className="overflow-hidden rounded-[32px] bg-white shadow-sm ring-1 ring-slate-100">
+        <section className="overflow-hidden rounded-[32px] border border-slate-200/80 bg-white shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
           <div className="overflow-auto">
             <table className="min-w-[1280px] w-full text-left">
               <thead className="bg-slate-50 text-sm text-slate-500">
@@ -163,7 +159,7 @@ export default function VendorRecommendations() {
                   <th className="px-6 py-4 font-semibold">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-sm text-slate-700">
+              <tbody className="divide-y divide-slate-100 text-sm text-slate-700 dark:divide-slate-700/70 dark:text-slate-300">
                 {loading ? (
                   <tr>
                     <td className="px-6 py-8 text-sm text-slate-500" colSpan={9}>
@@ -182,7 +178,7 @@ export default function VendorRecommendations() {
                   <tr key={item.id}>
                     <td className="px-6 py-4">
                       <div>
-                        <p className="font-semibold text-slate-900">{item.company_name || item.name}</p>
+                        <p className="font-semibold text-slate-900 dark:text-white">{item.company_name || item.name}</p>
                         <p className="text-xs text-slate-400">{item.email || "-"}</p>
                       </div>
                     </td>
@@ -192,13 +188,13 @@ export default function VendorRecommendations() {
                       <p className="mt-1 text-xs text-slate-400">{item.capability?.service_type || "-"}</p>
                     </td>
                     <td className="px-6 py-4">
-                      <p className="font-semibold text-slate-900">{formatCurrencyRange(item.price_range_min, item.price_range_max)}</p>
+                      <p className="font-semibold text-slate-900 dark:text-white">{formatCurrencyRange(item.price_range_min, item.price_range_max)}</p>
                       <p className="mt-1 text-xs text-slate-400">{item.pricing_model || "-"}</p>
                     </td>
                     <td className="px-6 py-4">
                       <Badge value={formatQualificationLabel(item.qualification_status)} tone={item.qualification_status === "qualified" ? "emerald" : "amber"} />
                     </td>
-                    <td className="px-6 py-4 font-semibold text-slate-900">{item.selection_score ?? "-"}</td>
+                    <td className="px-6 py-4 font-semibold text-slate-900 dark:text-white">{item.selection_score ?? "-"}</td>
                     <td className="px-6 py-4">
                       <Badge
                         value={
@@ -216,7 +212,7 @@ export default function VendorRecommendations() {
                       <button
                         type="button"
                         onClick={() => navigate(`/procurement/vendors/${item.id}`)}
-                        className="inline-flex items-center gap-2 rounded-lg border border-teal-200 px-3 py-2 text-sm font-semibold text-teal-700 transition hover:bg-teal-50"
+                        className="inline-flex items-center gap-2 rounded-lg border border-teal-200 px-3 py-2 text-sm font-semibold text-teal-700 transition hover:bg-teal-50 dark:border-teal-300/70 dark:text-teal-100 dark:hover:bg-teal-400/10"
                       >
                         <DashboardIcon name="clipboard" className="h-4 w-4" />
                         Review

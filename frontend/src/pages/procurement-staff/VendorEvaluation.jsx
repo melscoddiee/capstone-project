@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 
 import { ApprovalPagination } from "../../components/admin/ApprovalWorkspace"
 import DashboardIcon from "../../components/layout/DashboardIcon"
@@ -6,8 +6,9 @@ import ProcurementLayout from "../../components/layout/ProcurementLayout"
 import {
   createVendorEvaluation,
   getEvaluationCriteria,
+  getVendorDashboardSummary,
   getVendorEvaluationRanking,
-  listAllVendors,
+  listVendorsPage,
 } from "../../lib/vendorsApi"
 
 const DRAFT_STORAGE_PREFIX = "vendor-evaluation-draft"
@@ -97,38 +98,13 @@ function groupCriteria(criteria) {
   }, {})
 }
 
-const MONTHLY_CORE_CRITERIA_CODES = ["CL01", "CL02", "CL07", "CL11", "CL21"]
+const MONTHLY_CORE_CRITERIA_CODES = ["KPI01", "KPI02", "KPI03", "KPI04", "KPI05"]
 const KPI_SOURCE_HINTS = {
-  CL01: "Source hint: route schedule, arrival timestamp, POD timestamp",
-  CL02: "Source hint: planned lead time vs actual route completion time",
-  CL03: "Source hint: urgent dispatch log, escalation note, dispatcher timeline",
-  CL04: "Source hint: shipment manifest, quantity check, handover log",
-  CL05: "Source hint: POD note, cargo condition check, damage report",
-  CL06: "Source hint: service order, route assignment, handling checklist",
-  CL07: "Source hint: damage report, defect log, customer complaint record",
-  CL08: "Source hint: packaging check, securing checklist, loading inspection",
-  CL09: "Source hint: repeated route job history, quality trend log",
-  CL10: "Source hint: CAPA note, incident closure log, issue tracker",
-  CL11: "Source hint: dispatcher chat log, ticket response, ops escalation log",
-  CL12: "Source hint: incident log, complaint record, response timestamp",
-  CL13: "Source hint: issue closure note, route incident review",
-  CL14: "Source hint: route change request, dispatch update log",
-  CL15: "Source hint: SLA recap, service contract compliance record",
-  CL16: "Source hint: safety checklist, PPE record, field audit note",
-  CL17: "Source hint: fleet permit, driver license, operating legal record",
-  CL18: "Source hint: site rule checklist, policy compliance review",
-  CL19: "Source hint: invoice recap, billing support, completed job record",
-  CL20: "Source hint: service order, dispatch order, supporting log",
-  CL21: "Source hint: POD, delivery note, manifest, shipment handover record",
-  CL22: "Source hint: route sheet, permit file, supporting transport record",
-  CL23: "Source hint: operations chat, update note, call recap",
-  CL24: "Source hint: proactive delay notice, status update log",
-  CL25: "Source hint: promised action tracker, follow-through log",
-  CL26: "Source hint: dispatcher note, site coordination log, handover note",
-  CL27: "Source hint: missed job log, continuity issue record",
-  CL28: "Source hint: fleet roster, driver assignment, backup capacity log",
-  CL29: "Source hint: service rate recap, billing agreement history",
-  CL30: "Source hint: overall review note, route stability trend, issue recurrence history",
+  KPI01: "Source hint: route schedule, arrival timestamp, POD timestamp, or service completion record",
+  KPI02: "Source hint: route assignment history, fleet/resource readiness, missed job log, or continuity issue record",
+  KPI03: "Source hint: handling checklist, shipment condition note, damage report, or service quality review",
+  KPI04: "Source hint: SLA recap, POD, delivery note, invoice support, or operational document review",
+  KPI05: "Source hint: complaint record, incident log, escalation note, or corrective action follow-up",
 }
 
 function getMonthlyCriteria(criteria) {
@@ -248,14 +224,14 @@ function SelectField({
   helper = "",
 }) {
   return (
-    <label className="space-y-2 text-sm font-medium text-slate-700">
+    <label className="space-y-2 text-sm font-medium text-slate-700 dark:text-slate-300">
       <span>{label}</span>
       <div className="relative">
         <select
           value={value}
           onChange={onChange}
           disabled={disabled}
-          className="w-full appearance-none rounded-xl border border-slate-200 bg-white px-4 py-3 pr-11 text-sm font-medium text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 disabled:cursor-not-allowed disabled:bg-slate-50"
+          className="w-full appearance-none rounded-xl border border-slate-200 bg-white px-4 py-3 pr-11 text-sm font-medium text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 disabled:cursor-not-allowed disabled:bg-slate-50 dark:border-slate-700/80 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-teal-400/20 dark:disabled:bg-slate-900"
         >
           {options.map((option) => (
             <option key={option.value} value={option.value}>
@@ -328,13 +304,17 @@ function EmptyState({ title, detail }) {
   )
 }
 
-function StatStrip({ vendors, rankings }) {
-  const readyCount = vendors.filter((vendor) => vendor.ready_for_evaluation).length
-  const evaluatedCount = rankings.length
-  const averageScore = rankings.length
-    ? Number((rankings.reduce((sum, item) => sum + Number(item.total_score || 0), 0) / rankings.length).toFixed(1))
-    : 0
-  const pendingCount = vendors.filter((vendor) => vendor.status === "pending").length
+function StatStrip({ vendors, rankings, summary }) {
+  const vendorSummary = summary?.vendors || {}
+  const evaluationSummary = summary?.evaluations || {}
+  const readyCount = vendorSummary.ready_for_evaluation ?? vendors.filter((vendor) => vendor.ready_for_evaluation).length
+  const evaluatedCount = evaluationSummary.evaluated_count ?? rankings.length
+  const averageScore = evaluationSummary.average_score ?? (
+    rankings.length
+      ? Number((rankings.reduce((sum, item) => sum + Number(item.total_score || 0), 0) / rankings.length).toFixed(1))
+      : 0
+  )
+  const pendingCount = vendorSummary.pending ?? vendors.filter((vendor) => vendor.status === "pending").length
 
   return (
     <div className="grid gap-4 md:grid-cols-4">
@@ -433,46 +413,49 @@ function EvaluationDrawer({
 }) {
   const activeCriteria = useMemo(() => getMonthlyCriteria(criteria), [criteria])
   const groupedCriteria = useMemo(() => groupCriteria(activeCriteria), [activeCriteria])
-  const scoredCount = activeCriteria.filter((item) => {
-    const rawValue = form.items[item.criteria_id]?.poin
-    const scoreValue = Number(form.items[item.criteria_id]?.poin)
-    return rawValue !== "" && rawValue != null && Number.isFinite(scoreValue) && scoreValue >= 0 && Boolean(form.items[item.criteria_id]?.score_category)
-  }).length
-  const completionRatio = activeCriteria.length ? Math.round((scoredCount / activeCriteria.length) * 100) : 0
   const activeCriteriaVersion = activeCriteria[0]?.criteria_version || vendor?.latest_evaluation?.criteria_version || "-"
   const needsIncidentSummary = form.incidentFlag
-  const allItemsValid = activeCriteria.every((item) => {
+  const getItemIssue = (item) => {
     const itemState = form.items[item.criteria_id] || {}
     const preset = SCORE_PRESETS.find((option) => option.value === itemState.score_category)
     const rawValue = itemState.poin
     const scoreValue = Number(itemState.poin)
     if (!preset || rawValue === "" || rawValue == null || !Number.isFinite(scoreValue)) {
-      return false
+      return "Choose category and score."
     }
     if (scoreValue < preset.min || scoreValue > preset.max) {
-      return false
+      return `Score must be ${preset.min}-${preset.max} for ${preset.label}.`
     }
     if (itemState.score_category === "follow_up" && !String(itemState.tindak_lanjut || "").trim()) {
-      return false
+      return "Follow-up note is required."
     }
-    return true
-  })
+    return ""
+  }
+  const invalidItems = activeCriteria
+    .map((item) => ({ item, issue: getItemIssue(item) }))
+    .filter(({ issue }) => issue)
+  const validItemCount = activeCriteria.length - invalidItems.length
+  const completionRatio = activeCriteria.length ? Math.round((validItemCount / activeCriteria.length) * 100) : 0
+  const submitBlockers = [
+    !vendor?.ready_for_evaluation ? "Vendor readiness is incomplete." : "",
+    activeCriteria.length === 0 ? "No active KPI criteria are available." : "",
+    !form.documentationBasis ? "Choose review basis." : "",
+    needsIncidentSummary && !String(form.incidentSummary || "").trim() ? "Add incident summary." : "",
+    invalidItems.length ? `${invalidItems.length} KPI item${invalidItems.length > 1 ? "s need" : " needs"} a valid category, score, or note.` : "",
+  ].filter(Boolean)
   const canSubmit = Boolean(
-    vendor?.ready_for_evaluation &&
-      activeCriteria.length > 0 &&
-      allItemsValid &&
-      form.documentationBasis &&
-      (!needsIncidentSummary || String(form.incidentSummary || "").trim()),
+    submitBlockers.length === 0,
   )
+  const submitHelperText = canSubmit ? "Ready to submit." : submitBlockers[0]
 
   if (!vendor) {
     return null
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/50 p-3 backdrop-blur-sm sm:p-5">
-      <div className="ml-auto flex h-full w-full max-w-[1480px] flex-col overflow-hidden rounded-[28px] bg-[#f8fafc] shadow-2xl">
-        <div className="border-b border-slate-200 bg-white px-5 py-5 sm:px-7">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-3 backdrop-blur-sm sm:p-5">
+      <div className="flex h-[min(94vh,980px)] w-full max-w-[1480px] flex-col overflow-hidden rounded-2xl bg-[#f8fafc] shadow-2xl dark:border dark:border-slate-700/70 dark:bg-slate-950">
+        <div className="border-b border-slate-200 bg-white px-5 py-4 dark:border-slate-700/70 dark:bg-slate-950 sm:px-6">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div>
               <div className="flex flex-wrap items-center gap-3">
@@ -481,16 +464,16 @@ function EvaluationDrawer({
                 </p>
                 <Badge value={vendor.ready_for_evaluation ? "ready" : "incomplete"} />
               </div>
-              <h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">{getVendorName(vendor)}</h2>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-                Review the monthly KPI checklist, publish the score, and save the ML support signal.
+              <h2 className="mt-2 text-2xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-3xl">{getVendorName(vendor)}</h2>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">
+                Review the monthly KPI checklist, publish the score, and save the performance support signal.
               </p>
             </div>
 
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-50 hover:text-slate-900"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700/80 dark:bg-slate-950 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-white"
               aria-label="Close evaluation"
               title="Close"
             >
@@ -500,7 +483,7 @@ function EvaluationDrawer({
         </div>
 
         <form onSubmit={onSubmit} className="min-h-0 flex-1 overflow-y-auto">
-          <div className="grid gap-5 p-5 sm:p-7 xl:grid-cols-[minmax(0,1fr)_300px]">
+          <div className="grid gap-5 p-4 sm:p-6 xl:grid-cols-[minmax(0,1fr)_280px] 2xl:grid-cols-[minmax(0,1fr)_300px]">
             <div className="space-y-5">
               {error ? (
                 <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
@@ -520,23 +503,23 @@ function EvaluationDrawer({
                 </div>
               ) : null}
 
-              <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
                 <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-                  <label className="space-y-2 text-sm font-medium text-slate-700">
+                  <label className="space-y-2 text-sm font-medium text-slate-700 dark:text-slate-300">
                     <span>Monitoring Period</span>
                     <input
                       type="month"
                       value={form.evaluationPeriod}
                       onChange={(event) => onFormChange("evaluationPeriod", event.target.value)}
-                      className="w-full rounded-lg border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                      className="w-full rounded-lg border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 dark:border-slate-700/80 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-teal-400/20"
                       disabled={loading || submitting}
                       required
                     />
                   </label>
 
-                  <div className="space-y-2 text-sm font-medium text-slate-700">
+                  <div className="space-y-2 text-sm font-medium text-slate-700 dark:text-slate-300">
                     <span>Flow</span>
-                    <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-700">
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-700 dark:border-slate-700/80 dark:bg-slate-950 dark:text-slate-100">
                       Monthly evaluation
                     </div>
                   </div>
@@ -559,45 +542,45 @@ function EvaluationDrawer({
                 </div>
 
                 <div className="mt-4 grid gap-4 md:grid-cols-4">
-                  <div className="rounded-lg bg-slate-50 px-4 py-3">
+                  <div className="rounded-lg bg-slate-50 px-4 py-3 dark:border dark:border-slate-700/70 dark:bg-slate-950">
                     <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
                       Criteria Version
                     </p>
-                    <p className="mt-2 text-sm font-semibold text-slate-900">{activeCriteriaVersion}</p>
+                    <p className="mt-2 text-sm font-semibold text-slate-900 dark:text-white">{activeCriteriaVersion}</p>
                   </div>
-                  <div className="rounded-lg bg-slate-50 px-4 py-3">
+                  <div className="rounded-lg bg-slate-50 px-4 py-3 dark:border dark:border-slate-700/70 dark:bg-slate-950">
                     <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
                       Review Scope
                     </p>
-                    <p className="mt-2 text-sm font-semibold text-slate-900">
+                    <p className="mt-2 text-sm font-semibold text-slate-900 dark:text-white">
                       {activeCriteria.length} KPI items
                     </p>
                   </div>
-                  <div className="rounded-lg bg-slate-50 px-4 py-3">
+                  <div className="rounded-lg bg-slate-50 px-4 py-3 dark:border dark:border-slate-700/70 dark:bg-slate-950">
                     <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
                       Scoring Version
                     </p>
-                    <p className="mt-2 text-sm font-semibold text-slate-900">
+                    <p className="mt-2 text-sm font-semibold text-slate-900 dark:text-white">
                       Category range v1
                     </p>
                   </div>
-                  <div className="rounded-lg bg-slate-50 px-4 py-3">
+                  <div className="rounded-lg bg-slate-50 px-4 py-3 dark:border dark:border-slate-700/70 dark:bg-slate-950">
                     <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
                       Draft Sync
                     </p>
-                    <p className="mt-2 text-sm font-semibold text-slate-900">
+                    <p className="mt-2 text-sm font-semibold text-slate-900 dark:text-white">
                       Local autosave
                     </p>
                   </div>
                 </div>
 
                 {needsIncidentSummary ? (
-                  <label className="mt-4 block space-y-2 text-sm font-medium text-slate-700">
+                  <label className="mt-4 block space-y-2 text-sm font-medium text-slate-700 dark:text-slate-300">
                     <span>Incident Summary</span>
                     <textarea
                       value={form.incidentSummary}
                       onChange={(event) => onFormChange("incidentSummary", event.target.value)}
-                      className="min-h-[100px] w-full rounded-lg border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                      className="min-h-[100px] w-full rounded-lg border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 dark:border-slate-700/80 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-teal-400/20"
                       placeholder="Summarize the issue, impact, and current handling."
                       disabled={submitting}
                       required={needsIncidentSummary}
@@ -627,17 +610,17 @@ function EvaluationDrawer({
                   <details
                     key={groupName}
                     open={groupIndex < 2}
-                    className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+                    className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none"
                   >
-                    <summary className="flex cursor-pointer list-none items-center justify-between gap-4 border-b border-slate-100 px-5 py-4">
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-4 border-b border-slate-100 px-5 py-4 dark:border-slate-700/70">
                       <div>
-                        <p className="text-base font-semibold text-slate-950">{groupName}</p>
-                        <p className="mt-1 text-sm text-slate-500">{groupItems.length} KPI items</p>
+                        <p className="text-base font-semibold text-slate-950 dark:text-white">{groupName}</p>
+                        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{groupItems.length} KPI items</p>
                       </div>
                       <DashboardIcon name="chevronRight" className="h-5 w-5 text-slate-400" />
                     </summary>
 
-                    <div className="divide-y divide-slate-100">
+                    <div className="divide-y divide-slate-100 dark:divide-slate-700/70">
                       {groupItems.map((item) => {
                         const itemState = form.items[item.criteria_id] || {}
                         const rawScore = itemState.poin
@@ -658,7 +641,7 @@ function EvaluationDrawer({
                             <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
                               <div className="min-w-0">
                                 <div className="flex flex-wrap items-center gap-3">
-                                  <p className="font-semibold text-slate-950">{item.criteria_name}</p>
+                                  <p className="font-semibold text-slate-950 dark:text-white">{item.criteria_name}</p>
                                   {item.criteria_domain ? (
                                     <span className="rounded-full bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-700 ring-1 ring-sky-100">
                                       {item.criteria_domain}
@@ -673,21 +656,21 @@ function EvaluationDrawer({
                                     </span>
                                   ) : null}
                                 </div>
-                                <p className="mt-2 text-sm leading-6 text-slate-500">
+                                <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
                                   {item.description || "No criteria description available."}
                                 </p>
                                 <p className="mt-2 text-xs font-medium uppercase tracking-wide text-slate-400">
                                   {sourceHint}
                                 </p>
-                                <div className="mt-3 rounded-2xl border border-sky-100 bg-sky-50 px-4 py-3 text-sm leading-6 text-sky-700">
-                                  <span className="font-semibold text-sky-900">Score rule: </span>
+                                <div className="mt-3 rounded-2xl border border-sky-100 bg-sky-50 px-4 py-3 text-sm leading-6 text-sky-700 dark:border-sky-300/50 dark:bg-slate-950 dark:text-sky-100">
+                                  <span className="font-semibold text-sky-900 dark:text-sky-100">Score rule: </span>
                                   {guidance}
                                 </div>
                               </div>
 
                               <div className="space-y-3">
-                                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                                  <p className="text-sm font-semibold text-slate-700">Category</p>
+                                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700/70 dark:bg-slate-950">
+                                  <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">Category</p>
                                   <div className="mt-2 grid grid-cols-3 gap-2">
                                     {SCORE_PRESETS.map((preset) => (
                                       <button
@@ -702,8 +685,8 @@ function EvaluationDrawer({
                                         disabled={submitting}
                                         className={`min-h-[88px] rounded-xl border px-3 py-3 text-center transition ${
                                           itemState.score_category === preset.value
-                                            ? "border-teal-600 bg-teal-600 text-white"
-                                            : "border-slate-200 bg-white text-slate-700 hover:border-teal-200 hover:bg-teal-50"
+                                            ? "border-teal-300 bg-teal-50 text-teal-700 ring-1 ring-teal-200 dark:bg-transparent dark:text-teal-100 dark:ring-teal-300/70"
+                                            : "border-slate-200 bg-white text-slate-700 hover:border-teal-200 hover:bg-teal-50 dark:border-slate-700/70 dark:bg-slate-950 dark:text-slate-300 dark:hover:border-teal-400/50 dark:hover:bg-teal-400/10"
                                         }`}
                                       >
                                         <span className="block text-sm font-semibold">{preset.label}</span>
@@ -724,7 +707,7 @@ function EvaluationDrawer({
                                       max={selectedPreset?.max ?? 100}
                                       value={itemState.poin ?? ""}
                                       onChange={(event) => onItemChange(item.criteria_id, "poin", event.target.value)}
-                                      className="w-full rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                                      className="w-full rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 dark:border-slate-700/80 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-teal-400/20"
                                       disabled={submitting || !selectedPreset}
                                       placeholder={selectedPreset ? `${selectedPreset.min}-${selectedPreset.max}` : "Choose category first"}
                                       required
@@ -736,11 +719,11 @@ function EvaluationDrawer({
                                     </p>
                                   </div>
 
-                                  <div className="rounded-lg border border-slate-200 bg-white px-4 py-3">
+                                  <div className="rounded-lg border border-slate-200 bg-white px-4 py-3 dark:border-slate-700/70 dark:bg-slate-950">
                                     <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
                                       Review Basis
                                     </p>
-                                    <p className="mt-2 text-sm font-medium text-slate-700">
+                                    <p className="mt-2 text-sm font-medium text-slate-700 dark:text-slate-200">
                                       {getDocumentationBasisLabel(form.documentationBasis)}
                                     </p>
                                   </div>
@@ -754,14 +737,14 @@ function EvaluationDrawer({
                                     <textarea
                                       value={itemState.tindak_lanjut ?? ""}
                                       onChange={(event) => onItemChange(item.criteria_id, "tindak_lanjut", event.target.value)}
-                                      className="min-h-[108px] w-full rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                                      className="min-h-[108px] w-full rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 dark:border-slate-700/80 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-teal-400/20"
                                       placeholder="Explain the issue, impact, and action needed."
                                       disabled={submitting}
                                       required
                                     />
                                   </div>
                                 ) : (
-                                  <div className="rounded-lg border border-dashed border-slate-200 bg-white px-4 py-3 text-sm text-slate-500">
+                                  <div className="rounded-lg border border-dashed border-slate-200 bg-white px-4 py-3 text-sm text-slate-500 dark:border-slate-700/80 dark:bg-slate-950 dark:text-slate-400">
                                     {itemState.score_category === "acceptable"
                                       ? "Optional note for a minor gap."
                                       : "No note needed for a strong result."}
@@ -777,9 +760,9 @@ function EvaluationDrawer({
                 ))}
             </div>
 
-            <div className="space-y-4 xl:sticky xl:top-0 xl:self-start">
+              <div className="space-y-4 xl:sticky xl:top-0 xl:self-start">
               <ScoringGuidelinePanel />
-              <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
                 <p className="text-sm font-semibold uppercase tracking-wide text-slate-400">
                   Vendor readiness
                 </p>
@@ -790,44 +773,48 @@ function EvaluationDrawer({
                     ["Transport documents verified", vendor.documents_approved],
                     ["Ready for route service evaluation", vendor.ready_for_evaluation],
                   ].map(([label, done]) => (
-                    <div key={label} className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-3">
-                      <span className="text-sm font-medium text-slate-700">{label}</span>
+                    <div key={label} className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-3 dark:border dark:border-slate-700/70 dark:bg-slate-950">
+                      <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{label}</span>
                       <Badge value={done ? "ready" : "incomplete"} />
                     </div>
                   ))}
                 </div>
-                <div className="mt-4 rounded-lg border border-slate-100 bg-slate-50 px-4 py-3">
+                <div className="mt-4 rounded-lg border border-slate-100 bg-slate-50 px-4 py-3 dark:border-slate-700/70 dark:bg-slate-950">
                   <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
                     Review completion
                   </p>
-                  <p className="mt-2 text-base font-semibold text-slate-900">{completionRatio}%</p>
-                  <p className="mt-1 text-sm text-slate-500">
+                  <p className="mt-2 text-base font-semibold text-slate-900 dark:text-white">{completionRatio}%</p>
+                  <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                     Based on valid scores across all active KPI items.
                   </p>
+                  {invalidItems.length ? (
+                    <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-700">
+                      {invalidItems[0].item.criteria_name}: {invalidItems[0].issue}
+                    </div>
+                  ) : null}
                 </div>
               </section>
             </div>
           </div>
 
-          <div className="sticky bottom-0 border-t border-slate-200 bg-white px-5 py-4 sm:px-7">
+          <div className="sticky bottom-0 border-t border-slate-200 bg-white px-5 py-4 dark:border-slate-700/70 dark:bg-slate-950 sm:px-6">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-sm text-slate-500">
-                {canSubmit
-                  ? "Ready to submit."
-                  : "Complete all KPI scores with valid ranges before submitting."}
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                {submitHelperText}
               </p>
-              <div className="flex flex-wrap gap-3">
+              <div className="flex flex-wrap gap-3 pr-0 lg:pr-28">
                 <button
                   type="button"
                   onClick={onClose}
-                  className="rounded-lg border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                  className="rounded-lg border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700/80 dark:text-slate-200 dark:hover:bg-white/5"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={loading || submitting || !canSubmit}
-                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-teal-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-teal-300 bg-teal-50 px-5 py-3 text-sm font-semibold text-teal-700 transition hover:bg-teal-100 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-transparent dark:text-teal-100 dark:hover:bg-teal-400/10"
+                  title={canSubmit ? "Submit evaluation" : submitHelperText}
                 >
                   <DashboardIcon name="check" className="h-4 w-4" />
                   {submitting ? "Saving Evaluation..." : "Submit Evaluation"}
@@ -845,6 +832,8 @@ export default function VendorEvaluation() {
   const [allVendors, setAllVendors] = useState([])
   const [criteria, setCriteria] = useState([])
   const [rankings, setRankings] = useState([])
+  const [summary, setSummary] = useState(null)
+  const [pageData, setPageData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState("")
@@ -863,9 +852,55 @@ export default function VendorEvaluation() {
     items: {},
   })
 
+  const loadPage = useCallback(async (targetPage = page) => {
+    setLoading(true)
+    setError("")
+
+    try {
+      const [vendorData, criteriaData, rankingData, summaryData] = await Promise.all([
+        listVendorsPage({
+          page: targetPage,
+          pageSize: MONTHLY_PAGE_SIZE,
+          search: search.trim() || undefined,
+          ready:
+            readinessFilter === "ready"
+              ? true
+              : readinessFilter === "incomplete"
+              ? false
+              : undefined,
+        }),
+        getEvaluationCriteria(),
+        getVendorEvaluationRanking().catch(() => []),
+        getVendorDashboardSummary().catch(() => null),
+      ])
+
+      setAllVendors(vendorData.items || [])
+      setPageData(vendorData)
+      setCriteria(criteriaData)
+      setRankings(rankingData)
+      setSummary(summaryData)
+      setForm((current) => ({
+        ...current,
+        items: buildItemState(criteriaData, current.items),
+      }))
+    } catch (nextError) {
+      setError(nextError.message)
+      setAllVendors([])
+      setPageData(null)
+      setCriteria([])
+      setRankings([])
+      setSummary(null)
+    } finally {
+      setLoading(false)
+    }
+  }, [page, readinessFilter, search])
+
   useEffect(() => {
-    loadPage()
-  }, [])
+    const timeoutId = setTimeout(() => {
+      void loadPage(page)
+    }, 200)
+    return () => clearTimeout(timeoutId)
+  }, [loadPage, page])
 
   useEffect(() => {
     setPage(1)
@@ -880,23 +915,9 @@ export default function VendorEvaluation() {
     }, {})
   }, [rankings])
 
-  const filteredVendors = useMemo(() => {
-    return allVendors.filter((vendor) => {
-      const matchesSearch = normalizeText(getVendorName(vendor)).includes(normalizeText(search))
-      const matchesFilter =
-        readinessFilter === "all" ||
-        (readinessFilter === "ready" && vendor.ready_for_evaluation) ||
-        (readinessFilter === "incomplete" && !vendor.ready_for_evaluation)
-      return matchesSearch && matchesFilter
-    })
-  }, [allVendors, search, readinessFilter])
-
-  const pagedVendors = useMemo(() => {
-    const start = (page - 1) * MONTHLY_PAGE_SIZE
-    return filteredVendors.slice(start, start + MONTHLY_PAGE_SIZE)
-  }, [filteredVendors, page])
-
-  const totalPages = Math.max(1, Math.ceil(filteredVendors.length / MONTHLY_PAGE_SIZE))
+  const filteredVendors = allVendors
+  const pagedVendors = filteredVendors
+  const totalPages = Math.max(1, pageData?.total_pages || 1)
 
   useEffect(() => {
     if (page > totalPages) {
@@ -911,34 +932,6 @@ export default function VendorEvaluation() {
 
     saveDraft(activeVendor.id, form)
   }, [activeVendor, form])
-
-  async function loadPage() {
-    setLoading(true)
-    setError("")
-
-    try {
-      const [vendorData, criteriaData, rankingData] = await Promise.all([
-        listAllVendors(),
-        getEvaluationCriteria(),
-        getVendorEvaluationRanking().catch(() => []),
-      ])
-
-      setAllVendors(vendorData)
-      setCriteria(criteriaData)
-      setRankings(rankingData)
-      setForm((current) => ({
-        ...current,
-        items: buildItemState(criteriaData, current.items),
-      }))
-    } catch (nextError) {
-      setError(nextError.message)
-      setAllVendors([])
-      setCriteria([])
-      setRankings([])
-    } finally {
-      setLoading(false)
-    }
-  }
 
   function openEvaluation(vendor) {
     setActiveVendor(vendor)
@@ -1032,13 +1025,26 @@ export default function VendorEvaluation() {
       }
 
       const result = await createVendorEvaluation(activeVendor.id, payload)
-      const [vendorData, rankingData] = await Promise.all([
-        listAllVendors(),
+      const [vendorData, rankingData, summaryData] = await Promise.all([
+        listVendorsPage({
+          page,
+          pageSize: MONTHLY_PAGE_SIZE,
+          search: search.trim() || undefined,
+          ready:
+            readinessFilter === "ready"
+              ? true
+              : readinessFilter === "incomplete"
+              ? false
+              : undefined,
+        }),
         getVendorEvaluationRanking(),
+        getVendorDashboardSummary(),
       ])
 
-      setAllVendors(vendorData)
+      setAllVendors(vendorData.items || [])
+      setPageData(vendorData)
       setRankings(rankingData)
+      setSummary(summaryData)
       setSuccess(`Evaluation saved for ${result.vendor_name} with score ${result.total_score}.`)
       clearDraft(activeVendor.id)
       setDraftNotice("")
@@ -1060,13 +1066,13 @@ export default function VendorEvaluation() {
       <div className="space-y-6">
         <section>
           <p className="text-sm font-semibold uppercase tracking-[0.2em] text-teal-600">
-            Monthly Monitoring
+            Evaluation
           </p>
           <h1 className="mt-3 text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
             Choose a vendor to evaluate
           </h1>
           <p className="mt-4 max-w-3xl text-base leading-7 text-slate-500">
-            Evaluate logistics partners here using simplified KPI scoring, while ML shows route and service risk as a supporting signal after each review is published.
+            Evaluate logistics partners using simplified KPI scoring, while the performance category remains a supporting signal after each review is published.
           </p>
         </section>
 
@@ -1076,7 +1082,7 @@ export default function VendorEvaluation() {
           </div>
         ) : null}
 
-        <StatStrip vendors={allVendors} rankings={rankings} />
+        <StatStrip vendors={allVendors} rankings={rankings} summary={summary} />
 
         <section className="rounded-lg border border-slate-100 bg-white shadow-sm">
           <div className="border-b border-slate-100 p-5">
@@ -1084,7 +1090,7 @@ export default function VendorEvaluation() {
               <div>
                 <p className="text-xl font-semibold text-slate-950">Vendor evaluation queue</p>
                 <p className="mt-1 text-sm text-slate-500">
-                  Latest logistics KPI score and ML prediction are shown after a route partner has been evaluated.
+                  Latest logistics KPI score and performance category are shown after a route partner has been evaluated.
                 </p>
               </div>
 
@@ -1209,7 +1215,7 @@ export default function VendorEvaluation() {
           <ApprovalPagination
             page={page}
             totalPages={totalPages}
-            total={filteredVendors.length}
+            total={pageData?.total || filteredVendors.length}
             pageSize={MONTHLY_PAGE_SIZE}
             loading={loading}
             onPrevious={() => setPage((current) => Math.max(1, current - 1))}

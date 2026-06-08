@@ -6,7 +6,7 @@ import ProcurementLayout from "../../components/layout/ProcurementLayout"
 import AccountSecurityPanel from "../../components/profile/AccountSecurityPanel"
 import { useAuth } from "../../context/AuthContext"
 import { supabase } from "../../lib/supabase"
-import { getVendorEvaluationRanking, listVendors } from "../../lib/vendorsApi"
+import { getVendorDashboardSummary, getVendorEvaluationRanking } from "../../lib/vendorsApi"
 import { getRoleLabel } from "../../utils/authFlow"
 
 function formatDate(value) {
@@ -46,7 +46,7 @@ function SummaryCard({ label, value, helper, icon }) {
 export default function ProcurementProfile() {
   const navigate = useNavigate()
   const { user, refreshUser } = useAuth()
-  const [vendors, setVendors] = useState([])
+  const [summary, setSummary] = useState(null)
   const [rankings, setRankings] = useState([])
   const [profileForm, setProfileForm] = useState({
     full_name: "",
@@ -74,11 +74,11 @@ export default function ProcurementProfile() {
       setError("")
 
       try {
-        const [vendorData, rankingData] = await Promise.all([
-          listVendors(),
+        const [summaryData, rankingData] = await Promise.all([
+          getVendorDashboardSummary(),
           getVendorEvaluationRanking().catch(() => []),
         ])
-        setVendors(vendorData)
+        setSummary(summaryData)
         setRankings(rankingData)
       } catch (nextError) {
         setError(nextError.message)
@@ -133,9 +133,11 @@ export default function ProcurementProfile() {
   const displayName = user?.full_name || user?.username || "Procurement Staff"
   const email = user?.email || "-"
   const role = user?.role || user?.requested_role || "procurement"
-  const approvedCount = vendors.filter((vendor) => vendor.status === "approved").length
-  const pendingCount = vendors.filter((vendor) => vendor.status === "pending").length
-  const readyCount = vendors.filter((vendor) => vendor.ready_for_evaluation).length
+  const vendorSummary = summary?.vendors || {}
+  const totalVendorCount = vendorSummary.total ?? 0
+  const approvedCount = vendorSummary.approved ?? 0
+  const pendingCount = vendorSummary.pending ?? 0
+  const readyCount = vendorSummary.ready_for_evaluation ?? 0
   const latestEvaluation = rankings[0]
   const initials = displayName
     .split(" ")
@@ -158,7 +160,7 @@ export default function ProcurementProfile() {
                 Account and activity summary
               </h1>
               <p className="mt-4 max-w-3xl text-base leading-7 text-slate-500">
-                Review procurement staff identity, department context, and current vendor DSS activity.
+                Review procurement staff identity, department context, and current vendor decision activity.
               </p>
             </div>
 
@@ -269,7 +271,7 @@ export default function ProcurementProfile() {
               </div>
             ) : (
               <div className="mt-6 grid gap-4 md:grid-cols-2">
-                <SummaryCard label="Total Vendors" value={vendors.length} helper="Vendor profiles visible to procurement" icon="users" />
+                <SummaryCard label="Total Vendors" value={totalVendorCount} helper="Vendor profiles visible to procurement" icon="users" />
                 <SummaryCard label="Approved Vendors" value={approvedCount} helper="Approved by verification flow" icon="check" />
                 <SummaryCard label="Ready for Evaluation" value={readyCount} helper="Ready to be scored by procurement" icon="clipboard" />
                 <SummaryCard label="Pending Verification" value={pendingCount} helper="Waiting for profile or document progress" icon="shield" />
