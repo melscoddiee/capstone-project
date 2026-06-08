@@ -4,7 +4,6 @@ import logo from "../../assets/images/logo.jpg"
 import { useAuth } from "../../context/AuthContext"
 import { supabase } from "../../lib/supabase"
 import { usePreferences } from "../../hooks/usePreferences"
-import PreferencesDock from "../ui/PreferencesDock"
 import ConfirmDialog from "../ui/ConfirmDialog"
 import DashboardIcon from "./DashboardIcon"
 import {
@@ -34,7 +33,9 @@ function MobileNavIcon({ icon, active }) {
   return (
     <span
       className={`flex h-8 w-8 items-center justify-center rounded-full transition ${
-        active ? "bg-white/18" : "bg-current/10"
+        active
+          ? "border border-teal-300/60 bg-teal-400/10 text-teal-100"
+          : "border border-slate-700/70 bg-slate-900 text-slate-400"
       }`}
     >
       <DashboardIcon name={icon || "dashboard"} className="h-4 w-4" />
@@ -84,8 +85,7 @@ export default function DriverLayout({
   }
 
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-900">
-      <PreferencesDock />
+    <div className="min-h-screen bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <div className="flex min-h-screen">
         <aside
           className={`sticky top-0 hidden h-screen shrink-0 overflow-hidden bg-[#1f6c78] text-white transition-all duration-300 lg:flex lg:flex-col ${
@@ -189,7 +189,7 @@ export default function DriverLayout({
                 </div>
               </div>
 
-              <WorkspaceActionGroup className="ml-auto mr-20 bg-white/10 px-2 py-2 sm:mr-24 md:mr-28">
+              <WorkspaceActionGroup className="ml-auto bg-white/10 px-2 py-2">
                 <WorkspaceActionButton
                   onClick={handleBack}
                   icon="arrowLeft"
@@ -212,7 +212,7 @@ export default function DriverLayout({
         </main>
       </div>
 
-      <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-slate-300 bg-white/95 px-2 pb-[max(env(safe-area-inset-bottom),0.4rem)] pt-1.5 shadow-[0_-10px_30px_rgba(15,23,42,0.12)] backdrop-blur lg:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-slate-700/80 bg-slate-950/96 px-2 pb-[max(env(safe-area-inset-bottom),0.4rem)] pt-1.5 shadow-[0_-18px_45px_rgba(0,0,0,0.36)] backdrop-blur lg:hidden">
         <div className="mx-auto grid max-w-lg grid-cols-5 gap-1">
           {menu.map((item) => {
             const active = item.path && location.pathname === item.path
@@ -226,10 +226,10 @@ export default function DriverLayout({
                 onClick={() => item.path && navigate(item.path)}
                 className={`flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-semibold transition ${
                   active
-                    ? "bg-teal-700 text-white"
+                    ? "border border-teal-300/70 bg-teal-500/20 text-teal-100 ring-1 ring-teal-300/50"
                     : item.path
-                    ? "text-slate-500 active:bg-slate-100"
-                    : "cursor-not-allowed text-slate-300"
+                    ? "border border-transparent text-slate-400 active:bg-slate-800"
+                    : "cursor-not-allowed border border-transparent text-slate-700"
                 }`}
               >
                 <MobileNavIcon icon={item.icon} active={active} />
