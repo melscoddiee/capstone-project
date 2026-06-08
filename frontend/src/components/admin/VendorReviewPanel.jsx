@@ -7,7 +7,6 @@ import {
   REQUIRED_VENDOR_DOCUMENTS,
   formatVendorDate,
   getVendorDocumentSummary,
-  getVendorName,
   normalizeVendorDocumentStatus,
 } from "./vendorReviewUtils"
 
@@ -52,40 +51,40 @@ export function VendorMetricCard({ label, value, helper, icon, tone = "teal" }) 
   }
 
   return (
-    <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
+    <div className="rounded-lg border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{label}</p>
-          <p className="mt-3 text-3xl font-semibold text-slate-950">{value}</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">{label}</p>
+          <p className="mt-2 text-2xl font-semibold text-slate-950 dark:text-white">{value}</p>
         </div>
         <div
-          className={`flex h-10 w-10 items-center justify-center rounded-lg ${
+          className={`flex h-9 w-9 items-center justify-center rounded-lg ${
             tones[tone] || tones.teal
           }`}
         >
-          <DashboardIcon name={icon} className="h-5 w-5" />
+          <DashboardIcon name={icon} className="h-4 w-4" />
         </div>
       </div>
-      <p className="mt-3 text-sm leading-6 text-slate-500">{helper}</p>
+      <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">{helper}</p>
     </div>
   )
 }
 
 function DetailField({ label, value }) {
   return (
-    <div className="rounded-xl border border-slate-100 bg-slate-50 px-4 py-3">
-      <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{label}</p>
-      <p className="mt-2 text-sm font-medium text-slate-800">{value || "-"}</p>
+    <div className="rounded-xl border border-slate-200/80 bg-slate-50 px-4 py-3 dark:border-slate-700/70 dark:bg-slate-950">
+      <p className="text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">{label}</p>
+      <p className="mt-2 text-sm font-medium text-slate-800 dark:text-slate-100">{value || "-"}</p>
     </div>
   )
 }
 
 function DetailSection({ title, description, children }) {
   return (
-    <section className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
+    <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
       <div className="mb-4">
-        <h3 className="text-lg font-semibold text-slate-950">{title}</h3>
-        {description ? <p className="mt-1 text-sm text-slate-500">{description}</p> : null}
+        <h3 className="text-lg font-semibold text-slate-950 dark:text-white">{title}</h3>
+        {description ? <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{description}</p> : null}
       </div>
       {children}
     </section>
@@ -105,9 +104,9 @@ function RequirementChecklist({ vendor, uploadedRequiredCount }) {
       {checks.map(([label, done]) => (
         <div
           key={label}
-          className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-white px-4 py-3"
+          className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-white px-4 py-3 dark:border-slate-700/70 dark:bg-slate-950"
         >
-          <span className="text-sm font-medium text-slate-700">{label}</span>
+          <span className="text-sm font-medium text-slate-700 dark:text-slate-200">{label}</span>
           <VendorStatusBadge status={done ? "complete" : "pending"} />
         </div>
       ))}
@@ -137,36 +136,36 @@ function DocumentPreviewModal({ previewItem, onClose }) {
       onClick={onClose}
     >
       <div
-        className="w-full max-w-5xl rounded-[30px] bg-white p-5 shadow-[0_28px_80px_rgba(15,23,42,0.22)]"
+        className="w-full max-w-5xl rounded-[30px] border border-slate-200/80 bg-white p-5 shadow-[0_28px_80px_rgba(15,23,42,0.22)] dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-[0_28px_80px_rgba(0,0,0,0.38)]"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-sm font-semibold uppercase tracking-wide text-teal-600">Document preview</p>
-            <h2 className="mt-2 text-2xl font-semibold text-slate-950">{getVendorDocumentLabel(previewItem.document_type)}</h2>
-            <p className="mt-2 text-sm text-slate-500">
+            <h2 className="mt-2 text-2xl font-semibold text-slate-950 dark:text-white">{getVendorDocumentLabel(previewItem.document_type)}</h2>
+            <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
               Uploaded {formatVendorDate(previewItem.updated_at || previewItem.created_at)}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-2xl border border-slate-200 text-slate-400 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-600"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-2xl border border-slate-200 text-slate-400 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-600 dark:border-slate-700/80 dark:hover:bg-white/5 dark:hover:text-white"
             aria-label="Close preview"
           >
             <CloseIcon />
           </button>
         </div>
 
-        <div className="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-slate-50">
+        <div className="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 dark:border-slate-700/70 dark:bg-slate-950">
           {previewItem.file_url ? (
             <iframe
               src={previewItem.file_url}
               title={`Preview ${getVendorDocumentLabel(previewItem.document_type)}`}
-              className="h-[70vh] w-full bg-white"
+            className="h-[70vh] w-full bg-white dark:bg-slate-950"
             />
           ) : (
-            <div className="px-6 py-16 text-center text-sm text-slate-400">
+            <div className="px-6 py-16 text-center text-sm text-slate-400 dark:text-slate-500">
               No uploaded file is available for preview.
             </div>
           )}
@@ -177,7 +176,7 @@ function DocumentPreviewModal({ previewItem, onClose }) {
             href={previewItem.file_url}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700 dark:border-slate-700/80 dark:text-slate-200 dark:hover:border-teal-400/50 dark:hover:bg-teal-400/10 dark:hover:text-teal-100"
           >
             <DashboardIcon name="file" className="h-4 w-4" />
             Open in new tab
@@ -190,11 +189,7 @@ function DocumentPreviewModal({ previewItem, onClose }) {
 }
 
 function DocumentCommentModal({ commentState, onClose, onSubmit, submitting }) {
-  const [reason, setReason] = useState("")
-
-  useEffect(() => {
-    setReason(commentState?.defaultReason || "")
-  }, [commentState])
+  const [reason, setReason] = useState(commentState?.defaultReason || "")
 
   if (!commentState) {
     return null
@@ -206,7 +201,7 @@ function DocumentCommentModal({ commentState, onClose, onSubmit, submitting }) {
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-[28px] bg-white p-5 shadow-[0_28px_80px_rgba(15,23,42,0.22)]"
+        className="w-full max-w-lg rounded-[28px] border border-slate-200/80 bg-white p-5 shadow-[0_28px_80px_rgba(15,23,42,0.22)] dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-[0_28px_80px_rgba(0,0,0,0.38)]"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4">
@@ -218,13 +213,13 @@ function DocumentCommentModal({ commentState, onClose, onSubmit, submitting }) {
             >
               Document follow-up
             </p>
-            <h2 className="mt-2 text-2xl font-semibold text-slate-950">{commentState.title}</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-500">{commentState.description}</p>
+            <h2 className="mt-2 text-2xl font-semibold text-slate-950 dark:text-white">{commentState.title}</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">{commentState.description}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-2xl border border-slate-200 text-slate-400 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-600"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-2xl border border-slate-200 text-slate-400 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-600 dark:border-slate-700/80 dark:hover:bg-white/5 dark:hover:text-white"
             aria-label="Close request dialog"
           >
             <CloseIcon />
@@ -232,7 +227,7 @@ function DocumentCommentModal({ commentState, onClose, onSubmit, submitting }) {
         </div>
 
         <div className="mt-5">
-          <label className="text-sm font-medium text-slate-700" htmlFor="document-request-reason">
+          <label className="text-sm font-medium text-slate-700 dark:text-slate-200" htmlFor="document-request-reason">
             Reviewer note
           </label>
           <textarea
@@ -241,9 +236,9 @@ function DocumentCommentModal({ commentState, onClose, onSubmit, submitting }) {
             value={reason}
             onChange={(event) => setReason(event.target.value)}
             placeholder="Write a specific revision note for this document."
-            className="mt-2 w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-300 focus:ring-2 focus:ring-teal-100"
+            className="mt-2 w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-300 focus:ring-2 focus:ring-teal-100 dark:border-slate-700/80 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:ring-teal-400/20"
           />
-          <p className="mt-2 text-xs leading-5 text-slate-400">
+          <p className="mt-2 text-xs leading-5 text-slate-400 dark:text-slate-500">
             This note will be used in the vendor hold flow so the vendor knows exactly what to fix.
           </p>
         </div>
@@ -252,7 +247,7 @@ function DocumentCommentModal({ commentState, onClose, onSubmit, submitting }) {
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"
+            className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700/80 dark:text-slate-200 dark:hover:bg-white/5"
           >
             Cancel
           </button>
@@ -260,10 +255,10 @@ function DocumentCommentModal({ commentState, onClose, onSubmit, submitting }) {
             type="button"
             onClick={() => onSubmit(reason)}
             disabled={submitting}
-            className={`rounded-xl px-4 py-3 text-sm font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-60 ${
+            className={`rounded-xl border px-4 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${
               commentState.tone === "rose"
-                ? "bg-rose-500 hover:bg-rose-600"
-                : "bg-amber-500 hover:bg-amber-600"
+                ? "border-rose-300 bg-rose-50 text-rose-700 ring-1 ring-rose-200 hover:bg-rose-100 dark:bg-transparent dark:text-rose-100 dark:ring-rose-300/70 dark:hover:bg-rose-400/10"
+                : "border-amber-300 bg-amber-50 text-amber-800 ring-1 ring-amber-200 hover:bg-amber-100 dark:bg-transparent dark:text-amber-100 dark:ring-amber-300/70 dark:hover:bg-amber-400/10"
             }`}
           >
             {submitting ? "Saving..." : commentState.submitLabel}
@@ -321,7 +316,7 @@ function buildDocumentRows(vendor) {
 
 function DocumentFileCell({ row, onPreview }) {
   if (!row.file_url) {
-    return <span className="text-sm text-slate-400">No file uploaded yet</span>
+    return <span className="text-sm text-slate-400 dark:text-slate-500">No file uploaded yet</span>
   }
 
   const shortUrl = row.file_url.replace(/^https?:\/\//, "")
@@ -331,12 +326,12 @@ function DocumentFileCell({ row, onPreview }) {
       <button
         type="button"
         onClick={() => onPreview(row.document)}
-        className="inline-flex items-center gap-2 text-sm font-semibold text-teal-700 hover:text-teal-800"
+        className="inline-flex items-center gap-2 text-sm font-semibold text-teal-700 hover:text-teal-800 dark:text-teal-200 dark:hover:text-teal-100"
       >
         <DashboardIcon name="file" className="h-4 w-4" />
         Open uploaded file
       </button>
-      <p className="max-w-[250px] truncate text-xs text-slate-400" title={row.file_url}>
+      <p className="max-w-[250px] truncate text-xs text-slate-400 dark:text-slate-500" title={row.file_url}>
         {shortUrl}
       </p>
     </div>
@@ -423,7 +418,7 @@ function DocumentActionMenu({ row, actionBusy, onVerify, onReject, onSendBack })
         ref={triggerRef}
         type="button"
         onClick={() => setOpen((current) => !current)}
-        className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
+        className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700 dark:border-slate-700/80 dark:bg-slate-950 dark:text-slate-200 dark:hover:border-teal-400/60 dark:hover:bg-teal-400/10 dark:hover:text-teal-100"
         aria-label={`Actions for ${getVendorDocumentLabel(row.document_type)}`}
       >
         <DashboardIcon name="more" className="h-5 w-5" />
@@ -434,7 +429,7 @@ function DocumentActionMenu({ row, actionBusy, onVerify, onReject, onSendBack })
             <div
               ref={menuRef}
               style={menuStyle}
-              className="rounded-2xl border border-slate-100 bg-white p-2 shadow-xl"
+              className="rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700/80 dark:bg-slate-950 dark:shadow-[0_18px_50px_rgba(0,0,0,0.34)]"
             >
               {row.file_url ? (
                 <button
@@ -442,10 +437,10 @@ function DocumentActionMenu({ row, actionBusy, onVerify, onReject, onSendBack })
                   onClick={() => runAction(() => onVerify(row.document))}
                   disabled={disabled || status === "verified"}
       title={!row.isUploaded ? "No uploaded file to verify." : status === "verified" ? "Document is already verified." : "Verify document"}
-                  className={`block w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium ${
+                  className={`block w-full rounded-xl border px-3 py-2.5 text-left text-sm font-medium transition ${
                     disabled || status === "verified"
-                      ? "cursor-not-allowed text-slate-300"
-                      : "text-emerald-700 hover:bg-emerald-50"
+                      ? "cursor-not-allowed border-transparent text-slate-300 dark:text-slate-600"
+                      : "border-transparent text-emerald-700 hover:border-emerald-200 hover:bg-emerald-50 dark:text-emerald-100 dark:hover:border-emerald-300/70 dark:hover:bg-emerald-400/10"
                   }`}
                 >
                   Verify
@@ -455,7 +450,7 @@ function DocumentActionMenu({ row, actionBusy, onVerify, onReject, onSendBack })
                   type="button"
                   disabled
                   title="No uploaded file to verify."
-                  className="block w-full cursor-not-allowed rounded-xl px-3 py-2.5 text-left text-sm font-medium text-slate-300"
+                  className="block w-full cursor-not-allowed rounded-xl border border-transparent px-3 py-2.5 text-left text-sm font-medium text-slate-300 dark:text-slate-600"
                 >
                   Verify
                 </button>
@@ -465,7 +460,7 @@ function DocumentActionMenu({ row, actionBusy, onVerify, onReject, onSendBack })
                 type="button"
                 onClick={() => runAction(() => onSendBack(row))}
                 disabled={disabled}
-                className="block w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-amber-700 hover:bg-amber-50 disabled:cursor-not-allowed disabled:opacity-60"
+                className="block w-full rounded-xl border border-transparent px-3 py-2.5 text-left text-sm font-medium text-amber-700 transition hover:border-amber-200 hover:bg-amber-50 disabled:cursor-not-allowed disabled:opacity-60 dark:text-amber-100 dark:hover:border-amber-300/70 dark:hover:bg-amber-400/10"
               >
                 Send Back
               </button>
@@ -475,10 +470,10 @@ function DocumentActionMenu({ row, actionBusy, onVerify, onReject, onSendBack })
                 onClick={() => runAction(() => onReject(row))}
                 disabled={disabled || !row.isUploaded}
                 title={!row.isUploaded ? "No uploaded file to reject." : "Reject document"}
-                className={`block w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium ${
+                className={`block w-full rounded-xl border px-3 py-2.5 text-left text-sm font-medium transition ${
                   disabled || !row.isUploaded
-                    ? "cursor-not-allowed text-slate-300"
-                    : "text-rose-700 hover:bg-rose-50"
+                    ? "cursor-not-allowed border-transparent text-slate-300 dark:text-slate-600"
+                    : "border-transparent text-rose-700 hover:border-rose-200 hover:bg-rose-50 dark:text-rose-100 dark:hover:border-rose-300/70 dark:hover:bg-rose-400/10"
                 }`}
               >
                 Reject
@@ -494,6 +489,7 @@ function DocumentActionMenu({ row, actionBusy, onVerify, onReject, onSendBack })
 export default function VendorReviewPanel({
   vendor,
   actionBusy,
+  reviewActions = null,
   onVerifyDocument,
   onRejectDocument,
   onRequestDocumentResubmission,
@@ -502,10 +498,11 @@ export default function VendorReviewPanel({
   const [previewDocument, setPreviewDocument] = useState(null)
   const [commentState, setCommentState] = useState(null)
   const documentRows = useMemo(() => buildDocumentRows(vendor), [vendor])
-  const missingRequired = documentRows.filter((row) => row.isRequired && !row.isUploaded)
+  const missingRequiredCount = documentRows.filter((row) => row.isRequired && !row.isUploaded).length
   const verifiedRequiredCount = documentRows.filter(
     (row) => row.isRequired && ["verified", "approved"].includes(normalizeVendorDocumentStatus(row.status))
   ).length
+  const pendingRequiredCount = Math.max(uploadedRequiredCount - verifiedRequiredCount, 0)
   const requestBusy =
     Boolean(commentState) &&
     (actionBusy.includes(`${vendor.id}:${commentState.documentType}:request-upload`) ||
@@ -561,40 +558,37 @@ function openSendBackModal(row) {
 
   return (
     <>
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0 space-y-5">
-          <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
-            <div className="flex flex-wrap items-center gap-3">
-              <h3 className="text-xl font-semibold text-slate-950">{getVendorName(vendor)}</h3>
-              <VendorStatusBadge status={vendor.status} />
-              <VendorStatusBadge status={vendor.qualification_status || "missing"} />
-              <VendorStatusBadge status={vendor.selection_status || "missing"} />
+          <div className="rounded-lg border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+              <div>
+                <h3 className="text-xl font-semibold text-slate-950 dark:text-white">Review summary</h3>
+                <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-500 dark:text-slate-400">
+                  Focus on required documents and readiness blockers before publishing the vendor approval decision.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <VendorStatusBadge status={vendor.status} />
+                <VendorStatusBadge status={vendor.qualification_status || "missing"} />
+                <VendorStatusBadge status={vendor.selection_status || "missing"} />
+              </div>
             </div>
-            <p className="mt-3 text-sm leading-6 text-slate-500">
-              Review the qualification package, document completeness, commercial offer, and business readiness before publishing a qualification decision.
-            </p>
 
-            <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+            <div className="mt-5 grid gap-3 md:grid-cols-3">
               <VendorMetricCard
                 label="Required Uploaded"
                 value={`${uploadedRequiredCount}/${REQUIRED_VENDOR_DOCUMENTS.length}`}
-                helper="Required files already submitted."
+                helper={missingRequiredCount ? `${missingRequiredCount} required file missing.` : "All required files submitted."}
                 icon="file"
                 tone="teal"
               />
               <VendorMetricCard
                 label="Required Verified"
                 value={`${verifiedRequiredCount}/${REQUIRED_VENDOR_DOCUMENTS.length}`}
-                helper="Required files already verified."
+                helper={pendingRequiredCount ? `${pendingRequiredCount} uploaded file pending verification.` : "All uploaded required files verified."}
                 icon="shield"
                 tone="emerald"
-              />
-              <VendorMetricCard
-                label="Selection Score"
-                value={vendor.selection_score ?? "-"}
-                helper={vendor.selection_recommendation || "Selection pending"}
-                icon="clipboard"
-                tone="violet"
               />
               <VendorMetricCard
                 label="Onboarding Risk"
@@ -616,13 +610,13 @@ function openSendBackModal(row) {
             </div>
 
             {vendor.review_note ? (
-              <div className="mt-4 rounded-xl border border-violet-200 bg-violet-50 px-4 py-3 text-sm leading-6 text-violet-800">
+              <div className="mt-4 rounded-lg border border-violet-200 bg-violet-50 px-4 py-3 text-sm leading-6 text-violet-800 dark:border-violet-300/70 dark:bg-transparent dark:text-violet-100">
                 Latest review note: {vendor.review_note}
               </div>
             ) : null}
 
             {vendor.validation_issues?.length ? (
-              <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-800">
+              <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-800 dark:border-amber-300/70 dark:bg-transparent dark:text-amber-100">
                 {vendor.validation_issues.join(" ")}
               </div>
             ) : null}
@@ -673,16 +667,16 @@ function openSendBackModal(row) {
             </DetailSection>
           </div>
 
-          <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
-            <div className="border-b border-slate-100 px-5 py-4">
+          <div className="overflow-hidden rounded-lg border border-slate-200/80 bg-white shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
+            <div className="border-b border-slate-100 px-5 py-4 dark:border-slate-700/70">
               <div className="flex flex-col gap-2 lg:flex-row lg:items-end lg:justify-between">
                 <div>
-                  <h3 className="text-lg font-semibold text-slate-950">Vendor qualification documents</h3>
-                  <p className="mt-1 text-sm text-slate-500">
+                  <h3 className="text-lg font-semibold text-slate-950 dark:text-white">Vendor documents</h3>
+                  <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                     Required, conditional, and optional documents are listed below, including the ones that have not been uploaded yet.
                   </p>
                 </div>
-                <div className="text-right text-sm text-slate-500">
+                <div className="text-right text-sm text-slate-500 dark:text-slate-400">
                   <p>{uploadedRequiredCount}/{REQUIRED_VENDOR_DOCUMENTS.length} required files uploaded</p>
                   <p>{verifiedRequiredCount}/{REQUIRED_VENDOR_DOCUMENTS.length} required files verified</p>
                 </div>
@@ -691,7 +685,7 @@ function openSendBackModal(row) {
 
             <div className="overflow-auto">
               <table className="min-w-[1100px] w-full text-left">
-                <thead className="bg-slate-50 text-sm text-slate-500">
+                <thead className="bg-slate-50 text-sm text-slate-500 dark:bg-slate-950 dark:text-slate-400">
                   <tr>
                     <th className="px-5 py-3 font-semibold">Document</th>
                     <th className="px-5 py-3 font-semibold">Required</th>
@@ -700,22 +694,22 @@ function openSendBackModal(row) {
                     <th className="px-5 py-3 font-semibold">Verification</th>
                     <th className="px-5 py-3 font-semibold">Uploaded at</th>
                     <th className="px-5 py-3 font-semibold">Expiry</th>
-                    <th className="sticky right-0 z-10 bg-slate-50 px-5 py-3 font-semibold shadow-[-12px_0_18px_-18px_rgba(15,23,42,0.35)]">
+                    <th className="sticky right-0 z-10 bg-slate-50 px-5 py-3 font-semibold shadow-[-12px_0_18px_-18px_rgba(15,23,42,0.35)] dark:bg-slate-950 dark:shadow-[-12px_0_18px_-18px_rgba(0,0,0,0.8)]">
                       Action
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-sm text-slate-700">
+                <tbody className="divide-y divide-slate-100 text-sm text-slate-700 dark:divide-slate-700/70 dark:text-slate-200">
                   {documentRows.map((row) => (
                     <tr key={row.rowKey}>
                       <td className="px-5 py-4">
-                        <p className="font-semibold text-slate-900">{getVendorDocumentLabel(row.document_type)}</p>
-                        <p className="mt-1 text-xs uppercase tracking-wide text-slate-400">
+                        <p className="font-semibold text-slate-900 dark:text-white">{getVendorDocumentLabel(row.document_type)}</p>
+                        <p className="mt-1 text-xs uppercase tracking-wide text-slate-400 dark:text-slate-500">
                           {getVendorDocumentRequirementLabel(row.document_type)}
                         </p>
                       </td>
                       <td className="px-5 py-4">
-                        <span className="text-sm font-medium text-slate-700">
+                        <span className="text-sm font-medium text-slate-700 dark:text-slate-200">
                           {getVendorDocumentRequirementLabel(row.document_type)}
                         </span>
                       </td>
@@ -725,7 +719,7 @@ function openSendBackModal(row) {
                       <td className="px-5 py-4">
                         <div className="space-y-1">
                           <VendorStatusBadge status={row.isUploaded ? "complete" : "missing"} />
-                          <p className="text-xs text-slate-500">
+                          <p className="text-xs text-slate-500 dark:text-slate-400">
                             {row.isUploaded ? "File uploaded by vendor" : "Waiting for vendor upload"}
                           </p>
                         </div>
@@ -735,7 +729,7 @@ function openSendBackModal(row) {
                       </td>
                       <td className="px-5 py-4">{formatVendorDate(row.updated_at)}</td>
                       <td className="px-5 py-4">{formatVendorDate(row.expiry_date)}</td>
-                      <td className="sticky right-0 z-10 bg-white px-5 py-4 shadow-[-12px_0_18px_-18px_rgba(15,23,42,0.35)]">
+                      <td className="sticky right-0 z-10 bg-white px-5 py-4 shadow-[-12px_0_18px_-18px_rgba(15,23,42,0.35)] dark:bg-slate-950 dark:shadow-[-12px_0_18px_-18px_rgba(0,0,0,0.8)]">
                         <DocumentActionMenu
                           row={row}
                           actionBusy={actionBusy}
@@ -753,20 +747,22 @@ function openSendBackModal(row) {
         </div>
 
         <aside className="space-y-5 xl:sticky xl:top-6">
-          <div className="rounded-2xl border border-slate-100 bg-white p-5">
+          {reviewActions}
+
+          <div className="rounded-lg border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
             <div className="flex items-center gap-3">
-              <DashboardIcon name="shield" className="h-5 w-5 text-teal-700" />
-              <h3 className="text-lg font-semibold text-slate-950">Qualification checklist</h3>
+              <DashboardIcon name="shield" className="h-5 w-5 text-teal-700 dark:text-teal-200" />
+              <h3 className="text-lg font-semibold text-slate-950 dark:text-white">Review checklist</h3>
             </div>
             <div className="mt-4">
               <RequirementChecklist vendor={vendor} uploadedRequiredCount={uploadedRequiredCount} />
             </div>
-            <div className="mt-4 rounded-xl border border-slate-100 bg-slate-50 px-4 py-3">
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Selection snapshot</p>
-              <p className="mt-2 text-sm font-semibold text-slate-900">
+            <div className="mt-4 rounded-lg border border-slate-200/80 bg-slate-50 px-4 py-3 dark:border-slate-700/70 dark:bg-slate-950">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">Selection snapshot</p>
+              <p className="mt-2 text-sm font-semibold text-slate-900 dark:text-white">
                 {vendor.selection_recommendation || "Selection recommendation pending"}
               </p>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                 Score {vendor.selection_score ?? "-"} • Risk {vendor.onboarding_risk_label || "-"}
               </p>
             </div>
@@ -775,12 +771,15 @@ function openSendBackModal(row) {
       </div>
 
       <DocumentPreviewModal previewItem={previewDocument} onClose={() => setPreviewDocument(null)} />
-      <DocumentCommentModal
-        commentState={commentState}
-        onClose={() => setCommentState(null)}
-        onSubmit={handleCommentSubmit}
-        submitting={requestBusy}
-      />
+      {commentState ? (
+        <DocumentCommentModal
+          key={`${commentState.mode}-${commentState.documentType}-${commentState.documentId || "missing"}`}
+          commentState={commentState}
+          onClose={() => setCommentState(null)}
+          onSubmit={handleCommentSubmit}
+          submitting={requestBusy}
+        />
+      ) : null}
     </>
   )
 }
