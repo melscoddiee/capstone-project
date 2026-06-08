@@ -41,18 +41,20 @@ Frontend memakai helper khusus untuk upload file vendor ke storage, lalu public 
 
 Required documents di backend:
 
-- `SIUP`
+- `NIB_OSS`
 - `NPWP`
-- `CERTIFICATION`
-- `PROJECT_HISTORY`
+- `COMPANY_PROFILE`
+- `LOGISTICS_CAPABILITY`
+
+Conditional documents:
+
+- `OPERATIONAL_TRANSPORT_DOCS`
 
 Optional/supporting documents:
 
+- `PROJECT_REFERENCE`
+- `CERTIFICATION`
 - `SUPPORTING`
-- `KTP`
-- `KIR`
-- `STNK`
-- `SOP`
 
 Approval readiness biasanya didasarkan pada:
 
