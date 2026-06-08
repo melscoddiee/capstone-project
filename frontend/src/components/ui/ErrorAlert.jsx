@@ -24,7 +24,7 @@ export default function ErrorAlert({
 
   return (
     <div
-      className={`flex flex-col gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 md:flex-row md:items-center md:justify-between ${className}`}
+      className={`flex flex-col gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-400/70 dark:border-l-4 dark:bg-slate-950 dark:text-rose-100 md:flex-row md:items-center md:justify-between ${className}`}
     >
       <p className="min-w-0 flex-1">{message}</p>
       <div className="flex shrink-0 items-center gap-2 self-end md:self-auto">
@@ -32,7 +32,7 @@ export default function ErrorAlert({
           <button
             type="button"
             onClick={onRefresh}
-            className="inline-flex items-center justify-center rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-100"
+            className="inline-flex items-center justify-center rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 dark:border-rose-400/40 dark:bg-white/5 dark:text-rose-100 dark:hover:bg-rose-400/10"
           >
             {refreshLabel || t("common.retry_load", "Retry Load")}
           </button>
@@ -41,7 +41,7 @@ export default function ErrorAlert({
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-rose-200 bg-white text-rose-500 transition hover:bg-rose-100"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-rose-200 bg-white text-rose-500 transition hover:bg-rose-100 dark:border-rose-400/40 dark:bg-white/5 dark:text-rose-100 dark:hover:bg-rose-400/10"
             aria-label={t("common.close_alert", "Close alert")}
           >
             <CloseIcon />

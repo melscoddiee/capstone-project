@@ -1,22 +1,22 @@
 import WorkspaceLayoutShell from "./WorkspaceLayoutShell"
 
 const MENU = [
-  { title: "Dashboard", path: "/procurement/dashboard", icon: "dashboard", match: ["/procurement/dashboard"] },
-  { title: "Vendor Qualification", path: "/procurement/vendors", icon: "building", match: ["/procurement/vendors"] },
+  { title: "Home", path: "/procurement/dashboard", icon: "dashboard", match: ["/procurement/dashboard"] },
+  { title: "Vendor Review", path: "/procurement/vendors", icon: "building", match: ["/procurement/vendors"] },
   {
-    title: "Vendor Selection",
+    title: "Ranking & Recommendation",
     path: "/procurement/recommendations",
     icon: "clipboard",
     match: ["/procurement/recommendations", "/procurement/ranking"],
   },
   {
-    title: "Monthly Monitoring",
+    title: "Evaluation",
     path: "/procurement/evaluation",
     icon: "clipboard",
     match: ["/procurement/evaluation", "/procurement/evaluations"],
   },
   {
-    title: "Vendor Analytics",
+    title: "Analytics",
     path: "/procurement/analytics",
     icon: "barChart",
     match: ["/procurement/analytics", "/procurement/history"],
