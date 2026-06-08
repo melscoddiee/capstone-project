@@ -52,21 +52,21 @@ function StatusBadge({ value }) {
 function StatCard({ label, value, helper, compact = false }) {
   if (compact) {
     return (
-      <div className="rounded-[22px] border border-slate-200 bg-slate-50/90 p-4">
-        <p className="text-sm font-medium text-slate-500">{label}</p>
-        <div className="mt-3 min-h-[2.5rem] text-2xl font-semibold leading-tight text-slate-900">
+      <div className="rounded-[22px] border border-slate-200 bg-slate-50/90 p-4 dark:border-slate-700/70 dark:bg-slate-950">
+        <p className="text-sm font-medium text-slate-500 dark:text-slate-400">{label}</p>
+        <div className="mt-3 min-h-[2.5rem] text-2xl font-semibold leading-tight text-slate-900 dark:text-white">
           {value}
         </div>
-        {helper ? <p className="mt-2 text-xs text-slate-500">{helper}</p> : null}
+        {helper ? <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{helper}</p> : null}
       </div>
     )
   }
 
   return (
-    <div className="rounded-2xl bg-slate-50 p-4">
-      <p className="text-sm text-slate-500">{label}</p>
-      <p className="mt-1 text-lg font-semibold text-slate-900">{value}</p>
-      {helper ? <p className="mt-2 text-xs text-slate-500">{helper}</p> : null}
+    <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700/70 dark:bg-slate-950">
+      <p className="text-sm text-slate-500 dark:text-slate-400">{label}</p>
+      <p className="mt-1 text-lg font-semibold text-slate-900 dark:text-white">{value}</p>
+      {helper ? <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{helper}</p> : null}
     </div>
   )
 }
@@ -352,8 +352,8 @@ export default function RouteDetailPage() {
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
             <p className="text-sm font-semibold uppercase tracking-[0.18em] text-teal-700">{t("route_detail.title", "Route Detail")}</p>
-            <h1 className="mt-2 text-3xl font-semibold text-slate-900">{routeDetail?.route_code || t("route_detail.title", "Route Detail")}</h1>
-            <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">
+            <h1 className="mt-2 text-3xl font-semibold text-slate-900 dark:text-white">{routeDetail?.route_code || t("route_detail.title", "Route Detail")}</h1>
+            <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500 dark:text-slate-400">
               {t(
                 "route_detail.subtitle",
                 "Review the finalized stop order produced by the optimization engine before dispatch and map visualization."
@@ -379,20 +379,20 @@ export default function RouteDetailPage() {
           onClose={() => setError("")}
         />
 
-        <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-100">
+        <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
           <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
             <div>
-              <h2 className="text-xl font-semibold text-slate-900">{t("route_detail.route_summary", "Route Summary")}</h2>
-              <p className="mt-1 text-sm text-slate-500">
+              <h2 className="text-xl font-semibold text-slate-900 dark:text-white">{t("route_detail.route_summary", "Route Summary")}</h2>
+              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                 {t(
                   "route_detail.route_summary_help",
                   "Keep the main route facts visible before reviewing the map and stop sequence."
                 )}
               </p>
             </div>
-            <div className="rounded-full bg-slate-50 px-4 py-2 text-sm text-slate-500">
+            <div className="rounded-full border border-slate-200 bg-slate-50 px-4 py-2 text-sm text-slate-500 dark:border-slate-700/70 dark:bg-slate-950 dark:text-slate-400">
               {t("route_detail.total_stops", "Total Stops")}:{" "}
-              <span className="font-semibold text-slate-900">{routeMetrics.totalStops}</span>
+              <span className="font-semibold text-slate-900 dark:text-white">{routeMetrics.totalStops}</span>
             </div>
           </div>
           <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
@@ -408,10 +408,10 @@ export default function RouteDetailPage() {
           </div>
         </div>
 
-        <div ref={mapSectionRef} className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-100">
+        <div ref={mapSectionRef} className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
           <div className="border-l-4 border-teal-600 pl-4">
-            <h2 className="text-xl font-semibold text-slate-900">{t("route_detail.map_title", "Route Map")}</h2>
-            <p className="mt-1 text-sm text-slate-500">
+            <h2 className="text-xl font-semibold text-slate-900 dark:text-white">{t("route_detail.map_title", "Route Map")}</h2>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
               {t(
                 "route_detail.map_subtitle",
                 "Visualize depot, route path, and stop order directly from the optimization result returned by the backend."
@@ -420,21 +420,21 @@ export default function RouteDetailPage() {
           </div>
           <div className="mt-5">
             {loading ? (
-              <div className="flex h-[460px] items-center justify-center rounded-[28px] border border-slate-200 bg-slate-50 text-sm text-slate-400">
+              <div className="flex h-[460px] items-center justify-center rounded-[28px] border border-slate-200 bg-slate-50 text-sm text-slate-400 dark:border-slate-700/70 dark:bg-slate-950">
                 {t("route_detail.loading_map", "Loading route map...")}
               </div>
             ) : (
               <div className="space-y-4">
-                <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
-                  Route geometry source: <span className="font-semibold text-slate-900">{routeDetail?.route_geometry_source || "mock_straight_line"}</span>
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600 dark:border-slate-700/70 dark:bg-slate-950 dark:text-slate-300">
+                  Route geometry source: <span className="font-semibold text-slate-900 dark:text-white">{routeDetail?.route_geometry_source || "mock_straight_line"}</span>
                 </div>
                 <RouteExecutionMap routeDetail={routeDetail} />
-                <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4 sm:flex-row sm:items-center sm:justify-between dark:border-slate-700/70 dark:bg-slate-950">
                   <div>
-                    <p className="text-sm font-semibold text-slate-900">
+                    <p className="text-sm font-semibold text-slate-900 dark:text-white">
                       {t("route_detail.review_progress", "Review Progress")}
                     </p>
-                    <p className="mt-1 text-sm text-slate-500">
+                    <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                       {previousRoute && nextRoute
                         ? t(
                             "route_detail.route_navigation_help",
@@ -484,9 +484,9 @@ export default function RouteDetailPage() {
 
         <div className="grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
 
-          <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-100">
-            <h2 className="text-xl font-semibold text-slate-900">{t("route_detail.stop_sequence", "Stop Sequence")}</h2>
-            <div className="mt-4 overflow-hidden rounded-2xl border border-slate-100">
+          <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
+            <h2 className="text-xl font-semibold text-slate-900 dark:text-white">{t("route_detail.stop_sequence", "Stop Sequence")}</h2>
+            <div className="mt-4 overflow-hidden rounded-2xl border border-slate-100 dark:border-slate-700/70">
               <table className="w-full min-w-[860px] text-left text-sm">
                 <thead className="bg-slate-50 text-slate-500">
                   <tr>
@@ -500,7 +500,7 @@ export default function RouteDetailPage() {
                     <th className="px-4 py-3 font-semibold">{t("route_opt.status", "Status")}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-slate-700">
+                <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-700/70 dark:text-slate-300">
                   {loading && (
                     <tr>
                       <td colSpan={8} className="px-4 py-10 text-center text-slate-400">
@@ -522,12 +522,12 @@ export default function RouteDetailPage() {
                           {stop.stop_order}
                         </span>
                       </td>
-                      <td className="px-4 py-3 font-medium text-slate-900">{stop.job_code}</td>
+                      <td className="px-4 py-3 font-medium text-slate-900 dark:text-white">{stop.job_code}</td>
                       <td className="px-4 py-3">
-                        <p className="font-medium text-slate-900">{stop.node_code}</p>
-                        <p className="text-xs text-slate-500">{stop.node_name}</p>
+                        <p className="font-medium text-slate-900 dark:text-white">{stop.node_code}</p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">{stop.node_name}</p>
                       </td>
-                      <td className="px-4 py-3 max-w-[280px] text-slate-600">{stop.location}</td>
+                      <td className="px-4 py-3 max-w-[280px] text-slate-600 dark:text-slate-300">{stop.location}</td>
                       <td className="px-4 py-3">{formatDateTime(stop.arrival_eta, language)}</td>
                       <td className="px-4 py-3">{stop.distance_from_prev_km} km</td>
                       <td className="px-4 py-3">{minutesToText(stop.travel_time_from_prev_min, language)}</td>
@@ -542,22 +542,22 @@ export default function RouteDetailPage() {
           </div>
 
           <div className="space-y-6">
-            <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-100">
-              <h2 className="text-xl font-semibold text-slate-900">{t("route_detail.driver_assignment", "Driver Assignment")}</h2>
-              <p className="mt-2 text-sm leading-6 text-slate-500">
+            <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
+              <h2 className="text-xl font-semibold text-slate-900 dark:text-white">{t("route_detail.driver_assignment", "Driver Assignment")}</h2>
+              <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
                 {t(
                   "route_detail.driver_assignment_help",
                   "Assign this route to one active driver so the route becomes visible in the driver workspace."
                 )}
               </p>
               <div className="mt-4 space-y-4">
-                <div className="rounded-2xl border border-teal-200 bg-teal-50/70 p-4">
+                <div className="rounded-2xl border border-teal-200 bg-teal-50/70 p-4 dark:border-teal-400/50 dark:bg-slate-950">
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                     <div>
-                      <p className="text-sm font-semibold text-slate-900">
+                      <p className="text-sm font-semibold text-slate-900 dark:text-white">
                         {t("route_detail.recommendation_title", "Recommended Drivers")}
                       </p>
-                      <p className="mt-1 text-sm leading-6 text-slate-600">
+                      <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-400">
                         {t(
                           "route_detail.recommendation_help",
                           "Use this shortlist first, then confirm manually if operational conditions require a different driver."
@@ -573,7 +573,7 @@ export default function RouteDetailPage() {
 
                   <div className="mt-4 grid gap-3">
                     {driverRecommendations.length === 0 && !loadingRecommendations ? (
-                      <p className="text-sm text-slate-500">
+                      <p className="text-sm text-slate-500 dark:text-slate-400">
                         {t(
                           "route_detail.recommendation_empty",
                           "No recommendation is available yet. You can still assign manually from the full active driver list."
@@ -590,22 +590,22 @@ export default function RouteDetailPage() {
                           onClick={() => setSelectedDriverId(driver.driver_id)}
                           className={`rounded-2xl border px-4 py-4 text-left transition ${
                             isSelected
-                              ? "border-teal-500 bg-white shadow-sm ring-2 ring-teal-100"
-                              : "border-teal-200 bg-white hover:border-teal-300 hover:bg-teal-50/60"
+                              ? "border-teal-500 bg-white shadow-sm ring-2 ring-teal-100 dark:bg-slate-950 dark:ring-teal-400/25"
+                              : "border-teal-200 bg-white hover:border-teal-300 hover:bg-teal-50/60 dark:border-teal-400/35 dark:bg-slate-950 dark:hover:bg-teal-400/10"
                           }`}
                         >
                           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                             <div>
-                              <p className="text-base font-semibold text-slate-900">
+                              <p className="text-base font-semibold text-slate-900 dark:text-white">
                                 {driver.driver_code} - {driver.full_name}
                               </p>
-                              <p className="mt-1 text-sm text-slate-500">
+                              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                                 {t("route_detail.default_vehicle", "Default Vehicle")}: {driver.default_vehicle_code || "-"}
                               </p>
-                              <p className="mt-1 text-sm text-slate-500">
+                              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                                 {t("route_detail.same_date_load", "Routes on this service date")}: {driver.same_date_assignment_count}
                               </p>
-                              <p className="mt-2 text-sm text-slate-600">{summarizeRecommendation(driver)}</p>
+                              <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{summarizeRecommendation(driver)}</p>
                             </div>
                             <span className="inline-flex w-fit rounded-full bg-teal-100 px-3 py-1 text-xs font-semibold text-teal-700">
                               {isSelected
@@ -647,29 +647,29 @@ export default function RouteDetailPage() {
                   </Button>
                 </div>
                 {routeDetail?.driver_code ? (
-                  <p className="text-sm text-emerald-700">
+                  <p className="text-sm text-emerald-700 dark:text-emerald-200">
                     {t("route_detail.current_assignment", "Current assignment")}: <span className="font-semibold">{routeDetail.driver_code}</span>
                   </p>
                 ) : (
-                  <p className="text-sm text-slate-500">{t("route_detail.no_driver_assigned", "No driver has been assigned to this route yet.")}</p>
+                  <p className="text-sm text-slate-500 dark:text-slate-400">{t("route_detail.no_driver_assigned", "No driver has been assigned to this route yet.")}</p>
                 )}
               </div>
             </div>
 
-            <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-100">
-              <h2 className="text-xl font-semibold text-slate-900">{t("route_detail.operational_snapshot", "Operational Snapshot")}</h2>
+            <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
+              <h2 className="text-xl font-semibold text-slate-900 dark:text-white">{t("route_detail.operational_snapshot", "Operational Snapshot")}</h2>
               <div className="mt-4 space-y-3">
-                <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
-                  <p className="text-sm text-slate-500">{t("route_detail.total_stops", "Total Stops")}</p>
-                  <p className="mt-1 text-lg font-semibold text-slate-900">{routeMetrics.totalStops}</p>
+                <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4 dark:border-slate-700/70 dark:bg-slate-950">
+                  <p className="text-sm text-slate-500 dark:text-slate-400">{t("route_detail.total_stops", "Total Stops")}</p>
+                  <p className="mt-1 text-lg font-semibold text-slate-900 dark:text-white">{routeMetrics.totalStops}</p>
                 </div>
-                <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
-                  <p className="text-sm text-slate-500">{t("route_detail.visible_inter_stop_distance", "Visible Inter-stop Distance")}</p>
-                  <p className="mt-1 text-lg font-semibold text-slate-900">{routeMetrics.totalLegDistance} km</p>
+                <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4 dark:border-slate-700/70 dark:bg-slate-950">
+                  <p className="text-sm text-slate-500 dark:text-slate-400">{t("route_detail.visible_inter_stop_distance", "Visible Inter-stop Distance")}</p>
+                  <p className="mt-1 text-lg font-semibold text-slate-900 dark:text-white">{routeMetrics.totalLegDistance} km</p>
                 </div>
-                <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
-                  <p className="text-sm text-slate-500">{t("route_detail.travel_time_between_stops", "Travel Time Between Stops")}</p>
-                  <p className="mt-1 text-lg font-semibold text-slate-900">{minutesToText(routeMetrics.totalTravelTime, language)}</p>
+                <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4 dark:border-slate-700/70 dark:bg-slate-950">
+                  <p className="text-sm text-slate-500 dark:text-slate-400">{t("route_detail.travel_time_between_stops", "Travel Time Between Stops")}</p>
+                  <p className="mt-1 text-lg font-semibold text-slate-900 dark:text-white">{minutesToText(routeMetrics.totalTravelTime, language)}</p>
                 </div>
               </div>
             </div>

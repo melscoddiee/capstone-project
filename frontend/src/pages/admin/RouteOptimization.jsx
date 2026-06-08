@@ -95,16 +95,16 @@ function StatusBadge({ value }) {
 
 function SectionCard({ title, subtitle, icon, children, className = "" }) {
   return (
-    <div className={`rounded-[28px] bg-white p-6 shadow-[0_18px_50px_rgba(15,23,42,0.06)] ring-1 ring-slate-200/80 ${className}`}>
+    <div className={`rounded-[28px] border border-slate-200/80 bg-white p-6 shadow-[0_18px_50px_rgba(15,23,42,0.06)] dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none ${className}`}>
       <div className="flex items-start gap-4">
         {icon ? (
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-teal-50 text-teal-700 ring-1 ring-teal-100">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-teal-50 text-teal-700 ring-1 ring-teal-100 dark:bg-teal-400/10 dark:text-teal-200 dark:ring-teal-400/25">
             <DashboardIcon name={icon} className="h-5 w-5" />
           </div>
         ) : null}
         <div className="border-l-4 border-teal-600 pl-4">
-          <h2 className="text-xl font-semibold text-slate-900">{title}</h2>
-          {subtitle ? <p className="mt-1 text-sm text-slate-500">{subtitle}</p> : null}
+          <h2 className="text-xl font-semibold text-slate-900 dark:text-white">{title}</h2>
+          {subtitle ? <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{subtitle}</p> : null}
         </div>
       </div>
       <div className="mt-5">{children}</div>
@@ -121,19 +121,19 @@ function StatCard({ label, value, hint, icon, tone = "slate" }) {
   }
 
   return (
-    <div className={`rounded-[24px] border bg-white p-5 shadow-sm ${tones[tone] || tones.slate}`}>
+    <div className={`rounded-[24px] border bg-white p-5 shadow-sm dark:bg-slate-950 dark:shadow-none ${tones[tone] || tones.slate}`}>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-sm text-slate-500">{label}</p>
-          <p className="mt-2 text-[28px] font-semibold leading-none text-slate-900">{value}</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">{label}</p>
+          <p className="mt-2 text-[28px] font-semibold leading-none text-slate-900 dark:text-white">{value}</p>
         </div>
         {icon ? (
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-slate-50 text-teal-700">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-slate-50 text-teal-700 dark:bg-white/8 dark:text-teal-200">
             <DashboardIcon name={icon} className="h-5 w-5" />
           </div>
         ) : null}
       </div>
-      {hint ? <p className="mt-2 text-sm text-slate-500">{hint}</p> : null}
+      {hint ? <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{hint}</p> : null}
     </div>
   )
 }
@@ -141,8 +141,8 @@ function StatCard({ label, value, hint, icon, tone = "slate" }) {
 function ActionTile({ step, title, description, children, tone = "primary" }) {
   const toneClass =
     tone === "secondary"
-      ? "border-slate-200 bg-slate-50/80"
-      : "border-teal-200 bg-white"
+      ? "border-slate-200 bg-slate-50/80 dark:border-slate-700/70 dark:bg-slate-950"
+      : "border-teal-200 bg-white dark:border-teal-400/40 dark:bg-slate-950"
 
   return (
     <div className={`rounded-[24px] border p-4 shadow-sm ${toneClass}`}>
@@ -151,17 +151,17 @@ function ActionTile({ step, title, description, children, tone = "primary" }) {
           {step}
         </p>
       ) : null}
-      <p className="mt-2 text-lg font-semibold leading-7 text-slate-900">{title}</p>
+      <p className="mt-2 text-lg font-semibold leading-7 text-slate-900 dark:text-white">{title}</p>
       <div className="mt-3">{children}</div>
-      <p className="mt-3 text-sm leading-6 text-slate-500">{description}</p>
+      <p className="mt-3 text-sm leading-6 text-slate-500 dark:text-slate-400">{description}</p>
     </div>
   )
 }
 
 function ResultProcessingNotice({ title, description, tone = "teal" }) {
   const tones = {
-    teal: "border-teal-200 bg-teal-50 text-teal-700",
-    amber: "border-amber-200 bg-amber-50 text-amber-700",
+    teal: "border-teal-200 bg-teal-50 text-teal-700 dark:border-teal-400/60 dark:bg-slate-950 dark:text-teal-100",
+    amber: "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-300/60 dark:bg-slate-950 dark:text-amber-100",
   }
 
   return (
@@ -179,12 +179,12 @@ function ResultProcessingNotice({ title, description, tone = "teal" }) {
 
 function InlineLoadingBanner({ title, description }) {
   return (
-    <div className="rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-sky-700 shadow-sm">
+    <div className="rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-sky-700 shadow-sm dark:border-sky-300/60 dark:bg-slate-950 dark:text-sky-100">
       <div className="flex items-start gap-3">
         <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-sky-300 border-t-sky-600" />
         <div>
           <p className="text-sm font-semibold">{title}</p>
-          <p className="mt-1 text-sm leading-6 text-sky-700/90">{description}</p>
+          <p className="mt-1 text-sm leading-6 text-sky-700/90 dark:text-sky-100/80">{description}</p>
         </div>
       </div>
     </div>
@@ -202,8 +202,8 @@ function InlineNextAction({
   eyebrow,
 }) {
   const toneClasses = {
-    teal: "border-teal-200/90 bg-gradient-to-r from-teal-50 to-white",
-    amber: "border-amber-200/90 bg-gradient-to-r from-amber-50 to-white",
+    teal: "border-teal-200/90 bg-gradient-to-r from-teal-50 to-white dark:border-teal-400/55 dark:from-slate-950 dark:to-slate-950",
+    amber: "border-amber-200/90 bg-gradient-to-r from-amber-50 to-white dark:border-amber-300/55 dark:from-slate-950 dark:to-slate-950",
   }
   const eyebrowClasses = {
     teal: "bg-teal-100 text-teal-700",
@@ -229,8 +229,8 @@ function InlineNextAction({
               {eyebrow}
             </span>
           ) : null}
-          <p className="mt-3 text-base font-semibold text-slate-900 sm:text-lg">{title}</p>
-          <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-600">{description}</p>
+          <p className="mt-3 text-base font-semibold text-slate-900 dark:text-white sm:text-lg">{title}</p>
+          <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-400">{description}</p>
         </div>
         <div className="w-full lg:w-auto lg:shrink-0">
           <Button

@@ -1,6 +1,6 @@
 import { useNavigate } from "react-router-dom"
 import VendorSelectionLayout from "../../../components/layout/VendorSelectionLayout"
-import truckImage from "../../../assets/images/truck.jpg"
+import truckImage from "../../../assets/images/truck.png"
 
 function QuickAccessCard({ title, description, actionLabel, onClick }) {
   return (
