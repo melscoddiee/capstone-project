@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom"
 
 import DashboardIcon from "../../components/layout/DashboardIcon"
 import ProcurementLayout from "../../components/layout/ProcurementLayout"
-import { getVendorEvaluationRanking, listVendors } from "../../lib/vendorsApi"
+import { getVendorDashboardSummary, getVendorEvaluationRanking, listVendorsPage } from "../../lib/vendorsApi"
 
 const CATEGORY_STYLES = {
   Good: "bg-emerald-50 text-emerald-700 ring-emerald-200",
@@ -336,20 +336,20 @@ function ProcurementInsightSummary({ topVendor, dominantCategory, poorCount }) {
     ? `${topVendor.vendorName} currently leads with KPI score ${topVendor.kpiScore}.`
     : "No evaluated vendor is leading yet."
   const categoryText = dominantCategory?.[1]
-    ? `The dominant ML category is ${dominantCategory[0]}.`
-    : "ML category mix is not available yet."
+    ? `The dominant performance category is ${dominantCategory[0]}.`
+    : "Performance category mix is not available yet."
   const improvementText = poorCount
     ? `${poorCount} vendor${poorCount > 1 ? "s" : ""} need improvement review.`
     : "No evaluated vendor is currently in the Poor category."
 
   return (
-    <div className="rounded-[28px] border border-teal-100 bg-teal-50 p-5 text-teal-900">
+    <div className="rounded-lg border border-teal-100 bg-teal-50 p-5 text-teal-900">
       <div className="flex items-center gap-3">
         <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-white text-teal-700">
           <DashboardIcon name="info" className="h-5 w-5" />
         </div>
         <div>
-          <p className="font-semibold">AI procurement insight</p>
+          <p className="font-semibold">Decision support note</p>
           <p className="mt-1 text-sm leading-6 text-teal-700">
             {topVendorText} {categoryText} {improvementText}
           </p>
@@ -437,10 +437,213 @@ function compareRows(first, second, sortBy) {
   return Number(first.kpiScore || -1) - Number(second.kpiScore || -1)
 }
 
+function getDaysSince(value) {
+  if (!value) {
+    return null
+  }
+
+  const timestamp = new Date(value).getTime()
+  if (Number.isNaN(timestamp)) {
+    return null
+  }
+
+  return Math.max(Math.floor((Date.now() - timestamp) / 86_400_000), 0)
+}
+
+function buildWorkQueue(rows) {
+  const queue = []
+
+  rows.forEach((row) => {
+    if (row.documentStatus === "rejected") {
+      queue.push({
+        id: `${row.id}-document-rejected`,
+        icon: "alert",
+        tone: "rose",
+        badge: "Urgent",
+        title: `${row.vendorName} has a rejected document`,
+        detail: "Review the rejection note and request a corrected upload before approval can continue.",
+        path: "/procurement/vendors",
+      })
+      return
+    }
+
+    if (["missing", "pending"].includes(row.documentStatus)) {
+      queue.push({
+        id: `${row.id}-document-review`,
+        icon: "file",
+        tone: "amber",
+        badge: row.documentStatus === "missing" ? "Missing" : "Pending",
+        title: `${row.vendorName} needs document review`,
+        detail: "Check required documents and move the vendor toward approval readiness.",
+        path: "/procurement/vendors",
+      })
+      return
+    }
+
+    const daysSinceLastEvaluation = getDaysSince(row.lastEvaluationDate)
+    if (row.readyForEvaluation && row.mlPrediction === "Not Evaluated") {
+      queue.push({
+        id: `${row.id}-first-evaluation`,
+        icon: "clipboard",
+        tone: "teal",
+        badge: "Ready",
+        title: `${row.vendorName} is ready for first evaluation`,
+        detail: "Profile and documents are ready. Start KPI scoring when procurement is ready.",
+        path: "/procurement/evaluation",
+      })
+      return
+    }
+
+    if (row.readyForEvaluation && daysSinceLastEvaluation !== null && daysSinceLastEvaluation >= 30) {
+      queue.push({
+        id: `${row.id}-monthly-evaluation`,
+        icon: "clock",
+        tone: "amber",
+        badge: "Due",
+        title: `${row.vendorName} monthly evaluation is due`,
+        detail: `Last evaluation was ${daysSinceLastEvaluation} days ago. Continue monthly monitoring.`,
+        path: "/procurement/evaluation",
+      })
+      return
+    }
+
+    if (row.mlPrediction === "Poor") {
+      queue.push({
+        id: `${row.id}-follow-up`,
+        icon: "alert",
+        tone: "rose",
+        badge: "Follow-up",
+        title: `${row.vendorName} needs performance follow-up`,
+        detail: "Poor category vendors should receive a procurement note before future selection.",
+        path: "/procurement/evaluation",
+      })
+    }
+  })
+
+  return queue.slice(0, 5)
+}
+
+function WorkQueuePanel({ items, onNavigate }) {
+  const toneStyles = {
+    rose: "bg-rose-50 text-rose-700",
+    amber: "bg-amber-50 text-amber-700",
+    teal: "bg-teal-50 text-teal-700",
+    emerald: "bg-emerald-50 text-emerald-700",
+  }
+  const badgeStyles = {
+    rose: "bg-rose-50 text-rose-700 ring-rose-100",
+    amber: "bg-amber-50 text-amber-700 ring-amber-100",
+    teal: "bg-teal-50 text-teal-700 ring-teal-100",
+    emerald: "bg-emerald-50 text-emerald-700 ring-emerald-100",
+  }
+
+  return (
+    <section className="rounded-lg border border-slate-100 bg-white p-6 shadow-sm">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <p className="text-xl font-semibold text-slate-950">Work queue</p>
+          <p className="mt-1 text-sm leading-6 text-slate-500">
+            Operational vendor tasks first: review blockers, due evaluations, and follow-up decisions.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => onNavigate("/procurement/vendors")}
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
+        >
+          <DashboardIcon name="building" className="h-4 w-4" />
+          View All
+        </button>
+      </div>
+
+      <div className="mt-5 space-y-3">
+        {items.length ? (
+          items.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onNavigate(item.path)}
+              className="grid w-full gap-3 rounded-lg border border-slate-100 bg-white p-4 text-left transition hover:border-teal-200 hover:bg-teal-50 sm:grid-cols-[44px_minmax(0,1fr)_auto] sm:items-center"
+            >
+              <span className={`flex h-11 w-11 items-center justify-center rounded-lg ${toneStyles[item.tone] || toneStyles.teal}`}>
+                <DashboardIcon name={item.icon} className="h-5 w-5" />
+              </span>
+              <span className="min-w-0">
+                <span className="block font-semibold text-slate-950">{item.title}</span>
+                <span className="mt-1 block text-sm leading-6 text-slate-500">{item.detail}</span>
+              </span>
+              <span className={`inline-flex w-fit rounded-full px-3 py-1 text-xs font-semibold ring-1 ${badgeStyles[item.tone] || badgeStyles.teal}`}>
+                {item.badge}
+              </span>
+            </button>
+          ))
+        ) : (
+          <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm text-slate-400">
+            No urgent vendor tasks right now.
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}
+
+function RecommendationSnapshot({ topVendor, onNavigate }) {
+  return (
+    <section className="rounded-lg border border-slate-100 bg-white p-6 shadow-sm">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <p className="text-xl font-semibold text-slate-950">Recommendation snapshot</p>
+          <p className="mt-1 text-sm leading-6 text-slate-500">
+            Quick shortlist context before opening the full ranking page.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => onNavigate("/procurement/recommendations")}
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
+        >
+          <DashboardIcon name="star" className="h-4 w-4" />
+          Open
+        </button>
+      </div>
+
+      <div className="mt-5 rounded-lg border border-slate-100 bg-slate-50 p-4">
+        <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Current strongest vendor</p>
+        <p className="mt-2 text-lg font-semibold text-slate-950">
+          {topVendor?.vendorName || "No evaluated vendor yet"}
+        </p>
+        <p className="mt-2 text-sm leading-6 text-slate-500">
+          {topVendor
+            ? `Current score ${topVendor.kpiScore}. Use ranking details before making a shortlist decision.`
+            : "Submit evaluations to activate recommendation support."}
+        </p>
+      </div>
+    </section>
+  )
+}
+
+function CategoryHealthPanel({ rows, total, selected, onSelect }) {
+  return (
+    <section className="rounded-lg border border-slate-100 bg-white p-6 shadow-sm">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p className="text-xl font-semibold text-slate-950">Category health</p>
+          <p className="mt-1 text-sm text-slate-500">Decision support category mix.</p>
+        </div>
+        <DashboardIcon name="barChart" className="h-5 w-5 text-teal-700" />
+      </div>
+      <div className="mt-5">
+        <DonutChart rows={rows} total={total} selected={selected} onSelect={onSelect} />
+      </div>
+    </section>
+  )
+}
+
 export default function ProcurementDashboard() {
   const navigate = useNavigate()
   const [vendors, setVendors] = useState([])
   const [rankings, setRankings] = useState([])
+  const [summary, setSummary] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [search, setSearch] = useState("")
@@ -457,18 +660,21 @@ export default function ProcurementDashboard() {
       setError("")
 
       try {
-        const [vendorData, rankingData] = await Promise.all([
-          listVendors(),
+        const [summaryData, vendorData, rankingData] = await Promise.all([
+          getVendorDashboardSummary(),
+          listVendorsPage({ page: 1, pageSize: 50 }),
           getVendorEvaluationRanking().catch(() => []),
         ])
 
         if (active) {
-          setVendors(vendorData)
+          setSummary(summaryData)
+          setVendors(vendorData.items || [])
           setRankings(rankingData)
         }
       } catch (nextError) {
         if (active) {
           setError(nextError.message)
+          setSummary(null)
           setVendors([])
           setRankings([])
         }
@@ -532,20 +738,32 @@ export default function ProcurementDashboard() {
       .sort((first, second) => compareRows(first, second, sortBy) * direction)
   }, [categoryFilter, search, sortBy, sortDirection, statusFilter, tableRows])
 
-  const approvedCount = vendors.filter((vendor) => vendor.status === "approved").length
-  const pendingCount = vendors.filter((vendor) => vendor.status === "pending").length
-  const readyCount = vendors.filter((vendor) => vendor.ready_for_evaluation).length
-  const goodCount = tableRows.filter((row) => row.mlPrediction === "Good").length
-  const averageCount = tableRows.filter((row) => row.mlPrediction === "Average").length
-  const poorCount = tableRows.filter((row) => row.mlPrediction === "Poor").length
-  const notEvaluatedCount = tableRows.filter((row) => row.mlPrediction === "Not Evaluated").length
-  const averageScore = rankings.length
-    ? Number((rankings.reduce((sum, item) => sum + Number(item.total_score || 0), 0) / rankings.length).toFixed(1))
-    : 0
-  const topVendor = [...tableRows]
+  const vendorSummary = summary?.vendors || {}
+  const evaluationSummary = summary?.evaluations || {}
+  const pipelineSummary = summary?.pipeline || {}
+  const totalVendorCount = vendorSummary.total ?? vendors.length
+  const approvedCount = vendorSummary.approved ?? vendors.filter((vendor) => vendor.status === "approved").length
+  const pendingCount = vendorSummary.pending ?? vendors.filter((vendor) => vendor.status === "pending").length
+  const readyCount = vendorSummary.ready_for_evaluation ?? vendors.filter((vendor) => vendor.ready_for_evaluation).length
+  const goodCount = evaluationSummary.good ?? tableRows.filter((row) => row.mlPrediction === "Good").length
+  const averageCount = evaluationSummary.average ?? tableRows.filter((row) => row.mlPrediction === "Average").length
+  const poorCount = evaluationSummary.poor ?? tableRows.filter((row) => row.mlPrediction === "Poor").length
+  const notEvaluatedCount = evaluationSummary.not_evaluated ?? tableRows.filter((row) => row.mlPrediction === "Not Evaluated").length
+  const averageScore = evaluationSummary.average_score ?? (
+    rankings.length
+      ? Number((rankings.reduce((sum, item) => sum + Number(item.total_score || 0), 0) / rankings.length).toFixed(1))
+      : 0
+  )
+  const fallbackTopVendor = [...tableRows]
     .filter((row) => row.kpiScore !== null)
     .sort((first, second) => Number(second.kpiScore) - Number(first.kpiScore))[0]
-  const needsVerification = vendors.filter((vendor) => vendor.document_status !== "verified" && vendor.status !== "rejected").length
+  const topVendor = evaluationSummary.top_vendor
+    ? {
+        vendorName: evaluationSummary.top_vendor.name,
+        kpiScore: evaluationSummary.top_vendor.score,
+      }
+    : fallbackTopVendor
+  const needsVerification = vendorSummary.needs_verification ?? vendors.filter((vendor) => vendor.document_status !== "verified" && vendor.status !== "rejected").length
   const trendRows = useMemo(() => buildTrendRows(rankings), [rankings])
   const dominantCategory = [
     ["Good", goodCount],
@@ -558,28 +776,42 @@ export default function ProcurementDashboard() {
     { label: "Poor", value: poorCount, ...CATEGORY_CHART_COLORS.Poor },
     { label: "Not Evaluated", value: notEvaluatedCount, ...CATEGORY_CHART_COLORS["Not Evaluated"] },
   ]
+  const rankingChartRows = rankings.map((item) => ({
+    id: item.vendor_id,
+    vendorName: item.vendor_name,
+    kpiScore: item.total_score,
+  }))
   const pipelineRows = [
     {
       label: "Profile Complete",
-      value: vendors.filter((vendor) => vendor.profile_complete).length,
-      total: vendors.length,
+      value: pipelineSummary.profile_complete ?? vendors.filter((vendor) => vendor.profile_complete).length,
+      total: totalVendorCount,
     },
     {
       label: "Required Docs Uploaded",
-      value: vendors.filter((vendor) => vendor.required_documents_uploaded).length,
-      total: vendors.length,
+      value: pipelineSummary.required_documents_uploaded ?? vendors.filter((vendor) => vendor.required_documents_uploaded).length,
+      total: totalVendorCount,
     },
     {
       label: "Required Docs Verified",
-      value: vendors.filter((vendor) => vendor.documents_approved).length,
-      total: vendors.length,
+      value: pipelineSummary.required_documents_verified ?? vendors.filter((vendor) => vendor.documents_approved).length,
+      total: totalVendorCount,
     },
     {
       label: "Ready for Evaluation",
       value: readyCount,
-      total: vendors.length,
+      total: totalVendorCount,
     },
   ]
+  const workQueue = useMemo(() => buildWorkQueue(tableRows), [tableRows])
+  const evaluationDueCount = tableRows.filter((row) => {
+    const daysSinceLastEvaluation = getDaysSince(row.lastEvaluationDate)
+    return (
+      row.readyForEvaluation &&
+      (row.mlPrediction === "Not Evaluated" ||
+        (daysSinceLastEvaluation !== null && daysSinceLastEvaluation >= 30))
+    )
+  }).length
 
   function handleSort(nextSortBy) {
     if (sortBy === nextSortBy) {
@@ -609,37 +841,47 @@ export default function ProcurementDashboard() {
 
   return (
     <ProcurementLayout>
-      <div className="mx-auto max-w-[1440px] space-y-8">
-        <section className="flex flex-col gap-6 xl:flex-row xl:items-end xl:justify-between">
-          <div>
-            <p className="text-sm font-semibold uppercase tracking-[0.2em] text-teal-600">
-              Procurement DSS Dashboard
-            </p>
-            <h1 className="mt-3 text-3xl font-semibold tracking-tight text-slate-950 sm:text-5xl">
-              Vendor decision workspace
-            </h1>
-            <p className="mt-4 max-w-3xl text-base leading-7 text-slate-500">
-              Review readiness, compare AHP results, and read ML risk signals from one procurement dashboard.
-            </p>
-          </div>
+      <div className="w-full space-y-8">
+        <section className="rounded-lg border border-slate-100 bg-white p-6 shadow-sm lg:p-8">
+          <div className="flex flex-col gap-6 xl:flex-row xl:items-start xl:justify-between">
+            <div>
+              <p className="text-sm font-semibold uppercase tracking-wide text-teal-600">
+                Procurement Home
+              </p>
+              <h1 className="mt-3 text-3xl font-semibold tracking-tight text-slate-950 sm:text-5xl">
+                Daily vendor decision center
+              </h1>
+              <p className="mt-4 max-w-3xl text-base leading-7 text-slate-500">
+                Prioritize vendor reviews, monthly evaluations, and shortlist decisions before opening deeper analytics.
+              </p>
+            </div>
 
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={() => navigate("/procurement/vendors")}
-              className="inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
-            >
-              <DashboardIcon name="building" className="h-4 w-4" />
-              Open Registry
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate("/procurement/evaluation")}
-              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-teal-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-teal-700"
-            >
-              <DashboardIcon name="clipboard" className="h-4 w-4" />
-              New Evaluation
-            </button>
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={() => navigate("/procurement/vendors")}
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-teal-600 px-4 text-sm font-semibold text-white transition hover:bg-teal-700"
+              >
+                <DashboardIcon name="building" className="h-4 w-4" />
+                Review Vendors
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate("/procurement/evaluation")}
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
+              >
+                <DashboardIcon name="clipboard" className="h-4 w-4" />
+                Start Evaluation
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate("/procurement/recommendations")}
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
+              >
+                <DashboardIcon name="star" className="h-4 w-4" />
+                Recommendations
+              </button>
+            </div>
           </div>
         </section>
 
@@ -654,69 +896,23 @@ export default function ProcurementDashboard() {
         ) : (
           <>
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-              <SummaryCard label="Total Vendors" value={vendors.length} helper="Visible in procurement workspace" icon="users" tone="teal" trend={`${approvedCount} approved`} />
-              <SummaryCard label="Ready for Evaluation" value={readyCount} helper={`${pendingCount} still waiting for verification`} icon="check" tone="emerald" />
-              <SummaryCard label="Average AHP Score" value={averageScore || "-"} helper="Latest published evaluations" icon="activity" tone="sky" />
-              <SummaryCard label="Need Improvement" value={poorCount} helper="Vendors flagged for follow-up" icon="alert" tone="rose" />
+              <SummaryCard label="Pending reviews" value={needsVerification} helper="Document or account checks still blocking procurement flow" icon="shield" tone={needsVerification ? "amber" : "emerald"} trend={`${approvedCount} approved`} />
+              <SummaryCard label="Ready evaluation" value={readyCount} helper={`${pendingCount} vendors still waiting for verification`} icon="check" tone="emerald" />
+              <SummaryCard label="Due this month" value={evaluationDueCount} helper="Ready vendors that need first or monthly KPI review" icon="clock" tone="sky" />
+              <SummaryCard label="Need follow-up" value={poorCount} helper="Vendors flagged for corrective procurement attention" icon="alert" tone={poorCount ? "rose" : "teal"} />
             </div>
 
-            <div className="grid gap-4 xl:grid-cols-4">
-              <section className="rounded-[28px] border border-slate-200/80 bg-white p-5 shadow-sm shadow-slate-200/50 xl:col-span-1">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-teal-50 text-teal-700 ring-1 ring-teal-100">
-                    <DashboardIcon name="star" className="h-5 w-5" />
-                  </div>
-                  <p className="text-xl font-semibold text-slate-950">KPI averages</p>
-                </div>
-                <div className="mt-5 grid gap-3">
-                  <div className="rounded-2xl bg-slate-50 p-4">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Evaluated vendors</p>
-                    <p className="mt-2 text-2xl font-semibold text-slate-950">{rankings.length}</p>
-                  </div>
-                  <div className="rounded-2xl bg-slate-50 p-4">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Average KPI</p>
-                    <p className="mt-2 text-2xl font-semibold text-slate-950">{averageScore || "-"}</p>
-                  </div>
-                  <div className="rounded-2xl bg-slate-50 p-4">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Top vendor</p>
-                    <p className="mt-2 text-base font-semibold text-slate-950">{topVendor?.vendorName || "No evaluated vendor yet"}</p>
-                    <p className="mt-1 text-sm text-slate-500">{topVendor ? `Score ${topVendor.kpiScore}` : "Submit evaluations to activate ranking."}</p>
-                  </div>
-                </div>
-              </section>
-
-              <SummaryCard
-                label="Dominant ML Signal"
-                value={dominantCategory?.[1] ? dominantCategory[0] : "-"}
-                helper={
-                  dominantCategory?.[1]
-                    ? "Use this as the fastest category read before checking each vendor."
-                    : "Run procurement evaluations to activate ML category insights."
-                }
-                icon="barChart"
-                tone={dominantCategory?.[0] === "Good" ? "emerald" : dominantCategory?.[0] === "Poor" ? "rose" : "amber"}
-                trend={dominantCategory?.[1] ? `${dominantCategory[1]} vendors` : null}
-              />
-              <SummaryCard
-                label="Need Review"
-                value={poorCount}
-                helper={
-                  poorCount
-                    ? "Prioritize corrective action before including these vendors in procurement decisions."
-                    : "No evaluated vendor is currently in the Poor category."
-                }
-                icon="alert"
-                tone={poorCount ? "rose" : "teal"}
-                trend={poorCount ? "Performance attention" : "Stable"}
-              />
-              <SummaryCard
-                label="Need Verification"
-                value={needsVerification}
-                helper="Admin document verification controls whether procurement can evaluate each vendor."
-                icon="shield"
-                tone={needsVerification ? "amber" : "emerald"}
-                trend={needsVerification ? "Blocked before evaluation" : "Clear"}
-              />
+            <div className="grid gap-6 xl:grid-cols-[1.08fr_0.92fr]">
+              <WorkQueuePanel items={workQueue} onNavigate={navigate} />
+              <div className="grid gap-6">
+                <RecommendationSnapshot topVendor={topVendor} onNavigate={navigate} />
+                <CategoryHealthPanel
+                  rows={categoryRows}
+                  total={totalVendorCount}
+                  selected={categoryFilter}
+                  onSelect={setCategoryFilter}
+                />
+              </div>
             </div>
 
             <ProcurementInsightSummary
@@ -725,30 +921,14 @@ export default function ProcurementDashboard() {
               poorCount={poorCount}
             />
 
-            <div className="grid gap-6 xl:grid-cols-[0.82fr_1.18fr]">
-              <section className="rounded-[28px] border border-slate-200/80 bg-white p-6 shadow-sm shadow-slate-200/50">
+            <div className="grid gap-6 xl:grid-cols-[1fr_1fr]">
+              <section className="rounded-lg border border-slate-100 bg-white p-6 shadow-sm">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <p className="text-xl font-semibold text-slate-950">Performance distribution</p>
-                    <p className="mt-1 text-sm text-slate-500">ML-backed category mix.</p>
-                  </div>
-                  <DashboardIcon name="barChart" className="h-5 w-5 text-teal-700" />
-                </div>
-                <div className="mt-5">
-                  <DonutChart
-                    rows={categoryRows}
-                    total={tableRows.length}
-                    selected={categoryFilter}
-                    onSelect={setCategoryFilter}
-                  />
-                </div>
-              </section>
-
-              <section className="rounded-[28px] border border-slate-200/80 bg-white p-6 shadow-sm shadow-slate-200/50">
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <p className="text-xl font-semibold text-slate-950">AHP trend</p>
-                    <p className="mt-1 text-sm text-slate-500">Average weighted score by evaluation period.</p>
+                    <p className="text-xl font-semibold text-slate-950">Evaluation trend</p>
+                    <p className="mt-1 text-sm text-slate-500">
+                      Average weighted score by evaluation period. Current average: {averageScore || "-"}.
+                    </p>
                   </div>
                   <DashboardIcon name="activity" className="h-5 w-5 text-teal-700" />
                 </div>
@@ -756,10 +936,8 @@ export default function ProcurementDashboard() {
                   <KpiTrendLineChart rows={trendRows} />
                 </div>
               </section>
-            </div>
 
-            <div className="grid gap-6 xl:grid-cols-[1fr_1fr]">
-              <section className="rounded-[28px] border border-slate-200/80 bg-white p-6 shadow-sm shadow-slate-200/50">
+              <section className="rounded-lg border border-slate-100 bg-white p-6 shadow-sm">
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <p className="text-xl font-semibold text-slate-950">Top vendor comparison</p>
@@ -768,31 +946,31 @@ export default function ProcurementDashboard() {
                   <DashboardIcon name="star" className="h-5 w-5 text-teal-700" />
                 </div>
                 <div className="mt-5">
-                  <TopVendorBarChart rows={tableRows} />
-                </div>
-              </section>
-
-              <section className="rounded-[28px] border border-slate-200/80 bg-white p-6 shadow-sm shadow-slate-200/50">
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <p className="text-xl font-semibold text-slate-950">Verification pipeline</p>
-                    <p className="mt-1 text-sm text-slate-500">Readiness flow before KPI evaluation.</p>
-                  </div>
-                  <DashboardIcon name="shield" className="h-5 w-5 text-teal-700" />
-                </div>
-                <div className="mt-5">
-                  <VerificationPipelineChart rows={pipelineRows} />
+                  <TopVendorBarChart rows={rankingChartRows.length ? rankingChartRows : tableRows} />
                 </div>
               </section>
             </div>
 
-            <section className="overflow-hidden rounded-[28px] border border-slate-200/80 bg-white shadow-sm shadow-slate-200/50">
+            <section className="rounded-lg border border-slate-100 bg-white p-6 shadow-sm">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-xl font-semibold text-slate-950">Verification pipeline</p>
+                  <p className="mt-1 text-sm text-slate-500">Readiness flow before KPI evaluation.</p>
+                </div>
+                <DashboardIcon name="shield" className="h-5 w-5 text-teal-700" />
+              </div>
+              <div className="mt-5">
+                <VerificationPipelineChart rows={pipelineRows} />
+              </div>
+            </section>
+
+            <section className="overflow-hidden rounded-lg border border-slate-100 bg-white shadow-sm">
               <div className="border-b border-slate-100 p-5">
                 <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
                   <div>
-                    <p className="text-xl font-semibold text-slate-950">Vendor ranking</p>
+                    <p className="text-xl font-semibold text-slate-950">Vendor decision table</p>
                     <p className="mt-1 text-sm text-slate-500">
-                      Main procurement table for AHP score, ML prediction, approval status, and latest evaluation timing.
+                      Compact operational table for score, category, approval status, document state, and latest evaluation timing.
                     </p>
                   </div>
 
@@ -811,7 +989,7 @@ export default function ProcurementDashboard() {
                       onChange={(event) => setCategoryFilter(event.target.value)}
                       className="h-11 rounded-lg border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 outline-none focus:border-teal-500"
                     >
-                      <option value="all">All predictions</option>
+                      <option value="all">All categories</option>
                       <option value="Good">Good</option>
                       <option value="Average">Average</option>
                       <option value="Poor">Poor</option>
@@ -836,8 +1014,8 @@ export default function ProcurementDashboard() {
                   <thead className="bg-slate-50 text-sm text-slate-500">
                     <tr>
                       <th className="px-6 py-4">{renderSortLabel("Vendor Name", "name")}</th>
-                      <th className="px-6 py-4">{renderSortLabel("KPI Score", "score")}</th>
-                      <th className="px-6 py-4 font-semibold">ML Prediction</th>
+                      <th className="px-6 py-4">{renderSortLabel("Evaluation Score", "score")}</th>
+                      <th className="px-6 py-4 font-semibold">Performance Category</th>
                       <th className="px-6 py-4">{renderSortLabel("Status", "status")}</th>
                       <th className="px-6 py-4 font-semibold">Document State</th>
                       <th className="px-6 py-4">{renderSortLabel("Last Evaluation Date", "date")}</th>

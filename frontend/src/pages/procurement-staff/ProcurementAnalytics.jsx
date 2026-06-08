@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom"
 
 import DashboardIcon from "../../components/layout/DashboardIcon"
 import ProcurementLayout from "../../components/layout/ProcurementLayout"
-import { getVendorEvaluationRanking, listVendors } from "../../lib/vendorsApi"
+import { getVendorDashboardSummary, getVendorEvaluationRanking } from "../../lib/vendorsApi"
 
 function formatDate(value) {
   if (!value) {
@@ -206,7 +206,7 @@ function TrendPanel({ rankings }) {
 
 export default function ProcurementAnalytics() {
   const navigate = useNavigate()
-  const [vendors, setVendors] = useState([])
+  const [summary, setSummary] = useState(null)
   const [rankings, setRankings] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
@@ -217,11 +217,11 @@ export default function ProcurementAnalytics() {
       setError("")
 
       try {
-        const [vendorData, rankingData] = await Promise.all([
-          listVendors(),
+        const [summaryData, rankingData] = await Promise.all([
+          getVendorDashboardSummary(),
           getVendorEvaluationRanking().catch(() => []),
         ])
-        setVendors(vendorData)
+        setSummary(summaryData)
         setRankings(rankingData)
       } catch (nextError) {
         setError(nextError.message)
@@ -233,16 +233,21 @@ export default function ProcurementAnalytics() {
     loadAnalytics()
   }, [])
 
-  const approvedCount = vendors.filter((vendor) => vendor.status === "approved").length
-  const pendingCount = vendors.filter((vendor) => vendor.status === "pending").length
-  const rejectedCount = vendors.filter((vendor) => vendor.status === "rejected").length
-  const readyCount = vendors.filter((vendor) => vendor.ready_for_evaluation).length
-  const averageScore = rankings.length
-    ? Number((rankings.reduce((sum, item) => sum + Number(item.total_score || 0), 0) / rankings.length).toFixed(1))
-    : 0
-  const goodCount = rankings.filter((item) => item.status === "Good").length
-  const averageCount = rankings.filter((item) => item.status === "Average").length
-  const poorCount = rankings.filter((item) => item.status === "Poor").length
+  const vendorSummary = summary?.vendors || {}
+  const evaluationSummary = summary?.evaluations || {}
+  const totalVendorCount = vendorSummary.total ?? 0
+  const approvedCount = vendorSummary.approved ?? 0
+  const pendingCount = vendorSummary.pending ?? 0
+  const rejectedCount = vendorSummary.rejected ?? 0
+  const readyCount = vendorSummary.ready_for_evaluation ?? 0
+  const averageScore = evaluationSummary.average_score ?? (
+    rankings.length
+      ? Number((rankings.reduce((sum, item) => sum + Number(item.total_score || 0), 0) / rankings.length).toFixed(1))
+      : 0
+  )
+  const goodCount = evaluationSummary.good ?? rankings.filter((item) => item.status === "Good").length
+  const averageCount = evaluationSummary.average ?? rankings.filter((item) => item.status === "Average").length
+  const poorCount = evaluationSummary.poor ?? rankings.filter((item) => item.status === "Poor").length
   const dominantCategory = [
     ["Good", goodCount],
     ["Average", averageCount],
@@ -259,7 +264,7 @@ export default function ProcurementAnalytics() {
                 Analytics
               </p>
               <h1 className="mt-3 text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
-                Vendor DSS analytics
+                Vendor analytics
               </h1>
               <p className="mt-4 max-w-3xl text-base leading-7 text-slate-500">
                 Review verification health, performance distribution, KPI trends, and decision insights for procurement planning.
@@ -290,7 +295,7 @@ export default function ProcurementAnalytics() {
         ) : (
           <>
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-              <MetricCard label="Total Vendors" value={vendors.length} helper="All vendor profiles in DSS" icon="users" tone="teal" />
+              <MetricCard label="Total Vendors" value={totalVendorCount} helper="All vendor profiles in DSS" icon="users" tone="teal" />
               <MetricCard label="Approved Vendors" value={approvedCount} helper="Eligible once documents are valid" icon="check" tone="emerald" />
               <MetricCard label="Ready Vendors" value={readyCount} helper="Ready for procurement scoring" icon="clipboard" tone="sky" />
               <MetricCard label="Average KPI" value={averageScore || "-"} helper="Latest evaluated vendor average" icon="activity" tone="amber" />
