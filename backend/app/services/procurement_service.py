@@ -7,9 +7,11 @@ from app.core.supabase_client import supabase_admin
 
 
 DEFAULT_CRITERIA = [
-    {"id": str(uuid.uuid4()), "criteria_name": "punctuality", "weight": 0.4, "ahp_weight": 0.4},
-    {"id": str(uuid.uuid4()), "criteria_name": "reliability", "weight": 0.35, "ahp_weight": 0.35},
-    {"id": str(uuid.uuid4()), "criteria_name": "compliance", "weight": 0.25, "ahp_weight": 0.25},
+    {"id": str(uuid.uuid4()), "criteria_name": "On-Time Performance", "weight": 0.25, "ahp_weight": 0.25},
+    {"id": str(uuid.uuid4()), "criteria_name": "Operational Reliability", "weight": 0.20, "ahp_weight": 0.20},
+    {"id": str(uuid.uuid4()), "criteria_name": "Service Execution Quality", "weight": 0.20, "ahp_weight": 0.20},
+    {"id": str(uuid.uuid4()), "criteria_name": "Compliance & Documentation Accuracy", "weight": 0.20, "ahp_weight": 0.20},
+    {"id": str(uuid.uuid4()), "criteria_name": "Incident & Complaint Control", "weight": 0.15, "ahp_weight": 0.15},
 ]
 
 PROFILE_DOCUMENT_COLUMNS = {
@@ -92,19 +94,32 @@ def ensure_default_criteria() -> list[dict]:
     return inserted.data or DEFAULT_CRITERIA
 
 
+def _legacy_metric_scores(metrics: dict) -> dict[str, float]:
+    on_time_score = float(metrics["punctuality_score"])
+    reliability_score = float(metrics["reliability_score"])
+    compliance_score = float(metrics["compliance_score"])
+    service_quality_score = round((on_time_score + reliability_score) / 2, 2)
+    incident_control_score = round((reliability_score + compliance_score) / 2, 2)
+
+    return {
+        "On-Time Performance": on_time_score,
+        "Operational Reliability": reliability_score,
+        "Service Execution Quality": service_quality_score,
+        "Compliance & Documentation Accuracy": compliance_score,
+        "Incident & Complaint Control": incident_control_score,
+    }
+
+
 def calculate_vendor_score(criteria: list[dict], metrics: dict) -> tuple[float, list[dict]]:
     criteria_map = {item["criteria_name"]: float(item["weight"]) for item in criteria}
-    normalized_metrics = {
-        "punctuality": float(metrics["punctuality_score"]),
-        "reliability": float(metrics["reliability_score"]),
-        "compliance": float(metrics["compliance_score"]),
-    }
+    default_criteria_map = {item["criteria_name"]: float(item["weight"]) for item in DEFAULT_CRITERIA}
+    normalized_metrics = _legacy_metric_scores(metrics)
 
     breakdown = []
     total_score = 0.0
 
     for name, score in normalized_metrics.items():
-        weight = criteria_map.get(name, 0.0)
+        weight = criteria_map.get(name, default_criteria_map.get(name, 0.0))
         weighted_score = round(weight * score, 2)
         total_score += weighted_score
         breakdown.append(
@@ -121,17 +136,15 @@ def calculate_vendor_score(criteria: list[dict], metrics: dict) -> tuple[float, 
 
 def generate_feedback(metrics: dict) -> str:
     suggestions = {
-        "punctuality_score": "Improve delivery timeliness",
-        "reliability_score": "Improve service consistency",
-        "compliance_score": "Improve compliance and document readiness",
+        "On-Time Performance": "Improve delivery timeliness",
+        "Operational Reliability": "Improve service consistency and resource readiness",
+        "Service Execution Quality": "Improve handling accuracy and service execution quality",
+        "Compliance & Documentation Accuracy": "Improve SLA compliance and operational document accuracy",
+        "Incident & Complaint Control": "Improve incident response, complaint control, and corrective action",
     }
 
     ordered = sorted(
-        (
-            ("punctuality_score", float(metrics["punctuality_score"])),
-            ("reliability_score", float(metrics["reliability_score"])),
-            ("compliance_score", float(metrics["compliance_score"])),
-        ),
+        _legacy_metric_scores(metrics).items(),
         key=lambda item: item[1],
     )
 

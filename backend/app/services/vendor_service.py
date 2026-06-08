@@ -5,6 +5,7 @@ from uuid import UUID
 
 import bcrypt
 from fastapi import HTTPException, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.supabase_client import supabase_admin
@@ -540,6 +541,174 @@ def is_ready_for_evaluation(vendor: Vendor) -> bool:
     return bool(get_vendor_validation_state(vendor)["ready_for_evaluation"])
 
 
+def _latest_monthly_performances(
+    db: Session,
+    vendor_ids: list[str] | None = None,
+) -> list[VendorPerformance]:
+    query = db.query(
+        VendorPerformance.id.label("performance_id"),
+        func.row_number()
+        .over(
+            partition_by=VendorPerformance.vendor_id,
+            order_by=[VendorPerformance.created_at.desc(), VendorPerformance.id.desc()],
+        )
+        .label("row_number"),
+    ).filter(VendorPerformance.assessment_type == "monthly")
+
+    if vendor_ids is not None:
+        if not vendor_ids:
+            return []
+        query = query.filter(VendorPerformance.vendor_id.in_(vendor_ids))
+
+    latest_ids = query.subquery()
+
+    return (
+        db.query(VendorPerformance)
+        .join(latest_ids, VendorPerformance.id == latest_ids.c.performance_id)
+        .filter(latest_ids.c.row_number == 1)
+        .all()
+    )
+
+
+def _evaluation_category(performance: VendorPerformance) -> str:
+    if performance.ml_prediction in {"Good", "Average", "Poor"}:
+        return str(performance.ml_prediction)
+
+    score = float(performance.total_score or 0)
+    if score >= 80:
+        return "Good"
+    if score >= 60:
+        return "Average"
+    return "Poor"
+
+
+def get_vendor_dashboard_summary(db: Session) -> dict:
+    vendors = _vendor_query(db).all()
+    vendor_counts = {
+        "total": len(vendors),
+        "approved": 0,
+        "pending": 0,
+        "on_hold": 0,
+        "rejected": 0,
+        "profile_complete": 0,
+        "required_documents_uploaded": 0,
+        "documents_approved": 0,
+        "ready_for_evaluation": 0,
+        "needs_verification": 0,
+    }
+    approved_vendors_by_id: dict[str, Vendor] = {}
+    selection_counts = {
+        "qualified_candidates": 0,
+        "preferred": 0,
+        "consider_with_caution": 0,
+        "not_recommended": 0,
+    }
+    top_selection_candidate: dict | None = None
+
+    for vendor in vendors:
+        if vendor.status in vendor_counts:
+            vendor_counts[vendor.status] += 1
+
+        if vendor.status == "approved":
+            approved_vendors_by_id[str(vendor.id)] = vendor
+
+        validation_state = get_vendor_validation_state(vendor)
+        if validation_state["profile_complete"]:
+            vendor_counts["profile_complete"] += 1
+        if validation_state["required_documents_uploaded"]:
+            vendor_counts["required_documents_uploaded"] += 1
+        if validation_state["documents_approved"]:
+            vendor_counts["documents_approved"] += 1
+        if validation_state["ready_for_evaluation"]:
+            vendor_counts["ready_for_evaluation"] += 1
+        if validation_state["document_status"] != "verified" and vendor.status != "rejected":
+            vendor_counts["needs_verification"] += 1
+
+        if validation_state["ready_for_selection"]:
+            base_scores = _selection_feature_scores(vendor, validation_state)
+            selection_score = (
+                round(float(vendor.selection_score), 2)
+                if vendor.selection_score is not None
+                else round(
+                    base_scores["legal_compliance_score"] * 0.25
+                    + base_scores["logistics_capability_score"] * 0.25
+                    + base_scores["cost_competitiveness_score"] * 0.20
+                    + base_scores["service_fit_score"] * 0.15
+                    + base_scores["experience_reference_score"] * 0.10
+                    + base_scores["responsiveness_score"] * 0.05,
+                    2,
+                )
+            )
+            selection_status = vendor.selection_status
+            if not selection_status:
+                selection_status = (
+                    "preferred"
+                    if selection_score >= 80 and validation_state["documents_approved"]
+                    else "consider_with_caution"
+                )
+
+            selection_counts["qualified_candidates"] += 1
+            if selection_status in selection_counts:
+                selection_counts[selection_status] += 1
+
+            if top_selection_candidate is None or selection_score > top_selection_candidate["score"]:
+                top_selection_candidate = {
+                    "id": str(vendor.id),
+                    "name": vendor.company_name or vendor.name,
+                    "score": selection_score,
+                    "selection_status": selection_status,
+                }
+
+    latest_performances = _latest_monthly_performances(db, list(approved_vendors_by_id.keys()))
+    category_counts = {"Good": 0, "Average": 0, "Poor": 0}
+    score_total = 0.0
+    top_performance: VendorPerformance | None = None
+
+    for performance in latest_performances:
+        category_counts[_evaluation_category(performance)] += 1
+        score_total += float(performance.total_score or 0)
+        if top_performance is None or float(performance.total_score or 0) > float(top_performance.total_score or 0):
+            top_performance = performance
+
+    evaluated_count = len(latest_performances)
+    top_vendor = None
+    if top_performance is not None:
+        vendor = approved_vendors_by_id.get(top_performance.vendor_id)
+        top_vendor = {
+            "id": top_performance.vendor_id,
+            "name": (vendor.company_name or vendor.name) if vendor else "Unnamed Vendor",
+            "score": round(float(top_performance.total_score or 0), 2),
+            "category": _evaluation_category(top_performance),
+        }
+
+    dominant_category = max(category_counts.items(), key=lambda item: item[1])
+
+    return {
+        "generated_at": datetime.utcnow(),
+        "vendors": vendor_counts,
+        "evaluations": {
+            "evaluated_count": evaluated_count,
+            "average_score": round(score_total / evaluated_count, 1) if evaluated_count else 0,
+            "good": category_counts["Good"],
+            "average": category_counts["Average"],
+            "poor": category_counts["Poor"],
+            "not_evaluated": max(vendor_counts["total"] - evaluated_count, 0),
+            "top_vendor": top_vendor,
+            "dominant_category": {"label": dominant_category[0], "value": dominant_category[1]},
+        },
+        "pipeline": {
+            "profile_complete": vendor_counts["profile_complete"],
+            "required_documents_uploaded": vendor_counts["required_documents_uploaded"],
+            "required_documents_verified": vendor_counts["documents_approved"],
+            "ready_for_evaluation": vendor_counts["ready_for_evaluation"],
+        },
+        "selection": {
+            **selection_counts,
+            "top_candidate": top_selection_candidate,
+        },
+    }
+
+
 def _serialize_vendor(vendor: Vendor) -> dict:
     profile = _get_vendor_profile_row(vendor.user_id) if vendor.user_id else None
     validation_state = get_vendor_validation_state(vendor)
@@ -595,8 +764,8 @@ def _serialize_vendor(vendor: Vendor) -> dict:
     }
 
 
-def _serialize_vendor_summary(vendor: Vendor) -> dict:
-    profile = _get_vendor_profile_row(vendor.user_id) if vendor.user_id else None
+def _serialize_vendor_summary(vendor: Vendor, include_profile: bool = False) -> dict:
+    profile = _get_vendor_profile_row(vendor.user_id) if include_profile and vendor.user_id else None
     validation_state = get_vendor_validation_state(vendor)
     selection_state = _derive_selection_state(vendor, validation_state)
     documents_by_type = {document.document_type: document for document in vendor.documents}
@@ -892,6 +1061,7 @@ def list_vendor_profiles(
     db: Session,
     status_filter: str | None = None,
     search: str | None = None,
+    ready_filter: bool | None = None,
     page: int = 1,
     page_size: int = 20,
 ) -> dict:
@@ -909,16 +1079,28 @@ def list_vendor_profiles(
             | (Vendor.email.ilike(like_pattern))
         )
 
-    total = query.count()
     safe_page_size = max(1, min(page_size, 100))
     safe_page = max(1, page)
 
-    vendors = (
-        query.order_by(Vendor.created_at.desc())
-        .offset((safe_page - 1) * safe_page_size)
-        .limit(safe_page_size)
-        .all()
-    )
+    ordered_query = query.order_by(Vendor.created_at.desc())
+
+    if ready_filter is None:
+        total = query.count()
+        vendors = (
+            ordered_query
+            .offset((safe_page - 1) * safe_page_size)
+            .limit(safe_page_size)
+            .all()
+        )
+    else:
+        filtered_vendors = [
+            vendor
+            for vendor in ordered_query.all()
+            if bool(get_vendor_validation_state(vendor)["ready_for_evaluation"]) is ready_filter
+        ]
+        total = len(filtered_vendors)
+        vendors = filtered_vendors[(safe_page - 1) * safe_page_size : safe_page * safe_page_size]
+
     serialized_vendors = [_serialize_vendor_summary(vendor) for vendor in vendors]
     total_pages = (total + safe_page_size - 1) // safe_page_size if total else 0
 

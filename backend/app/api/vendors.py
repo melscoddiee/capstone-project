@@ -33,6 +33,7 @@ from app.services.vendor_service import (
     create_vendor_profile,
     get_vendor_profile_by_id,
     get_vendor_profile_by_user_id,
+    get_vendor_dashboard_summary,
     list_vendor_documents,
     list_vendor_profiles,
     reject_vendor_profile,
@@ -203,12 +204,21 @@ def create_vendor_evaluation_route(
 def list_vendor_profiles_route(
     status_filter: str | None = Query(default=None, alias="status"),
     search: str | None = Query(default=None, alias="q"),
+    ready: bool | None = Query(default=None),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
     db: Session = Depends(get_db),
     current_user=Depends(admin_or_procurement),
 ):
-    return list_vendor_profiles(db, status_filter, search, page, page_size)
+    return list_vendor_profiles(db, status_filter, search, ready, page, page_size)
+
+
+@router.get("/dashboard-summary")
+def get_vendor_dashboard_summary_route(
+    db: Session = Depends(get_db),
+    current_user=Depends(admin_or_procurement),
+):
+    return get_vendor_dashboard_summary(db)
 
 
 @router.get("/{vendor_id}", response_model=VendorProfileResponse)

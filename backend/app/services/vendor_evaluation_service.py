@@ -4,6 +4,7 @@ from datetime import datetime
 from uuid import UUID
 
 from fastapi import HTTPException, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.ml.feature_builder import build_feature_payload
@@ -23,7 +24,7 @@ from app.services.vendor_service import is_ready_for_evaluation
 CURRENT_CRITERIA_VERSION = "2026-Q1"
 ARCHIVED_CRITERIA_VERSION = "2025-H2"
 CURRENT_SCORING_VERSION = "category_range_v1"
-MONTHLY_CORE_CODES = {"CL01", "CL02", "CL07", "CL11", "CL21"}
+MONTHLY_CORE_CODES = {"KPI01", "KPI02", "KPI03", "KPI04", "KPI05"}
 SCORE_CATEGORY_RANGES = {
     "strong": (85.0, 100.0),
     "acceptable": (70.0, 84.0),
@@ -276,7 +277,48 @@ def _build_default_criteria() -> list[dict]:
     ]
 
 
-DEFAULT_CRITERIA = _build_default_criteria()
+DEFAULT_CRITERIA = [
+    {
+        "criteria_code": "KPI01",
+        "criteria_name": "On-Time Performance",
+        "weight": 0.25,
+        "ahp_weight": 0.25,
+        "description": "Measures whether the vendor completes pickups, deliveries, or assigned logistics services on the agreed schedule.",
+        "scoring_guidance": "Strong (85-100) = service is consistently on time, Acceptable (70-84) = minor delays occur but remain manageable, Follow-up (0-69) = delays are frequent or disrupt operations.",
+    },
+    {
+        "criteria_code": "KPI02",
+        "criteria_name": "Operational Reliability",
+        "weight": 0.20,
+        "ahp_weight": 0.20,
+        "description": "Measures service consistency, fleet or resource readiness, and the vendor's ability to fulfill assigned logistics work.",
+        "scoring_guidance": "Strong (85-100) = service is stable and resources are ready, Acceptable (70-84) = occasional operational gaps occur, Follow-up (0-69) = reliability gaps frequently affect service execution.",
+    },
+    {
+        "criteria_code": "KPI03",
+        "criteria_name": "Service Execution Quality",
+        "weight": 0.20,
+        "ahp_weight": 0.20,
+        "description": "Measures execution quality, handling accuracy, shipment or service condition, and field work quality.",
+        "scoring_guidance": "Strong (85-100) = execution quality is consistently good, Acceptable (70-84) = minor quality issues occur, Follow-up (0-69) = repeated handling, accuracy, or service quality issues need action.",
+    },
+    {
+        "criteria_code": "KPI04",
+        "criteria_name": "Compliance & Documentation Accuracy",
+        "weight": 0.20,
+        "ahp_weight": 0.20,
+        "description": "Measures SLA compliance, operational document accuracy, proof of delivery, invoice support, and required logistics records.",
+        "scoring_guidance": "Strong (85-100) = documents and SLA compliance are complete and accurate, Acceptable (70-84) = minor documentation gaps occur, Follow-up (0-69) = repeated missing or inaccurate records affect accountability.",
+    },
+    {
+        "criteria_code": "KPI05",
+        "criteria_name": "Incident & Complaint Control",
+        "weight": 0.15,
+        "ahp_weight": 0.15,
+        "description": "Measures incident frequency, complaint control, issue response, and corrective action quality during the review period.",
+        "scoring_guidance": "Strong (85-100) = incidents are rare and handled quickly, Acceptable (70-84) = issues occur but are controlled, Follow-up (0-69) = repeated incidents or weak issue handling require corrective action.",
+    },
+]
 DEFAULT_CRITERIA_CODES = {item["criteria_code"] for item in DEFAULT_CRITERIA}
 DOMAIN_WEIGHTS_BY_VERSION = {
     ARCHIVED_CRITERIA_VERSION: {
@@ -298,9 +340,9 @@ DOMAIN_WEIGHTS_BY_VERSION = {
         "Fleet and Capacity Reliability": 0.10,
     },
 }
-PUNCTUALITY_CODES = {f"CL{index:02d}" for index in range(1, 6)}
-RELIABILITY_CODES = {f"CL{index:02d}" for index in range(6, 15)} | {f"CL{index:02d}" for index in range(23, 31)}
-COMPLIANCE_CODES = {f"CL{index:02d}" for index in range(15, 23)}
+PUNCTUALITY_CODES = {"KPI01"}
+RELIABILITY_CODES = {"KPI02", "KPI03", "KPI05"}
+COMPLIANCE_CODES = {"KPI04"}
 
 
 def _criteria_domain_from_name(criteria_name: str) -> str:
@@ -554,6 +596,29 @@ def _build_vendor_recommendation(category: str | None) -> str:
     return recommendations.get(category, "Awaiting logistics vendor evaluation.")
 
 
+def _serialize_vendor_public_item(item: VPEAssessmentItem) -> dict:
+    score_category = item.score_category or _infer_score_category(float(item.poin))
+    status_labels = {
+        "strong": "Strong",
+        "acceptable": "Needs monitoring",
+        "follow_up": "Follow-up required",
+    }
+    default_notes = {
+        "strong": "This area met the expected service standard during the latest review.",
+        "acceptable": "This area is acceptable, but procurement will continue monitoring it.",
+        "follow_up": "This area needs corrective attention before the next review period.",
+    }
+
+    return {
+        "criteria_name": item.criteria.criteria_name if item.criteria else "Evaluation area",
+        "criteria_domain": item.criteria.criteria_domain if item.criteria else None,
+        "score_category": score_category,
+        "feedback_status": status_labels.get(score_category, "Reviewed"),
+        "feedback_note": default_notes.get(score_category, "This area was reviewed by procurement."),
+        "follow_up_note": item.tindak_lanjut,
+    }
+
+
 def _serialize_vendor_public_result(performance: VendorPerformance | None) -> dict:
     if not performance:
         return {
@@ -567,6 +632,7 @@ def _serialize_vendor_public_result(performance: VendorPerformance | None) -> di
             "assessment_type": None,
             "scoring_version": None,
             "updated_at": None,
+            "items": [],
         }
 
     weighted_total_score = float(
@@ -593,6 +659,16 @@ def _serialize_vendor_public_result(performance: VendorPerformance | None) -> di
         "assessment_type": performance.assessment_type,
         "scoring_version": performance.scoring_version or CURRENT_SCORING_VERSION,
         "updated_at": performance.created_at,
+        "items": [
+            _serialize_vendor_public_item(item)
+            for item in sorted(
+                performance.assessment_items,
+                key=lambda assessment: (
+                    0 if (assessment.score_category or _infer_score_category(float(assessment.poin))) == "follow_up" else 1,
+                    str(assessment.criteria_id),
+                ),
+            )
+        ],
     }
 
 
@@ -1049,25 +1125,33 @@ def get_vendor_evaluation_rankings(db: Session) -> list[dict]:
     if not vendors:
         return []
 
-    performances = (
-        db.query(VendorPerformance)
+    latest_ids = (
+        db.query(
+            VendorPerformance.id.label("performance_id"),
+            func.row_number()
+            .over(
+                partition_by=VendorPerformance.vendor_id,
+                order_by=[VendorPerformance.created_at.desc(), VendorPerformance.id.desc()],
+            )
+            .label("row_number"),
+        )
         .filter(VendorPerformance.vendor_id.in_(list(vendors.keys())))
         .filter(VendorPerformance.assessment_type == "monthly")
-        .order_by(VendorPerformance.created_at.desc(), VendorPerformance.id.desc())
+        .subquery()
+    )
+    performances = (
+        db.query(VendorPerformance)
+        .join(latest_ids, VendorPerformance.id == latest_ids.c.performance_id)
+        .filter(latest_ids.c.row_number == 1)
         .all()
     )
-
-    latest_by_vendor: dict[str, VendorPerformance] = {}
-    for performance in performances:
-        if performance.vendor_id not in latest_by_vendor:
-            latest_by_vendor[performance.vendor_id] = performance
 
     ranked = [
         _serialize_performance(
             performance,
             vendors[performance.vendor_id].company_name or vendors[performance.vendor_id].name,
         )
-        for performance in latest_by_vendor.values()
+        for performance in performances
         if performance.vendor_id in vendors
     ]
     ranked.sort(key=lambda item: item["total_score"], reverse=True)

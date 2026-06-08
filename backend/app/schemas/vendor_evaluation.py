@@ -83,6 +83,15 @@ class VendorEvaluationResponse(BaseModel):
     items: list[VendorEvaluationItemResponse] = Field(default_factory=list)
 
 
+class VendorPublicEvaluationItemResponse(BaseModel):
+    criteria_name: str
+    criteria_domain: str | None = None
+    score_category: ScoreCategory | None = None
+    feedback_status: str
+    feedback_note: str
+    follow_up_note: str | None = None
+
+
 class VendorPublicEvaluationResponse(BaseModel):
     evaluation_status: str
     performance_category: VendorEvaluationStatus | None = None
@@ -94,6 +103,7 @@ class VendorPublicEvaluationResponse(BaseModel):
     assessment_type: str | None = None
     scoring_version: str | None = None
     updated_at: datetime | None = None
+    items: list[VendorPublicEvaluationItemResponse] = Field(default_factory=list)
 
 
 class VendorEvaluationRankingResponse(BaseModel):
