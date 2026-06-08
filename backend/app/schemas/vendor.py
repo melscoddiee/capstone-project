@@ -65,12 +65,6 @@ VendorDocumentType = Literal[
     "PROJECT_REFERENCE",
     "CERTIFICATION",
     "SUPPORTING",
-    "SIUP",
-    "PROJECT_HISTORY",
-    "KTP",
-    "KIR",
-    "STNK",
-    "SOP",
 ]
 VendorDocumentStatus = Literal["pending", "verified", "approved", "rejected"]
 

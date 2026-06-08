@@ -64,7 +64,7 @@ def build_feature_payload(
     compliance_codes = {
         row.criteria_code
         for row in criteria_rows
-        if (row.criteria_domain or "").lower() == "compliance"
+        if "compliance" in (row.criteria_domain or row.criteria_name or "").lower()
     }
     compliance_gap_count = sum(
         1 for code, score in current_item_points.items()
