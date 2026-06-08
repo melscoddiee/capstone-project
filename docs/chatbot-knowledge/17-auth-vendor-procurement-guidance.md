@@ -58,10 +58,17 @@ Halaman vendor documents dipakai untuk:
 
 Required documents yang aman untuk disebut:
 
-- SIUP
+- NIB/OSS
 - NPWP
+- company profile
+- logistics capability evidence
+
+Conditional/supporting documents:
+
+- operational transport documents, jika vendor menjalankan armada sendiri
+- project reference
 - certification
-- project history
+- supporting document
 
 Supporting documents bisa ada, tetapi jangan disebut sebagai syarat minimal jika tidak diminta secara eksplisit.
 

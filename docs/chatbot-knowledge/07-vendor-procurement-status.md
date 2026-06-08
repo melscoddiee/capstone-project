@@ -38,18 +38,20 @@ Status: **In development**, tetapi sudah punya alur inti yang lebih nyata diband
 
 Required vendor documents di backend:
 
-- `SIUP`
+- `NIB_OSS`
 - `NPWP`
-- `CERTIFICATION`
-- `PROJECT_HISTORY`
+- `COMPANY_PROFILE`
+- `LOGISTICS_CAPABILITY`
+
+Conditional vendor documents:
+
+- `OPERATIONAL_TRANSPORT_DOCS`
 
 Optional vendor documents:
 
+- `PROJECT_REFERENCE`
+- `CERTIFICATION`
 - `SUPPORTING`
-- `KTP`
-- `KIR`
-- `STNK`
-- `SOP`
 
 Vendor biasanya dianggap siap untuk approval bila:
 
