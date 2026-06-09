@@ -4,7 +4,7 @@ import { supabase } from "../../lib/supabase"
 import Input from "../../components/ui/Input"
 import Button from "../../components/ui/Button"
 import NoticeBanner from "../../components/ui/NoticeBanner"
-import truckImage from "../../assets/images/truck.jpg"
+import truckImage from "../../assets/images/truck.png"
 import { usePreferences } from "../../hooks/usePreferences"
 import { validateIdentifier } from "../../utils/authValidation"
 

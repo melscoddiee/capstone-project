@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { useNavigate } from "react-router-dom"
 
 import AccountActionMenu from "../../components/admin/AccountActionMenu"
@@ -19,7 +19,7 @@ import {
   normalizeVendorDocumentStatus,
 } from "../../components/admin/vendorReviewUtils"
 import ProcurementLayout from "../../components/layout/ProcurementLayout"
-import { listAllVendors, listVendorsPage, reviewVendor } from "../../lib/vendorsApi"
+import { getVendorDashboardSummary, listVendorsPage, reviewVendor } from "../../lib/vendorsApi"
 
 const VENDOR_ACTION_LABELS = {
   accept: "Approve",
@@ -34,7 +34,7 @@ const VENDOR_ACTION_LABELS = {
 export default function VendorManagement() {
   const navigate = useNavigate()
   const [vendors, setVendors] = useState([])
-  const [summaryVendors, setSummaryVendors] = useState([])
+  const [summaryData, setSummaryData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [actionBusy, setActionBusy] = useState("")
@@ -44,22 +44,7 @@ export default function VendorManagement() {
   const [documentFilter, setDocumentFilter] = useState("all")
   const [search, setSearch] = useState("")
 
-  useEffect(() => {
-    const timeoutId = setTimeout(() => {
-      void loadVendors(page)
-    }, 200)
-    return () => clearTimeout(timeoutId)
-  }, [page, search, statusFilter])
-
-  useEffect(() => {
-    void loadSummary()
-  }, [])
-
-  useEffect(() => {
-    setPage(1)
-  }, [search, statusFilter])
-
-  async function loadVendors(targetPage = page) {
+  const loadVendors = useCallback(async (targetPage = page) => {
     setLoading(true)
     setError("")
 
@@ -79,16 +64,31 @@ export default function VendorManagement() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [page, search, statusFilter])
 
-  async function loadSummary() {
+  const loadSummary = useCallback(async () => {
     try {
-      const globalData = await listAllVendors()
-      setSummaryVendors(globalData)
+      const globalData = await getVendorDashboardSummary()
+      setSummaryData(globalData)
     } catch {
-      setSummaryVendors([])
+      setSummaryData(null)
     }
-  }
+  }, [])
+
+  useEffect(() => {
+    const timeoutId = setTimeout(() => {
+      void loadVendors(page)
+    }, 200)
+    return () => clearTimeout(timeoutId)
+  }, [loadVendors, page])
+
+  useEffect(() => {
+    void loadSummary()
+  }, [loadSummary])
+
+  useEffect(() => {
+    setPage(1)
+  }, [search, statusFilter])
 
   async function handleReviewVendor(vendorId, payload) {
     setActionBusy(`${vendorId}:${payload.action}`)
@@ -106,19 +106,16 @@ export default function VendorManagement() {
   }
 
   const summary = useMemo(() => {
-    return summaryVendors.reduce(
-      (accumulator, vendor) => {
-        accumulator.total += 1
-        if (vendor.status === "approved") accumulator.approved += 1
-        if (vendor.status === "pending") accumulator.pending += 1
-        if (vendor.status === "on_hold") accumulator.onHold += 1
-        if (vendor.status === "rejected") accumulator.rejected += 1
-        if (vendor.documents_approved) accumulator.verified += 1
-        return accumulator
-      },
-      { total: 0, approved: 0, pending: 0, onHold: 0, rejected: 0, verified: 0 }
-    )
-  }, [summaryVendors])
+    const vendorSummary = summaryData?.vendors || {}
+    return {
+      total: vendorSummary.total ?? 0,
+      approved: vendorSummary.approved ?? 0,
+      pending: vendorSummary.pending ?? 0,
+      onHold: vendorSummary.on_hold ?? 0,
+      rejected: vendorSummary.rejected ?? 0,
+      verified: vendorSummary.documents_approved ?? 0,
+    }
+  }, [summaryData])
 
   const filteredVendors = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase()
@@ -142,11 +139,11 @@ export default function VendorManagement() {
 
   return (
     <ProcurementLayout>
-      <div className="mx-auto max-w-[1440px] space-y-6">
+      <div className="w-full space-y-6">
         <ApprovalPageHeader
-          eyebrow="Vendor Qualification"
-          title="Qualification review queue"
-          description="Review qualification packages, inspect document completeness, and open a detailed page before publishing the qualification decision."
+          eyebrow="Vendor Review"
+          title="Vendor review queue"
+          description="Review vendor profiles, inspect document completeness, and open a detailed page before publishing the approval decision."
           action={
             <button
               type="button"
@@ -163,7 +160,7 @@ export default function VendorManagement() {
           <ApprovalMetricCard label="Pending" value={summary.pending} helper="Waiting for approval decision" icon="clock" tone="amber" />
           <ApprovalMetricCard label="On Hold" value={summary.onHold} helper="Need follow-up or revision" icon="shield" tone="violet" />
           <ApprovalMetricCard label="Docs Verified" value={summary.verified} helper="Required documents verified" icon="shield" tone="emerald" />
-          <ApprovalMetricCard label="Approved" value={summary.approved} helper="Can proceed to vendor selection" icon="check" tone="emerald" />
+          <ApprovalMetricCard label="Approved" value={summary.approved} helper="Can proceed to ranking and recommendation" icon="check" tone="emerald" />
           <ApprovalMetricCard label="Rejected" value={summary.rejected} helper="Rejected vendor submissions" icon="x" tone="rose" />
         </div>
 

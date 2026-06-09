@@ -1,0 +1,1055 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Vendor Workspace Revised Mockup</title>
+    <style>
+      :root {
+        --bg: #f1f5f9;
+        --panel: #ffffff;
+        --ink: #101827;
+        --muted: #667085;
+        --line: #e2e8f0;
+        --soft: #f8fafc;
+        --teal: #1f6c78;
+        --teal-hover: #1a5d67;
+        --teal-soft: #e6f3f4;
+        --amber: #b7791f;
+        --amber-soft: #fff7e6;
+        --rose: #c2415b;
+        --rose-soft: #fff1f3;
+        --blue: #2563a8;
+        --blue-soft: #edf5ff;
+        --green: #14764f;
+        --green-soft: #e9f7ef;
+        font-family:
+          Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+      }
+
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+      }
+
+      .shell {
+        min-height: 100vh;
+        display: grid;
+        grid-template-columns: 256px minmax(0, 1fr);
+      }
+
+      .sidebar {
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        background: var(--teal);
+        color: #ffffff;
+        border-right: 1px solid rgba(15, 23, 42, 0.08);
+        padding: 20px 16px;
+      }
+
+      .brand {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        padding: 0 4px 28px;
+      }
+
+      .brand-mark {
+        width: 40px;
+        height: 40px;
+        border-radius: 14px;
+        background: rgba(255, 255, 255, 0.14);
+        color: #fff;
+        display: grid;
+        place-items: center;
+        font-weight: 800;
+      }
+
+      .brand-title {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 800;
+      }
+
+      .brand-subtitle {
+        margin: 3px 0 0;
+        color: rgba(255, 255, 255, 0.62);
+        font-size: 12px;
+      }
+
+      .menu {
+        display: grid;
+        gap: 8px;
+      }
+
+      .menu-button {
+        width: 100%;
+        border: 0;
+        border-radius: 16px;
+        background: transparent;
+        color: rgba(255, 255, 255, 0.88);
+        display: flex;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 12px;
+        padding: 12px 14px;
+        cursor: pointer;
+        text-align: left;
+        font-weight: 700;
+        font-size: 14px;
+      }
+
+      .menu-button:hover,
+      .menu-button.active {
+        background: #ffffff;
+        color: var(--teal);
+        box-shadow: 0 12px 24px rgba(15, 23, 42, 0.12);
+      }
+
+      .menu-icon {
+        width: 36px;
+        height: 36px;
+        border-radius: 14px;
+        background: rgba(255, 255, 255, 0.12);
+        display: grid;
+        place-items: center;
+        font-size: 14px;
+      }
+
+      .menu-button.active .menu-icon {
+        background: rgba(31, 108, 120, 0.10);
+      }
+
+      .sidebar-footer {
+        position: absolute;
+        left: 16px;
+        right: 16px;
+        bottom: 22px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: 16px;
+        padding: 14px;
+        background: rgba(255, 255, 255, 0.10);
+      }
+
+      .sidebar-footer p {
+        margin: 0;
+      }
+
+      .sidebar-footer .metric-label,
+      .sidebar-footer .metric-helper {
+        color: rgba(255, 255, 255, 0.65);
+      }
+
+      .sidebar-footer .metric-value {
+        color: #ffffff;
+      }
+
+      .sidebar-footer .progress-track {
+        background: rgba(255, 255, 255, 0.18);
+      }
+
+      .sidebar-footer .progress-fill {
+        background: #ffffff;
+      }
+
+      .content {
+        padding: 28px;
+      }
+
+      .topbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 18px;
+        margin-bottom: 24px;
+      }
+
+      .eyebrow {
+        color: var(--teal);
+        text-transform: uppercase;
+        letter-spacing: 0.14em;
+        font-size: 12px;
+        font-weight: 800;
+        margin: 0 0 8px;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: 34px;
+        line-height: 1.15;
+        letter-spacing: 0;
+      }
+
+      .topbar-copy {
+        margin: 8px 0 0;
+        max-width: 760px;
+        color: var(--muted);
+        line-height: 1.6;
+      }
+
+      .account-pill {
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: var(--panel);
+        padding: 10px 14px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        white-space: nowrap;
+        box-shadow: 0 10px 24px rgba(16, 24, 39, 0.06);
+      }
+
+      .avatar {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        background: var(--teal-soft);
+        color: var(--teal);
+        display: grid;
+        place-items: center;
+        font-weight: 800;
+      }
+
+      .page {
+        display: none;
+      }
+
+      .page.active {
+        display: block;
+      }
+
+      .grid {
+        display: grid;
+        gap: 18px;
+      }
+
+      .grid.cols-4 {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+
+      .grid.cols-3 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .grid.cols-2 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        box-shadow: 0 10px 24px rgba(15, 23, 42, 0.05);
+      }
+
+      .panel.pad {
+        padding: 24px;
+      }
+
+      .section-title {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 800;
+      }
+
+      .section-copy {
+        margin: 6px 0 0;
+        color: var(--muted);
+        line-height: 1.55;
+        font-size: 14px;
+      }
+
+      .hero-action {
+        display: grid;
+        grid-template-columns: 1fr 320px;
+        gap: 18px;
+        align-items: stretch;
+      }
+
+      .action-panel {
+        border-color: #bfe3dc;
+        background: linear-gradient(180deg, #ffffff, #f8fffd);
+      }
+
+      .status-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 18px;
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        border-radius: 999px;
+        padding: 7px 11px;
+        font-size: 12px;
+        font-weight: 800;
+        border: 1px solid transparent;
+      }
+
+      .badge.teal {
+        background: var(--teal-soft);
+        color: var(--teal);
+        border-color: #bfe3dc;
+      }
+
+      .badge.amber {
+        background: var(--amber-soft);
+        color: var(--amber);
+        border-color: #f4d28a;
+      }
+
+      .badge.rose {
+        background: var(--rose-soft);
+        color: var(--rose);
+        border-color: #f6c5ce;
+      }
+
+      .badge.green {
+        background: var(--green-soft);
+        color: var(--green);
+        border-color: #b7e2ca;
+      }
+
+      .primary-action {
+        margin-top: 24px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+
+      .button {
+        border: 0;
+        border-radius: 12px;
+        min-height: 44px;
+        padding: 0 16px;
+        font-weight: 800;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        font-size: 14px;
+      }
+
+      .button.primary {
+        background: var(--teal);
+        color: #fff;
+      }
+
+      .button.primary:hover {
+        background: var(--teal-hover);
+      }
+
+      .button.secondary {
+        background: #ffffff;
+        color: #344054;
+        border: 1px solid var(--line);
+      }
+
+      .button.secondary:hover {
+        border-color: #b7dce0;
+        background: var(--teal-soft);
+        color: var(--teal);
+      }
+
+      .metric {
+        padding: 18px;
+      }
+
+      .metric-label {
+        margin: 0;
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 800;
+        text-transform: uppercase;
+      }
+
+      .metric-value {
+        margin: 10px 0 0;
+        font-size: 28px;
+        font-weight: 850;
+      }
+
+      .metric-helper {
+        margin: 6px 0 0;
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.5;
+      }
+
+      .progress-wrap {
+        margin-top: 18px;
+      }
+
+      .progress-top {
+        display: flex;
+        justify-content: space-between;
+        color: #344054;
+        font-size: 13px;
+        font-weight: 800;
+      }
+
+      .progress-track {
+        height: 9px;
+        background: #e9eef5;
+        border-radius: 99px;
+        overflow: hidden;
+        margin-top: 8px;
+      }
+
+      .progress-fill {
+        height: 100%;
+        background: var(--teal);
+        border-radius: 99px;
+      }
+
+      .task-list {
+        display: grid;
+        gap: 10px;
+        margin-top: 18px;
+      }
+
+      .task-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 13px;
+        background: #fff;
+      }
+
+      .task-title {
+        margin: 0;
+        font-weight: 800;
+      }
+
+      .task-copy {
+        margin: 3px 0 0;
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .profile-toolbar {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: rgba(255, 255, 255, 0.94);
+        backdrop-filter: blur(12px);
+        display: flex;
+        justify-content: space-between;
+        gap: 18px;
+        padding: 14px;
+        box-shadow: 0 12px 28px rgba(16, 24, 39, 0.06);
+        margin-bottom: 18px;
+      }
+
+      .section-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .section-tab {
+        border: 1px solid var(--line);
+        background: #fff;
+        color: #566176;
+        border-radius: 12px;
+        min-height: 40px;
+        padding: 0 12px;
+        font-weight: 800;
+        cursor: pointer;
+        font-size: 13px;
+      }
+
+      .section-tab.active {
+        color: var(--teal);
+        border-color: #bfe3dc;
+        background: var(--teal-soft);
+      }
+
+      .profile-section {
+        display: none;
+      }
+
+      .profile-section.active {
+        display: block;
+      }
+
+      .form-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px;
+        margin-top: 22px;
+      }
+
+      label {
+        display: grid;
+        gap: 8px;
+        color: #4b5870;
+        font-weight: 800;
+        font-size: 14px;
+      }
+
+      input,
+      select,
+      textarea {
+        width: 100%;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: #fbfdff;
+        color: #344054;
+        min-height: 44px;
+        padding: 10px 14px;
+        outline: none;
+      }
+
+      input:focus,
+      select:focus,
+      textarea:focus {
+        border-color: #76c6bd;
+        box-shadow: 0 0 0 4px rgba(35, 139, 130, 0.12);
+      }
+
+      textarea {
+        min-height: 112px;
+        resize: vertical;
+      }
+
+      .warning {
+        display: none;
+        margin-bottom: 18px;
+        border: 1px solid #f4d28a;
+        background: var(--amber-soft);
+        color: #815400;
+        border-radius: 14px;
+        padding: 14px;
+        line-height: 1.55;
+        font-weight: 700;
+      }
+
+      .warning.show {
+        display: block;
+      }
+
+      .doc-row {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 16px;
+        align-items: center;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 16px;
+        background: #fff;
+      }
+
+      .doc-list {
+        display: grid;
+        gap: 12px;
+        margin-top: 20px;
+      }
+
+      .timeline {
+        display: grid;
+        gap: 14px;
+        margin-top: 20px;
+      }
+
+      .timeline-item {
+        display: grid;
+        grid-template-columns: 34px 1fr;
+        gap: 12px;
+      }
+
+      .timeline-dot {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background: var(--teal-soft);
+        color: var(--teal);
+        font-weight: 900;
+      }
+
+      .message-row {
+        border-bottom: 1px solid var(--line);
+        padding: 16px 0;
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 12px;
+      }
+
+      .message-row:last-child {
+        border-bottom: 0;
+      }
+
+      @media (max-width: 1080px) {
+        .shell {
+          grid-template-columns: 1fr;
+        }
+
+        .sidebar {
+          position: static;
+          height: auto;
+          border-right: 0;
+          border-bottom: 1px solid var(--line);
+        }
+
+        .sidebar-footer {
+          position: static;
+          margin-top: 18px;
+        }
+
+        .menu {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+
+        .hero-action,
+        .grid.cols-4,
+        .grid.cols-3,
+        .grid.cols-2,
+        .form-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      @media (max-width: 720px) {
+        .content {
+          padding: 18px;
+        }
+
+        .topbar,
+        .profile-toolbar {
+          align-items: flex-start;
+          flex-direction: column;
+        }
+
+        .menu {
+          grid-template-columns: 1fr;
+        }
+
+        h1 {
+          font-size: 28px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-mark">V</div>
+          <div>
+            <p class="brand-title">Vendor Workspace</p>
+            <p class="brand-subtitle">PT Green Logistics</p>
+          </div>
+        </div>
+
+        <nav class="menu" aria-label="Vendor workspace navigation">
+          <button class="menu-button active" data-page="home">
+            <span class="menu-icon">H</span>
+            Home
+          </button>
+          <button class="menu-button" data-page="profile">
+            <span class="menu-icon">P</span>
+            Company Profile
+          </button>
+          <button class="menu-button" data-page="feedback">
+            <span class="menu-icon">F</span>
+            Performance Feedback
+          </button>
+          <button class="menu-button" data-page="messages">
+            <span class="menu-icon">M</span>
+            Messages
+          </button>
+        </nav>
+
+        <div class="sidebar-footer">
+          <p class="metric-label">Account readiness</p>
+          <p class="metric-value" style="font-size: 24px">68%</p>
+          <div class="progress-track">
+            <div class="progress-fill" style="width: 68%"></div>
+          </div>
+        </div>
+      </aside>
+
+      <main class="content">
+        <div class="topbar">
+          <div>
+            <p class="eyebrow">Vendor Portal</p>
+            <h1 id="page-title">What needs your attention today</h1>
+            <p class="topbar-copy" id="page-copy">
+              Track your account readiness, fix blockers, and keep procurement review moving without searching across many pages.
+            </p>
+          </div>
+          <div class="account-pill">
+            <div class="avatar">GL</div>
+            <div>
+              <p style="margin: 0; font-weight: 800">PT Green Logistics</p>
+              <p style="margin: 2px 0 0; color: var(--muted); font-size: 12px">Vendor account</p>
+            </div>
+          </div>
+        </div>
+
+        <section class="page active" id="home">
+          <div class="hero-action">
+            <div class="panel pad action-panel">
+              <p class="eyebrow">Next Required Action</p>
+              <h2 class="section-title">Fix rejected NPWP and complete fleet capacity</h2>
+              <p class="section-copy">
+                Your account is not ready for procurement review yet. Complete the missing fields and upload the corrected document.
+              </p>
+              <div class="status-row">
+                <span class="badge amber">Pending review</span>
+                <span class="badge rose">2 blockers</span>
+                <span class="badge teal">3/4 required documents verified</span>
+              </div>
+              <div class="primary-action">
+                <button class="button primary" data-open-profile="documents">Fix Documents</button>
+                <button class="button secondary" data-open-profile="fleet">Complete Fleet Info</button>
+              </div>
+            </div>
+
+            <div class="panel pad">
+              <p class="section-title">Review progress</p>
+              <div class="progress-wrap">
+                <div class="progress-top">
+                  <span>Account readiness</span>
+                  <span>68%</span>
+                </div>
+                <div class="progress-track">
+                  <div class="progress-fill" style="width: 68%"></div>
+                </div>
+              </div>
+              <div class="task-list">
+                <div class="task-item">
+                  <div>
+                    <p class="task-title">Company info</p>
+                    <p class="task-copy">Complete</p>
+                  </div>
+                  <span class="badge green">Done</span>
+                </div>
+                <div class="task-item">
+                  <div>
+                    <p class="task-title">Required documents</p>
+                    <p class="task-copy">NPWP needs replacement</p>
+                  </div>
+                  <span class="badge rose">Action</span>
+                </div>
+                <div class="task-item">
+                  <div>
+                    <p class="task-title">Procurement review</p>
+                    <p class="task-copy">Waiting for complete profile</p>
+                  </div>
+                  <span class="badge amber">Waiting</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid cols-4" style="margin-top: 18px">
+            <div class="panel metric">
+              <p class="metric-label">Account status</p>
+              <p class="metric-value">On hold</p>
+              <p class="metric-helper">Procurement sent the profile back for correction.</p>
+            </div>
+            <div class="panel metric">
+              <p class="metric-label">Required documents</p>
+              <p class="metric-value">3 / 4</p>
+              <p class="metric-helper">Verified required documents.</p>
+            </div>
+            <div class="panel metric">
+              <p class="metric-label">Procurement review</p>
+              <p class="metric-value">Not ready</p>
+              <p class="metric-helper">Complete blockers before review can continue.</p>
+            </div>
+            <div class="panel metric">
+              <p class="metric-label">Latest feedback</p>
+              <p class="metric-value">Under review</p>
+              <p class="metric-helper">No performance feedback published yet.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="page" id="profile">
+          <div class="profile-toolbar">
+            <div class="section-tabs" aria-label="Company profile sections">
+              <button class="section-tab active" data-section="company">Company Info</button>
+              <button class="section-tab" data-section="fleet">Service & Fleet</button>
+              <button class="section-tab" data-section="commercial">Commercial Info</button>
+              <button class="section-tab" data-section="documents">Documents</button>
+              <button class="section-tab" data-section="review">Review Summary</button>
+              <button class="section-tab" data-section="security">Security</button>
+            </div>
+            <button class="button primary" id="save-profile">Save Changes</button>
+          </div>
+
+          <div class="warning" id="profile-warning">
+            Some required information is still missing: fleet count, capacity unit, and corrected NPWP document.
+          </div>
+
+          <section class="profile-section active panel pad" id="section-company">
+            <p class="section-title">Company information</p>
+            <p class="section-copy">Basic company identity used by procurement to review your vendor account.</p>
+            <div class="form-grid">
+              <label>Company Name<input value="PT Green Logistics" /></label>
+              <label>Contact Person<input value="Melati Putri" /></label>
+              <label>Email<input value="vendor@example.com" /></label>
+              <label>Phone Number<input value="08123456789" /></label>
+              <label>Business Type<select><option>Logistics Provider</option></select></label>
+              <label>Tax Number<input value="01.234.567.8-901.000" /></label>
+              <label style="grid-column: 1 / -1">Company Address<textarea>Jl. Sudirman No. 8, Jakarta</textarea></label>
+            </div>
+          </section>
+
+          <section class="profile-section panel pad" id="section-fleet">
+            <p class="section-title">Service & fleet</p>
+            <p class="section-copy">Tell procurement what services, coverage, vehicles, and operating capacity you can support.</p>
+            <div class="form-grid">
+              <label>Vehicle Type<select><option>Box Truck</option></select></label>
+              <label>Service Type<select><option>Freight Transportation</option></select></label>
+              <label>Capacity Unit<select><option>Select capacity</option></select></label>
+              <label>Fleet Count<input placeholder="Required" /></label>
+              <label>Backup Unit Available<select><option>Yes, backup unit available</option></select></label>
+              <label>Years in Operation<input value="5" /></label>
+              <label style="grid-column: 1 / -1">Service Coverage<textarea>Jakarta, Tangerang, Bekasi, Bandung</textarea></label>
+            </div>
+          </section>
+
+          <section class="profile-section panel pad" id="section-commercial">
+            <p class="section-title">Commercial information</p>
+            <p class="section-copy">Pricing and commercial terms help procurement understand your offer before review.</p>
+            <div class="form-grid">
+              <label>Minimum Price<input value="1500000" /></label>
+              <label>Maximum Price<input value="4500000" /></label>
+              <label>Pricing Model<select><option>Per route</option></select></label>
+              <label>Payment Term<select><option>30 days</option></select></label>
+              <label style="grid-column: 1 / -1">Lead Time Commitment<textarea>Standard pickup can be confirmed within 24 hours.</textarea></label>
+            </div>
+          </section>
+
+          <section class="profile-section panel pad" id="section-documents">
+            <p class="section-title">Documents</p>
+            <p class="section-copy">Required documents are reviewed by procurement. Fix rejected documents first.</p>
+            <div class="doc-list">
+              <div class="doc-row">
+                <div>
+                  <p class="task-title">NPWP</p>
+                  <p class="task-copy">Rejected: uploaded file is unreadable. Replace with clearer PDF or image.</p>
+                </div>
+                <button class="button primary">Replace File</button>
+              </div>
+              <div class="doc-row">
+                <div>
+                  <p class="task-title">NIB / OSS</p>
+                  <p class="task-copy">Verified on 04 Jun 2026.</p>
+                </div>
+                <span class="badge green">Verified</span>
+              </div>
+              <div class="doc-row">
+                <div>
+                  <p class="task-title">Company Profile</p>
+                  <p class="task-copy">Pending procurement review.</p>
+                </div>
+                <span class="badge amber">Pending</span>
+              </div>
+              <div class="doc-row">
+                <div>
+                  <p class="task-title">Logistics Capability</p>
+                  <p class="task-copy">Verified on 02 Jun 2026.</p>
+                </div>
+                <span class="badge green">Verified</span>
+              </div>
+            </div>
+          </section>
+
+          <section class="profile-section panel pad" id="section-review">
+            <p class="section-title">Review summary</p>
+            <p class="section-copy">A simple view of why your profile is not ready yet.</p>
+            <div class="task-list">
+              <div class="task-item">
+                <div>
+                  <p class="task-title">Profile completeness</p>
+                  <p class="task-copy">Fleet capacity and fleet count are still missing.</p>
+                </div>
+                <span class="badge amber">Incomplete</span>
+              </div>
+              <div class="task-item">
+                <div>
+                  <p class="task-title">Document readiness</p>
+                  <p class="task-copy">NPWP needs replacement before procurement can continue.</p>
+                </div>
+                <span class="badge rose">Action needed</span>
+              </div>
+              <div class="task-item">
+                <div>
+                  <p class="task-title">Procurement review</p>
+                  <p class="task-copy">Review resumes after required information is complete.</p>
+                </div>
+                <span class="badge amber">Waiting</span>
+              </div>
+            </div>
+          </section>
+
+          <section class="profile-section panel pad" id="section-security">
+            <p class="section-title">Security</p>
+            <p class="section-copy">Manage account access separately from vendor qualification data.</p>
+            <div class="form-grid">
+              <label>Current Password<input type="password" placeholder="Enter current password" /></label>
+              <label>New Password<input type="password" placeholder="Enter new password" /></label>
+              <label>Confirm New Password<input type="password" placeholder="Confirm new password" /></label>
+            </div>
+            <div class="primary-action">
+              <button class="button primary">Change Password</button>
+              <button class="button secondary">Send Reset Link</button>
+            </div>
+          </section>
+        </section>
+
+        <section class="page" id="feedback">
+          <div class="grid cols-3">
+            <div class="panel metric">
+              <p class="metric-label">Performance category</p>
+              <p class="metric-value">Under review</p>
+              <p class="metric-helper">No published performance feedback yet.</p>
+            </div>
+            <div class="panel metric">
+              <p class="metric-label">Evaluation period</p>
+              <p class="metric-value">-</p>
+              <p class="metric-helper">Procurement has not published a review period.</p>
+            </div>
+            <div class="panel metric">
+              <p class="metric-label">Next action</p>
+              <p class="metric-value">Complete profile</p>
+              <p class="metric-helper">Feedback can appear after account review and evaluation.</p>
+            </div>
+          </div>
+
+          <div class="grid cols-2" style="margin-top: 18px">
+            <div class="panel pad">
+              <p class="section-title">What went well</p>
+              <p class="section-copy">Procurement feedback will summarize positive performance signals here after review.</p>
+            </div>
+            <div class="panel pad">
+              <p class="section-title">What needs improvement</p>
+              <p class="section-copy">Any improvement direction will be shown in plain language, without internal scoring jargon.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="page" id="messages">
+          <div class="panel pad">
+            <p class="section-title">Messages</p>
+            <p class="section-copy">Updates from admin and procurement are grouped here so vendors do not need to search across pages.</p>
+            <div class="message-row">
+              <div>
+                <p class="task-title">NPWP document rejected</p>
+                <p class="task-copy">Please upload a clearer NPWP file before procurement review can continue.</p>
+              </div>
+              <span class="badge rose">Action</span>
+            </div>
+            <div class="message-row">
+              <div>
+                <p class="task-title">Company Profile document submitted</p>
+                <p class="task-copy">Your file is waiting for procurement verification.</p>
+              </div>
+              <span class="badge amber">Pending</span>
+            </div>
+            <div class="message-row">
+              <div>
+                <p class="task-title">NIB / OSS verified</p>
+                <p class="task-copy">This required document has been accepted.</p>
+              </div>
+              <span class="badge green">Done</span>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script>
+      const pageMeta = {
+        home: {
+          title: "What needs your attention today",
+          copy:
+            "Track your account readiness, fix blockers, and keep procurement review moving without searching across many pages.",
+        },
+        profile: {
+          title: "Complete your company profile",
+          copy:
+            "Manage company data, service capacity, documents, review readiness, and account security in one place.",
+        },
+        feedback: {
+          title: "Performance feedback",
+          copy:
+            "Read your latest procurement feedback in plain language without internal scoring jargon.",
+        },
+        messages: {
+          title: "Messages and review updates",
+          copy:
+            "See document decisions, review notes, and reminders from admin or procurement.",
+        },
+      }
+
+      function showPage(pageId) {
+        document.querySelectorAll(".page").forEach((page) => {
+          page.classList.toggle("active", page.id === pageId)
+        })
+        document.querySelectorAll(".menu-button").forEach((button) => {
+          button.classList.toggle("active", button.dataset.page === pageId)
+        })
+        document.getElementById("page-title").textContent = pageMeta[pageId].title
+        document.getElementById("page-copy").textContent = pageMeta[pageId].copy
+      }
+
+      function showSection(sectionId) {
+        document.querySelectorAll(".profile-section").forEach((section) => {
+          section.classList.toggle("active", section.id === `section-${sectionId}`)
+        })
+        document.querySelectorAll(".section-tab").forEach((tab) => {
+          tab.classList.toggle("active", tab.dataset.section === sectionId)
+        })
+      }
+
+      document.querySelectorAll(".menu-button").forEach((button) => {
+        button.addEventListener("click", () => showPage(button.dataset.page))
+      })
+
+      document.querySelectorAll(".section-tab").forEach((tab) => {
+        tab.addEventListener("click", () => showSection(tab.dataset.section))
+      })
+
+      document.querySelectorAll("[data-open-profile]").forEach((button) => {
+        button.addEventListener("click", () => {
+          showPage("profile")
+          showSection(button.dataset.openProfile)
+        })
+      })
+
+      document.getElementById("save-profile").addEventListener("click", () => {
+        document.getElementById("profile-warning").classList.add("show")
+        showSection("review")
+      })
+    </script>
+  </body>
+</html>

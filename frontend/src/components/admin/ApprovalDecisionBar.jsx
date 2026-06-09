@@ -3,9 +3,9 @@ import { useState } from "react"
 import AccountActionDialog from "./AccountActionDialog"
 
 const ACTION_STYLES = {
-  accept: "border-emerald-200 bg-emerald-600 text-white hover:bg-emerald-700",
-  send_back: "border-amber-200 bg-amber-50 text-amber-800 hover:border-amber-300 hover:bg-amber-100",
-  reject: "border-rose-200 bg-rose-50 text-rose-700 hover:border-rose-300 hover:bg-rose-100",
+  accept: "border-emerald-300 bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 hover:border-emerald-400 hover:bg-emerald-100 dark:bg-transparent dark:text-emerald-100 dark:ring-emerald-300/70 dark:hover:bg-emerald-400/10",
+  send_back: "border-amber-300 bg-amber-50 text-amber-800 ring-1 ring-amber-200 hover:border-amber-400 hover:bg-amber-100 dark:bg-transparent dark:text-amber-100 dark:ring-amber-300/70 dark:hover:bg-amber-400/10",
+  reject: "border-rose-300 bg-rose-50 text-rose-700 ring-1 ring-rose-200 hover:border-rose-400 hover:bg-rose-100 dark:bg-transparent dark:text-rose-100 dark:ring-rose-300/70 dark:hover:bg-rose-400/10",
 }
 
 export default function ApprovalDecisionBar({
@@ -15,6 +15,7 @@ export default function ApprovalDecisionBar({
   acceptDisabled = false,
   acceptHelper = "",
   labels = {},
+  layout = "inline",
   onAction,
 }) {
   const [dialogMode, setDialogMode] = useState("")
@@ -64,24 +65,24 @@ export default function ApprovalDecisionBar({
 
   return (
     <>
-      <div className="rounded-[26px] border border-slate-200 bg-white/90 p-3 shadow-sm">
-        <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
-          <div className="pr-2">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
+      <div className="rounded-lg border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
+        <div className={`flex flex-col gap-4 ${layout === "inline" ? "xl:flex-row xl:items-center" : ""}`}>
+          <div className={layout === "inline" ? "pr-2" : ""}>
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
               {title}
             </p>
-            <p className="mt-1 text-sm text-slate-500">{description}</p>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{description}</p>
             {acceptDisabled && acceptHelper ? (
-              <p className="mt-2 text-xs leading-5 text-amber-700">{acceptHelper}</p>
+              <p className="mt-2 text-xs leading-5 text-amber-700 dark:text-amber-200">{acceptHelper}</p>
             ) : null}
           </div>
 
-          <div className="grid flex-1 gap-2 sm:grid-cols-3">
+          <div className={`grid gap-2 ${layout === "inline" ? "flex-1 sm:grid-cols-3" : ""}`}>
             <button
               type="button"
               disabled={disabled || loading || acceptDisabled}
               onClick={() => void submitAction("accept", null)}
-              className={`inline-flex min-h-12 items-center justify-center rounded-2xl border px-4 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 ${ACTION_STYLES.accept}`}
+              className={`inline-flex h-11 items-center justify-center rounded-lg border px-4 text-sm font-semibold transition disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-100 disabled:text-slate-400 disabled:ring-0 dark:disabled:border-slate-700 dark:disabled:bg-transparent dark:disabled:text-slate-500 ${ACTION_STYLES.accept}`}
             >
               {copy.accept}
             </button>
@@ -94,7 +95,7 @@ export default function ApprovalDecisionBar({
                 setReason("")
                 setError("")
               }}
-              className={`inline-flex min-h-12 items-center justify-center rounded-2xl border px-4 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 ${ACTION_STYLES.send_back}`}
+              className={`inline-flex h-11 items-center justify-center rounded-lg border px-4 text-sm font-semibold transition disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-100 disabled:text-slate-400 disabled:ring-0 dark:disabled:border-slate-700 dark:disabled:bg-transparent dark:disabled:text-slate-500 ${ACTION_STYLES.send_back}`}
             >
               {copy.send_back}
             </button>
@@ -107,7 +108,7 @@ export default function ApprovalDecisionBar({
                 setReason("")
                 setError("")
               }}
-              className={`inline-flex min-h-12 items-center justify-center rounded-2xl border px-4 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 ${ACTION_STYLES.reject}`}
+              className={`inline-flex h-11 items-center justify-center rounded-lg border px-4 text-sm font-semibold transition disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-100 disabled:text-slate-400 disabled:ring-0 dark:disabled:border-slate-700 dark:disabled:bg-transparent dark:disabled:text-slate-500 ${ACTION_STYLES.reject}`}
             >
               {copy.reject}
             </button>
@@ -135,7 +136,7 @@ export default function ApprovalDecisionBar({
             title: copy.sendBackReason,
             description: "Explain clearly what the vendor must revise before it can be reviewed again.",
             accentClassName: "text-amber-600",
-            buttonClassName: "bg-amber-500 text-white hover:!bg-amber-600",
+            buttonClassName: "border border-amber-300 bg-amber-50 text-amber-800 ring-1 ring-amber-200 hover:!bg-amber-100 dark:bg-transparent dark:text-amber-100 dark:ring-amber-300/70 dark:hover:!bg-amber-400/10",
             submitLabel: copy.save,
           },
           reject: {
@@ -143,7 +144,7 @@ export default function ApprovalDecisionBar({
             title: copy.rejectReason,
             description: "Give a clear rejection message so the vendor understands why this request cannot be approved.",
             accentClassName: "text-rose-600",
-            buttonClassName: "bg-rose-600 text-white hover:!bg-rose-700",
+            buttonClassName: "border border-rose-300 bg-rose-50 text-rose-700 ring-1 ring-rose-200 hover:!bg-rose-100 dark:bg-transparent dark:text-rose-100 dark:ring-rose-300/70 dark:hover:!bg-rose-400/10",
             submitLabel: copy.save,
           },
         }}

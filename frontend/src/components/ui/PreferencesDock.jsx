@@ -1,149 +1,77 @@
-import { useState } from "react"
-import { FONT_SCALE_OPTIONS, LANGUAGE_OPTIONS } from "../../lib/uiPreferences"
+import { FONT_SCALE_OPTIONS } from "../../lib/uiPreferences"
 import { usePreferences } from "../../hooks/usePreferences"
-import DashboardIcon from "../layout/DashboardIcon"
 
-const LANGUAGE_META = {
-  en: { flag: "EN", accent: "bg-sky-100 text-sky-700" },
-  id: { flag: "ID", accent: "bg-rose-100 text-rose-700" },
+function MoonIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+      <path
+        d="M20 14.6A7.7 7.7 0 0 1 9.4 4a8.5 8.5 0 1 0 10.6 10.6Z"
+        fill="currentColor"
+      />
+    </svg>
+  )
 }
 
-const FONT_META = {
-  standard: { short: "A", hint: "Std" },
-  comfortable: { short: "A+", hint: "Comf" },
-  large: { short: "A++", hint: "Large" },
+function SunIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+      <path
+        d="M12 4.8a1 1 0 0 1-1-1V2a1 1 0 1 1 2 0v1.8a1 1 0 0 1-1 1Zm0 18.2a1 1 0 0 1-1-1v-1.8a1 1 0 1 1 2 0V22a1 1 0 0 1-1 1Zm9-10h-1.8a1 1 0 1 1 0-2H21a1 1 0 1 1 0 2ZM4.8 13H3a1 1 0 1 1 0-2h1.8a1 1 0 1 1 0 2Zm12.7-5.5a1 1 0 0 1-.7-1.7l1.3-1.3a1 1 0 1 1 1.4 1.4l-1.3 1.3a1 1 0 0 1-.7.3ZM5.2 19.8a1 1 0 0 1-.7-1.7l1.3-1.3a1 1 0 1 1 1.4 1.4l-1.3 1.3a1 1 0 0 1-.7.3Zm13.6 0a1 1 0 0 1-.7-.3l-1.3-1.3a1 1 0 1 1 1.4-1.4l1.3 1.3a1 1 0 0 1-.7 1.7ZM6.5 7.5a1 1 0 0 1-.7-.3L4.5 5.9a1 1 0 0 1 1.4-1.4l1.3 1.3a1 1 0 0 1-.7 1.7ZM12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10Z"
+        fill="currentColor"
+      />
+    </svg>
+  )
 }
 
 export default function PreferencesDock() {
-  const [open, setOpen] = useState(false)
-  const { fontScale, language, setFontScale, setLanguage, t } = usePreferences()
-  const currentLanguageMeta = LANGUAGE_META[language] || LANGUAGE_META.en
+  const { fontScale, language, theme, setFontScale, setLanguage, setTheme, t } = usePreferences()
+  const currentFontIndex = Math.max(
+    0,
+    FONT_SCALE_OPTIONS.findIndex((option) => option.value === fontScale)
+  )
+  const nextFont = FONT_SCALE_OPTIONS[(currentFontIndex + 1) % FONT_SCALE_OPTIONS.length]
+  const isDark = theme === "dark"
+  const nextLanguage = language === "en" ? "id" : "en"
+
+  const baseButton =
+    "flex h-11 items-center justify-center rounded-full border border-white/70 bg-white/92 font-bold text-teal-700 shadow-[0_14px_30px_rgba(13,148,136,0.16)] backdrop-blur transition hover:-translate-y-0.5 hover:shadow-[0_18px_36px_rgba(13,148,136,0.22)] focus:outline-none focus:ring-4 focus:ring-teal-200/70 dark:border-white/10 dark:bg-slate-900/86 dark:text-teal-200 dark:focus:ring-teal-400/20"
 
   return (
     <div
-      className="fixed z-[60]"
+      className="fixed z-[60] flex items-center gap-2"
       style={{
         top: "max(0.75rem, env(safe-area-inset-top))",
         right: "max(0.75rem, env(safe-area-inset-right))",
       }}
     >
-      {open && (
-        <>
-          <button
-            type="button"
-            aria-label={t("settings.close", "Close Settings")}
-            onClick={() => setOpen(false)}
-            className="fixed inset-0 bg-slate-950/12 backdrop-blur-[1px]"
-          />
-
-          <div className="fixed right-3 top-[4.4rem] w-[min(18rem,calc(100vw-1.5rem))] overflow-y-auto rounded-[24px] border border-slate-200 bg-white/98 p-4 shadow-[0_20px_50px_rgba(15,23,42,0.16)] backdrop-blur sm:absolute sm:right-0 sm:top-full sm:mt-2">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-teal-700">
-                  {t("settings.open", "Display Settings")}
-                </p>
-                <h2 className="mt-1 text-lg font-semibold text-slate-900">
-                  {t("settings.title", "Reading Preferences")}
-                </h2>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                aria-label={t("settings.close", "Close Settings")}
-                className="flex h-8 w-8 items-center justify-center self-start rounded-full border border-slate-200 text-base font-medium text-slate-500 transition hover:bg-slate-50 hover:text-slate-700"
-              >
-                ×
-              </button>
-            </div>
-
-            <div className="mt-4 space-y-4">
-              <div>
-                <p className="text-sm font-semibold text-slate-900">
-                  {t("settings.language", "Language")}
-                </p>
-                <div className="mt-2 grid grid-cols-2 gap-2">
-                  {LANGUAGE_OPTIONS.map((option) => {
-                    const active = language === option.value
-                    const meta = LANGUAGE_META[option.value] || LANGUAGE_META.en
-
-                    return (
-                      <button
-                        key={option.value}
-                        type="button"
-                        onClick={() => setLanguage(option.value)}
-                        className={`flex items-center justify-between rounded-2xl border px-3 py-3 text-sm font-semibold transition ${
-                          active
-                            ? "border-teal-600 bg-teal-600 text-white shadow-lg shadow-teal-100"
-                            : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                        }`}
-                      >
-                        <span className="text-sm font-semibold">{t(option.labelKey, option.fallback)}</span>
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] ${
-                            active ? "bg-white/18 text-white" : meta.accent
-                          }`}
-                        >
-                          {meta.flag}
-                        </span>
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-
-              <div>
-                <p className="text-sm font-semibold text-slate-900">
-                  {t("settings.font_size", "Font Size")}
-                </p>
-                <div className="mt-2 grid grid-cols-3 gap-2">
-                  {FONT_SCALE_OPTIONS.map((option) => {
-                    const active = fontScale === option.value
-                    const meta = FONT_META[option.value] || FONT_META.comfortable
-
-                    return (
-                      <button
-                        key={option.value}
-                        type="button"
-                        onClick={() => setFontScale(option.value)}
-                        className={`flex min-h-[76px] flex-col items-center justify-center rounded-2xl border px-3 py-3 text-center transition ${
-                          active
-                            ? "border-teal-600 bg-teal-50 text-teal-800"
-                            : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                        }`}
-                      >
-                        <span
-                          className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                            active ? "bg-teal-600 text-white" : "bg-slate-100 text-slate-500"
-                          }`}
-                        >
-                          {meta.short}
-                        </span>
-                        <span className="mt-2 text-[11px] font-semibold">
-                          {meta.hint}
-                        </span>
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-            </div>
-          </div>
-        </>
-      )}
+      <button
+        type="button"
+        onClick={() => setFontScale(nextFont.value)}
+        aria-label={t("settings.font_size", "Font Size")}
+        title={t("settings.font_size", "Font Size")}
+        className={`${baseButton} w-11 text-sm`}
+      >
+        Aa
+      </button>
 
       <button
         type="button"
-        onClick={() => setOpen((previous) => !previous)}
-        aria-label={t("settings.open", "Display Settings")}
-        className="relative z-[61] flex items-center gap-2 text-white transition hover:opacity-90"
+        onClick={() => setTheme(isDark ? "light" : "dark")}
+        aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+        title={isDark ? "Light mode" : "Dark mode"}
+        className={`${baseButton} w-11`}
       >
-        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-teal-600 shadow-[0_12px_28px_rgba(13,148,136,0.24)]">
-          <DashboardIcon name="filter" className="h-4 w-4" />
-        </span>
-        <span className="rounded-full bg-teal-600 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] shadow-[0_12px_28px_rgba(13,148,136,0.2)]">
-          {currentLanguageMeta.flag}
-        </span>
+        {isDark ? <SunIcon /> : <MoonIcon />}
+      </button>
+
+      <button
+        type="button"
+        onClick={() => setLanguage(nextLanguage)}
+        aria-label={t("settings.language", "Language")}
+        title={t("settings.language", "Language")}
+        className="flex h-11 min-w-14 items-center justify-center rounded-full bg-teal-600 px-4 text-sm font-extrabold uppercase tracking-[0.12em] text-white shadow-[0_14px_30px_rgba(13,148,136,0.2)] transition hover:-translate-y-0.5 hover:bg-teal-500 hover:shadow-[0_18px_36px_rgba(13,148,136,0.28)] focus:outline-none focus:ring-4 focus:ring-teal-200/70 dark:bg-teal-500 dark:focus:ring-teal-400/20"
+      >
+        {language === "en" ? "EN" : "ID"}
       </button>
     </div>
   )

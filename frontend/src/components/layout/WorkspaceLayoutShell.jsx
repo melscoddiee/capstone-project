@@ -83,7 +83,7 @@ export function WorkspaceActionButton({
 
 export function WorkspaceActionGroup({ children, className = "" }) {
   return (
-    <div className={`flex items-center gap-2 rounded-[28px] bg-slate-100/92 px-2 py-2 shadow-sm backdrop-blur-md ${className}`}>
+    <div className={`flex items-center gap-2 rounded-[28px] bg-slate-100/92 px-2 py-2 shadow-sm backdrop-blur-md dark:bg-slate-950/80 dark:ring-1 dark:ring-white/10 ${className}`}>
       {children}
     </div>
   )
@@ -392,7 +392,7 @@ function WorkspaceMobileMenu({ items }) {
   }
 
   return (
-    <div className="border-b border-slate-200 bg-white px-4 py-3 lg:hidden">
+    <div className="border-b border-slate-200 bg-white px-4 py-3 dark:border-white/10 dark:bg-slate-950 lg:hidden">
       <div className="flex gap-2 overflow-x-auto pb-1">
         {items.map((item) => {
           const active = isActiveMenuItem(item, location.pathname)
@@ -403,7 +403,7 @@ function WorkspaceMobileMenu({ items }) {
               type="button"
               onClick={() => navigate(item.path)}
               className={`inline-flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
-                active ? "bg-teal-600 text-white" : "bg-teal-50 text-teal-700 hover:bg-teal-100"
+                active ? "bg-teal-600 text-white" : "bg-teal-50 text-teal-700 hover:bg-teal-100 dark:bg-teal-400/10 dark:text-teal-200 dark:hover:bg-teal-400/16"
               }`}
             >
               <DashboardIcon name={item.icon || "dashboard"} className="h-4 w-4" />
@@ -425,7 +425,7 @@ function WorkspaceMobileBottomNav({ items }) {
   }
 
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-slate-300 bg-white/95 px-2 pb-[max(env(safe-area-inset-bottom),0.4rem)] pt-1.5 shadow-[0_-10px_30px_rgba(15,23,42,0.12)] backdrop-blur lg:hidden">
+    <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-slate-300 bg-white/95 px-2 pb-[max(env(safe-area-inset-bottom),0.4rem)] pt-1.5 shadow-[0_-10px_30px_rgba(15,23,42,0.12)] backdrop-blur dark:border-white/10 dark:bg-slate-950/92 lg:hidden">
       <div className="mx-auto grid max-w-lg grid-cols-2 gap-1">
         {items.map((item) => {
           const active = isActiveMenuItem(item, location.pathname)
@@ -438,7 +438,7 @@ function WorkspaceMobileBottomNav({ items }) {
               className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] font-semibold transition ${
                 active
                   ? "bg-teal-700 text-white"
-                  : "text-slate-500 active:bg-slate-100"
+                  : "text-slate-500 active:bg-slate-100 dark:text-slate-400 dark:active:bg-white/10"
               }`}
             >
               <span
@@ -492,7 +492,7 @@ export default function WorkspaceLayoutShell({
   }, [menu, sections, standaloneItems])
 
   return (
-    <div className="flex min-h-screen bg-slate-100 text-slate-900">
+    <div className="flex min-h-screen bg-slate-100 text-slate-900 dark:bg-[#071321] dark:text-slate-100">
       <WorkspaceSidebar
         standaloneItems={standaloneItems || menu}
         sections={sections}
@@ -508,7 +508,7 @@ export default function WorkspaceLayoutShell({
         ) : (
           <WorkspaceMobileMenu items={navItems} />
         )}
-        <main className="min-h-screen px-4 py-6 pb-28 lg:px-6 lg:py-7 lg:pb-8 xl:px-7 xl:py-8 xl:pb-8">
+        <main className="min-h-screen px-4 py-6 pb-28 lg:px-5 lg:py-7 lg:pb-8 xl:px-5 xl:py-8 xl:pb-8 2xl:px-6">
           <WorkspaceActions
             homePath={homePath || navItems[0]?.path || "/"}
             sidebarCollapsed={sidebarCollapsed}

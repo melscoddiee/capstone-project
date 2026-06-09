@@ -1,9 +1,33 @@
 import { api } from "./api"
 import { uploadVendorDocumentToStorage } from "./storage"
 
+const VENDOR_CACHE_TTL_MS = 30_000
+const vendorCache = new Map()
+
+function getCachedValue(key) {
+  const cached = vendorCache.get(key)
+  if (!cached || Date.now() - cached.createdAt > VENDOR_CACHE_TTL_MS) {
+    vendorCache.delete(key)
+    return null
+  }
+  return cached.value
+}
+
+function setCachedValue(key, value) {
+  vendorCache.set(key, {
+    createdAt: Date.now(),
+    value,
+  })
+  return value
+}
+
+export function clearVendorApiCache() {
+  vendorCache.clear()
+}
 
 export async function createVendorProfile(payload) {
   const response = await api.post("/vendors", payload)
+  clearVendorApiCache()
   return response.data
 }
 
@@ -14,6 +38,7 @@ export async function getMyVendorProfile() {
 
 export async function updateMyVendorProfile(payload) {
   const response = await api.patch("/vendors/me", payload)
+  clearVendorApiCache()
   return response.data
 }
 
@@ -22,6 +47,7 @@ export async function listVendorsPage(params = {}) {
     params: {
       status: params.status,
       q: params.search,
+      ready: params.ready,
       page: params.page,
       page_size: params.pageSize,
     },
@@ -54,6 +80,7 @@ export async function listAllVendors(params = {}) {
       params: {
         status: params.status,
         q: params.search,
+        ready: params.ready,
         page,
         page_size: pageSize,
       },
@@ -79,6 +106,7 @@ export async function getVendorDetail(vendorId) {
 
 export async function uploadVendorDocumentRecord(vendorId, payload) {
   const response = await api.post(`/vendors/${vendorId}/documents`, payload)
+  clearVendorApiCache()
   return response.data
 }
 
@@ -89,6 +117,7 @@ export async function getVendorDocuments(vendorId) {
 
 export async function approveVendorDocument(vendorId, documentId) {
   const response = await api.patch(`/vendors/${vendorId}/documents/${documentId}/approve`)
+  clearVendorApiCache()
   return response.data
 }
 
@@ -98,21 +127,25 @@ export async function verifyVendorDocument(vendorId, documentId) {
 
 export async function rejectVendorDocument(vendorId, documentId) {
   const response = await api.patch(`/vendors/${vendorId}/documents/${documentId}/reject`)
+  clearVendorApiCache()
   return response.data
 }
 
 export async function approveVendor(vendorId) {
   const response = await api.patch(`/vendors/${vendorId}/approve`)
+  clearVendorApiCache()
   return response.data
 }
 
 export async function rejectVendor(vendorId) {
   const response = await api.patch(`/vendors/${vendorId}/reject`)
+  clearVendorApiCache()
   return response.data
 }
 
 export async function reviewVendor(vendorId, payload) {
   const response = await api.patch(`/vendors/${vendorId}/decision`, payload)
+  clearVendorApiCache()
   return response.data
 }
 
@@ -123,12 +156,34 @@ export async function getEvaluationCriteria() {
 
 export async function createVendorEvaluation(vendorId, payload) {
   const response = await api.post(`/vendors/${vendorId}/evaluations`, payload)
+  clearVendorApiCache()
   return response.data
 }
 
-export async function getVendorEvaluationRanking() {
+export async function getVendorEvaluationRanking({ force = false } = {}) {
+  const cacheKey = "vendor:evaluation-ranking"
+  if (!force) {
+    const cached = getCachedValue(cacheKey)
+    if (cached) {
+      return cached
+    }
+  }
+
   const response = await api.get("/vendors/evaluations/ranking")
-  return response.data || []
+  return setCachedValue(cacheKey, response.data || [])
+}
+
+export async function getVendorDashboardSummary({ force = false } = {}) {
+  const cacheKey = "vendor:dashboard-summary"
+  if (!force) {
+    const cached = getCachedValue(cacheKey)
+    if (cached) {
+      return cached
+    }
+  }
+
+  const response = await api.get("/vendors/dashboard-summary")
+  return setCachedValue(cacheKey, response.data || {})
 }
 
 export async function getMyEvaluationResult() {

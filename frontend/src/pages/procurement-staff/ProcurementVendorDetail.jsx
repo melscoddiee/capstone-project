@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 
 import ApprovalDecisionBar from "../../components/admin/ApprovalDecisionBar"
 import VendorReviewPanel, { VendorStatusBadge } from "../../components/admin/VendorReviewPanel"
-import { ApprovalErrorBanner, ApprovalPageHeader } from "../../components/admin/ApprovalWorkspace"
+import { ApprovalErrorBanner } from "../../components/admin/ApprovalWorkspace"
 import {
   getVendorDocumentLabel,
   getVendorApprovalReadiness,
@@ -36,7 +36,7 @@ export default function ProcurementVendorDetail() {
   const [actionBusy, setActionBusy] = useState("")
   const approvalReadiness = vendor ? getVendorApprovalReadiness(vendor) : null
 
-  async function loadVendor(targetVendorId = vendorId) {
+  const loadVendor = useCallback(async (targetVendorId = vendorId) => {
     if (!targetVendorId) {
       return
     }
@@ -53,11 +53,11 @@ export default function ProcurementVendorDetail() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [vendorId])
 
   useEffect(() => {
     void loadVendor()
-  }, [vendorId])
+  }, [loadVendor])
 
   async function handleVerifyDocument(targetVendorId, documentId) {
     setActionBusy(`${targetVendorId}:${documentId}:verify`)
@@ -133,28 +133,46 @@ export default function ProcurementVendorDetail() {
 
   return (
     <ProcurementLayout>
-      <div className="mx-auto max-w-[1440px] space-y-6 px-1">
-        <ApprovalPageHeader
-          eyebrow="Vendor Qualification"
-          title={vendor ? getVendorName(vendor) : "Vendor detail"}
-          description="Review qualification completeness, verification status, and final qualification decision from one dedicated procurement page."
-          action={
-            <div className="flex flex-wrap items-center justify-end gap-3">
+      <div className="w-full space-y-6">
+        <section className="rounded-lg border border-slate-200/80 bg-white p-6 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none lg:p-7">
+          <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold uppercase tracking-wide text-teal-600 dark:text-teal-300">
+                Vendor Review
+              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                <h1 className="text-2xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-3xl">
+                  {vendor ? getVendorName(vendor) : "Vendor detail"}
+                </h1>
+                {vendor ? (
+                  <>
+                    <VendorStatusBadge status={vendor.status} />
+                    <VendorStatusBadge status={vendor.qualification_status || "missing"} />
+                    <VendorStatusBadge status={vendor.selection_status || "missing"} />
+                  </>
+                ) : null}
+              </div>
+              <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-500 dark:text-slate-400">
+                Review profile readiness, required documents, and final approval decision from one focused page.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 xl:justify-end">
               <div
-                className={`rounded-xl border px-4 py-3 text-sm font-semibold ${
+                className={`rounded-lg border px-3 py-2 text-sm font-semibold ${
                   approvalReadiness?.isReadyForApproval
-                    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                    : "border-amber-200 bg-amber-50 text-amber-700"
+                    ? "border-emerald-300 bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 dark:bg-transparent dark:text-emerald-100 dark:ring-emerald-300/70"
+                    : "border-amber-300 bg-amber-50 text-amber-700 ring-1 ring-amber-200 dark:bg-transparent dark:text-amber-100 dark:ring-amber-300/70"
                 }`}
               >
                 {approvalReadiness?.isReadyForApproval
-                  ? "Ready to qualify"
-                  : "Waiting for complete qualification package"}
+                  ? "Ready for approval"
+                  : "Waiting for complete package"}
               </div>
               <button
                 type="button"
                 onClick={() => navigate("/procurement/vendors")}
-                className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"
+                className="inline-flex h-10 items-center justify-center rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700/80 dark:text-slate-200 dark:hover:bg-white/5"
               >
                 Back to List
               </button>
@@ -162,48 +180,42 @@ export default function ProcurementVendorDetail() {
                 type="button"
                 onClick={() => void loadVendor()}
                 disabled={loading}
-                className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700 disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex h-10 items-center justify-center rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700/80 dark:text-slate-200 dark:hover:border-teal-400/50 dark:hover:bg-teal-400/10 dark:hover:text-teal-100"
               >
-                Refresh Detail
+                Refresh
               </button>
             </div>
-          }
-        />
-
-        <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
-          <ApprovalDecisionBar
-            disabled={!vendor || actionBusy.startsWith(`${vendorId}:`)}
-            acceptDisabled={!approvalReadiness?.isReadyForApproval}
-            acceptHelper="Approve becomes available after the qualification profile is complete and all required documents are uploaded and verified."
-            labels={VENDOR_ACTION_LABELS}
-            onAction={handleReviewVendor}
-          />
-        </div>
-
-        {vendor ? (
-          <div className="flex flex-wrap items-center gap-3">
-            <VendorStatusBadge status={vendor.status} />
-            <VendorStatusBadge status={vendor.qualification_status || "missing"} />
-            <VendorStatusBadge status={vendor.selection_status || "missing"} />
           </div>
-        ) : null}
+        </section>
 
         <ApprovalErrorBanner message={error} />
 
         {loading ? (
-          <div className="rounded-2xl border border-slate-100 bg-white px-6 py-16 text-center text-sm text-slate-400 shadow-sm">
+          <div className="rounded-2xl border border-slate-200/80 bg-white px-6 py-16 text-center text-sm text-slate-400 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:text-slate-500 dark:shadow-none">
             Loading vendor review detail...
           </div>
         ) : vendor ? (
           <VendorReviewPanel
             vendor={vendor}
             actionBusy={actionBusy}
+            reviewActions={
+              <ApprovalDecisionBar
+                title="Decision"
+                description="Choose one action after reviewing blockers."
+                disabled={!vendor || actionBusy.startsWith(`${vendorId}:`)}
+                acceptDisabled={!approvalReadiness?.isReadyForApproval}
+                acceptHelper="Approve is available after profile, required uploads, and verification are complete."
+                labels={VENDOR_ACTION_LABELS}
+                layout="stacked"
+                onAction={handleReviewVendor}
+              />
+            }
             onVerifyDocument={handleVerifyDocument}
             onRejectDocument={handleRejectDocument}
             onRequestDocumentResubmission={handleRequestDocumentResubmission}
           />
         ) : (
-          <div className="rounded-2xl border border-slate-100 bg-white px-6 py-16 text-center text-sm text-slate-400 shadow-sm">
+          <div className="rounded-2xl border border-slate-200/80 bg-white px-6 py-16 text-center text-sm text-slate-400 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:text-slate-500 dark:shadow-none">
             Vendor detail not found.
           </div>
         )}

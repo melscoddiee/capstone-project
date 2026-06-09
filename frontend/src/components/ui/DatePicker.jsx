@@ -13,7 +13,7 @@ function ChevronButton({ direction = "left", onClick }) {
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex h-7 w-7 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-500 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
+      className="inline-flex h-7 w-7 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-500 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300 dark:hover:border-teal-300/70 dark:hover:bg-teal-400/10 dark:hover:text-teal-100"
     >
       <svg
         viewBox="0 0 20 20"
@@ -93,6 +93,7 @@ export default function DatePicker({
   error = "",
   hint = "",
   name,
+  dropdownMode = "popover",
 }) {
   const { language } = usePreferences()
   const [open, setOpen] = useState(false)
@@ -152,6 +153,11 @@ export default function DatePicker({
     setOpen(false)
   }
 
+  const calendarPanelClassName =
+    dropdownMode === "inline"
+      ? "mt-3 w-full rounded-[24px] border border-slate-200 bg-white p-4 shadow-[0_18px_44px_rgba(15,23,42,0.12)] dark:border-slate-700/80 dark:bg-slate-950 dark:shadow-[0_18px_44px_rgba(0,0,0,0.26)]"
+      : "absolute left-0 top-[calc(100%+8px)] z-[1200] w-[360px] max-w-[calc(100vw-2rem)] rounded-[24px] border border-slate-200 bg-white p-4 shadow-[0_24px_60px_rgba(15,23,42,0.16)] dark:border-slate-700/80 dark:bg-slate-950 dark:shadow-[0_24px_60px_rgba(0,0,0,0.36)]"
+
   return (
     <div ref={containerRef} className={`relative ${containerClassName}`}>
       <button
@@ -161,25 +167,25 @@ export default function DatePicker({
           setVisibleMonth(baseMonth)
           setOpen((current) => !current)
         }}
-        className={`flex w-full items-center justify-between gap-3 rounded-[4px] border bg-white px-4 py-2.5 text-left text-sm font-medium text-slate-700 outline-none transition disabled:cursor-not-allowed disabled:opacity-60 ${
+        className={`flex w-full items-center justify-between gap-3 rounded-[4px] border bg-white px-4 py-2.5 text-left text-sm font-medium text-slate-700 outline-none transition disabled:cursor-not-allowed disabled:opacity-60 dark:bg-slate-950 dark:text-slate-100 ${
           error
-            ? "border-rose-500 focus:border-rose-500 focus:ring-2 focus:ring-rose-100"
-            : "border-slate-200 focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+            ? "border-rose-500 focus:border-rose-500 focus:ring-2 focus:ring-rose-100 dark:focus:ring-rose-400/20"
+            : "border-slate-200 focus:border-teal-500 focus:ring-2 focus:ring-teal-100 dark:border-slate-700/80 dark:focus:border-teal-300 dark:focus:ring-teal-400/20"
         } ${className}`}
       >
-        <span className={value ? "text-slate-900" : "text-slate-400"}>
+        <span className={value ? "text-slate-900 dark:text-slate-100" : "text-slate-400 dark:text-slate-500"}>
           {value ? formatIsoDateForDisplay(value) : placeholder}
         </span>
-        <span className="text-teal-500">
+        <span className="text-teal-500 dark:text-teal-200">
           <CalendarIcon />
         </span>
       </button>
 
       {open && !disabled ? (
-        <div className="absolute left-0 top-[calc(100%+8px)] z-50 w-[360px] max-w-[calc(100vw-2rem)] rounded-[24px] border border-slate-200 bg-white p-4 shadow-[0_24px_60px_rgba(15,23,42,0.16)]">
+        <div className={calendarPanelClassName}>
           <div className="flex items-center gap-2">
             <ChevronButton onClick={() => setVisibleMonth((current) => addMonths(current, -1))} />
-            <div className="grid flex-1 grid-cols-[1fr_110px] gap-2">
+            <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_120px] gap-2">
               <Select
                 value={String(visibleMonth.getUTCMonth())}
                 onChange={(event) =>
@@ -193,7 +199,7 @@ export default function DatePicker({
                     )
                   )
                 }
-                className="rounded-2xl px-3 py-2 text-sm font-semibold"
+                className="min-w-0 rounded-2xl px-3 py-2 text-sm font-semibold"
               >
                 {monthOptions.map((month, index) => (
                   <option key={month} value={String(index)}>
@@ -214,7 +220,7 @@ export default function DatePicker({
                     )
                   )
                 }
-                className="rounded-2xl px-3 py-2 text-sm font-semibold"
+                className="min-w-0 rounded-2xl px-3 py-2 text-sm font-semibold"
               >
                 {yearOptions.map((year) => (
                   <option key={year} value={String(year)}>
@@ -226,13 +232,13 @@ export default function DatePicker({
             <ChevronButton direction="right" onClick={() => setVisibleMonth((current) => addMonths(current, 1))} />
           </div>
 
-          <p className="mt-4 text-center text-sm font-semibold text-slate-900">
+          <p className="mt-4 text-center text-sm font-semibold text-slate-900 dark:text-white">
             {monthFormatter.format(visibleMonth)}
           </p>
 
           <div className="mt-4 grid grid-cols-7 gap-y-2.5 text-center text-sm">
             {dayLabels.map((label) => (
-              <span key={label} className="text-slate-500">
+              <span key={label} className="text-slate-500 dark:text-slate-400">
                 {label}
               </span>
             ))}
@@ -250,11 +256,11 @@ export default function DatePicker({
                   onClick={() => selectDate(day)}
                   className={`mx-auto flex h-9 w-9 items-center justify-center rounded-xl text-sm transition ${
                     isSelected
-                      ? "bg-teal-500 font-semibold text-white"
+                      ? "bg-teal-500 font-semibold text-white dark:bg-teal-500/20 dark:text-teal-100 dark:ring-1 dark:ring-teal-300/70"
                       : inMonth
-                        ? "text-teal-600 hover:bg-teal-50"
-                        : "text-teal-200 hover:bg-slate-50"
-                  } ${isToday && !isSelected ? "border border-teal-200" : ""}`}
+                        ? "text-teal-600 hover:bg-teal-50 dark:text-slate-200 dark:hover:bg-teal-400/10 dark:hover:text-teal-100"
+                        : "text-teal-200 hover:bg-slate-50 dark:text-slate-600 dark:hover:bg-slate-900"
+                  } ${isToday && !isSelected ? "border border-teal-200 dark:border-teal-300/60" : ""}`}
                 >
                   {day.getUTCDate()}
                 </button>
@@ -264,8 +270,8 @@ export default function DatePicker({
         </div>
       ) : null}
 
-      {error ? <p className="mt-2 text-sm text-rose-600">{error}</p> : null}
-      {!error && hint ? <p className="mt-2 text-sm text-slate-500">{hint}</p> : null}
+      {error ? <p className="mt-2 text-sm text-rose-600 dark:text-rose-300">{error}</p> : null}
+      {!error && hint ? <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{hint}</p> : null}
     </div>
   )
 }

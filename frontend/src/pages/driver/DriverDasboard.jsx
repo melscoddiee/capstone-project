@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
 
 import DriverLayout from "../../components/layout/DriverLayout"
 import DashboardIcon from "../../components/layout/DashboardIcon"
 import RouteExecutionMap from "../../components/maps/RouteExecutionMap"
+import DatePicker from "../../components/ui/DatePicker"
 import ErrorAlert from "../../components/ui/ErrorAlert"
 import { DriverProfileWorkspace } from "./CompleteProfile"
 import {
@@ -15,6 +16,7 @@ import {
 } from "../../lib/driverApi"
 import { uploadDriverRouteEvidenceToStorage } from "../../lib/storage"
 import { useAuth } from "../../hooks/useAuth"
+import { useRegisterPageSnapshot } from "../../hooks/usePageSnapshot"
 import { usePreferences } from "../../hooks/usePreferences"
 import { canAccessEcoBaliRouteModule, formatSiteLabel } from "../../utils/authFlow"
 
@@ -43,7 +45,7 @@ const PICKUP_CONDITIONS = [
 
 function ContentCard({ children, className = "" }) {
   return (
-    <section className={`rounded-[28px] border border-slate-200 bg-white p-5 shadow-sm sm:p-6 ${className}`}>
+    <section className={`rounded-[28px] border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none sm:p-6 ${className}`}>
       {children}
     </section>
   )
@@ -77,18 +79,19 @@ function formatServiceDate(value, language) {
 function StatusPill({ value }) {
   const { t } = usePreferences()
   const tones = {
-    pending_driver_confirmation: "bg-amber-100 text-amber-700",
-    confirmed: "bg-emerald-200 text-emerald-900",
-    in_progress: "bg-sky-200 text-sky-900",
-    completed: "bg-teal-200 text-teal-900",
-    interrupted: "bg-rose-200 text-rose-900",
-    rejected: "bg-amber-200 text-amber-900",
-    optimized: "bg-slate-200 text-slate-800",
-    cancelled: "bg-rose-200 text-rose-900",
+    pending: "border-amber-300 bg-amber-50 text-amber-700 ring-amber-200 dark:bg-transparent dark:text-amber-100 dark:ring-amber-300/70",
+    pending_driver_confirmation: "border-amber-300 bg-amber-50 text-amber-700 ring-amber-200 dark:bg-transparent dark:text-amber-100 dark:ring-amber-300/70",
+    confirmed: "border-emerald-300 bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-transparent dark:text-emerald-100 dark:ring-emerald-300/70",
+    in_progress: "border-sky-300 bg-sky-50 text-sky-700 ring-sky-200 dark:bg-transparent dark:text-sky-100 dark:ring-sky-300/70",
+    completed: "border-teal-300 bg-teal-50 text-teal-700 ring-teal-200 dark:bg-transparent dark:text-teal-100 dark:ring-teal-300/70",
+    interrupted: "border-rose-300 bg-rose-50 text-rose-700 ring-rose-200 dark:bg-transparent dark:text-rose-100 dark:ring-rose-300/70",
+    rejected: "border-amber-300 bg-amber-50 text-amber-700 ring-amber-200 dark:bg-transparent dark:text-amber-100 dark:ring-amber-300/70",
+    optimized: "border-slate-300 bg-slate-50 text-slate-700 ring-slate-200 dark:bg-transparent dark:text-slate-200 dark:ring-slate-600",
+    cancelled: "border-rose-300 bg-rose-50 text-rose-700 ring-rose-200 dark:bg-transparent dark:text-rose-100 dark:ring-rose-300/70",
   }
 
   return (
-    <span className={`rounded-full px-3 py-1 text-xs font-semibold ${tones[value] || "bg-slate-100 text-slate-700"}`}>
+    <span className={`inline-flex rounded-full border px-3 py-1 text-xs font-semibold capitalize ring-1 ${tones[value] || "border-slate-300 bg-slate-50 text-slate-700 ring-slate-200 dark:bg-transparent dark:text-slate-200 dark:ring-slate-600"}`}>
       {value ? t(`status.${value}`, value.replaceAll("_", " ")) : "-"}
     </span>
   )
@@ -106,7 +109,7 @@ function StatTile({ label, value, hint, tone = "teal" }) {
   }
 
   return (
-    <div className={`rounded-2xl border px-4 py-3 shadow-sm ${tones[tone] || tones.teal}`}>
+    <div className={`rounded-2xl border px-4 py-3 shadow-sm dark:bg-transparent dark:shadow-none ${tones[tone] || tones.teal}`}>
       <p className="text-[11px] font-bold uppercase tracking-[0.14em] opacity-75">{label}</p>
       <p className="mt-1 text-xl font-semibold leading-tight">{value}</p>
       {hint ? <p className="mt-1 text-xs font-medium opacity-75">{hint}</p> : null}
@@ -116,9 +119,9 @@ function StatTile({ label, value, hint, tone = "teal" }) {
 
 function InfoRow({ label, value }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3">
-      <span className="text-sm text-slate-500">{label}</span>
-      <span className="text-sm font-semibold text-slate-900">{value || "-"}</span>
+    <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3 dark:border-slate-700/70 dark:bg-slate-950">
+      <span className="text-sm text-slate-500 dark:text-slate-400">{label}</span>
+      <span className="text-sm font-semibold text-slate-900 dark:text-white">{value || "-"}</span>
     </div>
   )
 }
@@ -138,7 +141,7 @@ function PhotoPreviewTile({ file, onRemove }) {
   }, [previewUrl])
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
+    <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 dark:border-slate-700/70 dark:bg-slate-950">
       {previewUrl ? (
         <img src={previewUrl} alt={file.name} className="h-24 w-full object-cover" />
       ) : (
@@ -149,7 +152,7 @@ function PhotoPreviewTile({ file, onRemove }) {
       <button
         type="button"
         onClick={onRemove}
-        className="absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-slate-700 shadow transition hover:bg-white"
+        className="absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white/95 text-slate-700 shadow transition hover:bg-white dark:border-slate-700/70 dark:bg-slate-950/95 dark:text-slate-200 dark:hover:bg-slate-900"
         aria-label="Remove photo"
       >
         <DashboardIcon name="x" className="h-4 w-4" />
@@ -175,11 +178,11 @@ function PhotoUploadBox({
     <div>
       <div className="flex items-center justify-between gap-3">
         <div>
-          <p className="text-sm font-semibold text-slate-800">
+          <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
             {title}
             {required ? <span className="ml-1 text-rose-600">*</span> : null}
           </p>
-          {hint ? <p className="mt-1 text-xs leading-5 text-slate-500">{hint}</p> : null}
+          {hint ? <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">{hint}</p> : null}
         </div>
       </div>
 
@@ -187,13 +190,13 @@ function PhotoUploadBox({
         <div className="space-y-3">
           <label
             htmlFor={cameraInputId}
-            className="flex min-h-[96px] cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-teal-300 bg-teal-50 px-4 py-4 text-center transition hover:border-teal-500 hover:bg-teal-100"
+            className="flex min-h-[96px] cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-teal-300 bg-teal-50 px-4 py-4 text-center transition hover:border-teal-500 hover:bg-teal-100 dark:bg-transparent dark:hover:bg-teal-400/10"
           >
-            <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-teal-700 shadow-sm">
+            <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-teal-700 shadow-sm dark:border dark:border-teal-300/50 dark:bg-transparent dark:text-teal-100 dark:shadow-none">
               <DashboardIcon name="camera" className="h-5 w-5" />
             </span>
-            <span className="mt-3 text-sm font-semibold text-slate-800">Buka Kamera</span>
-            <span className="mt-1 text-xs text-slate-500">Default untuk foto driver di lapangan</span>
+            <span className="mt-3 text-sm font-semibold text-slate-800 dark:text-slate-100">Buka Kamera</span>
+            <span className="mt-1 text-xs text-slate-500 dark:text-slate-400">Default untuk foto driver di lapangan</span>
             <input
               id={cameraInputId}
               type="file"
@@ -207,9 +210,9 @@ function PhotoUploadBox({
 
           <label
             htmlFor={uploadInputId}
-            className="flex min-h-[72px] cursor-pointer items-center justify-center rounded-2xl border border-slate-200 bg-white px-4 py-3 text-center transition hover:bg-slate-50"
+            className="flex min-h-[72px] cursor-pointer items-center justify-center rounded-2xl border border-slate-200 bg-white px-4 py-3 text-center transition hover:bg-slate-50 dark:border-slate-700/70 dark:bg-slate-950 dark:hover:bg-white/5"
           >
-            <span className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700">
+            <span className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
               <DashboardIcon name="upload" className="h-4 w-4" />
               Upload File
             </span>
@@ -239,7 +242,7 @@ function PhotoUploadBox({
 function RouteTimeline({ stops, nextStop, t, onNavigateStop }) {
   if (!stops.length) {
     return (
-      <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm text-slate-500">
+      <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm text-slate-500 dark:border-slate-700/70 dark:bg-slate-950 dark:text-slate-400">
         {t("driver.stop_timeline_empty", "No route stops are available yet.")}
       </div>
     )
@@ -258,46 +261,46 @@ function RouteTimeline({ stops, nextStop, t, onNavigateStop }) {
               <div
                 className={`flex h-8 w-8 items-center justify-center rounded-full border-2 text-[11px] font-bold ${
                   completed
-                    ? "border-teal-600 bg-teal-600 text-white"
+                    ? "border-teal-600 bg-teal-600 text-white dark:border-teal-300 dark:bg-teal-400/20 dark:text-teal-100"
                     : active
-                    ? "border-[#1f6c78] bg-white text-[#1f6c78]"
-                    : "border-slate-300 bg-white text-slate-400"
+                    ? "border-[#1f6c78] bg-white text-[#1f6c78] dark:border-teal-300 dark:bg-slate-950 dark:text-teal-100"
+                    : "border-slate-300 bg-white text-slate-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-500"
                 }`}
               >
                 {completed ? "OK" : stop.stop_order}
               </div>
               {!isLast ? (
-                <div className={`h-full min-h-14 w-0.5 ${completed ? "bg-teal-500" : "bg-slate-300"}`} />
+                <div className={`h-full min-h-14 w-0.5 ${completed ? "bg-teal-500 dark:bg-teal-400/80" : "bg-slate-300 dark:bg-slate-700"}`} />
               ) : null}
             </div>
 
             <div
               className={`mb-4 rounded-[24px] border px-4 py-4 ${
                 completed
-                  ? "border-teal-300 bg-teal-50"
+                  ? "border-teal-300 bg-teal-50 dark:border-teal-300/70 dark:bg-slate-950"
                   : active
-                  ? "border-teal-500 bg-white shadow-sm"
-                  : "border-slate-200 bg-white"
+                  ? "border-teal-500 bg-white shadow-sm dark:border-teal-300/80 dark:bg-slate-950 dark:shadow-none"
+                  : "border-slate-200 bg-white dark:border-slate-700/70 dark:bg-slate-950"
               }`}
             >
               <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-semibold leading-tight text-slate-900">{stop.node_name}</p>
+                    <p className="font-semibold leading-tight text-slate-900 dark:text-white">{stop.node_name}</p>
                     <StatusPill value={stop.stop_status} />
                     {active ? (
-                      <span className="rounded-full bg-sky-200 px-2.5 py-1 text-xs font-semibold text-sky-900">
+                      <span className="rounded-full border border-sky-300 bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-700 ring-1 ring-sky-200 dark:bg-transparent dark:text-sky-100 dark:ring-sky-300/70">
                         {t("driver.current_stop", "Current Stop")}
                       </span>
                     ) : null}
                   </div>
-                  <p className="mt-1 text-xs font-medium text-slate-500">
+                  <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">
                     {stop.node_code} / {stop.job_code}
                   </p>
-                  <p className="mt-2 text-sm leading-6 text-slate-700">{stop.location}</p>
+                  <p className="mt-2 text-sm leading-6 text-slate-700 dark:text-slate-300">{stop.location}</p>
                 </div>
 
-                <div className="grid gap-1.5 text-xs font-semibold text-slate-600 sm:grid-cols-2 lg:min-w-[15rem]">
+                <div className="grid gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 sm:grid-cols-2 lg:min-w-[15rem]">
                   <span>{t("route_opt.distance", "Distance")}: {stop.distance_from_prev_km ?? "-"} km</span>
                   <span>{t("driver.stop_order", "Stop Order")}: {stop.stop_order}</span>
                 </div>
@@ -309,7 +312,7 @@ function RouteTimeline({ stops, nextStop, t, onNavigateStop }) {
                     type="button"
                     onClick={() => onNavigateStop(stop)}
                     disabled={!stop.latitude || !stop.longitude}
-                    className="min-h-11 rounded-2xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-slate-300"
+                    className="min-h-11 rounded-2xl border border-teal-300 bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-300 disabled:text-slate-500 dark:bg-teal-500/20 dark:text-teal-100 dark:hover:bg-teal-400/30 dark:disabled:border-slate-700 dark:disabled:bg-slate-800 dark:disabled:text-slate-500"
                   >
                     {t("driver.navigate", "Navigate")}
                   </button>
@@ -343,7 +346,7 @@ function IssueModal({ mode, onClose, onSubmit, loading }) {
 
   return (
     <div className="fixed inset-0 z-[2000] isolate flex items-end justify-center bg-slate-950/55 px-3 pb-3 sm:items-center sm:px-4 sm:pb-0">
-      <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-[28px] bg-white p-5 shadow-2xl sm:p-6">
+      <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-[28px] border border-slate-200/80 bg-white p-5 shadow-2xl dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-[0_28px_80px_rgba(0,0,0,0.38)] sm:p-6">
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-teal-700">
@@ -351,12 +354,12 @@ function IssueModal({ mode, onClose, onSubmit, loading }) {
                 ? t("driver.emergency_label", "Emergency")
                 : t("driver.reject_label", "Route Assignment")}
             </p>
-            <h2 className="mt-2 text-2xl font-semibold text-slate-900">
+            <h2 className="mt-2 text-2xl font-semibold text-slate-900 dark:text-white">
               {isEmergency
                 ? t("driver.emergency_title", "Cannot Continue Route")
                 : t("driver.reject_title", "Cannot Take This Route")}
             </h2>
-            <p className="mt-2 text-sm leading-6 text-slate-500">
+            <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
               {isEmergency
                 ? t("driver.emergency_desc", "Tell admin why this route must stop so the remaining stops can be reassigned.")
                 : t("driver.reject_desc", "Tell admin why you cannot take this assignment before starting the route.")}
@@ -365,7 +368,7 @@ function IssueModal({ mode, onClose, onSubmit, loading }) {
           <button
             type="button"
             onClick={onClose}
-            className="min-h-11 min-w-11 rounded-full px-3 py-1 text-xl leading-none text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+            className="min-h-11 min-w-11 rounded-full border border-transparent px-3 py-1 text-xl leading-none text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:border-slate-700/80 dark:hover:bg-white/5 dark:hover:text-white"
             aria-label={t("common.cancel", "Cancel")}
           >
             x
@@ -374,7 +377,7 @@ function IssueModal({ mode, onClose, onSubmit, loading }) {
 
         <div className="mt-5 space-y-4">
           <div>
-            <span className="text-sm font-semibold text-slate-800">
+            <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">
               {t("driver.issue_type", "Issue Type")}
             </span>
             <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -385,11 +388,11 @@ function IssueModal({ mode, onClose, onSubmit, loading }) {
                   onClick={() => setIssueType(item.value)}
                   className={`flex min-h-[92px] flex-col items-start justify-between rounded-2xl border px-4 py-4 text-left transition ${
                     issueType === item.value
-                      ? "border-teal-500 bg-teal-50 text-teal-800"
-                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                      ? "border-teal-500 bg-teal-50 text-teal-800 ring-1 ring-teal-200 dark:bg-transparent dark:text-teal-100 dark:ring-teal-300/70"
+                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700/70 dark:bg-slate-950 dark:text-slate-300 dark:hover:bg-white/5"
                   }`}
                 >
-                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-white shadow-sm">
+                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-white shadow-sm dark:border dark:border-slate-700/70 dark:bg-transparent dark:shadow-none">
                     <DashboardIcon name={item.icon} className="h-5 w-5" />
                   </span>
                   <span className="mt-3 text-sm font-semibold leading-5">
@@ -401,7 +404,7 @@ function IssueModal({ mode, onClose, onSubmit, loading }) {
           </div>
 
           <label className="block">
-            <span className="text-sm font-semibold text-slate-800">
+            <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">
               {t("common.reason", "Reason")}
             </span>
             <textarea
@@ -409,7 +412,7 @@ function IssueModal({ mode, onClose, onSubmit, loading }) {
               onChange={(event) => setReason(event.target.value)}
               rows={4}
               placeholder={t("driver.reason_placeholder", "Write a short reason for admin review.")}
-              className="mt-2 w-full resize-none rounded-2xl border border-slate-200 px-4 py-3 text-base text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 sm:text-sm"
+              className="mt-2 w-full resize-none rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 dark:border-slate-700/80 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:ring-teal-400/20 sm:text-sm"
             />
           </label>
 
@@ -429,7 +432,7 @@ function IssueModal({ mode, onClose, onSubmit, loading }) {
           <button
             type="button"
             onClick={onClose}
-            className="min-h-12 rounded-2xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
+            className="min-h-12 rounded-2xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-slate-700/80 dark:text-slate-200 dark:hover:bg-white/5"
           >
             {t("common.cancel", "Cancel")}
           </button>
@@ -437,8 +440,10 @@ function IssueModal({ mode, onClose, onSubmit, loading }) {
             type="button"
             onClick={() => onSubmit({ reason, issue_type: issueType, evidenceFiles: proofFiles })}
             disabled={loading || !reason.trim() || !proofFiles.length}
-            className={`min-h-12 rounded-2xl px-5 py-3 text-sm font-semibold text-white transition disabled:cursor-not-allowed disabled:bg-slate-300 ${
-              isEmergency ? "bg-rose-600 hover:bg-rose-700" : "bg-teal-700 hover:bg-teal-800"
+            className={`min-h-12 rounded-2xl border px-5 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-100 disabled:text-slate-400 dark:disabled:border-slate-700 dark:disabled:bg-transparent dark:disabled:text-slate-500 ${
+              isEmergency
+                ? "border-rose-300 bg-rose-50 text-rose-700 ring-1 ring-rose-200 hover:bg-rose-100 dark:bg-transparent dark:text-rose-100 dark:ring-rose-300/70 dark:hover:bg-rose-400/10"
+                : "border-teal-300 bg-teal-50 text-teal-700 ring-1 ring-teal-200 hover:bg-teal-100 dark:bg-transparent dark:text-teal-100 dark:ring-teal-300/70 dark:hover:bg-teal-400/10"
             }`}
           >
             {loading
@@ -458,14 +463,14 @@ function AssignmentSheet({ route, nextStop, serviceDate, onReview, onReject, onS
 
   return (
     <div className="fixed inset-0 z-[75] flex items-end justify-center bg-slate-950/45 px-3 pb-3 sm:items-center sm:px-4 sm:pb-0">
-      <div className="w-full max-w-2xl rounded-[28px] bg-white p-5 shadow-2xl sm:p-6">
+      <div className="w-full max-w-2xl rounded-[28px] border border-slate-200/80 bg-white p-5 shadow-2xl dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-[0_28px_80px_rgba(0,0,0,0.38)] sm:p-6">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-teal-700">
           {t("driver.assignment_badge", "New Assignment")}
         </p>
-        <h2 className="mt-2 text-3xl font-semibold text-slate-950">
+        <h2 className="mt-2 text-3xl font-semibold text-slate-950 dark:text-white">
           {t("driver.assignment_title", "Your route is ready")}
         </h2>
-        <p className="mt-3 text-sm leading-6 text-slate-500">
+        <p className="mt-3 text-sm leading-6 text-slate-500 dark:text-slate-400">
           {t(
             "driver.assignment_desc",
             "Review the route summary first. Because the current system starts the route when you accept it, the main action below will immediately begin execution."
@@ -479,24 +484,24 @@ function AssignmentSheet({ route, nextStop, serviceDate, onReview, onReject, onS
           <StatTile label={t("driver.service_date", "Service Date")} value={serviceDate || "-"} tone="indigo" />
         </div>
 
-        <div className="mt-5 rounded-[24px] border border-slate-100 bg-slate-50 p-4">
-          <p className="text-sm font-semibold text-slate-900">{t("driver.first_stop", "First Stop")}</p>
-          <p className="mt-2 text-lg font-semibold text-slate-950">{nextStop?.node_name || "-"}</p>
-          <p className="mt-1 text-sm text-slate-600">{nextStop?.location || "-"}</p>
+        <div className="mt-5 rounded-[24px] border border-slate-100 bg-slate-50 p-4 dark:border-slate-700/70 dark:bg-slate-950">
+          <p className="text-sm font-semibold text-slate-900 dark:text-white">{t("driver.first_stop", "First Stop")}</p>
+          <p className="mt-2 text-lg font-semibold text-slate-950 dark:text-white">{nextStop?.node_name || "-"}</p>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{nextStop?.location || "-"}</p>
         </div>
 
         <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <button
             type="button"
             onClick={onReview}
-            className="min-h-12 rounded-2xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+            className="min-h-12 rounded-2xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700/80 dark:text-slate-200 dark:hover:bg-white/5"
           >
             {t("driver.review_route", "Review Route")}
           </button>
           <button
             type="button"
             onClick={onReject}
-            className="min-h-12 rounded-2xl border border-rose-300 bg-rose-50 px-5 py-3 text-sm font-semibold text-rose-800 transition hover:bg-rose-100"
+            className="min-h-12 rounded-2xl border border-rose-300 bg-rose-50 px-5 py-3 text-sm font-semibold text-rose-800 ring-1 ring-rose-200 transition hover:bg-rose-100 dark:bg-transparent dark:text-rose-100 dark:ring-rose-300/70 dark:hover:bg-rose-400/10"
           >
             {t("driver.reject_button", "Cannot Take Route")}
           </button>
@@ -504,7 +509,7 @@ function AssignmentSheet({ route, nextStop, serviceDate, onReview, onReject, onS
             type="button"
             onClick={onStart}
             disabled={loading}
-            className="min-h-12 rounded-2xl bg-teal-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-slate-300"
+            className="min-h-12 rounded-2xl border border-teal-300 bg-teal-50 px-5 py-3 text-sm font-semibold text-teal-700 ring-1 ring-teal-200 transition hover:bg-teal-100 disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-100 disabled:text-slate-400 dark:bg-transparent dark:text-teal-100 dark:ring-teal-300/70 dark:hover:bg-teal-400/10 dark:disabled:border-slate-700 dark:disabled:bg-transparent dark:disabled:text-slate-500"
           >
             {loading
               ? t("common.processing", "Processing...")
@@ -557,7 +562,7 @@ function StopCompletionSheet({ stop, routeStatus, loading, onClose, onSubmit }) 
 
   return (
     <div className="fixed inset-0 z-[2000] isolate flex items-end justify-center bg-slate-950/55 px-3 pb-3 sm:items-center sm:px-4 sm:pb-0">
-      <div className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-[28px] bg-white p-5 shadow-2xl sm:p-6">
+      <div className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-[28px] border border-slate-200/80 bg-white p-5 shadow-2xl dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-[0_28px_80px_rgba(0,0,0,0.38)] sm:p-6">
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-teal-700">
@@ -565,10 +570,10 @@ function StopCompletionSheet({ stop, routeStatus, loading, onClose, onSubmit }) 
                 ? t("driver.complete_stop_badge", "Complete Stop")
                 : t("driver.arrival_badge", "Arrival Confirmation")}
             </p>
-            <h2 className="mt-2 text-2xl font-semibold text-slate-900">
+            <h2 className="mt-2 text-2xl font-semibold text-slate-900 dark:text-white">
               {t("driver.complete_stop_title", "Finish Pickup")}
             </h2>
-            <p className="mt-2 text-sm leading-6 text-slate-500">
+            <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
               {t(
                 "driver.complete_stop_desc",
                 "Confirm the pickup quickly. The current system saves stop completion with timestamp, route progress, optional quantity, and note."
@@ -578,25 +583,25 @@ function StopCompletionSheet({ stop, routeStatus, loading, onClose, onSubmit }) 
           <button
             type="button"
             onClick={onClose}
-            className="min-h-11 min-w-11 rounded-full px-3 py-1 text-xl leading-none text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+            className="min-h-11 min-w-11 rounded-full border border-transparent px-3 py-1 text-xl leading-none text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:border-slate-700/80 dark:hover:bg-white/5 dark:hover:text-white"
           >
             x
           </button>
         </div>
 
-        <div className="mt-5 rounded-[24px] border border-slate-100 bg-slate-50 p-4">
-          <p className="text-sm font-semibold text-slate-900">{stop?.node_name || "-"}</p>
-          <p className="mt-1 text-sm text-slate-600">{stop?.location || "-"}</p>
+        <div className="mt-5 rounded-[24px] border border-slate-100 bg-slate-50 p-4 dark:border-slate-700/70 dark:bg-slate-950">
+          <p className="text-sm font-semibold text-slate-900 dark:text-white">{stop?.node_name || "-"}</p>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{stop?.location || "-"}</p>
         </div>
 
         <div className="mt-5 space-y-5">
           <div>
-            <p className="text-sm font-semibold text-slate-800">{t("driver.pickup_quantity", "Picked Up Quantity")}</p>
+            <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">{t("driver.pickup_quantity", "Picked Up Quantity")}</p>
             <div className="mt-3 flex items-center gap-3">
               <button
                 type="button"
                 onClick={() => updateCount((Number(actualBagCount) || 0) - 1)}
-                className="inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-200 text-xl font-semibold text-slate-700 transition hover:bg-slate-50"
+                className="inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-200 text-xl font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700/80 dark:text-slate-200 dark:hover:bg-white/5"
               >
                 -
               </button>
@@ -605,12 +610,12 @@ function StopCompletionSheet({ stop, routeStatus, loading, onClose, onSubmit }) 
                 value={actualBagCount}
                 onChange={(event) => setActualBagCount(event.target.value.replace(/[^\d]/g, ""))}
                 placeholder="0"
-                className="h-12 flex-1 rounded-2xl border border-slate-200 px-4 text-center text-lg font-semibold text-slate-900 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                className="h-12 flex-1 rounded-2xl border border-slate-200 bg-white px-4 text-center text-lg font-semibold text-slate-900 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 dark:border-slate-700/80 dark:bg-slate-950 dark:text-white dark:focus:ring-teal-400/20"
               />
               <button
                 type="button"
                 onClick={() => updateCount((Number(actualBagCount) || 0) + 1)}
-                className="inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-200 text-xl font-semibold text-slate-700 transition hover:bg-slate-50"
+                className="inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-200 text-xl font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700/80 dark:text-slate-200 dark:hover:bg-white/5"
               >
                 +
               </button>
@@ -618,7 +623,7 @@ function StopCompletionSheet({ stop, routeStatus, loading, onClose, onSubmit }) 
           </div>
 
           <div>
-            <p className="text-sm font-semibold text-slate-800">{t("driver.pickup_condition", "Pickup Condition")}</p>
+            <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">{t("driver.pickup_condition", "Pickup Condition")}</p>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
               {[
                 ...PICKUP_CONDITIONS.map((item) => ({
@@ -639,8 +644,8 @@ function StopCompletionSheet({ stop, routeStatus, loading, onClose, onSubmit }) 
                   onClick={() => setCondition(item.value)}
                   className={`flex min-h-[84px] flex-col items-center justify-center rounded-2xl border px-4 py-3 text-sm font-semibold transition ${
                     condition === item.value
-                      ? "border-teal-500 bg-teal-50 text-teal-700"
-                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                      ? "border-teal-500 bg-teal-50 text-teal-700 ring-1 ring-teal-200 dark:bg-transparent dark:text-teal-100 dark:ring-teal-300/70"
+                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700/70 dark:bg-slate-950 dark:text-slate-300 dark:hover:bg-white/5"
                   }`}
                 >
                   <DashboardIcon name={item.icon} className="h-5 w-5" />
@@ -651,7 +656,7 @@ function StopCompletionSheet({ stop, routeStatus, loading, onClose, onSubmit }) 
           </div>
 
           <label className="block">
-            <span className="text-sm font-semibold text-slate-800">
+            <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">
               {t("driver.pickup_note", "Pickup Note")}
             </span>
             <textarea
@@ -663,7 +668,7 @@ function StopCompletionSheet({ stop, routeStatus, loading, onClose, onSubmit }) 
                   ? t("driver.pickup_note_placeholder_issue", "Explain what happened at this stop.")
                   : t("driver.pickup_note_placeholder", "Optional short note.")
               }
-              className="mt-2 w-full resize-none rounded-2xl border border-slate-200 px-4 py-3 text-base text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 sm:text-sm"
+              className="mt-2 w-full resize-none rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 dark:border-slate-700/80 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:ring-teal-400/20 sm:text-sm"
             />
           </label>
 
@@ -682,7 +687,7 @@ function StopCompletionSheet({ stop, routeStatus, loading, onClose, onSubmit }) 
           <button
             type="button"
             onClick={onClose}
-            className="min-h-12 rounded-2xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
+            className="min-h-12 rounded-2xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-slate-700/80 dark:text-slate-200 dark:hover:bg-white/5"
           >
             {t("common.cancel", "Cancel")}
           </button>
@@ -690,7 +695,7 @@ function StopCompletionSheet({ stop, routeStatus, loading, onClose, onSubmit }) 
             type="button"
             onClick={handleSubmit}
             disabled={loading || !proofFiles.length}
-            className="min-h-12 rounded-2xl bg-teal-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-slate-300"
+            className="min-h-12 rounded-2xl border border-teal-300 bg-teal-50 px-5 py-3 text-sm font-semibold text-teal-700 ring-1 ring-teal-200 transition hover:bg-teal-100 disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-100 disabled:text-slate-400 dark:bg-transparent dark:text-teal-100 dark:ring-teal-300/70 dark:hover:bg-teal-400/10 dark:disabled:border-slate-700 dark:disabled:bg-transparent dark:disabled:text-slate-500"
           >
             {loading
               ? t("common.processing", "Processing...")
@@ -707,14 +712,14 @@ function MissionEmptyState({ driverName, onGoHistory }) {
 
   return (
     <div className="grid gap-4 xl:grid-cols-[1.2fr_0.8fr]">
-      <ContentCard className="border-teal-200 bg-[radial-gradient(circle_at_top_left,_rgba(45,212,191,0.18),_transparent_30%),linear-gradient(180deg,#ffffff_0%,#f8fafc_100%)]">
+      <ContentCard className="border-teal-200 bg-[radial-gradient(circle_at_top_left,_rgba(45,212,191,0.18),_transparent_30%),linear-gradient(180deg,#ffffff_0%,#f8fafc_100%)] dark:bg-none">
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-teal-700">
           {t("driver.waiting_badge", "Waiting Assignment")}
         </p>
-        <h3 className="mt-3 text-3xl font-semibold leading-tight text-slate-950">
+        <h3 className="mt-3 text-3xl font-semibold leading-tight text-slate-950 dark:text-white">
           {t("driver.waiting_title", "No active route right now")}
         </h3>
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">
+        <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-400">
           {t(
             "driver.waiting_desc",
             "Keep this workspace open while waiting for admin to assign a route. When a new route comes in, the task sheet will appear here first so you can review it quickly."
@@ -724,7 +729,7 @@ function MissionEmptyState({ driverName, onGoHistory }) {
           <button
             type="button"
             onClick={onGoHistory}
-            className="min-h-12 rounded-2xl bg-teal-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-teal-800"
+            className="min-h-12 rounded-2xl border border-teal-300 bg-teal-50 px-5 py-3 text-sm font-semibold text-teal-700 ring-1 ring-teal-200 transition hover:bg-teal-100 dark:bg-transparent dark:text-teal-100 dark:ring-teal-300/70 dark:hover:bg-teal-400/10"
           >
             {t("driver.open_recent_history", "Open Recent History")}
           </button>
@@ -737,16 +742,16 @@ function MissionEmptyState({ driverName, onGoHistory }) {
             {initialsFromName(driverName)}
           </div>
           <div>
-            <p className="text-sm text-slate-500">{t("driver.current_driver", "Current Driver")}</p>
-            <p className="mt-1 text-xl font-semibold text-slate-950">{driverName}</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">{t("driver.current_driver", "Current Driver")}</p>
+            <p className="mt-1 text-xl font-semibold text-slate-950 dark:text-white">{driverName}</p>
           </div>
         </div>
 
-        <div className="mt-5 rounded-[24px] border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center">
+        <div className="mt-5 rounded-[24px] border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center dark:border-slate-700/70 dark:bg-slate-950">
           <span className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-200 text-slate-500">
             <DashboardIcon name="route" className="h-6 w-6" />
           </span>
-          <p className="mt-4 text-sm font-semibold text-slate-800">
+          <p className="mt-4 text-sm font-semibold text-slate-800 dark:text-slate-100">
             {t("driver.no_route_widget", "No route has been assigned yet")}
           </p>
         </div>
@@ -760,14 +765,14 @@ function AssignmentPreparationCard({ route, nextStop, progressPercent, completed
 
   return (
     <div className="grid gap-4 xl:grid-cols-[1.15fr_0.85fr]">
-      <ContentCard className="border-amber-200 bg-[radial-gradient(circle_at_top_left,_rgba(251,191,36,0.16),_transparent_28%),linear-gradient(180deg,#ffffff_0%,#fffaf0_100%)]">
+      <ContentCard className="border-amber-200 bg-[radial-gradient(circle_at_top_left,_rgba(251,191,36,0.16),_transparent_28%),linear-gradient(180deg,#ffffff_0%,#fffaf0_100%)] dark:bg-none">
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-amber-700">
           {t("driver.prep_badge", "Ready To Start")}
         </p>
-        <h3 className="mt-3 text-3xl font-semibold leading-tight text-slate-950">
+        <h3 className="mt-3 text-3xl font-semibold leading-tight text-slate-950 dark:text-white">
           {t("driver.prep_title", "Route accepted flow starts here")}
         </h3>
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">
+        <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-400">
           {t(
             "driver.prep_desc",
             "Check the route summary and first stop before starting. In the current logic, starting the route also confirms the assignment."
@@ -785,7 +790,7 @@ function AssignmentPreparationCard({ route, nextStop, progressPercent, completed
           <button
             type="button"
             onClick={onOpenRoute}
-            className="min-h-12 rounded-2xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+            className="min-h-12 rounded-2xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700/80 dark:text-slate-200 dark:hover:bg-white/5"
           >
             {t("driver.review_route", "Review Route")}
           </button>
@@ -793,7 +798,7 @@ function AssignmentPreparationCard({ route, nextStop, progressPercent, completed
             type="button"
             onClick={onReject}
             disabled={!canReject}
-            className="min-h-12 rounded-2xl border border-rose-300 bg-rose-50 px-5 py-3 text-sm font-semibold text-rose-800 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-100 disabled:text-slate-500"
+            className="min-h-12 rounded-2xl border border-rose-300 bg-rose-50 px-5 py-3 text-sm font-semibold text-rose-800 ring-1 ring-rose-200 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-100 disabled:text-slate-500 disabled:ring-0 dark:bg-transparent dark:text-rose-100 dark:ring-rose-300/70 dark:hover:bg-rose-400/10 dark:disabled:border-slate-700 dark:disabled:bg-transparent dark:disabled:text-slate-500"
           >
             {t("driver.reject_button", "Cannot Take Route")}
           </button>
@@ -801,7 +806,7 @@ function AssignmentPreparationCard({ route, nextStop, progressPercent, completed
             type="button"
             onClick={onStart}
             disabled={starting}
-            className="min-h-12 rounded-2xl bg-teal-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-slate-300"
+            className="min-h-12 rounded-2xl border border-teal-300 bg-teal-50 px-5 py-3 text-sm font-semibold text-teal-700 ring-1 ring-teal-200 transition hover:bg-teal-100 disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-100 disabled:text-slate-400 disabled:ring-0 dark:bg-transparent dark:text-teal-100 dark:ring-teal-300/70 dark:hover:bg-teal-400/10 dark:disabled:border-slate-700 dark:disabled:bg-transparent dark:disabled:text-slate-500"
           >
             {starting
               ? t("common.processing", "Processing...")
@@ -814,8 +819,8 @@ function AssignmentPreparationCard({ route, nextStop, progressPercent, completed
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
           {t("driver.first_stop", "First Stop")}
         </p>
-        <p className="mt-3 text-2xl font-semibold text-slate-950">{nextStop?.node_name || "-"}</p>
-        <p className="mt-2 text-sm text-slate-600">{nextStop?.location || "-"}</p>
+        <p className="mt-3 text-2xl font-semibold text-slate-950 dark:text-white">{nextStop?.node_name || "-"}</p>
+        <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{nextStop?.location || "-"}</p>
 
         <div className="mt-5 space-y-3">
           <InfoRow label={t("driver.stop_order", "Stop Order")} value={nextStop?.stop_order || "-"} />
@@ -845,7 +850,7 @@ function ActiveMissionCard({
 
   return (
     <div className="grid gap-4 xl:grid-cols-[1.15fr_0.85fr]">
-      <ContentCard className="border-teal-200 bg-[radial-gradient(circle_at_top_left,_rgba(45,212,191,0.18),_transparent_30%),linear-gradient(180deg,#ffffff_0%,#f8fafc_100%)]">
+      <ContentCard className="border-teal-200 bg-[radial-gradient(circle_at_top_left,_rgba(45,212,191,0.18),_transparent_30%),linear-gradient(180deg,#ffffff_0%,#f8fafc_100%)] dark:bg-none">
         <div className="flex flex-wrap items-center gap-3">
           <span className="rounded-full bg-teal-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-teal-700">
             {t("driver.active_route", "Active Route")}
@@ -853,13 +858,13 @@ function ActiveMissionCard({
           <StatusPill value={activeRoute?.route_status} />
         </div>
 
-        <h3 className="mt-4 text-3xl font-semibold leading-tight text-slate-950">
+        <h3 className="mt-4 text-3xl font-semibold leading-tight text-slate-950 dark:text-white">
           {nextStop?.node_name || t("driver.no_pending_stop", "No pending stop")}
         </h3>
-        <p className="mt-2 text-base font-medium text-slate-600">
+        <p className="mt-2 text-base font-medium text-slate-600 dark:text-slate-400">
           {nextStop?.node_code || activeRoute?.route_code || "-"}
         </p>
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">
+        <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-400">
           {nextStop?.location || t("driver.route_clear", "Current route is clear")}
         </p>
 
@@ -896,7 +901,7 @@ function ActiveMissionCard({
             type="button"
             onClick={onArrive}
             disabled={!nextStop || confirmLoading}
-            className="min-h-14 rounded-2xl border border-slate-200 bg-white px-5 py-3 text-base font-semibold text-slate-800 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
+            className="min-h-14 rounded-2xl border border-slate-200 bg-white px-5 py-3 text-base font-semibold text-slate-800 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400 dark:border-slate-700/80 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-white/5 dark:disabled:bg-slate-800 dark:disabled:text-slate-500"
           >
             {confirmLoading
               ? t("common.processing", "Processing...")
@@ -916,7 +921,7 @@ function ActiveMissionCard({
             type="button"
             onClick={onIssue}
             disabled={!issueEnabled || routeLoading}
-            className="min-h-12 rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-100 disabled:text-slate-500"
+            className="min-h-12 rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-100 disabled:text-slate-500 dark:bg-transparent dark:text-rose-100 dark:hover:bg-rose-400/10 dark:disabled:border-slate-700 dark:disabled:bg-slate-800 dark:disabled:text-slate-500"
           >
             {activeRoute?.route_status === "in_progress"
               ? t("driver.emergency_button", "Emergency Stop")
@@ -1110,12 +1115,12 @@ export default function DriverDashboard() {
   const { language, t } = usePreferences()
   const [dashboard, setDashboard] = useState(null)
   const [loading, setLoading] = useState(true)
+  const dashboardRef = useRef(null)
+  const loadedServiceDateRef = useRef(null)
   const [error, setError] = useState("")
   const [notice, setNotice] = useState("")
   const [submitting, setSubmitting] = useState("")
   const [selectedServiceDate, setSelectedServiceDate] = useState("")
-  const [serviceDateSearch, setServiceDateSearch] = useState("")
-  const [serviceDateSearchOpen, setServiceDateSearchOpen] = useState(false)
   const [issueMode, setIssueMode] = useState("")
   const [completionOpen, setCompletionOpen] = useState(false)
   const [dismissedAssignmentRouteId, setDismissedAssignmentRouteId] = useState("")
@@ -1130,14 +1135,28 @@ export default function DriverDashboard() {
 
   useEffect(() => {
     let active = true
+    const requestedServiceDate = selectedServiceDate || ""
+
+    if (dashboardRef.current && loadedServiceDateRef.current === requestedServiceDate) {
+      setLoading(false)
+      return () => {
+        active = false
+      }
+    }
 
     async function loadDashboard() {
-      setLoading(true)
+      const shouldBlockWorkspace = !dashboardRef.current
+
+      if (shouldBlockWorkspace) {
+        setLoading(true)
+      }
       setError("")
 
       try {
         const result = await getDriverDashboard(selectedServiceDate)
         if (active) {
+          dashboardRef.current = result
+          loadedServiceDateRef.current = selectedServiceDate || result?.selected_service_date || ""
           setDashboard(result)
           if (!selectedServiceDate && result?.selected_service_date) {
             setSelectedServiceDate(result.selected_service_date)
@@ -1159,7 +1178,7 @@ export default function DriverDashboard() {
     return () => {
       active = false
     }
-  }, [activePanel, selectedServiceDate, t])
+  }, [selectedServiceDate, t])
 
   const activeRoute = dashboard?.active_route || null
   const nextStop = dashboard?.next_stop || null
@@ -1168,12 +1187,6 @@ export default function DriverDashboard() {
     () => dashboard?.available_service_dates || [],
     [dashboard?.available_service_dates]
   )
-  const filteredServiceDates = useMemo(() => {
-    const query = serviceDateSearch.trim().toLowerCase()
-    if (!query) return availableServiceDates.slice(0, 8)
-
-    return availableServiceDates.filter((date) => date.toLowerCase().includes(query)).slice(0, 8)
-  }, [availableServiceDates, serviceDateSearch])
   const completedStops = routeStops.filter((stop) => stop.stop_status === "completed").length
   const remainingStops = routeStops.filter((stop) => stop.stop_status !== "completed").length
   const progressPercent = routeStops.length ? Math.round((completedStops / routeStops.length) * 100) : 0
@@ -1193,10 +1206,91 @@ export default function DriverDashboard() {
       dismissedAssignmentRouteId !== activeRoute.route_id &&
       ["dashboard", "route"].includes(activePanel)
   )
+  const driverPageSnapshot = useMemo(() => {
+    const pageTitles = {
+      dashboard: "Driver Dashboard",
+      route: "Driver Route",
+      history: "Driver History",
+      notifications: "Driver Notifications",
+      profile: "Driver Profile",
+    }
 
-  useEffect(() => {
-    setServiceDateSearch(selectedServiceDate || "")
-  }, [selectedServiceDate])
+    const panelActions = {
+      dashboard: ["Open Route Detail", "Start Route", "Navigate", "Confirm Pickup"],
+      route: ["Navigate", "Confirm Pickup", "Cannot Take Route", "Emergency Stop"],
+      history: ["Search Service Date", "Review Past Routes"],
+      notifications: ["Review Notifications"],
+      profile: ["Review Profile"],
+    }
+
+    const nextRecommendedStep = loading
+      ? "Wait for driver data"
+      : activePanel === "history"
+        ? "Review Route History"
+        : !activeRoute
+          ? "Wait for Route Assignment"
+          : activeRoute.route_status === "pending_driver_confirmation"
+            ? "Start Route"
+            : activeRoute.route_status === "in_progress"
+              ? "Confirm Pickup"
+              : "Review Active Route"
+
+    return {
+      pageTitle: pageTitles[activePanel] || "Driver Workspace",
+      visibleActions: panelActions[activePanel] || [],
+      summaryCards: [
+        { label: "Panel", value: activePanel },
+        { label: "Service Date", value: selectedServiceDate || "-" },
+        { label: "Route Status", value: activeRoute?.route_status || "waiting_assignment" },
+        { label: "Progress", value: `${progressPercent}%` },
+      ],
+      pageState: {
+        status: error
+          ? "error"
+          : loading
+            ? "loading"
+            : activeRoute || activePanel === "history" || activePanel === "profile" || activePanel === "notifications"
+              ? "ready"
+              : "empty",
+        loading,
+        submitting,
+        error: error || "",
+      },
+      pageData: {
+        activePanel,
+        serviceDate: selectedServiceDate || null,
+        routeStatus: activeRoute?.route_status || null,
+        routeCode: activeRoute?.route_code || null,
+        nextStopName: nextStop?.node_name || null,
+        nextStopCode: nextStop?.node_code || null,
+        totalStops: routeStops.length,
+        completedStops,
+        remainingStops,
+        progressPercent,
+        routeScope: activeRouteScopeLabel,
+        routeModuleEnabled,
+        showAssignmentSheet,
+        nextRecommendedStep,
+      },
+    }
+  }, [
+    activePanel,
+    activeRoute,
+    activeRouteScopeLabel,
+    completedStops,
+    error,
+    loading,
+    nextStop?.node_code,
+    nextStop?.node_name,
+    progressPercent,
+    remainingStops,
+    routeModuleEnabled,
+    routeStops.length,
+    selectedServiceDate,
+    showAssignmentSheet,
+    submitting,
+  ])
+  useRegisterPageSnapshot(driverPageSnapshot)
 
   useEffect(() => {
     setCompletionOpen(false)
@@ -1230,29 +1324,6 @@ export default function DriverDashboard() {
   function openStopNavigation(stop) {
     if (!stop?.latitude || !stop?.longitude) return
     window.open(`https://www.google.com/maps?q=${stop.latitude},${stop.longitude}`, "_blank", "noopener,noreferrer")
-  }
-
-  function selectServiceDate(date) {
-    if (!date) return
-    setSelectedServiceDate(date)
-    setServiceDateSearch(date)
-    setServiceDateSearchOpen(false)
-  }
-
-  function handleServiceDateSearchChange(value) {
-    setServiceDateSearch(value)
-    setServiceDateSearchOpen(true)
-    if (availableServiceDates.includes(value)) {
-      setSelectedServiceDate(value)
-      setServiceDateSearchOpen(false)
-    }
-  }
-
-  function handleServiceDateKeyDown(event) {
-    if (event.key !== "Enter") return
-    event.preventDefault()
-    const exactMatch = availableServiceDates.find((date) => date === serviceDateSearch.trim())
-    selectServiceDate(exactMatch || filteredServiceDates[0])
   }
 
   const routeHistoryGroups = useMemo(() => {
@@ -1612,13 +1683,13 @@ export default function DriverDashboard() {
       ) : null}
 
       <div className="space-y-4">
-        <section className="rounded-[26px] border border-slate-200 bg-white px-4 py-4 shadow-sm sm:px-5 sm:py-5">
+        <section className="rounded-[26px] border border-slate-200/80 bg-white px-4 py-4 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none sm:px-5 sm:py-5">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-teal-800">
                 {t("driver.overview_label", "Daily Route Overview")}
               </p>
-              <h2 className="mt-1 text-xl font-semibold leading-tight text-slate-950 sm:text-2xl">
+              <h2 className="mt-1 text-xl font-semibold leading-tight text-slate-950 dark:text-white sm:text-2xl">
                 {activePanel === "dashboard"
                   ? t("driver.mission_control", "Mission Control")
                   : activePanel === "route"
@@ -1630,7 +1701,7 @@ export default function DriverDashboard() {
                   : t("driver.profile_title", "Driver Profile")}
               </h2>
               <div className="mt-3 flex flex-wrap gap-2">
-                <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700">
+                <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:border-slate-700/70 dark:bg-transparent dark:text-slate-200">
                   <DashboardIcon name="pin" className="h-3.5 w-3.5" />
                   {t("driver.site_label", "Site")}: {driverSiteLabel}
                 </span>
@@ -1645,7 +1716,7 @@ export default function DriverDashboard() {
                   {activeRouteScopeLabel}
                 </span>
                 {selectedServiceDate ? (
-                  <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700">
+                  <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:border-slate-700/70 dark:bg-transparent dark:text-slate-200">
                     <DashboardIcon name="calendar" className="h-3.5 w-3.5" />
                     {formatServiceDate(selectedServiceDate, language)}
                   </span>
@@ -1654,48 +1725,16 @@ export default function DriverDashboard() {
             </div>
 
             {availableServiceDates.length > 0 && !showRouteScopeGate && activePanel !== "profile" ? (
-              <label className="relative block w-full max-w-xs">
+              <label className="relative z-[1200] block w-full max-w-xs">
                 <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">
                   {t("driver.service_date", "Service Date")}
                 </span>
-                <div className="pointer-events-none absolute left-4 top-[2.3rem] z-[1] text-slate-400">
-                  <DashboardIcon name="calendar" className="h-4 w-4" />
-                </div>
-                <input
-                  type="search"
-                  value={serviceDateSearch}
-                  onChange={(event) => handleServiceDateSearchChange(event.target.value)}
-                  onFocus={() => setServiceDateSearchOpen(true)}
-                  onBlur={() => window.setTimeout(() => setServiceDateSearchOpen(false), 120)}
-                  onKeyDown={handleServiceDateKeyDown}
-                  placeholder={t("driver.search_service_date", "Search service date")}
-                  className="mt-1 min-h-11 w-full rounded-2xl border border-slate-300 bg-white pl-11 pr-4 py-2.5 text-sm font-semibold text-slate-800 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                <DatePicker
+                  value={selectedServiceDate}
+                  onChange={(event) => setSelectedServiceDate(event.target.value)}
+                  className="mt-1 min-h-11 rounded-2xl border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-800 dark:border-slate-700/80 dark:text-slate-100"
+                  placeholder={t("driver.service_date_placeholder", "Pick service date")}
                 />
-                {serviceDateSearchOpen ? (
-                  <div className="absolute right-0 z-20 mt-2 max-h-64 w-full overflow-y-auto rounded-2xl border border-slate-300 bg-white p-1.5 shadow-2xl">
-                    {filteredServiceDates.length ? (
-                      filteredServiceDates.map((date) => (
-                        <button
-                          key={date}
-                          type="button"
-                          onMouseDown={(event) => event.preventDefault()}
-                          onClick={() => selectServiceDate(date)}
-                          className={`flex min-h-10 w-full items-center rounded-xl px-3 text-left text-sm font-semibold transition ${
-                            date === selectedServiceDate
-                              ? "bg-teal-700 text-white"
-                              : "text-slate-700 hover:bg-teal-50 hover:text-teal-900"
-                          }`}
-                        >
-                          {date}
-                        </button>
-                      ))
-                    ) : (
-                      <p className="px-3 py-3 text-sm font-semibold text-slate-500">
-                        {t("common.no_data", "No data")}
-                      </p>
-                    )}
-                  </div>
-                ) : null}
               </label>
             ) : null}
           </div>
@@ -1708,7 +1747,7 @@ export default function DriverDashboard() {
         />
 
         {notice ? (
-          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700 dark:border-emerald-300/70 dark:bg-transparent dark:text-emerald-100">
             {notice}
           </div>
         ) : null}

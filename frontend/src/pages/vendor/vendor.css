@@ -10,6 +10,18 @@
   --vendor-shadow: 0 24px 70px rgba(20, 49, 74, 0.14);
 }
 
+html.dark {
+  --vendor-bg: linear-gradient(135deg, #071321 0%, #0f1d2b 52%, #102a35 100%);
+  --vendor-card: rgba(17, 28, 43, 0.86);
+  --vendor-card-border: rgba(148, 163, 184, 0.22);
+  --vendor-text: #e5edf6;
+  --vendor-muted: #94a3b8;
+  --vendor-accent: #2dd4bf;
+  --vendor-accent-dark: #5eead4;
+  --vendor-error: #fb7185;
+  --vendor-shadow: 0 24px 70px rgba(0, 0, 0, 0.34);
+}
+
 body.vendor-auth-body {
   margin: 0;
   background: var(--vendor-bg);

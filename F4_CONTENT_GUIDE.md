@@ -7,6 +7,19 @@ Panduan ini dibuat untuk membantu penyusunan `Form4-Implementation - Group 10.do
 - selaras dengan implementasi aktual di codebase,
 - dan tidak overclaim pada bagian yang masih prototype atau mock.
 
+Catatan pendukung di project ini:
+
+- [F4_SNIPPET_NOTES.md](/Users/mels/Documents/Uni/My%20Project/logistic-system/F4_SNIPPET_NOTES.md)
+- [F4_A2_CODE_SNIPPETS.md](/Users/mels/Documents/Uni/My%20Project/logistic-system/F4_A2_CODE_SNIPPETS.md)
+- [F4_A3_SECTION_DRAFT.md](/Users/mels/Documents/Uni/My%20Project/logistic-system/F4_A3_SECTION_DRAFT.md)
+- [F4_A3_CODE_SNIPPETS.md](/Users/mels/Documents/Uni/My%20Project/logistic-system/F4_A3_CODE_SNIPPETS.md)
+- [F4_A4_SECTION_DRAFT.md](/Users/mels/Documents/Uni/My%20Project/logistic-system/F4_A4_SECTION_DRAFT.md)
+- [F4_A4_CODE_SNIPPETS.md](/Users/mels/Documents/Uni/My%20Project/logistic-system/F4_A4_CODE_SNIPPETS.md)
+- [F4_A5_SECTION_DRAFT.md](/Users/mels/Documents/Uni/My%20Project/logistic-system/F4_A5_SECTION_DRAFT.md)
+- [F4_A5_CODE_SNIPPETS.md](/Users/mels/Documents/Uni/My%20Project/logistic-system/F4_A5_CODE_SNIPPETS.md)
+- [F4_A6_SECTION_DRAFT.md](/Users/mels/Documents/Uni/My%20Project/logistic-system/F4_A6_SECTION_DRAFT.md)
+- [F4_A6_CODE_SNIPPETS.md](/Users/mels/Documents/Uni/My%20Project/logistic-system/F4_A6_CODE_SNIPPETS.md)
+
 ## 1. Strategi Utama F4
 
 F4 bukan lagi tempat menjelaskan teori panjang. Fokus dosen biasanya ada di tiga hal:

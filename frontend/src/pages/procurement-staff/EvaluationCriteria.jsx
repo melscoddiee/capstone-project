@@ -19,7 +19,7 @@ export default function EvaluationCriteria() {
         <section className="rounded-[32px] bg-white p-8 shadow-sm ring-1 ring-slate-100">
           <h1 className="text-3xl font-semibold text-slate-900">Evaluation Criteria</h1>
           <p className="mt-3 max-w-3xl text-slate-500">
-            This page previews the AHP structure used by procurement to define how important each vendor criterion is before the prediction model is applied.
+            This page previews the scoring weights used by procurement to define how important each vendor criterion is before evaluation results are published.
           </p>
         </section>
 
@@ -28,7 +28,7 @@ export default function EvaluationCriteria() {
             <div className="flex items-center justify-between gap-4">
               <h2 className="text-xl font-semibold text-slate-900">AHP Weight Distribution</h2>
               <span className="rounded-full bg-sky-50 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-sky-700">
-                Prototype
+                5 KPI
               </span>
             </div>
 
@@ -81,7 +81,7 @@ export default function EvaluationCriteria() {
                   Procurement staff owns this configuration because it reflects business judgment, not system access control.
                 </div>
                 <div className="rounded-2xl bg-slate-50 p-4">
-                  Once criteria are finalized, the evaluation engine can combine weighted score with Random Forest and XGBoost outputs.
+                  The evaluation engine combines these weighted KPI scores into ranking and recommendation support.
                 </div>
               </div>
             </div>

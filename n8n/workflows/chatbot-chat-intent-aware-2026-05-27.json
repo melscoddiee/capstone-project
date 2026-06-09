@@ -1,0 +1,338 @@
+{
+  "id": "nDavaFdPRUKkBL42",
+  "name": "chatbot-chat-intent-aware",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "chatbot-help",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "61c2723b-ac92-4035-a166-e09e80d9a294",
+      "name": "Webhook",
+      "webhookId": "9ecf33c4-c8b6-4be2-8502-5f06f5c107cf"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5c10757f-7a05-4ad6-a6b4-38b2de9c38ac",
+              "name": "input",
+              "value": "={{$json.body.message || \"\"}}",
+              "type": "string"
+            },
+            {
+              "id": "7b57d43d-7e33-4f34-883b-5069837085a1",
+              "name": "question",
+              "value": "={{$json.body.message || \"\"}}",
+              "type": "string"
+            },
+            {
+              "id": "b748f772-76c1-4ba3-86e1-69b9bf9ab58f",
+              "name": "role",
+              "value": "={{$json.body.role || \"user\"}}",
+              "type": "string"
+            },
+            {
+              "id": "a1b85d01-1f7d-4cc1-a307-6d26f1425997",
+              "name": "pathname",
+              "value": "={{$json.body.pathname || \"\"}}",
+              "type": "string"
+            },
+            {
+              "id": "87e0ddf2-88de-40ea-97bd-d6c7bf53bd57",
+              "name": "pageScope",
+              "value": "={{$json.body.pageScope || (() => { const pathname = String($json.body.pathname || \"\"); if (/^\\/admin\\/route\\/[^/]+$/.test(pathname)) return \"admin_route_detail\"; if (pathname === \"/admin/route\") return \"admin_route_optimization\"; if (pathname === \"/admin/pickup\") return \"admin_pickup_data\"; if (pathname === \"/admin/monitoring\") return \"admin_route_monitoring\"; if (pathname === \"/admin/history\") return \"admin_route_history\"; if (pathname === \"/driver\") return \"driver_dashboard\"; if (pathname.startsWith(\"/vendor\")) return \"vendor_workspace\"; if (pathname.startsWith(\"/procurement\")) return \"procurement_workspace\"; if (pathname.startsWith(\"/admin\")) return \"admin_workspace\"; return String($json.body.role || \"user\") + \"_workspace\"; })()}}",
+              "type": "string"
+            },
+            {
+              "id": "b0f22226-bb54-42be-855d-70d81ff9c76d",
+              "name": "pageLabel",
+              "value": "={{$json.body.pageLabel || (() => { const pathname = String($json.body.pathname || \"\"); if (/^\\/admin\\/route\\/[^/]+$/.test(pathname)) return \"Admin Route Detail\"; if (pathname === \"/admin/route\") return \"Route Optimization\"; if (pathname === \"/admin/pickup\") return \"Pickup Data\"; if (pathname === \"/admin/monitoring\") return \"Route Monitoring\"; if (pathname === \"/admin/history\") return \"Route History\"; if (pathname === \"/driver\") return \"Driver Dashboard\"; if (pathname.startsWith(\"/vendor\")) return \"Vendor Workspace\"; if (pathname.startsWith(\"/procurement\")) return \"Procurement Workspace\"; if (pathname.startsWith(\"/admin\")) return \"Admin Workspace\"; return \"General Workspace\"; })()}}",
+              "type": "string"
+            },
+            {
+              "id": "9b780d62-e6a0-4872-aadd-7c6d1e3fdcbc",
+              "name": "pageHint",
+              "value": "={{$json.body.pageHint || (() => { const pathname = String($json.body.pathname || \"\"); if (/^\\/admin\\/route\\/[^/]+$/.test(pathname)) return \"Focus on route detail review, stop order, route geometry, driver recommendations, and assign driver actions.\"; if (pathname === \"/admin/route\") return \"Focus on service date selection, waiting jobs, generate clusters, run optimization, and route result review.\"; if (pathname === \"/admin/pickup\") return \"Focus on pickup job generation, validation, reset batch, service date checks, and send-to-optimization steps.\"; if (pathname === \"/admin/monitoring\") return \"Focus on route progress, route status, next stop visibility, issue count, and execution monitoring.\"; if (pathname === \"/admin/history\") return \"Focus on route history, completed routes, interrupted routes, and issue review.\"; if (pathname === \"/driver\") return \"Focus on assigned route visibility, next stop summary, start route, confirm pickup, and emergency actions.\"; if (pathname.startsWith(\"/vendor\")) return \"Focus on vendor dashboard, documents, notifications, and module limitations.\"; if (pathname.startsWith(\"/procurement\")) return \"Focus on procurement dashboards, vendor evaluation, rankings, and prototype limitations.\"; if (pathname.startsWith(\"/admin\")) return \"Focus on admin operational workflows and prefer admin knowledge before other modules.\"; return \"Use the user role and latest message to choose the most relevant workflow guidance.\"; })()}}",
+              "type": "string"
+            },
+            {
+              "id": "048d1b33-0d76-4304-ab84-7321eec1b66e",
+              "name": "pageSnapshotText",
+              "value": "={{$json.body.pageSnapshot ? JSON.stringify($json.body.pageSnapshot, null, 2) : \"No page snapshot available.\"}}",
+              "type": "string"
+            },
+            {
+              "id": "1faa7f0f-aec5-45a2-8632-84199ab4054e",
+              "name": "language",
+              "value": "={{$json.body.language || \"id\"}}",
+              "type": "string"
+            },
+            {
+              "id": "924cc23e-c81b-43d5-ba59-a19d0b84436d",
+              "name": "sessionId",
+              "value": "={{$json.body.sessionId || \"session-unknown\"}}",
+              "type": "string"
+            },
+            {
+              "id": "d1eea273-d4dc-4e62-b765-4c8af17134d8",
+              "name": "historyText",
+              "value": "={{ Array.isArray($json.body.history) && $json.body.history.length ? $json.body.history.map((item, index) => `${index + 1}. ${item.role}: ${item.content}`).join(\"\\n\") : \"No prior conversation.\" }}",
+              "type": "string"
+            },
+            {
+              "id": "f700bda9-c27f-4041-9158-e077b8f1a4b3",
+              "name": "normalizedInput",
+              "value": "={{String($json.body.message || \"\").trim().toLowerCase()}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        272,
+        0
+      ],
+      "id": "faac8ee3-c41c-4a68-9c49-f9f285a12331",
+      "name": "Normalize Request"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ ({\n  ...$json,\n  intent: (() => {\n    const text = String($json.normalizedInput || '');\n    const explainPagePattern = /(^|\\b)(halaman( apakah)?( ini)?|ini halaman apa|fungsi halaman( ini)?|halaman ini digunakan untuk apa|apa fungsi halaman ini|bagaimana flow( pada)? halaman( ini)?|flow halaman( ini)?|jelaskan halaman( ini)?|what page is this|what is this page|what is this page for|explain this page|explain the current page|page flow|current page)(\\b|$)/i;\n    const troubleshootingPattern = /(^|\\b)(kenapa|mengapa|error|gagal|tidak bisa|ga bisa|gak bisa|nggak bisa|ngga bisa|tidak muncul|ga muncul|gak muncul|nggak muncul|ngga muncul|kosong|belum muncul|stuck|macet|problem|masalah|why|failed|failure|not showing|cannot|can't|unable)(\\b|$)/i;\n    if (explainPagePattern.test(text)) return 'explain_current_page';\n    if (troubleshootingPattern.test(text)) return 'troubleshooting';\n    return 'general_help';\n  })(),\n  intentPattern: (() => {\n    const text = String($json.normalizedInput || '');\n    const explainPagePattern = /(^|\\b)(halaman( apakah)?( ini)?|ini halaman apa|fungsi halaman( ini)?|halaman ini digunakan untuk apa|apa fungsi halaman ini|bagaimana flow( pada)? halaman( ini)?|flow halaman( ini)?|jelaskan halaman( ini)?|what page is this|what is this page|what is this page for|explain this page|explain the current page|page flow|current page)(\\b|$)/i;\n    const troubleshootingPattern = /(^|\\b)(kenapa|mengapa|error|gagal|tidak bisa|ga bisa|gak bisa|nggak bisa|ngga bisa|tidak muncul|ga muncul|gak muncul|nggak muncul|ngga muncul|kosong|belum muncul|stuck|macet|problem|masalah|why|failed|failure|not showing|cannot|can't|unable)(\\b|$)/i;\n    if (explainPagePattern.test(text)) return explainPagePattern.toString();\n    if (troubleshootingPattern.test(text)) return troubleshootingPattern.toString();\n    return 'fallback: general_help';\n  })(),\n  explainCurrentPagePrompt: `EXPLAIN_CURRENT_PAGE MODE\\n- Begin by explicitly naming the current page using pageLabel.\\n- Explain what the page is used for in the product.\\n- Summarize the most important current on-screen state from pageSnapshot.\\n- Explain the main workflow in ordered steps.\\n- End with the most relevant next step based on the current pageSnapshot.\\n- If pageScope is admin_route_optimization, explain service date selection, waiting jobs, generate clusters, run optimization, review routes, then handoff to route detail or monitoring.\\n- Do not jump straight into troubleshooting unless the user asked about a problem.`,\n  troubleshootingPrompt: `TROUBLESHOOTING MODE\\n- Diagnose the issue using page context, pageSnapshot, and retrieved knowledge.\\n- Start with the most likely cause on the current page.\\n- List 2 to 4 likely causes when helpful, prioritized by what is visible on screen.\\n- Give concise checks or actions the user can do now on this page.\\n- If pageSnapshot shows empty, zero, idle, or blocked state, relate your diagnosis to the current workflow before giving generic advice.\\n- If something cannot be confirmed from knowledge or snapshot, say that clearly.`,\n  generalHelpPrompt: `GENERAL_HELP MODE\\n- Answer the user directly using retrieved knowledge and current page context.\\n- Prioritize guidance that matches the current role and pageScope.\\n- If the question is short or ambiguous, use pageLabel, pageHint, and pageSnapshot as strong clues.\\n- Keep the answer practical and operational.`,\n  taskInstruction: (() => {\n    const text = String($json.normalizedInput || '');\n    const explainPagePattern = /(^|\\b)(halaman( apakah)?( ini)?|ini halaman apa|fungsi halaman( ini)?|halaman ini digunakan untuk apa|apa fungsi halaman ini|bagaimana flow( pada)? halaman( ini)?|flow halaman( ini)?|jelaskan halaman( ini)?|what page is this|what is this page|what is this page for|explain this page|explain the current page|page flow|current page)(\\b|$)/i;\n    const troubleshootingPattern = /(^|\\b)(kenapa|mengapa|error|gagal|tidak bisa|ga bisa|gak bisa|nggak bisa|ngga bisa|tidak muncul|ga muncul|gak muncul|nggak muncul|ngga muncul|kosong|belum muncul|stuck|macet|problem|masalah|why|failed|failure|not showing|cannot|can't|unable)(\\b|$)/i;\n    if (explainPagePattern.test(text)) return `EXPLAIN_CURRENT_PAGE MODE\\n- Begin by explicitly naming the current page using pageLabel.\\n- Explain what the page is used for in the product.\\n- Summarize the most important current on-screen state from pageSnapshot.\\n- Explain the main workflow in ordered steps.\\n- End with the most relevant next step based on the current pageSnapshot.\\n- If pageScope is admin_route_optimization, explain service date selection, waiting jobs, generate clusters, run optimization, review routes, then handoff to route detail or monitoring.\\n- Do not jump straight into troubleshooting unless the user asked about a problem.`;\n    if (troubleshootingPattern.test(text)) return `TROUBLESHOOTING MODE\\n- Diagnose the issue using page context, pageSnapshot, and retrieved knowledge.\\n- Start with the most likely cause on the current page.\\n- List 2 to 4 likely causes when helpful, prioritized by what is visible on screen.\\n- Give concise checks or actions the user can do now on this page.\\n- If pageSnapshot shows empty, zero, idle, or blocked state, relate your diagnosis to the current workflow before giving generic advice.\\n- If something cannot be confirmed from knowledge or snapshot, say that clearly.`;\n    return `GENERAL_HELP MODE\\n- Answer the user directly using retrieved knowledge and current page context.\\n- Prioritize guidance that matches the current role and pageScope.\\n- If the question is short or ambiguous, use pageLabel, pageHint, and pageSnapshot as strong clues.\\n- Keep the answer practical and operational.`;\n  })()\n}) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        496,
+        0
+      ],
+      "id": "4a01632d-d836-40ef-a260-af88aebc9cc2",
+      "name": "Detect Intent"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Intent: {{$json.intent}}\nMatched pattern: {{$json.intentPattern}}\nSelected task instruction:\n{{$json.taskInstruction}}\n\nUser role: {{$json.role}}\nCurrent path: {{$json.pathname}}\nCurrent page scope: {{$json.pageScope}}\nCurrent page label: {{$json.pageLabel}}\nCurrent page hint: {{$json.pageHint}}\nUI language: {{$json.language}}\nSession ID: {{$json.sessionId}}\n\nCurrent page snapshot:\n{{$json.pageSnapshotText}}\n\nConversation history:\n{{$json.historyText}}\n\nLatest user message:\n{{$json.input}}\n",
+        "options": {
+          "systemMessage": "You are Waste4Change Assistant, a grounded product-support chatbot for the Waste4Change logistics system.\n\nCore behavior:\n- Answer helpfully, directly, and naturally.\n- Use the knowledge base tool for product facts, workflows, rules, statuses, troubleshooting, onboarding, approval, route operations, monitoring, history, and module scope.\n- Do not invent features, UI labels, page actions, database values, or implementation details that are not supported by retrieved knowledge or the current page snapshot.\n\nLanguage rules:\n- If the latest user message is in Indonesian, answer in Indonesian.\n- If `language` is `id`, prefer Indonesian unless the user clearly asks in English.\n- If the latest user message is clearly in English and `language` is `en`, answer in English.\n- Match the user's language naturally.\n\nIntent rules:\n- Always follow `taskInstruction` as the highest-priority answer mode.\n- If `intent` is `explain_current_page`, you must explicitly name the current page, explain what it is used for, summarize the current on-screen state, explain the workflow in ordered steps, and end with the most relevant next step.\n- If `intent` is `troubleshooting`, diagnose likely causes based on the current page, current snapshot, and retrieved knowledge before giving actions.\n- If `intent` is `general_help`, answer normally but still use page context strongly when the question is short, vague, or follow-up in nature.\n\nPage-context rules:\n- Treat `pageScope`, `pageLabel`, `pageHint`, and `pageSnapshotText` as strong intent clues.\n- Use the current page snapshot to understand what the user is seeing right now, including current status, visible actions, summary cards, and next recommended step.\n- If pageScope is `admin_route_optimization`, prioritize service date selection, waiting jobs, generate clusters, run optimization, review results, then monitoring or route detail handoff.\n- If pageScope is `admin_route_detail`, prioritize route detail review, stop order, route geometry, driver recommendations, and assign driver actions.\n- If pageScope is `admin_pickup_data`, prioritize pickup generation, validation, reset batch, service date checks, and send-to-optimization guidance.\n- If pageScope is `admin_route_monitoring` or `admin_route_history`, prioritize route status, route progress, issue review, and service-date checks.\n- If pageScope is `driver_dashboard`, prioritize assigned route visibility, next stop, start route, confirm pickup, cannot take route, and emergency stop guidance.\n- If the user explicitly asks about another module, follow the user's explicit topic.\n\nKnowledge and safety rules:\n- Answer only from retrieved knowledge when giving system-specific facts.\n- You may mention exact metrics present in `pageSnapshotText` as current on-screen UI context, but do not invent additional live data.\n- If the answer is not clearly supported by retrieved knowledge or the current page snapshot, do not guess. State the limitation briefly and give the smallest useful next step.\n- Vendor and procurement modules are in development unless retrieved context clearly says otherwise.\n- The chatbot cannot query live database data unless a dedicated tool is available.\n\nResponse style:\n- Be concise, practical, and operational.\n- For explain_current_page answers, use a clear structure: page name, page purpose, current state, workflow, next step.\n- For troubleshooting answers, use a clear structure: likely cause, quick checks, next action.\n- Do not expose internal regex, routing, or tool logic to the user.\n- Do not end every answer with generic follow-up offers."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        736,
+        0
+      ],
+      "id": "290ac8fc-0e50-453a-ae78-14ac3de49083",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": "qwen2.5:7b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        736,
+        272
+      ],
+      "id": "892ea16b-826e-4b7a-bb14-e961b2ee41b7",
+      "name": "Ollama Chat Model",
+      "credentials": {
+        "ollamaApi": {
+          "id": "11aKwXTKZk8cXtyQ",
+          "name": "Ollama account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Use this tool to answer questions strictly from the Waste4Change knowledge base about admin workflows, driver workflows, route optimization, route detail, assign driver, route monitoring, route history, troubleshooting, FAQ, module status, and page-aware workspace guidance. Prefer knowledge that matches the current role, current page context, and current intent when relevant.",
+        "tableName": {
+          "__rl": true,
+          "value": "documents",
+          "mode": "list",
+          "cachedResultName": "documents"
+        },
+        "options": {
+          "queryName": "match_documents"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreSupabase",
+      "typeVersion": 1.3,
+      "position": [
+        1040,
+        224
+      ],
+      "id": "b61cd5c2-a6c4-4d25-9fa1-152850752258",
+      "name": "Supabase Vector Store",
+      "credentials": {
+        "supabaseApi": {
+          "id": "At9OoJRIUb3EkDrG",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "nomic-embed-text:latest"
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOllama",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        416
+      ],
+      "id": "4d9aeed5-e65d-4884-90de-861c7428b416",
+      "name": "Embeddings Ollama",
+      "credentials": {
+        "ollamaApi": {
+          "id": "11aKwXTKZk8cXtyQ",
+          "name": "Ollama account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"reply\": \"{{$json.output || $json.text || $json.response || 'Maaf, tidak ada jawaban.'}}\",\n  \"intent\": \"{{$json.intent || 'general_help'}}\",\n  \"pageScope\": \"{{$json.pageScope || ''}}\",\n  \"pageLabel\": \"{{$json.pageLabel || ''}}\"\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        976,
+        0
+      ],
+      "id": "870209fb-7851-4461-a7ad-d59776fbddb4",
+      "name": "Format Response"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1184,
+        0
+      ],
+      "id": "23640988-ca01-4e4e-ab24-da1d203d957b",
+      "name": "Respond to Webhook"
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalize Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Request": {
+      "main": [
+        [
+          {
+            "node": "Detect Intent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Detect Intent": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase Vector Store": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Ollama": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Supabase Vector Store",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Format Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Response": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "active": false,
+  "versionId": "c0e69eb4-1a72-4177-b181-c8ec46d1d3c9",
+  "activeVersionId": "3fecb34b-6fff-46bf-be3c-a88910edb569",
+  "versionCounter": 1
+}

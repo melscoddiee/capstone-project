@@ -48,43 +48,108 @@ function formatUpdatedAt(value) {
   return new Date(value).toLocaleString("id-ID")
 }
 
-function buildFriendlyKpiSummaries(category) {
+function formatItemStatus(item) {
+  if (item.feedback_status) {
+    return item.feedback_status
+  }
+
+  if (item.score_category === "strong") {
+    return "Strong"
+  }
+
+  if (item.score_category === "acceptable") {
+    return "Needs monitoring"
+  }
+
+  if (item.score_category === "follow_up") {
+    return "Follow-up required"
+  }
+
+  return "Reviewed"
+}
+
+function getItemTone(item) {
+  if (item.score_category === "follow_up") {
+    return "border-rose-100 bg-rose-50 text-rose-700 ring-rose-200"
+  }
+
+  if (item.score_category === "acceptable") {
+    return "border-amber-100 bg-amber-50 text-amber-700 ring-amber-200"
+  }
+
+  if (item.score_category === "strong") {
+    return "border-emerald-100 bg-emerald-50 text-emerald-700 ring-emerald-200"
+  }
+
+  return "border-slate-100 bg-slate-50 text-slate-600 ring-slate-200"
+}
+
+function buildFriendlyKpiSummaries(result, category) {
+  if (result?.items?.length) {
+    return result.items.map((item) => ({
+      title: item.criteria_domain || item.criteria_name || "Evaluation area",
+      subtitle: item.criteria_domain ? item.criteria_name : "",
+      status: formatItemStatus(item),
+      detail: item.follow_up_note || item.feedback_note || "This area was reviewed by procurement.",
+      tone: getItemTone(item),
+      hasFollowUp: Boolean(item.follow_up_note),
+    }))
+  }
+
   if (!category) {
     return [
-      ["Delivery Performance", "Under Review", "Your delivery consistency is currently being evaluated."],
-      ["Communication Responsiveness", "Under Review", "Procurement has not published a communication assessment yet."],
-      ["Compliance Readiness", "Under Review", "Your compliance documents and supporting evidence are still being reviewed."],
+      {
+        title: "Delivery Performance",
+        status: "Under Review",
+        detail: "Your delivery consistency is currently being evaluated.",
+        tone: "border-slate-100 bg-slate-50 text-slate-600 ring-slate-200",
+      },
+      {
+        title: "Communication Responsiveness",
+        status: "Under Review",
+        detail: "Procurement has not published a communication assessment yet.",
+        tone: "border-slate-100 bg-slate-50 text-slate-600 ring-slate-200",
+      },
+      {
+        title: "Compliance Readiness",
+        status: "Under Review",
+        detail: "Your compliance documents and supporting evidence are still being reviewed.",
+        tone: "border-slate-100 bg-slate-50 text-slate-600 ring-slate-200",
+      },
     ]
   }
 
   return [
-    [
-      "Delivery Performance",
-      category,
-      category === "Good"
+    {
+      title: "Delivery Performance",
+      status: category,
+      detail: category === "Good"
         ? "Your delivery consistency is strong."
         : category === "Poor"
         ? "Delivery consistency needs focused improvement."
         : "Delivery performance is acceptable but can still be improved.",
-    ],
-    [
-      "Communication Responsiveness",
-      category === "Good" ? "Good" : category === "Poor" ? "Needs Improvement" : "Average",
-      category === "Good"
+      tone: category === "Good" ? getItemTone({ score_category: "strong" }) : category === "Poor" ? getItemTone({ score_category: "follow_up" }) : getItemTone({ score_category: "acceptable" }),
+    },
+    {
+      title: "Communication Responsiveness",
+      status: category === "Good" ? "Good" : category === "Poor" ? "Needs Improvement" : "Average",
+      detail: category === "Good"
         ? "Response time is strong and supports smooth coordination."
         : category === "Poor"
         ? "Response time needs improvement for smoother coordination."
         : "Response time is acceptable but can still be improved.",
-    ],
-    [
-      "Compliance Readiness",
-      category,
-      category === "Good"
+      tone: category === "Good" ? getItemTone({ score_category: "strong" }) : category === "Poor" ? getItemTone({ score_category: "follow_up" }) : getItemTone({ score_category: "acceptable" }),
+    },
+    {
+      title: "Compliance Readiness",
+      status: category,
+      detail: category === "Good"
         ? "Compliance evidence appears strong."
         : category === "Poor"
         ? "Compliance readiness needs attention before future evaluation."
         : "Compliance readiness is acceptable with room to improve.",
-    ],
+      tone: category === "Good" ? getItemTone({ score_category: "strong" }) : category === "Poor" ? getItemTone({ score_category: "follow_up" }) : getItemTone({ score_category: "acceptable" }),
+    },
   ]
 }
 
@@ -118,7 +183,7 @@ export default function VendorPerformanceSummary({ result, loading = false }) {
 
   if (loading) {
     return (
-      <section className="rounded-lg bg-white p-8 text-slate-400 shadow-sm ring-1 ring-slate-100">
+      <section className="rounded-lg border border-slate-200/80 bg-white p-8 text-slate-400 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:text-slate-500 dark:shadow-none">
         Loading performance summary...
       </section>
     )
@@ -131,10 +196,10 @@ export default function VendorPerformanceSummary({ result, loading = false }) {
           <p className="text-sm font-semibold uppercase text-slate-400">
             Vendor Performance
           </p>
-          <h2 className="mt-3 text-3xl font-semibold text-slate-900">
+          <h2 className="mt-3 text-3xl font-semibold text-slate-900 dark:text-white">
             Performance feedback summary
           </h2>
-          <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-500">
+          <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-500 dark:text-slate-400">
             A clear summary of your latest evaluation outcome and improvement direction.
           </p>
         </div>
@@ -145,7 +210,7 @@ export default function VendorPerformanceSummary({ result, loading = false }) {
       </div>
 
       <div className="mt-6 grid gap-4 lg:grid-cols-3">
-        <div className={`rounded-lg border p-5 shadow-sm ${styles.panel}`}>
+        <div className={`rounded-lg border p-5 shadow-sm dark:bg-transparent dark:shadow-none ${styles.panel}`}>
           <p className="text-sm font-semibold uppercase text-slate-500">
             Overall Performance Status
           </p>
@@ -157,11 +222,11 @@ export default function VendorPerformanceSummary({ result, loading = false }) {
           </p>
         </div>
 
-        <div className="rounded-lg border border-slate-100 bg-white p-5 shadow-sm">
+        <div className="rounded-lg border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
           <p className="text-sm font-semibold uppercase text-slate-500">
             Evaluation Period
           </p>
-          <p className="mt-4 text-2xl font-semibold text-slate-900">
+          <p className="mt-4 text-2xl font-semibold text-slate-900 dark:text-white">
             {safeResult.evaluation_period || "-"}
           </p>
           <p className="mt-2 text-sm text-slate-500">
@@ -169,11 +234,11 @@ export default function VendorPerformanceSummary({ result, loading = false }) {
           </p>
         </div>
 
-        <div className="rounded-lg border border-slate-100 bg-white p-5 shadow-sm">
+        <div className="rounded-lg border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
           <p className="text-sm font-semibold uppercase text-slate-500">
             Last Updated
           </p>
-          <p className="mt-4 text-base font-semibold text-slate-900">
+          <p className="mt-4 text-base font-semibold text-slate-900 dark:text-white">
             {formatUpdatedAt(safeResult.updated_at)}
           </p>
           <p className="mt-2 text-sm text-slate-500">
@@ -182,39 +247,62 @@ export default function VendorPerformanceSummary({ result, loading = false }) {
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        {buildFriendlyKpiSummaries(category).map(([title, status, detail]) => (
-          <div key={title} className="rounded-lg border border-slate-100 bg-white p-5 shadow-sm">
-            <p className="text-sm font-semibold text-slate-900">{title}</p>
-            <p className="mt-3 inline-flex rounded-full bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-600 ring-1 ring-slate-200">
-              Status: {status}
+      <div>
+        <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-sm font-semibold uppercase text-slate-400">
+              KPI Feedback
             </p>
-            <p className="mt-3 text-sm leading-6 text-slate-500">{detail}</p>
+            <p className="mt-1 text-sm text-slate-500">
+              Vendor-facing notes from the latest procurement evaluation.
+            </p>
           </div>
-        ))}
+          <p className="text-xs font-semibold uppercase text-slate-400">
+            {safeResult.items?.length ? `${safeResult.items.length} reviewed areas` : "Summary view"}
+          </p>
+        </div>
+        <div className="grid gap-4 lg:grid-cols-3">
+          {buildFriendlyKpiSummaries(safeResult, category).map((item) => (
+            <div key={`${item.title}-${item.subtitle || item.status}`} className="rounded-lg border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
+              <p className="text-sm font-semibold text-slate-900 dark:text-white">{item.title}</p>
+              {item.subtitle ? (
+                <p className="mt-1 text-xs font-medium text-slate-400">{item.subtitle}</p>
+              ) : null}
+              <p className={`mt-3 inline-flex rounded-full border px-3 py-1 text-xs font-semibold ring-1 ${item.tone}`}>
+                {item.status}
+              </p>
+              <p className="mt-3 text-sm leading-6 text-slate-500 dark:text-slate-400">{item.detail}</p>
+              {item.hasFollowUp ? (
+                <p className="mt-3 rounded-lg border border-rose-100 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
+                  Follow-up note from procurement
+                </p>
+              ) : null}
+            </div>
+          ))}
+        </div>
       </div>
 
       <div className="mt-5 grid gap-4 lg:grid-cols-2">
-        <div className="rounded-lg border border-slate-100 bg-white p-5 shadow-sm">
+        <div className="rounded-lg border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
           <p className="text-sm font-semibold uppercase text-slate-400">
             Insight
           </p>
-          <p className="mt-3 text-base leading-7 text-slate-600">
+          <p className="mt-3 text-base leading-7 text-slate-600 dark:text-slate-400">
             {safeResult.insight}
           </p>
         </div>
 
-        <div className="rounded-lg border border-slate-100 bg-white p-5 shadow-sm">
+        <div className="rounded-lg border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
           <p className="text-sm font-semibold uppercase text-slate-400">
             Recommendation
           </p>
-          <p className="mt-3 text-base leading-7 text-slate-600">
+          <p className="mt-3 text-base leading-7 text-slate-600 dark:text-slate-400">
             {safeResult.recommendation}
           </p>
         </div>
       </div>
 
-      <div className="mt-5 rounded-lg border border-sky-100 bg-sky-50 p-5 text-sm leading-6 text-sky-700">
+      <div className="mt-5 rounded-lg border border-sky-100 bg-sky-50 p-5 text-sm leading-6 text-sky-700 dark:border-sky-300/70 dark:bg-transparent dark:text-sky-100">
         {safeResult.decision_note}
       </div>
     </section>

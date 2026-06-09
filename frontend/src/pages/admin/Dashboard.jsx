@@ -83,7 +83,7 @@ function compareRouteUrgency(left, right) {
 function IconButton({ children, onClick, tone = "primary" }) {
   const toneClass =
     tone === "secondary"
-      ? "border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
+      ? "border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 dark:border-white/10 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-white/8"
       : "bg-teal-600 text-white hover:bg-teal-700"
 
   return (
@@ -109,7 +109,7 @@ function IconFrame({ children, tone = "slate" }) {
 
   return (
     <span
-      className={`inline-flex h-10 w-10 items-center justify-center rounded-2xl ${toneClass[tone] || toneClass.slate}`}
+      className={`inline-flex h-10 w-10 items-center justify-center rounded-2xl dark:bg-white/10 dark:text-slate-100 ${toneClass[tone] || toneClass.slate}`}
     >
       {children}
     </span>
@@ -118,11 +118,11 @@ function IconFrame({ children, tone = "slate" }) {
 
 function StatCard({ label, value, hint, accent = "teal", icon }) {
   const accentClass = {
-    teal: "from-teal-50 via-white to-white ring-teal-100",
-    sky: "from-sky-50 via-white to-white ring-sky-100",
-    amber: "from-amber-50 via-white to-white ring-amber-100",
-    emerald: "from-emerald-50 via-white to-white ring-emerald-100",
-    slate: "from-slate-50 via-white to-white ring-slate-100",
+    teal: "from-teal-50 via-white to-white ring-teal-100 dark:from-slate-950 dark:via-slate-950 dark:to-slate-950 dark:ring-teal-400/25",
+    sky: "from-sky-50 via-white to-white ring-sky-100 dark:from-slate-950 dark:via-slate-950 dark:to-slate-950 dark:ring-sky-400/25",
+    amber: "from-amber-50 via-white to-white ring-amber-100 dark:from-slate-950 dark:via-slate-950 dark:to-slate-950 dark:ring-amber-300/25",
+    emerald: "from-emerald-50 via-white to-white ring-emerald-100 dark:from-slate-950 dark:via-slate-950 dark:to-slate-950 dark:ring-emerald-400/25",
+    slate: "from-slate-50 via-white to-white ring-slate-100 dark:from-slate-950 dark:via-slate-950 dark:to-slate-950 dark:ring-slate-700/70",
   }
 
   return (
@@ -131,24 +131,24 @@ function StatCard({ label, value, hint, accent = "teal", icon }) {
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-sm font-medium text-slate-500">{label}</p>
-          <p className="mt-3 text-[30px] font-semibold leading-none text-slate-900">{value}</p>
+          <p className="text-sm font-medium text-slate-500 dark:text-slate-400">{label}</p>
+          <p className="mt-3 text-[30px] font-semibold leading-none text-slate-900 dark:text-white">{value}</p>
         </div>
         {icon ? <IconFrame tone={accent}>{icon}</IconFrame> : null}
       </div>
-      <p className="mt-3 text-xs leading-5 text-slate-500">{hint}</p>
+      <p className="mt-3 text-xs leading-5 text-slate-500 dark:text-slate-400">{hint}</p>
     </div>
   )
 }
 
 function StatusPill({ label, tone = "slate" }) {
   const toneClass = {
-    teal: "bg-teal-100 text-teal-700",
-    sky: "bg-sky-100 text-sky-700",
-    amber: "bg-amber-100 text-amber-700",
-    emerald: "bg-emerald-100 text-emerald-700",
-    rose: "bg-rose-100 text-rose-700",
-    slate: "bg-slate-100 text-slate-700",
+    teal: "bg-teal-100 text-teal-700 dark:bg-teal-400/14 dark:text-teal-200",
+    sky: "bg-sky-100 text-sky-700 dark:bg-sky-400/14 dark:text-sky-200",
+    amber: "bg-amber-100 text-amber-700 dark:bg-amber-400/14 dark:text-amber-200",
+    emerald: "bg-emerald-100 text-emerald-700 dark:bg-emerald-400/14 dark:text-emerald-200",
+    rose: "bg-rose-100 text-rose-700 dark:bg-rose-400/14 dark:text-rose-200",
+    slate: "bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200",
   }
 
   return (
@@ -183,7 +183,7 @@ function RunStatusBadge({ value, t }) {
 function InsightCard({ title, icon, tone = "slate", action, children }) {
   return (
     <div
-      className={`rounded-[26px] bg-white p-4 shadow-[0_18px_50px_rgba(15,23,42,0.05)] ring-1 ring-slate-200/80 ${
+      className={`rounded-[26px] bg-white p-4 shadow-[0_18px_50px_rgba(15,23,42,0.05)] ring-1 ring-slate-200/80 dark:bg-slate-950 dark:ring-white/10 ${
         action ? "cursor-pointer transition hover:-translate-y-0.5 hover:shadow-[0_20px_55px_rgba(15,23,42,0.08)]" : ""
       }`}
       onClick={action}
@@ -200,7 +200,7 @@ function InsightCard({ title, icon, tone = "slate", action, children }) {
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <IconFrame tone={tone}>{icon}</IconFrame>
-          <p className="text-sm font-semibold text-slate-900">{title}</p>
+          <p className="text-sm font-semibold text-slate-900 dark:text-white">{title}</p>
         </div>
         {action ? (
           <button
@@ -209,7 +209,7 @@ function InsightCard({ title, icon, tone = "slate", action, children }) {
               event.stopPropagation()
               action()
             }}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-slate-500 transition hover:border-slate-300 hover:text-slate-700"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-slate-500 transition hover:border-slate-300 hover:text-slate-700 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/8 dark:hover:text-white"
             aria-label={title}
           >
             <svg viewBox="0 0 20 20" className="h-4 w-4" aria-hidden="true">
@@ -1408,7 +1408,7 @@ export default function AdminDashboard() {
   return (
     <AdminLayout>
       <div className="space-y-6">
-        <section className="rounded-[32px] bg-[radial-gradient(circle_at_top_left,_rgba(20,184,166,0.16),_transparent_34%),linear-gradient(135deg,_#ffffff,_#f8fbfb)] p-6 shadow-[0_22px_60px_rgba(15,23,42,0.08)] ring-1 ring-slate-200/80">
+        <section className="rounded-[32px] bg-[radial-gradient(circle_at_top_left,_rgba(20,184,166,0.16),_transparent_34%),linear-gradient(135deg,_#ffffff,_#f8fbfb)] p-6 shadow-[0_22px_60px_rgba(15,23,42,0.08)] ring-1 ring-slate-200/80 dark:bg-[radial-gradient(circle_at_top_left,_rgba(45,212,191,0.16),_transparent_34%),linear-gradient(135deg,_#111c2b,_#0f172a)] dark:ring-white/10">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
               <div className="flex flex-wrap items-center gap-3">
@@ -1425,7 +1425,7 @@ export default function AdminDashboard() {
                   tone="sky"
                 />
               </div>
-              <h1 className="mt-4 text-3xl font-semibold tracking-tight text-slate-900 lg:text-4xl">
+              <h1 className="mt-4 text-3xl font-semibold tracking-tight text-slate-900 dark:text-white lg:text-4xl">
                 {t("dashboard.title", "Operations Dashboard")}
               </h1>
             </div>
@@ -1458,7 +1458,7 @@ export default function AdminDashboard() {
         />
 
         {!loading && !hasDataForSelectedDate ? (
-          <div className="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4 text-sm text-amber-700 md:flex-row md:items-center md:justify-between">
+          <div className="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4 text-sm text-amber-700 dark:border-amber-300/75 dark:border-l-4 dark:bg-slate-950 dark:text-amber-100 md:flex-row md:items-center md:justify-between">
             <div>
               <p className="font-semibold">
                 {t(
@@ -1466,7 +1466,7 @@ export default function AdminDashboard() {
                   "No operational data is available for the selected date."
                 )}
               </p>
-              <p className="mt-1 text-xs leading-5 text-amber-700/90">
+              <p className="mt-1 text-xs leading-5 text-amber-700/90 dark:text-amber-100/80">
                 {t(
                   "dashboard.no_data_for_date_desc",
                   "Try another service date or refresh after jobs and routes have been generated for this day."
@@ -1477,7 +1477,7 @@ export default function AdminDashboard() {
               <button
                 type="button"
                 onClick={() => setSelectedDashboardDate(availableServiceDates[0])}
-                className="rounded-xl border border-amber-300 bg-white px-4 py-2 text-sm font-semibold text-amber-700 transition hover:bg-amber-100"
+                className="rounded-xl border border-amber-300 bg-white px-4 py-2 text-sm font-semibold text-amber-700 transition hover:bg-amber-100 dark:border-amber-300/40 dark:bg-white/5 dark:text-amber-100 dark:hover:bg-amber-300/10"
               >
                 {t("dashboard.use_latest_date", "Use latest available date")}
               </button>
@@ -1491,7 +1491,7 @@ export default function AdminDashboard() {
         />
 
         {loading ? (
-          <div className="rounded-2xl border border-sky-400 bg-sky-50 px-4 py-3 text-sm text-sky-700">
+          <div className="rounded-2xl border border-sky-400 bg-sky-50 px-4 py-3 text-sm text-sky-700 dark:border-sky-300/75 dark:border-l-4 dark:bg-slate-950 dark:text-sky-100">
             {t("dashboard.loading", "Loading dashboard data...")}
           </div>
         ) : null}
@@ -1518,10 +1518,10 @@ export default function AdminDashboard() {
           >
             <div className="flex items-end justify-between gap-3">
               <div>
-                <p className="text-3xl font-semibold leading-none text-slate-900">
+                <p className="text-3xl font-semibold leading-none text-slate-900 dark:text-white">
                   {pendingDriverCount + unassignedDriverCount + highPriorityWaitingCount}
                 </p>
-                <p className="mt-2 text-xs text-slate-500">
+                <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
                   {attentionItems.length > 0
                     ? t("dashboard.attention", "Needs Attention")
                     : t("status.completed", "Completed")}
@@ -1570,7 +1570,7 @@ export default function AdminDashboard() {
           >
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-3">
-                <p className="truncate text-sm font-semibold text-slate-900">
+                <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
                   {latestRun?.run_code || "-"}
                 </p>
                 {latestRun?.status ? (
@@ -1578,21 +1578,21 @@ export default function AdminDashboard() {
                 ) : null}
               </div>
               <div className="grid grid-cols-3 gap-2 text-center">
-                <div className="rounded-2xl bg-slate-50 px-2 py-2">
+                <div className="rounded-2xl bg-slate-50 px-2 py-2 dark:bg-white/6">
                   <p className="text-[11px] text-slate-400">J</p>
-                  <p className="text-sm font-semibold text-slate-900">
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white">
                     {latestRun?.total_jobs || 0}
                   </p>
                 </div>
-                <div className="rounded-2xl bg-slate-50 px-2 py-2">
+                <div className="rounded-2xl bg-slate-50 px-2 py-2 dark:bg-white/6">
                   <p className="text-[11px] text-slate-400">C</p>
-                  <p className="text-sm font-semibold text-slate-900">
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white">
                     {latestRun?.total_clusters || 0}
                   </p>
                 </div>
-                <div className="rounded-2xl bg-slate-50 px-2 py-2">
+                <div className="rounded-2xl bg-slate-50 px-2 py-2 dark:bg-white/6">
                   <p className="text-[11px] text-slate-400">R</p>
-                  <p className="text-sm font-semibold text-slate-900">
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white">
                     {latestRun?.total_routes || 0}
                   </p>
                 </div>
@@ -1609,19 +1609,19 @@ export default function AdminDashboard() {
             <div className="space-y-3">
               <div className="flex items-center gap-4">
                 <div
-                  className="grid h-16 w-16 place-items-center rounded-full text-sm font-semibold text-slate-900"
+                  className="grid h-16 w-16 place-items-center rounded-full text-sm font-semibold text-slate-900 dark:text-white"
                   style={{
                     background: `conic-gradient(#14b8a6 0 ${routeCompletionRatio}%, #e2e8f0 ${routeCompletionRatio}% 100%)`,
                   }}
                 >
-                  <div className="grid h-11 w-11 place-items-center rounded-full bg-white">
+                  <div className="grid h-11 w-11 place-items-center rounded-full bg-white dark:bg-slate-950">
                     {routeCompletionRatio}%
                   </div>
                 </div>
-                <div className="space-y-1 text-xs text-slate-500">
-                  <p><span className="font-semibold text-slate-900">{inProgressCount}</span> live</p>
-                  <p><span className="font-semibold text-slate-900">{completedRouteCount}</span> done</p>
-                  <p><span className="font-semibold text-slate-900">{scopedRoutes.length}</span> total</p>
+                <div className="space-y-1 text-xs text-slate-500 dark:text-slate-400">
+                  <p><span className="font-semibold text-slate-900 dark:text-white">{inProgressCount}</span> live</p>
+                  <p><span className="font-semibold text-slate-900 dark:text-white">{completedRouteCount}</span> done</p>
+                  <p><span className="font-semibold text-slate-900 dark:text-white">{scopedRoutes.length}</span> total</p>
                 </div>
               </div>
               {routePulse[0] ? (
@@ -1631,10 +1631,10 @@ export default function AdminDashboard() {
                     event.stopPropagation()
                     openRouteDetail(routePulse[0])
                   }}
-                  className="w-full rounded-2xl bg-slate-50 px-3 py-2 text-left transition hover:bg-slate-100"
+                  className="w-full rounded-2xl bg-slate-50 px-3 py-2 text-left transition hover:bg-slate-100 dark:bg-white/6 dark:hover:bg-white/10"
                 >
-                  <p className="text-sm font-semibold text-slate-900">{routePulse[0].route_code}</p>
-                  <p className="text-xs text-slate-500">{routePulse[0].vehicle_code}</p>
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white">{routePulse[0].route_code}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">{routePulse[0].vehicle_code}</p>
                 </button>
               ) : null}
             </div>
@@ -1758,7 +1758,7 @@ export default function AdminDashboard() {
           </InsightCard>
         </section>
 
-        <section className="rounded-[30px] bg-white p-6 shadow-[0_18px_50px_rgba(15,23,42,0.06)] ring-1 ring-slate-200/80">
+        <section className="rounded-[30px] border border-slate-200/80 bg-white p-6 shadow-[0_18px_50px_rgba(15,23,42,0.06)] ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
           <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex items-center gap-3">
@@ -1850,7 +1850,7 @@ export default function AdminDashboard() {
           </div>
         </section>
 
-        <section className="rounded-[30px] bg-white p-6 shadow-[0_18px_50px_rgba(15,23,42,0.06)] ring-1 ring-slate-200/80">
+        <section className="rounded-[30px] border border-slate-200/80 bg-white p-6 shadow-[0_18px_50px_rgba(15,23,42,0.06)] ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
           <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
               <IconFrame tone="sky">

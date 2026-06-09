@@ -87,43 +87,43 @@ export const procurementVendors = [
 
 export const ahpCriteria = [
   {
-    criterion: "Compliance Completeness",
-    weight: 0.3,
+    criterion: "On-Time Performance",
+    weight: 0.25,
     importance: "High",
-    description: "Legal and operational documents required before vendor activation.",
+    description: "Vendor consistency in completing pickup, delivery, or assigned logistics service on the agreed schedule.",
   },
   {
-    criterion: "Punctuality",
-    weight: 0.24,
+    criterion: "Operational Reliability",
+    weight: 0.2,
     importance: "High",
-    description: "Vendor consistency in meeting pickup schedule and service time.",
+    description: "Service consistency, resource readiness, and ability to fulfill assigned logistics work.",
   },
   {
-    criterion: "Reliability",
+    criterion: "Service Execution Quality",
     weight: 0.2,
     importance: "Medium",
-    description: "Stability of service execution and operational readiness.",
+    description: "Execution quality, handling accuracy, shipment or service condition, and field work quality.",
   },
   {
-    criterion: "Service Quality",
-    weight: 0.16,
+    criterion: "Compliance & Documentation Accuracy",
+    weight: 0.2,
     importance: "Medium",
-    description: "Quality of execution, cleanliness, and accuracy in field work.",
+    description: "SLA compliance, operational document accuracy, proof of delivery, invoice support, and required logistics records.",
   },
   {
-    criterion: "Issue Rate",
-    weight: 0.1,
+    criterion: "Incident & Complaint Control",
+    weight: 0.15,
     importance: "Medium",
-    description: "Incident trend, complaints, and field trouble frequency.",
+    description: "Incident frequency, complaint control, issue response, and corrective action quality during the review period.",
   },
 ]
 
 export const ahpPairwisePreview = [
-  { left: "Compliance", right: "Punctuality", value: "3" },
-  { left: "Compliance", right: "Reliability", value: "4" },
-  { left: "Punctuality", right: "Reliability", value: "2" },
-  { left: "Punctuality", right: "Issue Rate", value: "5" },
-  { left: "Reliability", right: "Service Quality", value: "2" },
+  { left: "On-Time Performance", right: "Operational Reliability", value: "2" },
+  { left: "On-Time Performance", right: "Service Execution Quality", value: "2" },
+  { left: "On-Time Performance", right: "Incident & Complaint Control", value: "3" },
+  { left: "Operational Reliability", right: "Compliance & Documentation Accuracy", value: "1" },
+  { left: "Service Execution Quality", right: "Incident & Complaint Control", value: "2" },
 ]
 
 export const modelFeatureGroups = [
@@ -226,7 +226,7 @@ export const evaluationRuns = [
     period: "March 2026",
     vendorsProcessed: 6,
     status: "Completed",
-    note: "Prototype scoring combines AHP weight, Random Forest risk, and XGBoost performance confidence.",
+    note: "Scoring combines the five weighted logistics KPIs into ranking and recommendation support.",
   },
   {
     period: "February 2026",
