@@ -799,7 +799,7 @@ export default function FloatingChatbot() {
   }
 
   return (
-    <div className="fixed bottom-20 right-3 z-[10000] sm:bottom-5 sm:right-5">
+    <div className="fixed bottom-24 right-3 z-[60] sm:bottom-5 sm:right-5 sm:z-[10000]">
       {open ? (
         <section className="flex h-[min(620px,calc(100vh-6rem))] w-[calc(100vw-1.25rem)] max-w-[25rem] flex-col overflow-hidden rounded-[2rem] border border-teal-200/80 bg-white shadow-[0_28px_80px_rgba(15,118,135,0.22)] sm:w-[25rem]">
           <header className="relative overflow-hidden border-b border-teal-200 bg-[linear-gradient(135deg,#0f766e_0%,#0f9b8e_55%,#8ce3d7_160%)] px-5 py-4 text-white">
@@ -965,11 +965,11 @@ export default function FloatingChatbot() {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="group flex min-h-14 items-center gap-3 rounded-full border border-white/40 bg-[linear-gradient(135deg,#0f766e_0%,#0f9b8e_100%)] px-4 py-3 text-sm font-semibold text-white shadow-[0_22px_50px_rgba(15,118,110,0.32)] transition hover:-translate-y-0.5 hover:shadow-[0_28px_60px_rgba(15,118,110,0.38)]"
+          className="group flex min-h-12 items-center gap-2 rounded-full border border-white/40 bg-[linear-gradient(135deg,#0f766e_0%,#0f9b8e_100%)] px-3 py-2.5 text-xs font-semibold text-white shadow-[0_18px_40px_rgba(15,118,110,0.28)] transition hover:-translate-y-0.5 hover:shadow-[0_28px_60px_rgba(15,118,110,0.38)] sm:min-h-14 sm:gap-3 sm:px-4 sm:py-3 sm:text-sm"
           aria-label="Open Waste4Change Assistant"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-teal-700 shadow-sm">?</span>
-          <span className="hidden text-left sm:block">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-teal-700 shadow-sm">?</span>
+          <span className="max-w-[7.25rem] text-left sm:max-w-none">
             <span className="block leading-none">Ask Assistant</span>
             <span className="mt-1 block text-[11px] font-medium text-teal-50/90">{pageContext.pageLabel}</span>
           </span>
