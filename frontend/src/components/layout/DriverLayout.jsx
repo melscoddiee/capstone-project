@@ -208,11 +208,11 @@ export default function DriverLayout({
             </div>
           </header>
 
-          <div className="px-3 pb-24 pt-3 sm:p-4 sm:pb-24 lg:p-5">{children}</div>
+          <div className="px-3 pb-36 pt-3 sm:p-4 sm:pb-36 lg:p-5">{children}</div>
         </main>
       </div>
 
-      <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-slate-700/80 bg-slate-950/96 px-2 pb-[max(env(safe-area-inset-bottom),0.4rem)] pt-1.5 shadow-[0_-18px_45px_rgba(0,0,0,0.36)] backdrop-blur lg:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-[12000] border-t border-slate-700/80 bg-slate-950 px-2 pb-[max(env(safe-area-inset-bottom),0.4rem)] pt-1.5 shadow-[0_-18px_45px_rgba(0,0,0,0.42)] backdrop-blur lg:hidden">
         <div className="mx-auto grid max-w-lg grid-cols-5 gap-1">
           {menu.map((item) => {
             const active = item.path && location.pathname === item.path
