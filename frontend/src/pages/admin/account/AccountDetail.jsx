@@ -59,6 +59,16 @@ function getDocumentCandidates(filePath, folder) {
   ])].filter(Boolean)
 }
 
+function getReviewerDisplayName(profile) {
+  return (
+    profile?.reviewer_display_name
+    || profile?.reviewer?.full_name
+    || profile?.reviewer?.username
+    || profile?.reviewer_email
+    || (profile?.reviewed_by ? "Admin user" : "-")
+  )
+}
+
 export default function AccountDetail({
   LayoutComponent = AccountManagementLayout,
   backPathBase = "/admin/account",
@@ -107,6 +117,8 @@ export default function AccountDetail({
       setProfile(data)
       setForm({
         id: data.id || "",
+        driver_code: data.driver_code || "",
+        driver_master_id: data.driver_master_id || "",
         username: data.username || "",
         full_name: data.full_name || "",
         email: data.email || "",
@@ -157,7 +169,12 @@ export default function AccountDetail({
     setFeedback({ tone: "", message: "" })
 
     try {
-      const { id: _ignoredId, ...payload } = form
+      const {
+        id: _ignoredId,
+        driver_code: _ignoredDriverCode,
+        driver_master_id: _ignoredDriverMasterId,
+        ...payload
+      } = form
 
       if (role === "driver") {
         payload.capacity_bag = payload.capacity_bag ? Number(payload.capacity_bag) : null
@@ -288,10 +305,11 @@ export default function AccountDetail({
     }
 
     if (profile.reviewed_at) {
+      const reviewerName = getReviewerDisplayName(profile)
       items.push({
         title: `Review status: ${String(profile.status || "-").replace("_", " ")}`,
         time: profile.reviewed_at,
-        description: profile.review_note || "Admin sudah memberikan keputusan untuk akun ini.",
+        description: profile.review_note || `${reviewerName} made the latest decision for this account.`,
       })
     }
 
@@ -476,7 +494,7 @@ export default function AccountDetail({
                     <div>
                       <p className="text-sm text-gray-500">Reviewed By</p>
                       <p className="mt-1 text-sm text-gray-700">
-                        {profile?.reviewed_by || "-"}
+                        {getReviewerDisplayName(profile)}
                       </p>
                     </div>
                     <div>
@@ -619,7 +637,7 @@ export default function AccountDetail({
                         Last updated by admin
                       </p>
                       <p className="mt-1 text-sm text-gray-600">
-                        {profile?.reviewed_by || "Belum ada reviewer"} -{" "}
+                        {getReviewerDisplayName(profile)} -{" "}
                         {profile?.reviewed_at
                           ? new Date(profile.reviewed_at).toLocaleString("id-ID")
                           : "Belum direview"}

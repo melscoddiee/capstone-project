@@ -10,7 +10,6 @@ import { getEffectiveRole } from "../utils/authFlow"
 import ForgotPassword from "../pages/auth/ForgotPassword"
 import Login from "../pages/auth/Login"
 import RegisterDriver from "../pages/auth/RegisterDriver"
-import RegisterProcurement from "../pages/auth/RegisterProcurement"
 import RegisterVendor from "../pages/auth/RegisterVendor"
 import ResetPassword from "../pages/auth/ResetPassword"
 import WaitingApproval from "../pages/auth/WaitingApproval"
@@ -90,7 +89,7 @@ export default function AppRoutes() {
 
           <Route path="/register/driver" element={<RegisterDriver />} />
           <Route path="/register/vendor" element={<RegisterVendor />} />
-          <Route path="/register/procurement" element={<RegisterProcurement />} />
+          <Route path="/register/procurement" element={<Navigate to="/login?role=procurement_staff" replace />} />
 
           <Route path="/vendor/login" element={<Navigate to="/login" replace />} />
           <Route path="/vendor/register" element={<Navigate to="/register/vendor" replace />} />

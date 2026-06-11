@@ -6,6 +6,7 @@ import vendorImage from "../../assets/images/vendor-module.png"
 import accountImage from "../../assets/images/acc-module.png"
 import { useAuth } from "../../context/AuthContext"
 import { getEffectiveRole } from "../../utils/authFlow"
+import DashboardIcon from "../../components/layout/DashboardIcon"
 
 function ShieldIcon() {
   return (
@@ -61,6 +62,15 @@ export default function ModuleSelection() {
   const { user } = useAuth()
   const role = getEffectiveRole(user)
 
+  function handleBack() {
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      navigate(-1)
+      return
+    }
+
+    navigate("/login", { replace: true })
+  }
+
   useEffect(() => {
     if (role === "admin_operational") {
       navigate("/admin/dashboard", { replace: true })
@@ -73,6 +83,15 @@ export default function ModuleSelection() {
 
   return (
     <div className="min-h-screen bg-[#f5f7fb] px-4 py-8 text-slate-900 dark:bg-[#071321] dark:text-slate-100 sm:px-6 lg:px-8">
+      <button
+        type="button"
+        onClick={handleBack}
+        className="fixed left-5 top-5 z-30 inline-flex min-h-11 items-center gap-2 rounded-2xl border-teal-400/55 bg-slate-950/82 px-4 py-2 text-sm font-semibold text-teal-100 shadow-none backdrop-blur transition hover:border-teal-300 hover:bg-teal-400/10"
+        aria-label="Back"
+      >
+        <DashboardIcon name="arrowLeft" className="h-4 w-4" />
+        <span>Back</span>
+      </button>
       {/* <div className="mx-auto max-w-7xl rounded-[36px] bg-white px-6 py-14 shadow-[0_28px_70px_rgba(15,23,42,0.08)] ring-1 ring-slate-100 sm:px-10 lg:px-14 lg:py-20"> */}
         <div className="text-center">
           <h1 className="mx-auto max-w-4xl text-5xl font-semibold leading-tight text-teal-700 dark:text-teal-200 sm:text-6xl">

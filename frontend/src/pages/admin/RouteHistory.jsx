@@ -45,17 +45,69 @@ function StatusBadge({ value, t }) {
 
 function SummaryCard({ label, value, hint, tone = "slate" }) {
   const tones = {
-    slate: "border-slate-200",
-    teal: "border-teal-200",
-    amber: "border-amber-200",
-    emerald: "border-emerald-200",
+    slate: "border-slate-200 bg-white",
+    teal: "border-teal-200 bg-teal-50/60",
+    amber: "border-amber-200 bg-amber-50/60",
+    emerald: "border-emerald-200 bg-emerald-50/60",
   }
 
   return (
-    <div className={`rounded-[24px] border bg-white p-5 shadow-sm ${tones[tone] || tones.slate}`}>
-      <p className="text-sm text-slate-500">{label}</p>
-      <p className="mt-2 text-[28px] font-semibold leading-none text-slate-900">{value}</p>
-      {hint ? <p className="mt-2 text-sm text-slate-500">{hint}</p> : null}
+    <div className={`rounded-2xl border p-4 ${tones[tone] || tones.slate}`}>
+      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">{label}</p>
+      <p className="mt-2 text-2xl font-semibold leading-none text-slate-900">{value}</p>
+      {hint ? <p className="mt-2 text-xs leading-5 text-slate-500">{hint}</p> : null}
+    </div>
+  )
+}
+
+function TabButton({ active, label, count, onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`flex items-center gap-3 rounded-2xl border px-4 py-3 text-sm font-semibold transition ${
+        active
+          ? "border-teal-300 bg-teal-50 text-teal-800"
+          : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+      }`}
+    >
+      <span>{label}</span>
+      <span className={`rounded-full px-2 py-0.5 text-xs ${active ? "bg-white text-teal-700" : "bg-slate-100 text-slate-500"}`}>
+        {count}
+      </span>
+    </button>
+  )
+}
+
+const HISTORY_PAGE_SIZE = 20
+
+function PaginationControls({ currentPage, totalItems, totalPages, visibleStart, visibleEnd, onPrevious, onNext }) {
+  return (
+    <div className="mt-4 flex flex-col gap-3 border-t border-slate-200 pt-4 text-sm text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+      <p>
+        {visibleStart}-{visibleEnd} of {totalItems}
+      </p>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={onPrevious}
+          disabled={currentPage <= 1}
+          className="rounded-xl border border-slate-200 px-3 py-2 font-semibold text-slate-600 transition hover:border-teal-300 hover:text-teal-700 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          Previous
+        </button>
+        <span className="min-w-20 text-center text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">
+          {currentPage}/{totalPages}
+        </span>
+        <button
+          type="button"
+          onClick={onNext}
+          disabled={currentPage >= totalPages}
+          className="rounded-xl border border-slate-200 px-3 py-2 font-semibold text-slate-600 transition hover:border-teal-300 hover:text-teal-700 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          Next
+        </button>
+      </div>
     </div>
   )
 }
@@ -71,6 +123,8 @@ export default function RouteHistoryPage() {
   const [activeTab, setActiveTab] = useState("runs")
   const [selectedServiceDate, setSelectedServiceDate] = useState(searchParams.get("date") || "")
   const [searchText, setSearchText] = useState("")
+  const [runsPage, setRunsPage] = useState(1)
+  const [routesPage, setRoutesPage] = useState(1)
 
   const loadHistory = useCallback(async ({ silent = false } = {}) => {
     if (silent) {
@@ -154,31 +208,62 @@ export default function RouteHistoryPage() {
     })
   }, [executionHistory, query])
 
+  const runsTotalPages = Math.max(1, Math.ceil(filteredRuns.length / HISTORY_PAGE_SIZE))
+  const routesTotalPages = Math.max(1, Math.ceil(filteredExecution.length / HISTORY_PAGE_SIZE))
+  const runsStartIndex = (runsPage - 1) * HISTORY_PAGE_SIZE
+  const routesStartIndex = (routesPage - 1) * HISTORY_PAGE_SIZE
+  const paginatedRuns = useMemo(
+    () => filteredRuns.slice(runsStartIndex, runsStartIndex + HISTORY_PAGE_SIZE),
+    [filteredRuns, runsStartIndex]
+  )
+  const paginatedExecution = useMemo(
+    () => filteredExecution.slice(routesStartIndex, routesStartIndex + HISTORY_PAGE_SIZE),
+    [filteredExecution, routesStartIndex]
+  )
+  const runsVisibleStart = filteredRuns.length ? runsStartIndex + 1 : 0
+  const runsVisibleEnd = Math.min(runsStartIndex + paginatedRuns.length, filteredRuns.length)
+  const routesVisibleStart = filteredExecution.length ? routesStartIndex + 1 : 0
+  const routesVisibleEnd = Math.min(routesStartIndex + paginatedExecution.length, filteredExecution.length)
+
+  useEffect(() => {
+    setRunsPage(1)
+    setRoutesPage(1)
+  }, [query, selectedServiceDate])
+
+  useEffect(() => {
+    if (runsPage > runsTotalPages) {
+      setRunsPage(runsTotalPages)
+    }
+  }, [runsPage, runsTotalPages])
+
+  useEffect(() => {
+    if (routesPage > routesTotalPages) {
+      setRoutesPage(routesTotalPages)
+    }
+  }, [routesPage, routesTotalPages])
+
   return (
     <AdminLayout>
       <div className="space-y-6">
-        <section className="rounded-[28px] bg-white p-6 shadow-[0_18px_50px_rgba(15,23,42,0.06)] ring-1 ring-slate-200/80">
-          <div className="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
-            <div className="max-w-3xl">
+        <section className="rounded-[24px] bg-white p-5 shadow-sm ring-1 ring-slate-200/80">
+          <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+            <div>
               <h1 className="text-3xl font-semibold text-slate-900">
                 {t("history.title", "Route History")}
               </h1>
-              <p className="mt-2 text-sm leading-6 text-slate-500">
-                {t(
-                  "history.subtitle",
-                  "Review archived optimization runs and route execution outcomes for each service date. This page preserves the planning trail after you leave Route Optimization."
-                )}
+              <p className="mt-1 text-sm text-slate-500">
+                {t("history.subtitle_short", "Review past runs and route outcomes.")}
               </p>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2 xl:min-w-[360px]">
+            <div className="grid gap-3 sm:grid-cols-[220px_150px]">
               <div>
-                <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
+                <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">
                   {t("history.service_date", "Service Date")}
                 </label>
                 <Select
                   value={selectedServiceDate}
                   onChange={(event) => setSelectedServiceDate(event.target.value)}
-                  className="h-12 w-full rounded-2xl px-4 text-sm"
+                  className="h-11 w-full rounded-xl px-4 text-sm"
                 >
                   <option value="">{t("history.all_dates", "All Available Dates")}</option>
                   {availableServiceDates.map((serviceDate) => (
@@ -189,7 +274,7 @@ export default function RouteHistoryPage() {
                 </Select>
               </div>
               <div className="flex items-end">
-                <Button onClick={() => loadHistory({ silent: true })} loading={refreshing}>
+                <Button onClick={() => loadHistory({ silent: true })} loading={refreshing} className="h-11 py-0 text-sm font-semibold">
                   {t("history.refresh", "Refresh History")}
                 </Button>
               </div>
@@ -209,79 +294,53 @@ export default function RouteHistoryPage() {
           </div>
         ) : null}
 
-        <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+        <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
           <SummaryCard
-            label={t("history.total_runs", "Total Runs")}
+            label={t("history.total_runs", "Runs")}
             value={payload?.summary?.total_runs ?? 0}
-            hint={t("history.total_runs_hint", "Optimization runs stored for the current filter scope.")}
           />
           <SummaryCard
-            label={t("history.successful_runs", "Successful Runs")}
+            label={t("history.successful_runs", "Success")}
             value={payload?.summary?.successful_runs ?? 0}
-            hint={t("history.successful_runs_hint", "Runs that completed route optimization successfully.")}
             tone="emerald"
           />
           <SummaryCard
-            label={t("history.clustered_runs", "Clustered Runs")}
+            label={t("history.clustered_runs", "Clustered")}
             value={payload?.summary?.clustered_runs ?? 0}
-            hint={t("history.clustered_runs_hint", "Runs that stopped after clustering and are ready for deeper review.")}
             tone="teal"
           />
           <SummaryCard
-            label={t("history.executed_routes", "Route Outputs")}
+            label={t("history.executed_routes", "Routes")}
             value={payload?.summary?.executed_routes ?? 0}
-            hint={t("history.executed_routes_hint", "Routes generated across the archived optimization runs.")}
             tone="amber"
           />
           <SummaryCard
-            label={t("history.completed_routes", "Completed Routes")}
+            label={t("history.completed_routes", "Completed")}
             value={payload?.summary?.completed_routes ?? 0}
-            hint={t("history.completed_routes_hint", "Routes already marked complete in operational execution.")}
             tone="emerald"
           />
         </section>
 
-        <section className="rounded-[28px] bg-white p-6 shadow-[0_18px_50px_rgba(15,23,42,0.06)] ring-1 ring-slate-200/80">
-          <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+        <section className="rounded-[24px] bg-white p-5 shadow-sm ring-1 ring-slate-200/80">
+          <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
             <div>
-              <div className="flex gap-2">
-                <button
-                  type="button"
+              <div className="flex flex-wrap gap-2">
+                <TabButton
+                  active={activeTab === "runs"}
+                  label={t("history.tab_runs", "Runs")}
+                  count={filteredRuns.length}
                   onClick={() => setActiveTab("runs")}
-                  className={`rounded-2xl px-4 py-2 text-sm font-semibold transition ${
-                    activeTab === "runs"
-                      ? "bg-teal-600 text-white"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                  }`}
-                >
-                  {t("history.tab_runs", "Optimization Runs")}
-                </button>
-                <button
-                  type="button"
+                />
+                <TabButton
+                  active={activeTab === "routes"}
+                  label={t("history.tab_routes", "Routes")}
+                  count={filteredExecution.length}
                   onClick={() => setActiveTab("routes")}
-                  className={`rounded-2xl px-4 py-2 text-sm font-semibold transition ${
-                    activeTab === "routes"
-                      ? "bg-teal-600 text-white"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                  }`}
-                >
-                  {t("history.tab_routes", "Route Execution History")}
-                </button>
+                />
               </div>
-              <p className="mt-3 text-sm text-slate-500">
-                {activeTab === "runs"
-                  ? t(
-                      "history.tab_runs_desc",
-                      "Use this tab to reopen archived optimization workspaces, compare run outcomes, and confirm which service date already has a reusable route plan."
-                    )
-                  : t(
-                      "history.tab_routes_desc",
-                      "Use this tab to review route outputs and operational execution records after dispatch, confirmation, or field completion."
-                    )}
-              </p>
             </div>
             <div className="w-full max-w-md">
-              <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
+              <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">
                 {t("common.search", "Search")}
               </label>
               <Input
@@ -292,24 +351,22 @@ export default function RouteHistoryPage() {
                     ? t("history.search_runs", "Search run code, service date, trigger type, or run status")
                     : t("history.search_routes", "Search route, run, cluster, driver, vehicle, area, or execution status")
                 }
-                className="rounded-2xl border-slate-200 text-sm"
+                className="h-11 rounded-xl border-slate-200 text-sm"
               />
             </div>
           </div>
 
           {activeTab === "runs" ? (
-            <div className="mt-5 overflow-hidden rounded-[24px] border border-slate-200">
-              <div className="overflow-x-auto">
+            <>
+            <div className="mt-5 max-h-[640px] overflow-auto rounded-2xl border border-slate-200">
+              <div className="min-w-full overflow-x-auto">
                 <table className="min-w-full text-left text-sm">
-                  <thead className="bg-slate-50 text-slate-500">
+                  <thead className="sticky top-0 z-10 bg-slate-50 text-slate-500 shadow-[0_1px_0_rgba(148,163,184,0.28)]">
                     <tr>
-                      <th className="px-4 py-3 font-medium">{t("history.col_run_code", "Run Code")}</th>
-                      <th className="px-4 py-3 font-medium">{t("history.col_service_date", "Service Date")}</th>
+                      <th className="px-4 py-3 font-medium">{t("history.col_run_code", "Run")}</th>
                       <th className="px-4 py-3 font-medium">{t("history.col_run_status", "Run Status")}</th>
-                      <th className="px-4 py-3 font-medium">{t("history.col_jobs", "Jobs")}</th>
-                      <th className="px-4 py-3 font-medium">{t("history.col_clusters", "Clusters")}</th>
-                      <th className="px-4 py-3 font-medium">{t("history.col_routes", "Routes")}</th>
-                      <th className="px-4 py-3 font-medium">{t("history.col_execution_snapshot", "Execution Snapshot")}</th>
+                      <th className="px-4 py-3 font-medium">{t("history.col_scope", "Scope")}</th>
+                      <th className="px-4 py-3 font-medium">{t("history.col_execution_snapshot", "Execution")}</th>
                       <th className="px-4 py-3 font-medium">{t("history.col_updated", "Updated")}</th>
                       <th className="px-4 py-3 font-medium">{t("common.actions", "Actions")}</th>
                     </tr>
@@ -317,21 +374,26 @@ export default function RouteHistoryPage() {
                   <tbody className="divide-y divide-slate-200">
                     {filteredRuns.length === 0 ? (
                       <tr>
-                        <td colSpan={9} className="px-4 py-10 text-center text-sm text-slate-500">
+                        <td colSpan={6} className="px-4 py-10 text-center text-sm text-slate-500">
                           {t("history.empty_runs", "No optimization run matches the current history filter.")}
                         </td>
                       </tr>
                     ) : (
-                      filteredRuns.map((run) => (
+                      paginatedRuns.map((run) => (
                         <tr key={run.run_id} className="bg-white">
-                          <td className="px-4 py-3 font-semibold text-slate-900">{run.run_code}</td>
-                          <td className="px-4 py-3 text-slate-700">{run.service_date}</td>
+                          <td className="px-4 py-3">
+                            <p className="font-semibold text-slate-900">{run.run_code}</p>
+                            <p className="text-xs text-slate-500">{run.service_date}</p>
+                          </td>
                           <td className="px-4 py-3">
                             <StatusBadge value={run.run_status} t={t} />
                           </td>
-                          <td className="px-4 py-3 text-slate-700">{run.total_jobs}</td>
-                          <td className="px-4 py-3 text-slate-700">{run.total_clusters}</td>
-                          <td className="px-4 py-3 text-slate-700">{run.total_routes}</td>
+                          <td className="px-4 py-3 text-slate-700">
+                            <p>{run.total_jobs} {t("history.jobs_label", "jobs")}</p>
+                            <p className="text-xs text-slate-500">
+                              {run.total_clusters} {t("history.clusters_label", "clusters")} · {run.total_routes} {t("history.routes_label", "routes")}
+                            </p>
+                          </td>
                           <td className="px-4 py-3 text-slate-700">
                             <p>{run.completed_routes} {t("history.completed_label", "completed")}</p>
                             <p className="text-xs text-slate-500">
@@ -357,40 +419,48 @@ export default function RouteHistoryPage() {
                 </table>
               </div>
             </div>
+            <PaginationControls
+              currentPage={runsPage}
+              totalItems={filteredRuns.length}
+              totalPages={runsTotalPages}
+              visibleStart={runsVisibleStart}
+              visibleEnd={runsVisibleEnd}
+              onPrevious={() => setRunsPage((page) => Math.max(1, page - 1))}
+              onNext={() => setRunsPage((page) => Math.min(runsTotalPages, page + 1))}
+            />
+            </>
           ) : (
-            <div className="mt-5 overflow-hidden rounded-[24px] border border-slate-200">
-              <div className="overflow-x-auto">
+            <>
+            <div className="mt-5 max-h-[640px] overflow-auto rounded-2xl border border-slate-200">
+              <div className="min-w-full overflow-x-auto">
                 <table className="min-w-full text-left text-sm">
-                  <thead className="bg-slate-50 text-slate-500">
+                  <thead className="sticky top-0 z-10 bg-slate-50 text-slate-500 shadow-[0_1px_0_rgba(148,163,184,0.28)]">
                     <tr>
-                      <th className="px-4 py-3 font-medium">{t("history.col_route_code", "Route Code")}</th>
-                      <th className="px-4 py-3 font-medium">{t("history.col_run", "Run")}</th>
-                      <th className="px-4 py-3 font-medium">{t("history.col_cluster", "Cluster")}</th>
-                      <th className="px-4 py-3 font-medium">{t("history.col_driver_vehicle", "Driver / Vehicle")}</th>
+                      <th className="px-4 py-3 font-medium">{t("history.col_route_code", "Route")}</th>
+                      <th className="px-4 py-3 font-medium">{t("history.col_context", "Context")}</th>
+                      <th className="px-4 py-3 font-medium">{t("history.col_assignment", "Assignment")}</th>
                       <th className="px-4 py-3 font-medium">{t("history.col_route_status", "Route Status")}</th>
-                      <th className="px-4 py-3 font-medium">{t("history.col_stop_progress", "Stop Progress")}</th>
-                      <th className="px-4 py-3 font-medium">{t("history.col_finished", "Finished")}</th>
+                      <th className="px-4 py-3 font-medium">{t("history.col_result", "Result")}</th>
                       <th className="px-4 py-3 font-medium">{t("common.actions", "Actions")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200">
                     {filteredExecution.length === 0 ? (
                       <tr>
-                        <td colSpan={8} className="px-4 py-10 text-center text-sm text-slate-500">
+                        <td colSpan={6} className="px-4 py-10 text-center text-sm text-slate-500">
                           {t("history.empty_routes", "No route output matches the current history filter.")}
                         </td>
                       </tr>
                     ) : (
-                      filteredExecution.map((route) => (
+                      paginatedExecution.map((route) => (
                         <tr key={route.route_id} className="bg-white">
                           <td className="px-4 py-3">
                             <p className="font-semibold text-slate-900">{route.route_code}</p>
                             <p className="text-xs text-slate-500">{route.service_date}</p>
                           </td>
-                          <td className="px-4 py-3 text-slate-700">{route.run_code}</td>
                           <td className="px-4 py-3">
                             <p className="font-medium text-slate-900">{route.cluster_code}</p>
-                            <p className="text-xs text-slate-500">{route.area_label}</p>
+                            <p className="text-xs text-slate-500">{route.area_label} · {route.run_code}</p>
                           </td>
                           <td className="px-4 py-3">
                             <p className="font-medium text-slate-900">{route.driver_name}</p>
@@ -400,9 +470,9 @@ export default function RouteHistoryPage() {
                             <StatusBadge value={route.route_status} t={t} />
                           </td>
                           <td className="px-4 py-3 text-slate-700">
-                            {route.completed_stops}/{route.total_stops}
+                            <p>{route.completed_stops}/{route.total_stops} {t("history.stops_label", "stops")}</p>
+                            <p className="text-xs text-slate-500">{formatDateTime(route.finished_at || route.updated_at || route.started_at, language)}</p>
                           </td>
-                          <td className="px-4 py-3 text-slate-700">{formatDateTime(route.finished_at || route.updated_at || route.started_at, language)}</td>
                           <td className="px-4 py-3">
                             <button
                               type="button"
@@ -421,6 +491,16 @@ export default function RouteHistoryPage() {
                 </table>
               </div>
             </div>
+            <PaginationControls
+              currentPage={routesPage}
+              totalItems={filteredExecution.length}
+              totalPages={routesTotalPages}
+              visibleStart={routesVisibleStart}
+              visibleEnd={routesVisibleEnd}
+              onPrevious={() => setRoutesPage((page) => Math.max(1, page - 1))}
+              onNext={() => setRoutesPage((page) => Math.min(routesTotalPages, page + 1))}
+            />
+            </>
           )}
         </section>
       </div>

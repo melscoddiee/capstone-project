@@ -5,19 +5,19 @@ import AccountActionDialog from "./AccountActionDialog"
 const ACTION_CONFIG = {
   accept: {
     label: "Approve",
-    className: "border-emerald-200 bg-emerald-600 text-white hover:bg-emerald-700",
+    className: "border-emerald-300/60 bg-emerald-600 text-white hover:bg-emerald-500",
   },
   send_back: {
     label: "Send Back",
-    className: "border-amber-200 bg-amber-50 text-amber-800 hover:border-amber-300 hover:bg-amber-100",
+    className: "border-amber-300/70 bg-ambergit -300/10 text-amber-100 hover:border-amber-200 hover:bg-amber-300/15",
   },
   reject: {
     label: "Reject",
-    className: "border-rose-200 bg-rose-50 text-rose-700 hover:border-rose-300 hover:bg-rose-100",
+    className: "border-rose-300/70 bg-rose-300/10 text-rose-100 hover:border-rose-200 hover:bg-rose-300/15",
   },
   hold: {
     label: "Hold",
-    className: "border-violet-200 bg-violet-50 text-violet-700 hover:border-violet-300 hover:bg-violet-100",
+    className: "border-violet-300/70 bg-violet-300/10 text-violet-100 hover:border-violet-200 hover:bg-violet-300/15",
   },
 }
 
@@ -62,15 +62,15 @@ export default function DriverApprovalActionBar({
 
   return (
     <>
-      <div className="rounded-[26px] border border-slate-200 bg-white/90 p-3 shadow-sm">
+      <div className="rounded-[26px] border border-slate-800 bg-slate-900/90 p-3 shadow-[0_12px_34px_rgba(0,0,0,0.2)]">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
           <div className="pr-2">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
+            {/* <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
               Review Actions
             </p>
-            <p className="mt-1 text-sm text-slate-500">
+            <p className="mt-1 text-sm text-slate-400">
               Choose the decision for this driver request.
-            </p>
+            </p> */}
           </div>
 
           <div className="grid flex-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
@@ -89,7 +89,7 @@ export default function DriverApprovalActionBar({
                   setReason("")
                   setError("")
                 }}
-                className={`inline-flex min-h-12 items-center justify-center rounded-2xl border px-4 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 ${config.className}`}
+                className={`inline-flex min-h-12 items-center justify-center rounded-2xl border px-4 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:border-slate-800 disabled:bg-slate-900 disabled:text-slate-600 ${config.className}`}
               >
                 {config.label}
               </button>

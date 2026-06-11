@@ -142,8 +142,8 @@ export default function AccountActionMenu({
         onClick={() => setOpen((prev) => !prev)}
         className={`flex h-11 w-11 items-center justify-center rounded-xl border text-lg font-bold shadow-sm transition ${
           disabled
-            ? "cursor-not-allowed border-gray-200 bg-gray-100 text-gray-300"
-            : "border-teal-200 bg-teal-50 text-teal-700 hover:border-teal-300 hover:bg-teal-100"
+            ? "cursor-not-allowed border-slate-800 bg-slate-900 text-slate-600"
+            : "border-teal-300/70 bg-slate-950 text-teal-100 hover:border-teal-200 hover:bg-teal-300/10"
         }`}
         aria-label="Account actions"
       >
@@ -155,7 +155,7 @@ export default function AccountActionMenu({
             <div
               ref={menuRef}
               style={menuStyle}
-              className="rounded-2xl border border-gray-100 bg-white p-2 shadow-xl"
+              className="rounded-2xl border border-slate-800 bg-slate-950 p-2 shadow-xl"
             >
               <button
                 type="button"
@@ -169,8 +169,8 @@ export default function AccountActionMenu({
                 title={acceptDisabled ? acceptHelper : labels.accept}
                 className={`block w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium ${
                   acceptDisabled
-                    ? "cursor-not-allowed text-gray-300"
-                    : "text-gray-700 hover:bg-gray-50"
+                    ? "cursor-not-allowed text-slate-600"
+                    : "text-slate-200 hover:bg-slate-900"
                 }`}
               >
                 {labels.accept}
@@ -181,14 +181,14 @@ export default function AccountActionMenu({
               <button
                 type="button"
                 onClick={() => openReasonDialog("hold")}
-                className="block w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-amber-700 hover:bg-amber-50"
+                className="block w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-amber-100 hover:bg-amber-300/10"
               >
                 {labels.hold}
               </button>
               <button
                 type="button"
                 onClick={() => openReasonDialog("reject")}
-                className="block w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-rose-700 hover:bg-rose-50"
+                className="block w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-rose-100 hover:bg-rose-300/10"
               >
                 {labels.reject}
               </button>

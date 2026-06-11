@@ -55,6 +55,54 @@ function StatusBadge({ value, t }) {
   )
 }
 
+function PhaseBadge({ route }) {
+  if (!route.driver_code || route.driver_code === "-" || !route.driver_name || route.driver_name === "-") {
+    return (
+      <span className="inline-flex rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-700">
+        Needs Driver
+      </span>
+    )
+  }
+
+  if (route.issue_count > 0) {
+    return (
+      <span className="inline-flex rounded-full bg-rose-100 px-3 py-1 text-xs font-semibold text-rose-700">
+        Has Issue
+      </span>
+    )
+  }
+
+  if (route.route_status === "in_progress") {
+    return (
+      <span className="inline-flex rounded-full bg-sky-100 px-3 py-1 text-xs font-semibold text-sky-700">
+        Live
+      </span>
+    )
+  }
+
+  if (route.route_status === "pending_driver_confirmation") {
+    return (
+      <span className="inline-flex rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-700">
+        Awaiting Confirm
+      </span>
+    )
+  }
+
+  if (route.route_status === "completed") {
+    return (
+      <span className="inline-flex rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">
+        Done
+      </span>
+    )
+  }
+
+  return (
+    <span className="inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+      Planned
+    </span>
+  )
+}
+
 function IssueBadge({ route, t }) {
   if (!route.issue_count) return null
 
@@ -72,18 +120,38 @@ function IssueBadge({ route, t }) {
 
 function SummaryCard({ label, value, hint, tone = "slate" }) {
   const tones = {
-    slate: "border-slate-200",
-    sky: "border-sky-200",
-    amber: "border-amber-200",
-    emerald: "border-emerald-200",
+    slate: "border-slate-200 bg-white",
+    sky: "border-sky-200 bg-sky-50/60",
+    amber: "border-amber-200 bg-amber-50/60",
+    emerald: "border-emerald-200 bg-emerald-50/60",
+    rose: "border-rose-200 bg-rose-50/60",
   }
 
   return (
-    <div className={`rounded-[24px] border bg-white p-5 shadow-sm ${tones[tone] || tones.slate}`}>
-      <p className="text-sm text-slate-500">{label}</p>
-      <p className="mt-2 text-[28px] font-semibold leading-none text-slate-900">{value}</p>
-      {hint ? <p className="mt-2 text-sm text-slate-500">{hint}</p> : null}
+    <div className={`rounded-2xl border p-4 ${tones[tone] || tones.slate}`}>
+      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">{label}</p>
+      <p className="mt-2 text-2xl font-semibold leading-none text-slate-900">{value}</p>
+      {hint ? <p className="mt-2 text-xs leading-5 text-slate-500">{hint}</p> : null}
     </div>
+  )
+}
+
+function BoardTab({ active, label, count, onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left text-sm font-semibold transition ${
+        active
+          ? "border-teal-300 bg-teal-50 text-teal-800"
+          : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+      }`}
+    >
+      <span className="truncate">{label}</span>
+      <span className={`rounded-full px-2 py-0.5 text-xs ${active ? "bg-white text-teal-700" : "bg-slate-100 text-slate-500"}`}>
+        {count}
+      </span>
+    </button>
   )
 }
 
@@ -111,6 +179,8 @@ function EvidenceGallery({ title, images = [], helper = "" }) {
   )
 }
 
+const ROUTES_PAGE_SIZE = 20
+
 export default function RouteMonitoringPage() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -122,8 +192,9 @@ export default function RouteMonitoringPage() {
   const [selectedServiceDate, setSelectedServiceDate] = useState(searchParams.get("date") || "")
   const [statusFilter, setStatusFilter] = useState(searchParams.get("status") || "all")
   const [searchText, setSearchText] = useState(searchParams.get("q") || "")
-  const assignmentFilter = searchParams.get("assignment") || "all"
+  const [boardView, setBoardView] = useState(searchParams.get("view") || "attention")
   const [selectedRouteId, setSelectedRouteId] = useState("")
+  const [currentPage, setCurrentPage] = useState(1)
   const realtimeRefreshTimeoutRef = useRef(null)
 
   const loadMonitoring = useCallback(async ({ silent = false } = {}) => {
@@ -287,10 +358,10 @@ export default function RouteMonitoringPage() {
     } else {
       nextParams.delete("status")
     }
-    if (assignmentFilter && assignmentFilter !== "all") {
-      nextParams.set("assignment", assignmentFilter)
+    if (boardView && boardView !== "all") {
+      nextParams.set("view", boardView)
     } else {
-      nextParams.delete("assignment")
+      nextParams.delete("view")
     }
     if (searchText.trim()) {
       nextParams.set("q", searchText.trim())
@@ -300,27 +371,50 @@ export default function RouteMonitoringPage() {
     if (nextParams.toString() !== searchParams.toString()) {
       setSearchParams(nextParams, { replace: true })
     }
-  }, [assignmentFilter, searchParams, searchText, selectedServiceDate, setSearchParams, statusFilter])
+  }, [boardView, searchParams, searchText, selectedServiceDate, setSearchParams, statusFilter])
 
   const routes = useMemo(() => payload?.routes || [], [payload?.routes])
   const availableServiceDates = useMemo(
     () => payload?.available_service_dates || [],
     [payload?.available_service_dates]
   )
+  const routeStats = useMemo(() => {
+    const isUnassigned = (route) =>
+      !route.driver_code || route.driver_code === "-" || !route.driver_name || route.driver_name === "-"
+    const needsAttention = (route) =>
+      isUnassigned(route) ||
+      route.issue_count > 0 ||
+      route.route_status === "pending_driver_confirmation"
+
+    return {
+      all: routes.length,
+      attention: routes.filter(needsAttention).length,
+      unassigned: routes.filter(isUnassigned).length,
+      dispatch: routes.filter((route) => route.route_status === "pending_driver_confirmation").length,
+      live: routes.filter((route) => route.route_status === "in_progress").length,
+      completed: routes.filter((route) => route.route_status === "completed").length,
+      issues: routes.filter((route) => route.issue_count > 0).length,
+    }
+  }, [routes])
 
   const filteredRoutes = useMemo(() => {
     const query = searchText.trim().toLowerCase()
     return routes.filter((route) => {
+      const isUnassigned =
+        !route.driver_code || route.driver_code === "-" || !route.driver_name || route.driver_name === "-"
+      const needsAttention =
+        isUnassigned ||
+        route.issue_count > 0 ||
+        route.route_status === "pending_driver_confirmation"
+
+      if (boardView === "attention" && !needsAttention) return false
+      if (boardView === "unassigned" && !isUnassigned) return false
+      if (boardView === "dispatch" && route.route_status !== "pending_driver_confirmation") return false
+      if (boardView === "live" && route.route_status !== "in_progress") return false
+      if (boardView === "completed" && route.route_status !== "completed") return false
+      if (boardView === "issues" && !route.issue_count) return false
+
       if (statusFilter !== "all" && route.route_status !== statusFilter) {
-        return false
-      }
-      if (
-        assignmentFilter === "unassigned" &&
-        route.driver_code &&
-        route.driver_code !== "-" &&
-        route.driver_name &&
-        route.driver_name !== "-"
-      ) {
         return false
       }
       if (!query) return true
@@ -337,10 +431,19 @@ export default function RouteMonitoringPage() {
         .filter(Boolean)
         .some((value) => String(value).toLowerCase().includes(query))
     })
-  }, [assignmentFilter, routes, searchText, statusFilter])
+  }, [boardView, routes, searchText, statusFilter])
+
+  const totalPages = Math.max(1, Math.ceil(filteredRoutes.length / ROUTES_PAGE_SIZE))
+  const pageStartIndex = (currentPage - 1) * ROUTES_PAGE_SIZE
+  const paginatedRoutes = useMemo(
+    () => filteredRoutes.slice(pageStartIndex, pageStartIndex + ROUTES_PAGE_SIZE),
+    [filteredRoutes, pageStartIndex]
+  )
+  const visibleStart = filteredRoutes.length ? pageStartIndex + 1 : 0
+  const visibleEnd = Math.min(pageStartIndex + paginatedRoutes.length, filteredRoutes.length)
 
   const selectedRoute =
-    filteredRoutes.find((route) => route.route_id === selectedRouteId) || filteredRoutes[0] || null
+    paginatedRoutes.find((route) => route.route_id === selectedRouteId) || paginatedRoutes[0] || null
   const routeMonitoringSnapshot = useMemo(() => {
     const nextRecommendedStep = !selectedServiceDate
       ? "Select Service Date"
@@ -379,7 +482,11 @@ export default function RouteMonitoringPage() {
       pageData: {
         serviceDate: selectedServiceDate || null,
         totalRoutes: payload?.summary?.total_routes ?? 0,
-        visibleRoutes: filteredRoutes.length,
+        visibleRoutes: paginatedRoutes.length,
+        filteredRoutes: filteredRoutes.length,
+        currentPage,
+        totalPages,
+        boardView,
         inProgressRoutes: payload?.summary?.in_progress ?? 0,
         activeIssues: payload?.summary?.active_issues ?? 0,
         selectedRouteCode: selectedRoute?.route_code || null,
@@ -390,8 +497,11 @@ export default function RouteMonitoringPage() {
     }
   }, [
     error,
+    boardView,
+    currentPage,
     filteredRoutes.length,
     loading,
+    paginatedRoutes.length,
     payload?.summary?.active_issues,
     payload?.summary?.in_progress,
     payload?.summary?.pending_driver_confirmation,
@@ -402,8 +512,19 @@ export default function RouteMonitoringPage() {
     selectedRoute?.route_code,
     selectedRoute?.route_status,
     selectedServiceDate,
+    totalPages,
   ])
   useRegisterPageSnapshot(routeMonitoringSnapshot)
+
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [boardView, selectedServiceDate, searchText, statusFilter])
+
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages)
+    }
+  }, [currentPage, totalPages])
 
   useEffect(() => {
     if (selectedRoute?.route_id && selectedRoute.route_id !== selectedRouteId) {
@@ -414,28 +535,25 @@ export default function RouteMonitoringPage() {
   return (
     <AdminLayout>
       <div className="space-y-6">
-        <section className="rounded-[28px] bg-white p-6 shadow-[0_18px_50px_rgba(15,23,42,0.06)] ring-1 ring-slate-200/80">
-          <div className="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
-            <div className="max-w-3xl">
+        <section className="rounded-[24px] bg-white p-5 shadow-sm ring-1 ring-slate-200/80">
+          <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+            <div>
               <h1 className="text-3xl font-semibold text-slate-900">
                 {t("monitoring.title", "Route Monitoring")}
               </h1>
-              <p className="mt-2 text-sm leading-6 text-slate-500">
-                {t(
-                  "monitoring.subtitle",
-                  "Monitor routes that are ready for dispatch, waiting for driver confirmation, or already running in the field. Use this page as the operational control tower for one selected service date."
-                )}
+              <p className="mt-1 text-sm text-slate-500">
+                {t("monitoring.subtitle_short", "Prioritize routes that need action.")}
               </p>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2 xl:min-w-[360px]">
+            <div className="grid gap-3 sm:grid-cols-[220px_150px]">
               <div>
-                <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
+                <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">
                   {t("monitoring.service_date", "Service Date")}
                 </label>
                 <Select
                   value={selectedServiceDate}
                   onChange={(event) => setSelectedServiceDate(event.target.value)}
-                  className="h-12 w-full rounded-2xl px-4 text-sm"
+                  className="h-11 w-full rounded-xl px-4 text-sm"
                 >
                   <option value="">{t("monitoring.all_dates", "All Available Dates")}</option>
                   {availableServiceDates.map((serviceDate) => (
@@ -446,7 +564,7 @@ export default function RouteMonitoringPage() {
                 </Select>
               </div>
               <div className="flex items-end">
-                <Button onClick={() => loadMonitoring({ silent: true })} loading={refreshing}>
+                <Button onClick={() => loadMonitoring({ silent: true })} loading={refreshing} className="h-11 py-0 text-sm font-semibold">
                   {t("monitoring.refresh", "Refresh Monitoring")}
                 </Button>
               </div>
@@ -473,64 +591,70 @@ export default function RouteMonitoringPage() {
           </div>
         ) : null}
 
-        {payload?.tracking_config ? (
-          <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
-            Tracking mode <span className="font-semibold text-slate-900">{payload.tracking_config.mode}</span>
-            {" · "}
-            update interval {payload.tracking_config.interval_seconds}s
-            {payload.tracking_config.dev_mode ? " · dev-safe mode is active" : " · production tracking mode"}
-          </div>
-        ) : null}
-
-        <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-6">
           <SummaryCard
-            label={t("monitoring.total_routes", "Total Routes")}
+            label={t("monitoring.total_routes", "Total")}
             value={payload?.summary?.total_routes ?? 0}
-            hint={t("monitoring.total_routes_hint", "Operational routes currently visible for the selected date.")}
+          />
+          <SummaryCard
+            label={t("monitoring.needs_attention", "Attention")}
+            value={routeStats.attention}
+            tone={routeStats.attention ? "amber" : "slate"}
+          />
+          <SummaryCard
+            label={t("monitoring.unassigned", "Unassigned")}
+            value={routeStats.unassigned}
+            tone={routeStats.unassigned ? "amber" : "slate"}
           />
           <SummaryCard
             label={t("monitoring.pending_confirmation", "Pending Confirmation")}
             value={payload?.summary?.pending_driver_confirmation ?? 0}
-            hint={t("monitoring.pending_confirmation_hint", "Routes that still need driver confirmation before execution.")}
             tone="amber"
           />
           <SummaryCard
             label={t("monitoring.in_progress", "In Progress")}
             value={payload?.summary?.in_progress ?? 0}
-            hint={t("monitoring.in_progress_hint", "Routes that are currently being executed in the field.")}
             tone="sky"
           />
           <SummaryCard
-            label={t("issue.active_issues", "Active Issues")}
+            label={t("issue.active_issues", "Issues")}
             value={payload?.summary?.active_issues ?? 0}
-            hint={t("issue.active_issues_hint", "Routes with driver-reported emergency or rejection notes.")}
-            tone="amber"
+            tone={payload?.summary?.active_issues ? "rose" : "slate"}
           />
         </section>
 
-        <section className="grid gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(340px,0.65fr)]">
-          <div className="rounded-[28px] bg-white p-6 shadow-[0_18px_50px_rgba(15,23,42,0.06)] ring-1 ring-slate-200/80">
-            <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
-              <div>
+        <section className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.45fr)_minmax(340px,0.55fr)]">
+          <div className="self-start rounded-[24px] bg-white p-5 shadow-sm ring-1 ring-slate-200/80 xl:sticky xl:top-6">
+            <div className="space-y-4">
+              <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
                 <h2 className="text-xl font-semibold text-slate-900">
                   {t("monitoring.route_board", "Route Board")}
                 </h2>
-                <p className="mt-1 text-sm text-slate-500">
-                  {t(
-                    "monitoring.route_board_desc",
-                    "Review active routes, field progress, next stop context, and dispatch readiness in one operational table."
-                  )}
-                </p>
+                {payload?.tracking_config ? (
+                  <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-500">
+                    {payload.tracking_config.mode} / {payload.tracking_config.interval_seconds}s
+                  </span>
+                ) : null}
               </div>
-              <div className="grid gap-3 md:grid-cols-2">
+
+              <div className="grid gap-2 md:grid-cols-3 xl:grid-cols-6">
+                <BoardTab active={boardView === "attention"} label="Attention" count={routeStats.attention} onClick={() => setBoardView("attention")} />
+                <BoardTab active={boardView === "unassigned"} label="Unassigned" count={routeStats.unassigned} onClick={() => setBoardView("unassigned")} />
+                <BoardTab active={boardView === "dispatch"} label="Dispatch" count={routeStats.dispatch} onClick={() => setBoardView("dispatch")} />
+                <BoardTab active={boardView === "live"} label="Live" count={routeStats.live} onClick={() => setBoardView("live")} />
+                <BoardTab active={boardView === "issues"} label="Issues" count={routeStats.issues} onClick={() => setBoardView("issues")} />
+                <BoardTab active={boardView === "all"} label="All" count={routeStats.all} onClick={() => setBoardView("all")} />
+              </div>
+
+              <div className="grid gap-3 md:grid-cols-[220px_minmax(0,1fr)]">
                 <div>
-                  <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
+                  <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">
                     {t("monitoring.route_status", "Route Status")}
                   </label>
                   <Select
                     value={statusFilter}
                     onChange={(event) => setStatusFilter(event.target.value)}
-                    className="h-11 w-full rounded-2xl px-4 text-sm"
+                    className="h-11 w-full rounded-xl px-4 text-sm"
                   >
                     <option value="all">{t("monitoring.status_all", "All Statuses")}</option>
                     <option value="pending_driver_confirmation">{t("status.pending_driver_confirmation", "Pending Driver Confirmation")}</option>
@@ -541,27 +665,27 @@ export default function RouteMonitoringPage() {
                   </Select>
                 </div>
                 <div>
-                  <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
+                  <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">
                     {t("common.search", "Search")}
                   </label>
                   <Input
                     value={searchText}
                     onChange={(event) => setSearchText(event.target.value)}
                     placeholder={t("monitoring.search_placeholder", "Search route, driver, vehicle, cluster, area, or next stop")}
-                    className="rounded-2xl border-slate-200 text-sm"
+                    className="h-11 rounded-xl border-slate-200 text-sm"
                   />
                 </div>
               </div>
             </div>
 
-            <div className="mt-5 overflow-hidden rounded-[24px] border border-slate-200">
-              <div className="overflow-x-auto">
+            <div className="mt-5 max-h-[640px] overflow-auto rounded-2xl border border-slate-200">
+              <div className="min-w-full overflow-x-auto">
                 <table className="min-w-full text-left text-sm">
-                  <thead className="bg-slate-50 text-slate-500">
+                  <thead className="sticky top-0 z-10 bg-slate-50 text-slate-500 shadow-[0_1px_0_rgba(148,163,184,0.28)]">
                     <tr>
                       <th className="px-4 py-3 font-medium">{t("monitoring.col_route", "Route")}</th>
-                      <th className="px-4 py-3 font-medium">{t("monitoring.col_driver", "Driver")}</th>
-                      <th className="px-4 py-3 font-medium">{t("monitoring.col_vehicle", "Vehicle")}</th>
+                      <th className="px-4 py-3 font-medium">{t("monitoring.col_assignment", "Assignment")}</th>
+                      <th className="px-4 py-3 font-medium">{t("monitoring.col_phase", "Phase")}</th>
                       <th className="px-4 py-3 font-medium">{t("monitoring.col_status", "Status")}</th>
                       <th className="px-4 py-3 font-medium">{t("monitoring.col_progress", "Progress")}</th>
                       <th className="px-4 py-3 font-medium">{t("monitoring.col_next_stop", "Next Stop")}</th>
@@ -572,11 +696,11 @@ export default function RouteMonitoringPage() {
                     {filteredRoutes.length === 0 ? (
                       <tr>
                         <td colSpan={7} className="px-4 py-10 text-center text-sm text-slate-500">
-                          {t("monitoring.empty", "No route matches the selected monitoring filters.")}
+                          {t("monitoring.empty", "No routes match this view.")}
                         </td>
                       </tr>
                     ) : (
-                      filteredRoutes.map((route) => (
+                      paginatedRoutes.map((route) => (
                         <tr
                           key={route.route_id}
                           className={`cursor-pointer transition hover:bg-slate-50 ${selectedRouteId === route.route_id ? "bg-teal-50/50" : "bg-white"}`}
@@ -589,9 +713,9 @@ export default function RouteMonitoringPage() {
                           </td>
                           <td className="px-4 py-3">
                             <p className="font-medium text-slate-900">{route.driver_name}</p>
-                            <p className="text-xs text-slate-500">{route.driver_code}</p>
+                            <p className="text-xs text-slate-500">{route.driver_code} · {route.vehicle_code}</p>
                           </td>
-                          <td className="px-4 py-3 text-slate-700">{route.vehicle_code}</td>
+                          <td className="px-4 py-3"><PhaseBadge route={route} /></td>
                           <td className="px-4 py-3">
                             <StatusBadge value={route.route_status} t={t} />
                           </td>
@@ -632,18 +756,39 @@ export default function RouteMonitoringPage() {
                 </table>
               </div>
             </div>
+
+            <div className="mt-4 flex flex-col gap-3 border-t border-slate-200 pt-4 text-sm text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+              <p>
+                {visibleStart}-{visibleEnd} of {filteredRoutes.length}
+              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
+                  disabled={currentPage <= 1}
+                  className="rounded-xl border border-slate-200 px-3 py-2 font-semibold text-slate-600 transition hover:border-teal-300 hover:text-teal-700 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Previous
+                </button>
+                <span className="min-w-20 text-center text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">
+                  {currentPage}/{totalPages}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))}
+                  disabled={currentPage >= totalPages}
+                  className="rounded-xl border border-slate-200 px-3 py-2 font-semibold text-slate-600 transition hover:border-teal-300 hover:text-teal-700 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
           </div>
 
-          <div className="rounded-[28px] bg-white p-6 shadow-[0_18px_50px_rgba(15,23,42,0.06)] ring-1 ring-slate-200/80">
+          <div className="rounded-[24px] bg-white p-5 shadow-sm ring-1 ring-slate-200/80">
             <h2 className="text-xl font-semibold text-slate-900">
-              {t("monitoring.live_focus", "Live Route Focus")}
+              {t("monitoring.live_focus", "Route Focus")}
             </h2>
-            <p className="mt-1 text-sm text-slate-500">
-              {t(
-                "monitoring.live_focus_desc",
-                "Select one route from the monitoring table to review the most important field indicators before opening the full route detail page."
-              )}
-            </p>
 
             {!selectedRoute ? (
               <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-8 text-sm text-slate-500">
@@ -651,10 +796,10 @@ export default function RouteMonitoringPage() {
               </div>
             ) : (
               <div className="mt-5 space-y-4">
-                <div className="rounded-[22px] border border-slate-200 bg-slate-50 p-4">
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
+                      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">
                         {t("monitoring.focus_route", "Focused Route")}
                       </p>
                       <p className="mt-2 text-xl font-semibold text-slate-900">{selectedRoute.route_code}</p>
@@ -665,13 +810,13 @@ export default function RouteMonitoringPage() {
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="rounded-[20px] border border-slate-200 bg-white px-4 py-4">
-                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">{t("monitoring.driver_vehicle", "Driver & Vehicle")}</p>
+                  <div className="rounded-2xl border border-slate-200 bg-white px-4 py-4">
+                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">{t("monitoring.driver_vehicle", "Driver & Vehicle")}</p>
                     <p className="mt-2 font-semibold text-slate-900">{selectedRoute.driver_name}</p>
                     <p className="text-sm text-slate-500">{selectedRoute.driver_code} · {selectedRoute.vehicle_code}</p>
                   </div>
-                  <div className="rounded-[20px] border border-slate-200 bg-white px-4 py-4">
-                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">{t("monitoring.next_stop", "Next Stop")}</p>
+                  <div className="rounded-2xl border border-slate-200 bg-white px-4 py-4">
+                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">{t("monitoring.next_stop", "Next Stop")}</p>
                     <p className="mt-2 font-semibold text-slate-900">{selectedRoute.next_stop_code}</p>
                     <p className="text-sm text-slate-500">{selectedRoute.next_stop_name}</p>
                     <p className="mt-2 text-xs text-slate-400">
@@ -683,7 +828,7 @@ export default function RouteMonitoringPage() {
                   </div>
                 </div>
 
-                <div className="rounded-[20px] border border-slate-200 bg-white px-4 py-4">
+                <div className="rounded-2xl border border-slate-200 bg-white px-4 py-4">
                   <div className="flex items-center justify-between text-sm text-slate-500">
                     <span>{t("monitoring.stop_progress", "Stop Progress")}</span>
                     <span>{selectedRoute.completed_stops}/{selectedRoute.total_stops}</span>
@@ -697,7 +842,7 @@ export default function RouteMonitoringPage() {
                 </div>
 
                 {selectedRoute.issue_count > 0 ? (
-                  <div className="rounded-[20px] border border-rose-200 bg-rose-50 px-4 py-4 text-sm text-rose-700">
+                  <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-4 text-sm text-rose-700">
                     <p className="font-semibold">
                       {t("issue.latest_driver_issue", "Latest Driver Issue")}
                     </p>
@@ -730,24 +875,21 @@ export default function RouteMonitoringPage() {
                   <SummaryCard
                     label={t("monitoring.remaining_stops", "Remaining Stops")}
                     value={selectedRoute.remaining_stops}
-                    hint={t("monitoring.remaining_stops_hint", "Stops still waiting for driver completion updates.")}
                     tone="amber"
                   />
                   <SummaryCard
                     label={t("monitoring.distance", "Distance")}
                     value={`${selectedRoute.total_distance_km} km`}
-                    hint={t("monitoring.distance_hint", "Estimated route travel distance from optimization output.")}
                     tone="sky"
                   />
                   <SummaryCard
                     label={t("monitoring.duration", "Duration")}
                     value={minutesToText(selectedRoute.estimated_duration_min, language)}
-                    hint={t("monitoring.duration_hint", "Estimated route duration before operational variances.")}
                     tone="emerald"
                   />
                 </div>
 
-                <Button onClick={() => navigate(`/admin/route/${selectedRoute.route_id}?run=${selectedRoute.run_code}&focus=map`)}>
+                <Button onClick={() => navigate(`/admin/route/${selectedRoute.route_id}?run=${selectedRoute.run_code}&focus=map`)} className="font-semibold">
                   {t("monitoring.open_route_detail", "Open Route Detail")}
                 </Button>
               </div>

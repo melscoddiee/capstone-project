@@ -16,10 +16,16 @@ import {
   validatePhoneNumber,
   validateRequired,
 } from "../../utils/authValidation"
+import DashboardIcon from "../../components/layout/DashboardIcon"
+
 
 export default function RegisterLayout({ role }) {
   const navigate = useNavigate()
   const { t } = usePreferences()
+
+  function handleBack() {
+    navigate("/", { replace: true })
+  }
 
   const [form, setForm] = useState({
     username: "",
@@ -272,9 +278,15 @@ export default function RegisterLayout({ role }) {
     <div className="flex min-h-screen items-center justify-center bg-gray-100 px-4 py-8 sm:px-6">
       <div className="w-full max-w-4xl rounded-2xl bg-white p-6 shadow-lg sm:p-8 lg:p-10">
 
-        <button onClick={() => navigate("/")} className="text-teal-600 mb-4">
-          ← {t("common.back", "Back")}
-        </button>
+        <button
+                        type="button"
+                        onClick={handleBack}
+                        className="fixed left-5 top-5 z-30 inline-flex min-h-11 items-center gap-2 rounded-2xl border-teal-400/55 bg-slate-950/82 px-4 py-2 text-sm font-semibold text-teal-100 shadow-none transition hover:border-teal-300 hover:bg-teal-400/10"
+                        aria-label="Back"
+                      >
+                        <DashboardIcon name="arrowLeft" className="h-4 w-4" />
+                        <span>Back</span>
+                      </button>
 
         <h1 className="text-3xl font-semibold text-teal-700">
           {t("register.title", "Create an Account")}

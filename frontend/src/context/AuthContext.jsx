@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { supabase } from "../lib/supabase"
-import { setApiAccessToken } from "../lib/api"
+import { api, setApiAccessToken } from "../lib/api"
 import { AuthContext } from "./auth-context"
 
 export function AuthProvider({ children }) {
@@ -112,10 +112,29 @@ export function AuthProvider({ children }) {
     return profile
   }, [fetchProfileByField])
 
+  const loadBackendProfile = useCallback(async () => {
+    const response = await api.get("/protected")
+    return response.data?.user || null
+  }, [])
+
   const syncProfileFromSession = useCallback(async (session) => {
     setApiAccessToken(session?.access_token || null)
 
-    const profile = await loadProfile(session?.user || null)
+    let profile = null
+
+    if (session?.access_token) {
+      try {
+        profile = await loadBackendProfile()
+      } catch (error) {
+        if (!isRecoverableSessionError(error)) {
+          console.warn("BACKEND PROFILE LOOKUP FALLBACK:", error)
+        }
+      }
+    }
+
+    if (!profile) {
+      profile = await loadProfile(session?.user || null)
+    }
 
     if (mountedRef.current) {
       userRef.current = profile
@@ -125,7 +144,7 @@ export function AuthProvider({ children }) {
     }
 
     return profile
-  }, [loadProfile])
+  }, [isRecoverableSessionError, loadBackendProfile, loadProfile])
 
   const getUser = useCallback(async () => {
     if (fetchInFlightRef.current) {

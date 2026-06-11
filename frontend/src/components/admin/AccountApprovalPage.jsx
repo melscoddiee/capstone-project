@@ -14,11 +14,12 @@ import Select from "../ui/Select"
 import DatePicker from "../ui/DatePicker"
 import AddAccountModal from "./AddAccountModal"
 import AccountActionMenu from "./AccountActionMenu"
+import DashboardIcon from "../layout/DashboardIcon"
 import { applyAccountAction, getAccountsByRole } from "../../lib/adminApi"
 import { getEffectiveRole } from "../../utils/authFlow"
 
 const STATUS_FILTERS = [
-  { value: "all", label: "Semua" },
+  { value: "all", label: "All Statuses" },
   { value: "draft", label: "Draft" },
   { value: "submitted", label: "Submitted" },
   { value: "send_back", label: "Send Back" },
@@ -48,6 +49,12 @@ function StatusBadge({ status }) {
   )
 }
 
+function getDriverDisplayId(user) {
+  if (user?.driver_code) return user.driver_code
+  if (user?.status === "approved") return "Pending setup"
+  return "Pending approval"
+}
+
 export default function AccountApprovalPage({
   title,
   requestedRole,
@@ -66,14 +73,13 @@ export default function AccountApprovalPage({
   const [error, setError] = useState("")
   const [actionLoadingId, setActionLoadingId] = useState("")
   const [showAddModal, setShowAddModal] = useState(false)
+  const [isFilterOpen, setIsFilterOpen] = useState(false)
   const [filters, setFilters] = useState({
-    id: "",
-    username: "",
-    email: "",
-    phone: "",
+    search: "",
     created_at: "",
     status: "all",
   })
+  const [draftFilters, setDraftFilters] = useState(filters)
 
   const fetchUsers = async () => {
     setLoading(true)
@@ -147,17 +153,31 @@ export default function AccountApprovalPage({
   const filteredUsers = useMemo(() => {
     return users.filter((user) => {
       const createdDate = (user.created_at || "").slice(0, 10)
+      const visibleId = requestedRole === "driver" ? getDriverDisplayId(user) : user.id
+      const roleText = user.role || user.requested_role || ""
+      const searchableText = [
+        visibleId,
+        user.id,
+        user.full_name,
+        user.username,
+        user.email,
+        user.phone,
+        user.site,
+        roleText,
+        user.status,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase()
+      const searchKeyword = filters.search.trim().toLowerCase()
 
       return (
         (filters.status === "all" || user.status === filters.status) &&
-        (user.id || "").toLowerCase().includes(filters.id.toLowerCase()) &&
-        (user.username || "").toLowerCase().includes(filters.username.toLowerCase()) &&
-        (user.email || "").toLowerCase().includes(filters.email.toLowerCase()) &&
-        (user.phone || "").toLowerCase().includes(filters.phone.toLowerCase()) &&
+        (!searchKeyword || searchableText.includes(searchKeyword)) &&
         (!filters.created_at || createdDate === filters.created_at)
       )
     })
-  }, [filters, users])
+  }, [filters, requestedRole, users])
 
   const summary = useMemo(() => {
     return users.reduce(
@@ -177,6 +197,43 @@ export default function AccountApprovalPage({
       ...prev,
       [field]: value,
     }))
+  }
+
+  const activeFilterCount = useMemo(
+    () => [
+      Boolean(filters.created_at),
+      filters.status !== "all",
+    ].filter(Boolean).length,
+    [filters]
+  )
+
+  const openFilterPanel = () => {
+    setDraftFilters(filters)
+    setIsFilterOpen(true)
+  }
+
+  const applyFilters = () => {
+    setFilters((current) => ({
+      ...current,
+      created_at: draftFilters.created_at,
+      status: draftFilters.status,
+    }))
+    setIsFilterOpen(false)
+  }
+
+  const resetFilters = () => {
+    const nextFilters = {
+      ...draftFilters,
+      created_at: "",
+      status: "all",
+    }
+    setFilters((current) => ({
+      ...current,
+      created_at: "",
+      status: "all",
+    }))
+    setDraftFilters(nextFilters)
+    setIsFilterOpen(false)
   }
 
   const handleOpenDetail = (userId) => {
@@ -231,7 +288,7 @@ export default function AccountApprovalPage({
               <button
                 type="button"
                 onClick={fetchUsers}
-                className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
+                className="rounded-xl border border-slate-700 px-4 py-3 text-sm font-semibold text-slate-200 transition hover:border-teal-300 hover:bg-teal-300/10 hover:text-teal-100"
               >
                 Refresh Data
               </button>
@@ -247,47 +304,41 @@ export default function AccountApprovalPage({
         </div>
 
         <ApprovalFiltersCard>
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-6">
-            <Input
-              placeholder={`Cari ID ${roleLabel}`}
-              value={filters.id}
-              onChange={(e) => handleFilterChange("id", e.target.value)}
-              className="rounded-xl border-gray-200 px-3 py-2.5 text-sm"
-            />
-            <Input
-              placeholder="Search Username"
-              value={filters.username}
-              onChange={(e) => handleFilterChange("username", e.target.value)}
-              className="rounded-xl border-gray-200 px-3 py-2.5 text-sm"
-            />
-            <Input
-              placeholder="Cari Email"
-              value={filters.email}
-              onChange={(e) => handleFilterChange("email", e.target.value)}
-              className="rounded-xl border-gray-200 px-3 py-2.5 text-sm"
-            />
-            <Input
-              placeholder="Cari No Telepon"
-              value={filters.phone}
-              onChange={(e) => handleFilterChange("phone", e.target.value)}
-              className="rounded-xl border-gray-200 px-3 py-2.5 text-sm"
-            />
-            <DatePicker
-              value={filters.created_at}
-              onChange={(e) => handleFilterChange("created_at", e.target.value)}
-              className="rounded-xl border-gray-200 px-3 py-2.5 text-sm"
-            />
-            <Select
-              value={filters.status}
-              onChange={(e) => handleFilterChange("status", e.target.value)}
-              className="rounded-xl border-gray-200 px-3 py-2.5 text-sm"
-            >
-              {STATUS_FILTERS.map((item) => (
-                <option key={item.value} value={item.value}>
-                  {item.label}
-                </option>
-              ))}
-            </Select>
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-1 items-center gap-3">
+              <label className="relative flex-1">
+                <Input
+                  type="search"
+                  placeholder={`Search ${roleLabel.toLowerCase()} by name, ID, email, phone, site, role, or status`}
+                  value={filters.search}
+                  onChange={(e) => handleFilterChange("search", e.target.value)}
+                  className="w-full rounded-[28px] border-slate-700 bg-slate-950 py-4 pl-6 pr-16 text-base text-slate-100 placeholder:text-slate-500 focus:border-teal-300 focus:ring-4 focus:ring-teal-300/10"
+                />
+                <span className="pointer-events-none absolute inset-y-0 right-5 flex items-center text-teal-300">
+                  <DashboardIcon name="search" className="h-5 w-5" />
+                </span>
+              </label>
+
+              <button
+                type="button"
+                onClick={openFilterPanel}
+                aria-expanded={isFilterOpen}
+                aria-label="Filters"
+                className="relative inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-teal-500 text-white shadow-sm transition hover:bg-teal-400"
+              >
+                <DashboardIcon name="filter" className="h-5 w-5" />
+                {activeFilterCount > 0 && (
+                  <span className="absolute -right-1 -top-1 inline-flex h-6 min-w-[24px] items-center justify-center rounded-full bg-slate-950 px-1.5 text-xs font-semibold text-white ring-1 ring-slate-700">
+                    {activeFilterCount}
+                  </span>
+                )}
+              </button>
+            </div>
+
+            <div className="text-sm text-slate-400 lg:text-right">
+              Showing <span className="font-semibold text-slate-200">{filteredUsers.length}</span> of{" "}
+              <span className="font-semibold text-slate-200">{users.length}</span> rows
+            </div>
           </div>
         </ApprovalFiltersCard>
 
@@ -296,10 +347,10 @@ export default function AccountApprovalPage({
         <ApprovalTableCard>
           <div className="relative max-h-[560px] overflow-auto">
             <table className="min-w-[1140px] w-full text-left">
-              <thead className="sticky top-0 z-30 bg-gray-50 text-sm text-gray-500 shadow-[inset_0_-1px_0_0_rgb(229,231,235)]">
+              <thead className="sticky top-0 z-30 bg-slate-950 text-sm text-slate-400 shadow-[inset_0_-1px_0_0_rgba(148,163,184,0.22)]">
                 <tr>
                   <th className="px-5 py-4 font-semibold">Name</th>
-                  <th className="px-5 py-4 font-semibold">ID</th>
+                  <th className="px-5 py-4 font-semibold">{requestedRole === "driver" ? "Driver ID" : "ID"}</th>
                   <th className="px-5 py-4 font-semibold">Username</th>
                   <th className="px-5 py-4 font-semibold">Email</th>
                   <th className="px-5 py-4 font-semibold">Phone</th>
@@ -307,16 +358,16 @@ export default function AccountApprovalPage({
                   <th className="px-5 py-4 font-semibold">Role</th>
                   <th className="px-5 py-4 font-semibold">Created At</th>
                   <th className="px-5 py-4 font-semibold">Status</th>
-                  <th className="sticky right-0 top-0 z-40 border-l border-gray-100 bg-gray-50 px-5 py-4 font-semibold shadow-[-8px_0_16px_-12px_rgba(15,23,42,0.2)]">
+                  <th className="sticky right-0 top-0 z-40 border-l border-slate-800 bg-slate-950 px-5 py-4 font-semibold shadow-[-8px_0_16px_-12px_rgba(0,0,0,0.6)]">
                     Action
                   </th>
                 </tr>
               </thead>
 
-              <tbody className="divide-y divide-gray-100 text-sm text-gray-700">
+              <tbody className="divide-y divide-slate-800 text-sm text-slate-300">
                 {loading && (
                   <tr>
-                    <td colSpan="10" className="px-5 py-12 text-center text-gray-400">
+                    <td colSpan="10" className="px-5 py-12 text-center text-slate-500">
                       Loading account requests...
                     </td>
                   </tr>
@@ -324,7 +375,7 @@ export default function AccountApprovalPage({
 
                 {!loading && filteredUsers.length === 0 && (
                   <tr>
-                    <td colSpan="10" className="px-5 py-12 text-center text-gray-400">
+                    <td colSpan="10" className="px-5 py-12 text-center text-slate-500">
                       No account data found for this filter.
                     </td>
                   </tr>
@@ -333,10 +384,12 @@ export default function AccountApprovalPage({
                 {!loading &&
                   filteredUsers.map((user) => (
                     <tr key={user.id}>
-                      <td className="px-5 py-4 font-semibold text-gray-900">
+                      <td className="px-5 py-4 font-semibold text-slate-50">
                         {user.full_name || "-"}
                       </td>
-                      <td className="px-5 py-4 text-xs text-gray-500">{user.id || "-"}</td>
+                      <td className={requestedRole === "driver" ? "px-5 py-4 font-semibold text-slate-50" : "px-5 py-4 text-xs text-slate-500"}>
+                        {requestedRole === "driver" ? getDriverDisplayId(user) : user.id || "-"}
+                      </td>
                       <td className="px-5 py-4">{user.username || "-"}</td>
                       <td className="px-5 py-4">{user.email || "-"}</td>
                       <td className="px-5 py-4">{user.phone || "-"}</td>
@@ -350,14 +403,14 @@ export default function AccountApprovalPage({
                       <td className="px-5 py-4">
                         <StatusBadge status={user.status} />
                       </td>
-                      <td className="sticky right-0 z-20 border-l border-gray-100 bg-white px-5 py-4 shadow-[-8px_0_16px_-12px_rgba(15,23,42,0.16)]">
+                      <td className="sticky right-0 z-20 border-l border-slate-800 bg-slate-950 px-5 py-4 shadow-[-8px_0_16px_-12px_rgba(0,0,0,0.6)]">
                         <div className="flex items-center gap-2">
                           <button
                             type="button"
                             onClick={() => handleOpenDetail(user.id)}
-                            className="rounded-lg border border-teal-200 px-3 py-2 text-sm font-medium text-teal-700 hover:bg-teal-50"
+                            className="rounded-lg border border-teal-300/70 px-3 py-2 text-sm font-medium text-teal-100 transition hover:bg-teal-300/10"
                           >
-                            Lihat Detail
+                            View Detail
                           </button>
                           <AccountActionMenu
                             disabled={actionLoadingId === user.id}
@@ -382,6 +435,94 @@ export default function AccountApprovalPage({
             defaultRole={requestedRole}
           />
         ) : null}
+
+        {isFilterOpen && (
+          <div
+            className="fixed inset-0 z-50 flex justify-end bg-slate-950/60 backdrop-blur-[1px]"
+            onClick={() => setIsFilterOpen(false)}
+          >
+            <div
+              className="flex h-full w-full max-w-[520px] flex-col border-l border-slate-800 bg-slate-950 shadow-2xl"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className="sticky top-0 z-10 border-b border-slate-800 bg-slate-950 px-6 py-5">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h2 className="text-2xl font-semibold text-slate-50">Filters</h2>
+                    <p className="mt-1 text-sm text-slate-400">
+                      Narrow the approval list by date and status.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsFilterOpen(false)}
+                    className="inline-flex h-12 w-11 items-center justify-center rounded-2xl border border-slate-700 text-teal-200 transition hover:border-teal-300 hover:bg-teal-300/10"
+                    aria-label="Close filters"
+                  >
+                    <DashboardIcon name="x" className="h-5 w-5" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex-1 space-y-6 overflow-y-auto px-6 py-6">
+                <div className="space-y-2">
+                  <label className="text-sm font-semibold text-slate-200">
+                    Created Date
+                  </label>
+                  <DatePicker
+                    value={draftFilters.created_at}
+                    onChange={(e) =>
+                      setDraftFilters((current) => ({
+                        ...current,
+                        created_at: e.target.value,
+                      }))
+                    }
+                    className="w-full rounded-[22px] border-slate-700 bg-slate-950 px-5 py-4 text-slate-100"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-sm font-semibold text-slate-200">
+                    Status
+                  </label>
+                  <Select
+                    value={draftFilters.status}
+                    onChange={(e) =>
+                      setDraftFilters((current) => ({
+                        ...current,
+                        status: e.target.value,
+                      }))
+                    }
+                    className="w-full rounded-[22px] border-slate-700 bg-slate-950 px-5 py-4 text-slate-100"
+                  >
+                    {STATUS_FILTERS.map((item) => (
+                      <option key={item.value} value={item.value}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              </div>
+
+              <div className="sticky bottom-0 grid grid-cols-2 gap-3 border-t border-slate-800 bg-slate-950 px-6 py-5">
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="rounded-[20px] border border-slate-700 px-5 py-4 text-base font-semibold text-slate-200 transition hover:border-slate-500 hover:bg-slate-900"
+                >
+                  Reset
+                </button>
+                <button
+                  type="button"
+                  onClick={applyFilters}
+                  className="rounded-[20px] bg-teal-500 px-5 py-4 text-base font-semibold text-white transition hover:bg-teal-400"
+                >
+                  Apply
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </WrapperLayout>
   )

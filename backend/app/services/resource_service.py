@@ -12,6 +12,14 @@ from app.core.supabase_client import supabase_admin
 PAGE_SIZE = 1000
 QUERY_RETRY_ATTEMPTS = 3
 QUERY_RETRY_DELAY_SECONDS = 0.35
+DEFAULT_DRIVER_SITE_CODE = "ECO"
+DRIVER_SITE_CODES = {
+    "ecobali": "ECO",
+    "eco_bali": "ECO",
+    "eco-bali": "ECO",
+    "jakarta": "JKT",
+    "surabaya": "SBY",
+}
 
 
 def _now_iso() -> str:
@@ -99,6 +107,22 @@ def _extract_driver_code_number(driver_code: str | None) -> int:
     return int(digits) if digits else 0
 
 
+def _driver_code_prefix(site: str | None) -> str:
+    normalized_site = str(site or "").strip().lower()
+    site_code = DRIVER_SITE_CODES.get(normalized_site, DEFAULT_DRIVER_SITE_CODE)
+    return f"DRV-{site_code}"
+
+
+def _format_driver_code(site: str | None, number: int) -> str:
+    return f"{_driver_code_prefix(site)}-{number:03d}"
+
+
+def _driver_code_matches_site(driver_code: str | None, site: str | None) -> bool:
+    if not driver_code:
+        return False
+    return str(driver_code).upper().startswith(f"{_driver_code_prefix(site)}-")
+
+
 def _insert_row(table_name: str, payload: dict):
     query = (
         supabase_admin.table(table_name)
@@ -129,13 +153,14 @@ def _update_row(table_name: str, row_id: str, payload: dict):
 def sync_driver_master_records():
     profiles = _fetch_all_rows(
         "profiles",
-        "id,full_name,phone,role,requested_role,status",
+        "id,full_name,phone,role,requested_role,status,site",
         order_by="full_name",
     )
     driver_profiles = [
         profile
         for profile in profiles
-        if profile.get("requested_role") == "driver" and profile.get("status") == "approved"
+        if (profile.get("requested_role") == "driver" or profile.get("role") == "driver")
+        and profile.get("status") == "approved"
     ]
     existing_drivers = _fetch_all_rows("drivers", "id,profile_id,driver_code,full_name,phone,status,default_vehicle_id")
     driver_by_profile_id = {
@@ -143,13 +168,42 @@ def sync_driver_master_records():
         for driver in existing_drivers
         if driver.get("profile_id")
     }
+    profile_site_by_id = {
+        str(profile["id"]): profile.get("site")
+        for profile in driver_profiles
+    }
+    next_driver_number_by_prefix = {}
+    used_driver_codes = {
+        str(driver.get("driver_code")).upper()
+        for driver in existing_drivers
+        if driver.get("driver_code")
+    }
 
-    next_driver_number = max((_extract_driver_code_number(item.get("driver_code")) for item in existing_drivers), default=0)
+    for driver in existing_drivers:
+        driver_code = driver.get("driver_code")
+        profile_id = str(driver.get("profile_id") or "")
+        prefix = _driver_code_prefix(profile_site_by_id.get(profile_id))
+        number = _extract_driver_code_number(driver_code)
+        next_driver_number_by_prefix[prefix] = max(next_driver_number_by_prefix.get(prefix, 0), number)
+
     new_rows = []
+
+    def next_driver_code(site: str | None, preferred_number: int | None = None) -> str:
+        prefix = _driver_code_prefix(site)
+        number = preferred_number or next_driver_number_by_prefix.get(prefix, 0) + 1
+
+        while True:
+            candidate = _format_driver_code(site, number)
+            if candidate.upper() not in used_driver_codes:
+                next_driver_number_by_prefix[prefix] = max(next_driver_number_by_prefix.get(prefix, 0), number)
+                used_driver_codes.add(candidate.upper())
+                return candidate
+            number += 1
 
     for profile in driver_profiles:
         profile_id = str(profile["id"])
         existing_driver = driver_by_profile_id.get(profile_id)
+        profile_site = profile.get("site")
 
         if existing_driver:
             update_payload = {}
@@ -159,17 +213,20 @@ def sync_driver_master_records():
                 update_payload["phone"] = profile.get("phone")
             if existing_driver.get("status") != "active":
                 update_payload["status"] = "active"
+            if not _driver_code_matches_site(existing_driver.get("driver_code"), profile_site):
+                preferred_number = _extract_driver_code_number(existing_driver.get("driver_code")) or None
+                update_payload["driver_code"] = next_driver_code(profile_site, preferred_number)
 
             if update_payload:
                 _update_row("drivers", existing_driver["id"], update_payload)
             continue
 
-        next_driver_number += 1
+        driver_code = next_driver_code(profile_site)
         new_rows.append(
             {
-                "driver_code": f"DRV-{next_driver_number:03d}",
+                "driver_code": driver_code,
                 "profile_id": profile["id"],
-                "full_name": profile.get("full_name") or f"Driver {next_driver_number}",
+                "full_name": profile.get("full_name") or f"Driver {_extract_driver_code_number(driver_code)}",
                 "phone": profile.get("phone"),
                 "status": "active",
                 "default_vehicle_id": None,
