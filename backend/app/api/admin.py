@@ -54,7 +54,7 @@ def approve_user(
     payload: AdminApproveUserRequest,
     user=Depends(super_admin_only),
 ):
-    return approve_user_by_admin(user_id, payload.role)
+    return approve_user_by_admin(user_id, payload.role, reviewer_id=user["id"])
 
 
 @router.put("/accounts/{user_id}/action")

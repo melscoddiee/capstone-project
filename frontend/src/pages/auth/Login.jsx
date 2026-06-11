@@ -12,6 +12,7 @@ import { useRegisterPageSnapshot } from "../../hooks/usePageSnapshot"
 import { usePreferences } from "../../hooks/usePreferences"
 import { getPendingRoute, normalizeRole } from "../../utils/authFlow"
 import { validateIdentifier, validatePassword } from "../../utils/authValidation"
+import DashboardIcon from "../../components/layout/DashboardIcon"
 
 const ROLE_COPY = {
   driver: {
@@ -61,6 +62,10 @@ export default function Login() {
         title: t("login.default_title", "Welcome Back!"),
         subtitle: t("login.default_subtitle", "Please enter your details to login."),
       }
+
+  function handleBack() {
+    navigate("/", { replace: true })
+  }
 
   const systemNotice = useMemo(() => {
     if (noticeCode === "register-success") {
@@ -268,19 +273,21 @@ export default function Login() {
             <span key={index} className="h-1.5 w-1.5 rounded-full bg-teal-300" />
           ))}
         </div>
-
         <button
-          onClick={() => navigate("/")}
-          className="relative ml-5 mt-5 rounded-full px-4 py-2 text-sm font-semibold text-teal-700 transition hover:bg-teal-50 dark:text-teal-200 dark:hover:bg-white/10 sm:ml-6 sm:mt-6 md:ml-10"
-        >
-          ← {t("common.back", "Back")}
-        </button>
+                type="button"
+                onClick={handleBack}
+                className="fixed left-5 top-5 z-30 inline-flex min-h-11 items-center gap-2 rounded-2xl border-teal-400/55 bg-slate-950/82 px-4 py-2 text-sm font-semibold text-teal-100 shadow-none transition hover:border-teal-300 hover:bg-teal-400/10"
+                aria-label="Back"
+              >
+                <DashboardIcon name="arrowLeft" className="h-4 w-4" />
+                <span>Back</span>
+              </button>
 
         <div className="relative grid md:min-h-[700px] md:grid-cols-[1.08fr_0.92fr]">
           <div className="flex flex-col justify-center px-5 pb-8 pt-4 sm:px-8 sm:pb-10 md:px-14">
             <div className="text-center">
               <h1 className="max-w-full whitespace-nowrap text-[clamp(1.05rem,2.85vw,2.85rem)] font-extrabold leading-none text-teal-600 drop-shadow-sm dark:text-teal-300">
-                Smart Logistics Management System
+                Logistics Management System
               </h1>
             </div>
 

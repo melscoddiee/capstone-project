@@ -8,6 +8,8 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import PyJWKClient
 
 from app.core.supabase_client import SUPABASE_URL, supabase_admin
+from app.core.rbac import normalize_role
+from app.services.resource_service import sync_driver_master_records
 from app.services.optimization.common import _execute_with_retry, _is_transient_supabase_error
 
 
@@ -76,6 +78,37 @@ def _cache_profile(user_id: str, profile: dict):
     _PROFILE_CACHE[user_id] = {
         "profile": profile,
         "cached_until": time.time() + _PROFILE_CACHE_TTL_SECONDS,
+    }
+
+
+def _attach_driver_code(profile: dict) -> dict:
+    profile_role = normalize_role(profile.get("requested_role") or profile.get("role"))
+    if profile_role != "driver":
+        return profile
+
+    try:
+        drivers = sync_driver_master_records()
+    except Exception:
+        logger.exception("DRIVER CODE SYNC FAILED FOR PROFILE %s", profile.get("id"))
+        return profile
+
+    driver = next(
+        (
+            item
+            for item in drivers
+            if str(item.get("profile_id")) == str(profile.get("id"))
+        ),
+        None,
+    )
+
+    if not driver:
+        return profile
+
+    return {
+        **profile,
+        "driver_id": driver.get("driver_code"),
+        "driver_code": driver.get("driver_code"),
+        "driver_master_id": driver.get("id"),
     }
 
 
@@ -210,5 +243,6 @@ def get_current_user(
     if not profile.data:
         raise HTTPException(status_code=401, detail="User profile not found")
 
-    _cache_profile(user_id, profile.data)
-    return profile.data
+    enriched_profile = _attach_driver_code(profile.data)
+    _cache_profile(user_id, enriched_profile)
+    return enriched_profile

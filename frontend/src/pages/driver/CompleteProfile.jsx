@@ -145,7 +145,9 @@ function statusBadgeClasses(status, blocked) {
 }
 
 function readDriverCode(user) {
-  return user?.driver_code || "Generated after approval"
+  if (user?.driver_code) return user.driver_code
+  if (user?.status === APPROVAL_STATUS.APPROVED) return "Pending setup"
+  return "Pending approval"
 }
 
 function formatCapacity(value) {

@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react"
 
 import DashboardIcon from "../layout/DashboardIcon"
-import Button from "../ui/Button"
 import DatePicker from "../ui/DatePicker"
 import Input from "../ui/Input"
 import NoticeBanner from "../ui/NoticeBanner"
@@ -91,6 +90,22 @@ function getStatusMessage(profile) {
   return "This account is still being prepared and has not completed the full approval cycle yet."
 }
 
+function getDriverDisplayId(profile) {
+  if (profile?.driver_code) return profile.driver_code
+  if (profile?.status === "approved") return "Pending setup"
+  return "Pending approval"
+}
+
+function getReviewerDisplayName(profile) {
+  return (
+    profile?.reviewer_display_name
+    || profile?.reviewer?.full_name
+    || profile?.reviewer?.username
+    || profile?.reviewer_email
+    || (profile?.reviewed_by ? "Admin user" : "-")
+  )
+}
+
 function formatDateTime(value) {
   if (!value) return "-"
 
@@ -117,9 +132,9 @@ function formatDate(value) {
 
 function SectionCard({ title, children, action = null }) {
   return (
-    <section className="rounded-[28px] border border-slate-100 bg-white p-6 shadow-sm">
+    <section className="rounded-[28px] border border-slate-800 bg-slate-950 p-6 shadow-[0_18px_48px_rgba(0,0,0,0.22)]">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="text-2xl font-semibold text-slate-950">{title}</h2>
+        <h2 className="text-2xl font-semibold text-slate-50">{title}</h2>
         {action}
       </div>
       <div className="mt-6">{children}</div>
@@ -129,8 +144,8 @@ function SectionCard({ title, children, action = null }) {
 
 function ProfileInfoLine({ icon, value }) {
   return (
-    <div className="flex items-center gap-3 text-slate-700">
-      <span className="inline-flex h-9 w-9 items-center justify-center rounded-2xl bg-slate-50 text-slate-500">
+    <div className="flex items-center gap-3 text-slate-200">
+      <span className="inline-flex h-9 w-9 items-center justify-center rounded-2xl bg-slate-900 text-slate-400 ring-1 ring-slate-800">
         <DashboardIcon name={icon} className="h-4 w-4" />
       </span>
       <span className="text-base">{value || "-"}</span>
@@ -146,8 +161,8 @@ function TabButton({ item, active, disabled = false, onClick }) {
       onClick={onClick}
       className={`inline-flex min-h-12 items-center gap-3 border-b-2 px-4 py-3 text-sm font-semibold transition ${
         active
-          ? "border-teal-500 text-teal-600"
-          : "border-transparent text-slate-500 hover:text-slate-700"
+          ? "border-teal-300 text-teal-100"
+          : "border-transparent text-slate-400 hover:text-slate-100"
       } ${disabled ? "cursor-not-allowed opacity-50" : ""}`}
     >
       <DashboardIcon name={item.icon} className="h-4 w-4" />
@@ -159,7 +174,7 @@ function TabButton({ item, active, disabled = false, onClick }) {
 function FieldShell({ label, children }) {
   return (
     <div>
-      <p className="mb-2 text-sm font-medium text-slate-500">{label}</p>
+      <p className="mb-2 text-sm font-medium text-slate-400">{label}</p>
       {children}
     </div>
   )
@@ -174,10 +189,10 @@ function TextField({ label, value, onChange, disabled = false, multiline = false
           value={value || ""}
           onChange={onChange}
           disabled={disabled}
-          className={`w-full rounded-2xl border px-4 py-3 text-sm text-slate-700 outline-none transition ${
+          className={`w-full rounded-2xl border px-4 py-3 text-sm outline-none transition ${
             disabled
-              ? "border-slate-200 bg-slate-50 text-slate-500"
-              : "border-slate-200 bg-white focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+              ? "border-slate-800 bg-slate-900 text-slate-400"
+              : "border-slate-700 bg-slate-950 text-slate-100 focus:border-teal-300 focus:ring-2 focus:ring-teal-300/20"
           }`}
         />
       ) : (
@@ -185,7 +200,7 @@ function TextField({ label, value, onChange, disabled = false, multiline = false
           value={value || ""}
           onChange={onChange}
           disabled={disabled}
-          className={disabled ? "border-slate-200 bg-slate-50 text-slate-500" : "border-slate-200 bg-white"}
+          className={disabled ? "border-slate-800 bg-slate-900 text-slate-400" : "border-slate-700 bg-slate-950 text-slate-100"}
         />
       )}
     </FieldShell>
@@ -200,7 +215,7 @@ function SelectField({ label, value, onChange, disabled = false, children, place
         onChange={onChange}
         disabled={disabled}
         placeholder={placeholder}
-        className={disabled ? "border-slate-200 bg-slate-50 text-slate-500" : "border-slate-200 bg-white"}
+        className={disabled ? "border-slate-800 bg-slate-900 text-slate-400" : "border-slate-700 bg-slate-950 text-slate-100"}
       >
         <option value="">{placeholder}</option>
         {children}
@@ -211,20 +226,20 @@ function SelectField({ label, value, onChange, disabled = false, children, place
 
 function VerificationItem({ label, uploaded }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-white px-4 py-3 shadow-[0_6px_18px_rgba(15,23,42,0.04)]">
+    <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-950 px-4 py-3 shadow-[0_10px_26px_rgba(0,0,0,0.18)]">
       <div className="flex items-center gap-3">
         <span
           className={`inline-flex h-10 w-10 items-center justify-center rounded-xl ${
-            uploaded ? "bg-teal-50 text-teal-600" : "bg-slate-100 text-slate-400"
+            uploaded ? "bg-teal-400/10 text-teal-200 ring-1 ring-teal-300/30" : "bg-slate-900 text-slate-500 ring-1 ring-slate-800"
           }`}
         >
           <DashboardIcon name={uploaded ? "check" : "file"} className="h-4 w-4" />
         </span>
-        <span className="text-sm font-medium text-slate-800">{label}</span>
+        <span className="text-sm font-medium text-slate-100">{label}</span>
       </div>
       <span
         className={`rounded-full px-3 py-1 text-xs font-semibold ${
-          uploaded ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-500"
+          uploaded ? "bg-emerald-400/10 text-emerald-100 ring-1 ring-emerald-300/30" : "bg-slate-900 text-slate-400 ring-1 ring-slate-800"
         }`}
       >
         {uploaded ? "Uploaded" : "Pending"}
@@ -235,14 +250,14 @@ function VerificationItem({ label, uploaded }) {
 
 function MiniMetricCard({ icon, label, value }) {
   return (
-    <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-[0_8px_20px_rgba(15,23,42,0.04)]">
+    <div className="rounded-2xl border border-slate-800 bg-slate-900 p-4 shadow-[0_10px_26px_rgba(0,0,0,0.18)]">
       <div className="flex items-center gap-3">
-        <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-50 text-sky-700">
+        <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-400/10 text-sky-100 ring-1 ring-sky-300/20">
           <DashboardIcon name={icon} className="h-5 w-5" />
         </span>
         <div>
-          <p className="text-sm text-slate-500">{label}</p>
-          <p className="mt-1 text-2xl font-semibold text-slate-900">{value || "-"}</p>
+          <p className="text-sm text-slate-400">{label}</p>
+          <p className="mt-1 text-2xl font-semibold text-slate-50">{value || "-"}</p>
         </div>
       </div>
     </div>
@@ -254,14 +269,14 @@ function DocumentCard({ document, value, createdAt, onOpen }) {
   const isImage = /\.(png|jpe?g|gif|webp|svg)$/i.test(String(value || ""))
 
   return (
-    <div className="rounded-[24px] border border-slate-100 bg-white p-4 shadow-[0_8px_24px_rgba(15,23,42,0.04)]">
-      <p className="text-lg font-semibold text-slate-900">{document.label}</p>
+    <div className="rounded-[24px] border border-slate-800 bg-slate-900 p-4 shadow-[0_10px_26px_rgba(0,0,0,0.18)]">
+      <p className="text-lg font-semibold text-slate-50">{document.label}</p>
 
-      <div className="mt-4 flex h-28 items-center justify-center overflow-hidden rounded-2xl border border-slate-100 bg-slate-50">
+      <div className="mt-4 flex h-28 items-center justify-center overflow-hidden rounded-2xl border border-slate-800 bg-slate-950">
         {value && previewUrl && isImage ? (
           <img src={previewUrl} alt={document.label} className="h-full w-full object-cover" />
         ) : (
-          <span className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-200 text-slate-500">
+          <span className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-800 text-slate-400">
             <DashboardIcon name={value ? "file" : "upload"} className="h-6 w-6" />
           </span>
         )}
@@ -270,7 +285,7 @@ function DocumentCard({ document, value, createdAt, onOpen }) {
       <div className="mt-4 flex items-center gap-2">
         <span
           className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${
-            value ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"
+            value ? "bg-emerald-400/10 text-emerald-100 ring-1 ring-emerald-300/30" : "bg-slate-950 text-slate-400 ring-1 ring-slate-800"
           }`}
         >
           <DashboardIcon name={value ? "check" : "clock"} className="h-3.5 w-3.5" />
@@ -286,8 +301,8 @@ function DocumentCard({ document, value, createdAt, onOpen }) {
         onClick={onOpen}
         className={`mt-4 w-full rounded-2xl px-4 py-2.5 text-sm font-semibold transition ${
           value
-            ? "bg-teal-600 text-white hover:bg-teal-700"
-            : "cursor-not-allowed bg-slate-100 text-slate-400"
+            ? "bg-teal-500 text-white hover:bg-teal-400"
+            : "cursor-not-allowed bg-slate-950 text-slate-500 ring-1 ring-slate-800"
         }`}
       >
         View Document
@@ -299,16 +314,58 @@ function DocumentCard({ document, value, createdAt, onOpen }) {
 function NotificationPlaceholder() {
   return (
     <SectionCard title="Notification">
-      <div className="rounded-[24px] border border-dashed border-slate-200 bg-slate-50 px-6 py-10 text-center">
-        <span className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-200 text-slate-500">
+      <div className="rounded-[24px] border border-dashed border-slate-700 bg-slate-900 px-6 py-10 text-center">
+        <span className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-800 text-slate-400">
           <DashboardIcon name="mail" className="h-6 w-6" />
         </span>
-        <p className="mt-4 text-lg font-semibold text-slate-900">Feature on hold</p>
-        <p className="mt-2 text-sm leading-6 text-slate-500">
+        <p className="mt-4 text-lg font-semibold text-slate-50">Feature on hold</p>
+        <p className="mt-2 text-sm leading-6 text-slate-400">
           Notification will be rebuilt later as a shared advanced module for all pages, so this tab is intentionally paused for now.
         </p>
       </div>
     </SectionCard>
+  )
+}
+
+function SectionEditAction({
+  active,
+  saving = false,
+  onEdit,
+  onCancel,
+  onSave,
+}) {
+  if (active) {
+    return (
+      <div className="flex flex-wrap justify-end gap-2">
+        <button
+          type="button"
+          onClick={onCancel}
+          disabled={saving}
+          className="inline-flex min-h-10 items-center justify-center rounded-2xl border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-200 transition hover:border-slate-500 hover:bg-slate-900 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          onClick={onSave}
+          disabled={saving}
+          className="inline-flex min-h-10 items-center justify-center rounded-2xl border border-teal-300/60 bg-teal-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-teal-400 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {saving ? "Saving..." : "Save Changes"}
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={onEdit}
+      className="inline-flex min-h-10 items-center gap-2 rounded-2xl border border-teal-300/70 bg-teal-400/10 px-4 py-2 text-sm font-semibold text-teal-100 transition hover:border-teal-200 hover:bg-teal-300/15"
+    >
+      <DashboardIcon name="pencil" className="h-4 w-4" />
+      Edit
+    </button>
   )
 }
 
@@ -329,7 +386,7 @@ export default function DriverApprovalDetailWorkspace({
   onAction,
 }) {
   const [activeTab, setActiveTab] = useState("personal")
-  const [editMode, setEditMode] = useState(false)
+  const [editingSection, setEditingSection] = useState("")
   const profilePhotoUrl = getPublicDocumentUrl(profile?.photo_url)
   const vehiclePhotoUrl = getPublicDocumentUrl(profile?.vehicle_photo_url)
   const joinedDate = formatDate(profile?.created_at)
@@ -347,6 +404,13 @@ export default function DriverApprovalDetailWorkspace({
     () => getFuelEfficiencyOptions(form.vehicle_type, form.fuel_type),
     [form.fuel_type, form.vehicle_type]
   )
+  const isPersonalEditing = editingSection === "personal"
+  const isVehicleEditing = editingSection === "vehicle"
+
+  async function saveActiveSection() {
+    await onSave?.()
+    setEditingSection("")
+  }
 
   const reviewTabContent = (
     <div className="grid gap-6 xl:grid-cols-[0.85fr_1.15fr]">
@@ -354,30 +418,31 @@ export default function DriverApprovalDetailWorkspace({
         <div className="grid gap-4 sm:grid-cols-2">
           <MiniMetricCard icon="shield" label="Current Status" value={formatStatusLabel(profile?.status)} />
           <MiniMetricCard icon="file" label="Documents Ready" value={documentCountLabel} />
-          <MiniMetricCard icon="user" label="Reviewed By" value={profile?.reviewed_by || "-"} />
+          <MiniMetricCard icon="user" label="Reviewed By" value={getReviewerDisplayName(profile)} />
           <MiniMetricCard icon="clock" label="Timeline Events" value={String(timeline?.length || 0)} />
         </div>
 
         <div className="mt-6 space-y-3 text-sm text-slate-600">
-          <p><span className="font-medium text-slate-900">Created:</span> {formatDateTime(profile?.created_at)}</p>
-          <p><span className="font-medium text-slate-900">Reviewed:</span> {formatDateTime(profile?.reviewed_at)}</p>
-          <p><span className="font-medium text-slate-900">Role:</span> {(profile?.requested_role || profile?.role || "-").replace(/_/g, " ")}</p>
-          <p><span className="font-medium text-slate-900">Review Note:</span> {profile?.review_note || "-"}</p>
+          <p className="text-slate-400"><span className="font-medium text-slate-100">Created:</span> {formatDateTime(profile?.created_at)}</p>
+          <p className="text-slate-400"><span className="font-medium text-slate-100">Reviewed By:</span> {getReviewerDisplayName(profile)}</p>
+          <p className="text-slate-400"><span className="font-medium text-slate-100">Reviewed:</span> {formatDateTime(profile?.reviewed_at)}</p>
+          <p className="text-slate-400"><span className="font-medium text-slate-100">Role:</span> {(profile?.requested_role || profile?.role || "-").replace(/_/g, " ")}</p>
+          <p className="text-slate-400"><span className="font-medium text-slate-100">Review Note:</span> {profile?.review_note || "-"}</p>
         </div>
       </SectionCard>
 
       <SectionCard title="Review Timeline">
         <div className="grid gap-4">
           {timeline.map((item, index) => (
-            <div key={`${item.title}-${index}`} className="rounded-[24px] border border-slate-100 bg-slate-50 p-4">
+            <div key={`${item.title}-${index}`} className="rounded-[24px] border border-slate-800 bg-slate-900 p-4">
               <div className="flex items-start gap-4">
-                <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-teal-50 text-teal-700">
+                <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-teal-400/10 text-teal-100 ring-1 ring-teal-300/30">
                   <DashboardIcon name={index === timeline.length - 1 ? "shield" : "clock"} className="h-4 w-4" />
                 </span>
                 <div>
-                  <p className="text-base font-semibold text-slate-900">{item.title}</p>
+                  <p className="text-base font-semibold text-slate-50">{item.title}</p>
                   <p className="mt-1 text-xs text-slate-400">{formatDateTime(item.time)}</p>
-                  <p className="mt-3 text-sm leading-6 text-slate-600">{item.description}</p>
+                  <p className="mt-3 text-sm leading-6 text-slate-400">{item.description}</p>
                 </div>
               </div>
             </div>
@@ -394,41 +459,43 @@ export default function DriverApprovalDetailWorkspace({
       <SectionCard
         title="Personal Information"
         action={
-          editMode ? (
-            <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
-              Editing enabled
-            </span>
-          ) : null
+          <SectionEditAction
+            active={isPersonalEditing}
+            saving={saving}
+            onEdit={() => setEditingSection("personal")}
+            onCancel={() => setEditingSection("")}
+            onSave={() => void saveActiveSection()}
+          />
         }
       >
         <div className="grid gap-4 md:grid-cols-2">
-          <TextField label="Full Name" value={form.full_name} disabled={!editMode} onChange={(event) => onChange("full_name", event.target.value)} />
-          <TextField label="Driver ID" value={form.id} disabled onChange={(event) => onChange("id", event.target.value)} />
-          <TextField label="Username" value={form.username} disabled={!editMode} onChange={(event) => onChange("username", event.target.value)} />
-          <TextField label="Email" value={form.email} disabled={!editMode} onChange={(event) => onChange("email", event.target.value)} />
-          <TextField label="Phone Number" value={form.phone} disabled={!editMode} onChange={(event) => onChange("phone", event.target.value)} />
+          <TextField label="Full Name" value={form.full_name} disabled={!isPersonalEditing} onChange={(event) => onChange("full_name", event.target.value)} />
+          <TextField label="Driver ID" value={form.driver_code || getDriverDisplayId(profile)} disabled onChange={(event) => onChange("driver_code", event.target.value)} />
+          <TextField label="Username" value={form.username} disabled={!isPersonalEditing} onChange={(event) => onChange("username", event.target.value)} />
+          <TextField label="Email" value={form.email} disabled={!isPersonalEditing} onChange={(event) => onChange("email", event.target.value)} />
+          <TextField label="Phone Number" value={form.phone} disabled={!isPersonalEditing} onChange={(event) => onChange("phone", event.target.value)} />
           <FieldShell label="Date of Birth">
             <DatePicker
               value={form.date_of_birth || ""}
               onChange={(event) => onChange("date_of_birth", event.target.value)}
-              disabled={!editMode}
-              className={!editMode ? "border-slate-200 bg-slate-50 text-slate-500" : "border-slate-200 bg-white"}
+              disabled={!isPersonalEditing}
+              className={!isPersonalEditing ? "border-slate-800 bg-slate-900 text-slate-400" : "border-slate-700 bg-slate-950 text-slate-100"}
             />
           </FieldShell>
-          <SelectField label="Site" value={form.site} disabled={!editMode} onChange={(event) => onChange("site", event.target.value)}>
+          <SelectField label="Site" value={form.site} disabled={!isPersonalEditing} onChange={(event) => onChange("site", event.target.value)}>
             {SITE_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
               </option>
             ))}
           </SelectField>
-          <SelectField label="Province" value={form.address_province} disabled={!editMode} onChange={(event) => onChange("address_province", event.target.value)}>
+          <SelectField label="Province" value={form.address_province} disabled={!isPersonalEditing} onChange={(event) => onChange("address_province", event.target.value)}>
             <option value="Bali">Bali</option>
           </SelectField>
           <SelectField
             label="City / Regency"
             value={form.address_city_regency}
-            disabled={!editMode}
+            disabled={!isPersonalEditing}
             onChange={(event) => onChange("address_city_regency", event.target.value)}
           >
             {cityOptions.map((option) => (
@@ -440,7 +507,7 @@ export default function DriverApprovalDetailWorkspace({
           <SelectField
             label="District"
             value={form.address_district}
-            disabled={!editMode}
+            disabled={!isPersonalEditing}
             onChange={(event) => onChange("address_district", event.target.value)}
           >
             {districtOptions.map((option) => (
@@ -449,10 +516,10 @@ export default function DriverApprovalDetailWorkspace({
               </option>
             ))}
           </SelectField>
-          <TextField label="Address Detail" value={form.address_detail} disabled={!editMode} multiline onChange={(event) => onChange("address_detail", event.target.value)} />
-          <TextField label="Address" value={form.address} disabled={!editMode} multiline onChange={(event) => onChange("address", event.target.value)} />
-          <TextField label="Emergency Contact Name" value={form.emergency_contact_name} disabled={!editMode} onChange={(event) => onChange("emergency_contact_name", event.target.value)} />
-          <TextField label="Emergency Contact Phone" value={form.emergency_contact_phone} disabled={!editMode} onChange={(event) => onChange("emergency_contact_phone", event.target.value)} />
+          <TextField label="Address Detail" value={form.address_detail} disabled={!isPersonalEditing} multiline onChange={(event) => onChange("address_detail", event.target.value)} />
+          <TextField label="Address" value={form.address} disabled={!isPersonalEditing} multiline onChange={(event) => onChange("address", event.target.value)} />
+          <TextField label="Emergency Contact Name" value={form.emergency_contact_name} disabled={!isPersonalEditing} onChange={(event) => onChange("emergency_contact_name", event.target.value)} />
+          <TextField label="Emergency Contact Phone" value={form.emergency_contact_phone} disabled={!isPersonalEditing} onChange={(event) => onChange("emergency_contact_phone", event.target.value)} />
         </div>
       </SectionCard>
     )
@@ -463,13 +530,17 @@ export default function DriverApprovalDetailWorkspace({
       <SectionCard
         title="Vehicle Information"
         action={
-          <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
-            {profile?.status === "approved" ? "Active" : "Under Review"}
-          </span>
+          <SectionEditAction
+            active={isVehicleEditing}
+            saving={saving}
+            onEdit={() => setEditingSection("vehicle")}
+            onCancel={() => setEditingSection("")}
+            onSave={() => void saveActiveSection()}
+          />
         }
       >
         <div className="grid gap-6 lg:grid-cols-[240px_1fr]">
-          <div className="overflow-hidden rounded-[24px] border border-slate-100 bg-slate-50">
+          <div className="overflow-hidden rounded-[24px] border border-slate-800 bg-slate-950">
             <div className="flex h-full min-h-72 items-center justify-center p-4">
               {vehiclePhotoUrl ? (
                 <img
@@ -478,7 +549,7 @@ export default function DriverApprovalDetailWorkspace({
                   className="max-h-64 w-full rounded-[20px] object-cover"
                 />
               ) : (
-                <span className="inline-flex h-16 w-16 items-center justify-center rounded-3xl bg-slate-200 text-slate-500">
+                <span className="inline-flex h-16 w-16 items-center justify-center rounded-3xl bg-slate-800 text-slate-400">
                   <DashboardIcon name="truck" className="h-7 w-7" />
                 </span>
               )}
@@ -486,16 +557,16 @@ export default function DriverApprovalDetailWorkspace({
           </div>
 
           <div className="grid gap-4 md:grid-cols-2">
-            <TextField label="Vehicle Name" value={form.vehicle_name} disabled={!editMode} onChange={(event) => onChange("vehicle_name", event.target.value)} />
-            <TextField label="License Plate" value={form.plate} disabled={!editMode} onChange={(event) => onChange("plate", event.target.value)} />
-            <SelectField label="Vehicle Type" value={form.vehicle_type} disabled={!editMode} onChange={(event) => onChange("vehicle_type", event.target.value)}>
+            <TextField label="Vehicle Name" value={form.vehicle_name} disabled={!isVehicleEditing} onChange={(event) => onChange("vehicle_name", event.target.value)} />
+            <TextField label="License Plate" value={form.plate} disabled={!isVehicleEditing} onChange={(event) => onChange("plate", event.target.value)} />
+            <SelectField label="Vehicle Type" value={form.vehicle_type} disabled={!isVehicleEditing} onChange={(event) => onChange("vehicle_type", event.target.value)}>
               {DRIVER_VEHICLE_TYPE_OPTIONS.map((option) => (
                 <option key={option} value={option}>
                   {option}
                 </option>
               ))}
             </SelectField>
-            <SelectField label="Fuel Type" value={form.fuel_type} disabled={!editMode} onChange={(event) => onChange("fuel_type", event.target.value)}>
+            <SelectField label="Fuel Type" value={form.fuel_type} disabled={!isVehicleEditing} onChange={(event) => onChange("fuel_type", event.target.value)}>
               {DRIVER_FUEL_TYPE_OPTIONS.map((option) => (
                 <option key={option} value={option}>
                   {option}
@@ -505,7 +576,7 @@ export default function DriverApprovalDetailWorkspace({
             <SelectField
               label="Capacity (Bags)"
               value={form.capacity_bag}
-              disabled={!editMode || !capacityOptions.length}
+              disabled={!isVehicleEditing || !capacityOptions.length}
               onChange={(event) => onChange("capacity_bag", event.target.value)}
             >
               {capacityOptions.map((option) => (
@@ -517,7 +588,7 @@ export default function DriverApprovalDetailWorkspace({
             <SelectField
               label="Fuel Efficiency (km/L)"
               value={form.fuel_efficiency_kmpl}
-              disabled={!editMode || !fuelEfficiencyOptions.length}
+              disabled={!isVehicleEditing || !fuelEfficiencyOptions.length}
               onChange={(event) => onChange("fuel_efficiency_kmpl", event.target.value)}
             >
               {fuelEfficiencyOptions.map((option) => (
@@ -537,7 +608,7 @@ export default function DriverApprovalDetailWorkspace({
       <SectionCard
         title="Documents"
         action={
-          <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
+          <span className="rounded-full bg-slate-900 px-3 py-1 text-xs font-semibold text-slate-300 ring-1 ring-slate-800">
             {documentCountLabel} ready
           </span>
         }
@@ -570,13 +641,13 @@ export default function DriverApprovalDetailWorkspace({
       <SectionCard title="Timeline">
         <div className="grid gap-4 lg:grid-cols-3">
           {timeline.map((item, index) => (
-            <div key={`${item.title}-${index}`} className="rounded-[24px] border border-slate-100 bg-slate-50 p-4">
-              <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-teal-50 text-teal-700">
+            <div key={`${item.title}-${index}`} className="rounded-[24px] border border-slate-800 bg-slate-900 p-4">
+              <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-teal-400/10 text-teal-100 ring-1 ring-teal-300/30">
                 <DashboardIcon name={index === timeline.length - 1 ? "shield" : "clock"} className="h-4 w-4" />
               </span>
-              <p className="mt-4 text-base font-semibold text-slate-900">{item.title}</p>
+              <p className="mt-4 text-base font-semibold text-slate-50">{item.title}</p>
               <p className="mt-1 text-xs text-slate-400">{formatDateTime(item.time)}</p>
-              <p className="mt-3 text-sm leading-6 text-slate-600">{item.description}</p>
+              <p className="mt-3 text-sm leading-6 text-slate-400">{item.description}</p>
             </div>
           ))}
         </div>
@@ -586,44 +657,24 @@ export default function DriverApprovalDetailWorkspace({
 
   return (
     <div className="space-y-6">
-      <section className="rounded-[28px] border border-slate-100 bg-white px-6 py-5 shadow-sm">
+      <section className="rounded-[28px] border border-slate-800 bg-slate-950 px-6 py-5 shadow-[0_18px_48px_rgba(0,0,0,0.22)]">
         <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
           <div>
-            <h1 className="text-3xl font-semibold tracking-tight text-slate-950">Driver Profile</h1>
+            <h1 className="text-3xl font-semibold tracking-tight text-slate-50">Driver Profile</h1>
             <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
               <button
                 type="button"
                 onClick={onBack}
-                className="font-medium text-teal-600 transition hover:text-teal-500"
+                className="font-medium text-teal-300 transition hover:text-teal-100"
               >
                 Driver Management
               </button>
-              <span className="text-slate-300">/</span>
-              <span className="text-slate-500">Driver Profile</span>
+              <span className="text-slate-600">/</span>
+              <span className="text-slate-400">Driver Profile</span>
             </div>
           </div>
 
           <div className="flex w-full max-w-[840px] flex-col gap-4">
-            <div className="flex flex-wrap justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setEditMode((current) => !current)}
-                className={`rounded-2xl border px-5 py-3 text-sm font-semibold transition ${
-                  editMode
-                    ? "border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200"
-                    : "border-teal-200 bg-teal-50 text-teal-700 hover:border-teal-300 hover:bg-teal-100"
-                }`}
-              >
-                {editMode ? "Editing Enabled" : "Edit Profile"}
-              </button>
-              {editMode ? (
-                <div className="w-full max-w-52">
-                  <Button onClick={onSave} loading={saving} className="rounded-2xl py-3.5">
-                    Save Changes
-                  </Button>
-                </div>
-              ) : null}
-            </div>
             <DriverApprovalActionBar role={role} disabled={actionLoading} onAction={onAction} />
           </div>
         </div>
@@ -632,7 +683,7 @@ export default function DriverApprovalDetailWorkspace({
       {feedback?.message ? <NoticeBanner tone={feedback.tone || "info"} message={feedback.message} /> : null}
       <NoticeBanner tone={getStatusTone(profile?.status)} message={getStatusMessage(profile)} />
 
-      <section className="rounded-[30px] border border-slate-100 bg-white p-6 shadow-sm">
+      <section className="rounded-[30px] border border-slate-800 bg-slate-950 p-6 shadow-[0_18px_48px_rgba(0,0,0,0.22)]">
         <div className="grid gap-8 xl:grid-cols-[1.7fr_1fr]">
           <div className="grid gap-6 lg:grid-cols-[190px_1fr]">
             <div className="flex flex-col items-center">
@@ -643,7 +694,7 @@ export default function DriverApprovalDetailWorkspace({
                   className="h-40 w-40 rounded-full object-cover shadow-md"
                 />
               ) : (
-                <div className="flex h-40 w-40 items-center justify-center rounded-full bg-slate-100 text-5xl font-semibold text-slate-500">
+                <div className="flex h-40 w-40 items-center justify-center rounded-full bg-slate-900 text-5xl font-semibold text-slate-500 ring-1 ring-slate-800">
                   {(profile?.full_name || profile?.username || "D").slice(0, 1).toUpperCase()}
                 </div>
               )}
@@ -655,11 +706,11 @@ export default function DriverApprovalDetailWorkspace({
 
             <div className="flex flex-col justify-center">
               <div className="flex flex-wrap items-center gap-3">
-                <h2 className="text-4xl font-semibold tracking-tight text-slate-950">
+                <h2 className="text-4xl font-semibold tracking-tight text-slate-50">
                   {profile?.full_name || profile?.username || "Unnamed driver"}
                 </h2>
-                <span className="rounded-full bg-sky-50 px-3 py-1 text-sm font-semibold text-sky-700">
-                  {profile?.driver_code || "DRV-PENDING"}
+                <span className="rounded-full bg-sky-400/10 px-3 py-1 text-sm font-semibold text-sky-100 ring-1 ring-sky-300/30">
+                  {getDriverDisplayId(profile)}
                 </span>
               </div>
 
@@ -672,10 +723,10 @@ export default function DriverApprovalDetailWorkspace({
             </div>
           </div>
 
-          <div className="border-t border-slate-100 pt-2 xl:border-l xl:border-t-0 xl:pl-8 xl:pt-0">
+          <div className="border-t border-slate-800 pt-2 xl:border-l xl:border-t-0 xl:pl-8 xl:pt-0">
             <div className="flex items-center justify-between gap-3">
-              <h3 className="text-2xl font-semibold text-slate-950">Verification Status</h3>
-              <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+              <h3 className="text-2xl font-semibold text-slate-50">Verification Status</h3>
+              <span className="rounded-full bg-emerald-400/10 px-3 py-1 text-xs font-semibold text-emerald-100 ring-1 ring-emerald-300/30">
                 {documentCountLabel} Uploaded
               </span>
             </div>
@@ -693,7 +744,7 @@ export default function DriverApprovalDetailWorkspace({
         </div>
       </section>
 
-      <section className="overflow-x-auto rounded-[24px] border border-slate-100 bg-white px-2 shadow-sm">
+      <section className="overflow-x-auto rounded-[24px] border border-slate-800 bg-slate-950 px-2 shadow-[0_12px_34px_rgba(0,0,0,0.2)]">
         <div className="flex min-w-max items-center gap-2">
           {TAB_ITEMS.map((item) => (
             <TabButton

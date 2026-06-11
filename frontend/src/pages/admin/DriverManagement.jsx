@@ -38,19 +38,16 @@ export default function DriverManagementPage() {
         "resource.driver_form_desc",
         "Operational driver details can be updated here, but account creation is still safer through the approval flow."
       )}
-      searchPlaceholder={t("resource.driver_search", "Search driver code, name, phone, profile ID, or vehicle")}
+      searchPlaceholder={t("resource.driver_search", "Search driver ID, name, phone, or vehicle")}
       stats={[
         { label: t("pickup.total_jobs", "Total Jobs"), getValue: (rows) => rows.length },
         { label: t("status.active", "Active"), getValue: (rows) => rows.filter((item) => item.status === "active").length },
         { label: t("status.inactive", "Inactive"), getValue: (rows) => rows.filter((item) => item.status !== "active").length },
       ]}
       columns={[
-        { label: "ID", accessor: "id", muted: true },
-        { label: "Driver Code", accessor: "driver_code" },
-        { label: "Profile ID", accessor: "profile_id", muted: true },
+        { label: "Driver ID", accessor: "driver_code" },
         { label: t("common.full_name", "Full Name"), accessor: "full_name" },
         { label: t("common.phone_number", "Phone Number"), accessor: "phone" },
-        { label: "Default Vehicle ID", accessor: "default_vehicle_id", muted: true },
         { label: "Default Vehicle", accessor: "default_vehicle_code" },
         { label: t("route_opt.status", "Status"), accessor: "status", type: "status" },
         {
@@ -63,8 +60,9 @@ export default function DriverManagementPage() {
         },
       ]}
       formFields={[
-        { name: "driver_code", label: "Driver Code", required: true, placeholder: "DRV-01" },
-        { name: "profile_id", label: "Profile ID", placeholder: "UUID profile" },
+        { name: "driver_code", label: "Driver ID", readOnly: true, placeholder: "DRV-ECO-001" },
+        { name: "id", label: "Internal Driver Record ID", readOnly: true },
+        { name: "profile_id", label: "Internal Account / Profile ID", readOnly: true },
         { name: "full_name", label: t("common.full_name", "Full Name"), required: true, placeholder: "Driver Wayan" },
         { name: "phone", label: t("common.phone_number", "Phone Number"), placeholder: "08123456789" },
         { name: "default_vehicle_id", label: "Default Vehicle", type: "select", optionsKey: "vehicleOptions" },

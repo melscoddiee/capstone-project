@@ -376,7 +376,7 @@ const adminEn = {
     "Operational driver master data used for route assignment, confirmation, and route monitoring. New drivers should ideally still come from the account approval flow.",
   "resource.driver_form_desc":
     "Operational driver details can be updated here, but account creation is still safer through the approval flow.",
-  "resource.driver_search": "Search driver code, name, phone, profile ID, or vehicle",
+  "resource.driver_search": "Search driver ID, name, phone, or vehicle",
   "resource.vehicle_title": "Vehicle Management",
   "resource.vehicle_desc":
     "Vehicle master data including capacity, vehicle status, and home depot used as the main reference for route optimization.",
