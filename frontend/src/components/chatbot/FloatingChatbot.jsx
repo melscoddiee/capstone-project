@@ -589,11 +589,36 @@ function getDynamicFollowUpPrompts(pageScope, assistantText, fallbackPrompts) {
 
 export default function FloatingChatbot() {
   const { user } = useAuth()
-  const { language } = usePreferences()
+  const { language, t } = usePreferences()
   const location = useLocation()
   const { pageContext, pageSnapshot, pageSnapshotSummary } = usePageSnapshot()
   const webhookUrl = resolveWebhookUrl()
   const userRole = resolveViewerRole(user, pageContext.pageScope)
+  const isIndonesian = language === "id"
+
+  const chatbotLayoutText = {
+    badge: isIndonesian ? "Asisten bantuan" : "Help assistant",
+    title: isIndonesian ? "Asisten Waste4Change" : "Waste4Change Assistant",
+    quickHelp: isIndonesian
+      ? `Bantuan cepat untuk ${pageContext.pageLabel}`
+      : `Quick help for ${pageContext.pageLabel}`,
+    suggestedQuestions: isIndonesian ? "Pertanyaan lanjutan" : "Suggested next questions",
+    send: isIndonesian ? "Kirim" : "Send",
+    copy: isIndonesian ? "Salin" : "Copy",
+    copied: isIndonesian ? "Tersalin" : "Copied",
+    assistant: isIndonesian ? "Asisten" : "Assistant",
+    closeAssistant: isIndonesian ? "Tutup asisten" : "Close assistant",
+    openAssistant: isIndonesian
+      ? "Buka Asisten Waste4Change"
+      : "Open Waste4Change Assistant",
+    placeholder: isIndonesian
+      ? `Tanya tentang ${pageContext.pageLabel.toLowerCase()}...`
+      : `Ask about ${pageContext.pageLabel.toLowerCase()}...`,
+    loading: isIndonesian
+      ? "Menyusun jawaban berdasarkan konteks halaman..."
+      : "Preparing an answer based on this page context...",
+  }
+
   const welcomeMessage = useMemo(
     () => buildWelcomeMessage(pageContext, pageSnapshot),
     [pageContext, pageSnapshot]
@@ -799,7 +824,7 @@ export default function FloatingChatbot() {
   }
 
   return (
-    <div className="fixed bottom-24 right-3 z-[60] sm:bottom-5 sm:right-5 sm:z-[10000]">
+    <div className="fixed bottom-20 right-3 z-[10000] sm:bottom-5 sm:right-5">
       {open ? (
         <section className="flex h-[min(620px,calc(100vh-6rem))] w-[calc(100vw-1.25rem)] max-w-[25rem] flex-col overflow-hidden rounded-[2rem] border border-teal-200/80 bg-white shadow-[0_28px_80px_rgba(15,118,135,0.22)] sm:w-[25rem]">
           <header className="relative overflow-hidden border-b border-teal-200 bg-[linear-gradient(135deg,#0f766e_0%,#0f9b8e_55%,#8ce3d7_160%)] px-5 py-4 text-white">
@@ -808,9 +833,9 @@ export default function FloatingChatbot() {
               <div>
                 <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/90 backdrop-blur">
                   <span className="h-2 w-2 rounded-full bg-emerald-300" />
-                  Page-aware assistant
+                  {chatbotLayoutText.badge}
                 </div>
-                <p className="mt-3 text-lg font-semibold">Waste4Change Assistant</p>
+                <p className="mt-3 text-lg font-semibold">{chatbotLayoutText.title}</p>
                 <p className="mt-1 text-sm text-teal-50">{pageContext.pageLabel}</p>
                 <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-semibold">
                   <span className="rounded-full border border-white/15 bg-white/12 px-2.5 py-1 text-white/90">
@@ -827,9 +852,9 @@ export default function FloatingChatbot() {
                 type="button"
                 onClick={() => setOpen(false)}
                 className="relative flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-white/8 text-lg font-semibold text-white transition hover:bg-white/16"
-                aria-label="Close assistant"
+                aria-label={chatbotLayoutText.closeAssistant}
               >
-                -
+                X
               </button>
             </div>
           </header>
@@ -840,11 +865,11 @@ export default function FloatingChatbot() {
             </p>
           </div> */}
 
-          <div className="flex-1 space-y-4 overflow-y-auto bg-[linear-gradient(180deg,#f8fffe_0%,#f6fafc_100%)] px-4 py-4">
+          <div className="flex-1 space-y-4 overflow-y-auto bg-[#f8fffe] px-4 py-4 dark:bg-slate-950">
             {!hasConversation && visiblePromptChips.length ? (
-              <div className="rounded-[1.5rem] border border-teal-100 bg-white/90 p-3 shadow-[0_12px_30px_rgba(15,23,42,0.05)]">
+              <div className="rounded-[1.5rem] border border-teal-100 bg-white/90 p-3 shadow-[0_12px_30px_rgba(15,23,42,0.05)] dark:border-slate-700 dark:bg-slate-900">
                 <p className="px-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
-                  Quick help for {pageContext.pageLabel}
+                  {chatbotLayoutText.quickHelp}
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {visiblePromptChips.map((prompt) => (
@@ -874,7 +899,7 @@ export default function FloatingChatbot() {
                   >
                     {!isUser ? (
                       <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-teal-600">
-                        Assistant
+                        {chatbotLayoutText.assistant}
                       </p>
                     ) : null}
                     <div className="mb-3 whitespace-pre-wrap break-words select-text">{message.text}</div>
@@ -892,7 +917,7 @@ export default function FloatingChatbot() {
                         }`}
                         aria-label={`Copy ${isUser ? "your" : "assistant"} message`}
                       >
-                        {copiedMessageId === message.id ? "Copied" : "Copy"}
+                        {copiedMessageId === message.id ? chatbotLayoutText.copied : chatbotLayoutText.copy}
                       </button>
                     </div>
                   </div>
@@ -911,7 +936,7 @@ export default function FloatingChatbot() {
             {hasConversation && !loading && visiblePromptChips.length ? (
               <div className="space-y-2">
                 <p className="px-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
-                  Suggested next questions
+                  {chatbotLayoutText.suggestedQuestions}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {visiblePromptChips.map((prompt) => (
@@ -947,7 +972,7 @@ export default function FloatingChatbot() {
                     }
                   }}
                   rows={1}
-                  placeholder={`Tanya tentang ${pageContext.pageLabel.toLowerCase()}...`}
+                  placeholder={chatbotLayoutText.placeholder}
                   className="max-h-24 min-h-11 flex-1 resize-none rounded-[1rem] border border-white bg-white px-3 py-2.5 text-sm text-slate-800 select-text outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
                 />
                 <button
@@ -955,7 +980,7 @@ export default function FloatingChatbot() {
                   disabled={loading || !input.trim()}
                   className="min-h-11 rounded-[1rem] bg-[linear-gradient(135deg,#0f766e_0%,#11867e_100%)] px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-95 disabled:cursor-not-allowed disabled:bg-slate-300"
                 >
-                  Send
+                  {chatbotLayoutText.send}
                 </button>
               </div>
             </div>
@@ -965,14 +990,24 @@ export default function FloatingChatbot() {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="group flex min-h-12 items-center gap-2 rounded-full border border-white/40 bg-[linear-gradient(135deg,#0f766e_0%,#0f9b8e_100%)] px-3 py-2.5 text-xs font-semibold text-white shadow-[0_18px_40px_rgba(15,118,110,0.28)] transition hover:-translate-y-0.5 hover:shadow-[0_28px_60px_rgba(15,118,110,0.38)] sm:min-h-14 sm:gap-3 sm:px-4 sm:py-3 sm:text-sm"
-          aria-label="Open Waste4Change Assistant"
+          className="group flex h-14 w-14 items-center justify-center rounded-full border border-white/40 bg-[linear-gradient(135deg,#0f766e_0%,#0f9b8e_100%)] text-white shadow-[0_22px_50px_rgba(15,118,110,0.32)] transition hover:-translate-y-0.5 hover:shadow-[0_28px_60px_rgba(15,118,110,0.38)]"
+          aria-label={chatbotLayoutText.openAssistant}
+          title={chatbotLayoutText.openAssistant} 
         >
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-teal-700 shadow-sm">?</span>
-          <span className="max-w-[7.25rem] text-left sm:max-w-none">
-            <span className="block leading-none">Ask Assistant</span>
-            <span className="mt-1 block text-[11px] font-medium text-teal-50/90">{pageContext.pageLabel}</span>
-          </span>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            className="h-7 w-7"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z" />
+            <path d="M8 10h8" />
+            <path d="M8 14h5" />
+          </svg>
         </button>
       )}
     </div>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import Select from "./Select"
 import { usePreferences } from "../../hooks/usePreferences"
 import { formatIsoDateForDisplay, getTodayInJakartaDate } from "../../lib/date"
@@ -98,8 +98,6 @@ export default function DatePicker({
   const { language } = usePreferences()
   const [open, setOpen] = useState(false)
   const containerRef = useRef(null)
-  const panelRef = useRef(null)
-  const [popoverStyle, setPopoverStyle] = useState({})
   const selectedDate = useMemo(() => toUtcDate(value), [value])
   const todayIso = getTodayInJakartaDate()
   const todayDate = useMemo(() => toUtcDate(todayIso), [todayIso])
@@ -155,51 +153,10 @@ export default function DatePicker({
     setOpen(false)
   }
 
-  const updatePopoverPosition = useCallback(() => {
-    if (dropdownMode === "inline" || !containerRef.current || typeof window === "undefined") {
-      return
-    }
-
-    const rect = containerRef.current.getBoundingClientRect()
-    const panelWidth = Math.min(360, window.innerWidth - 32)
-    const panelHeight = panelRef.current?.offsetHeight || 384
-    const viewportPadding = 16
-    const topGuard = 96
-    const belowTop = rect.bottom + 8
-    const aboveTop = rect.top - panelHeight - 8
-    const hasRoomBelow = belowTop + panelHeight <= window.innerHeight - viewportPadding
-    const nextTop = hasRoomBelow
-      ? Math.max(topGuard, belowTop)
-      : Math.max(topGuard, Math.min(aboveTop, window.innerHeight - panelHeight - viewportPadding))
-    const nextLeft = Math.min(
-      Math.max(viewportPadding, rect.right - panelWidth),
-      window.innerWidth - panelWidth - viewportPadding
-    )
-
-    setPopoverStyle({
-      left: `${nextLeft}px`,
-      top: `${nextTop}px`,
-      width: `${panelWidth}px`,
-    })
-  }, [dropdownMode])
-
-  useEffect(() => {
-    if (!open || dropdownMode === "inline") return undefined
-
-    updatePopoverPosition()
-    window.addEventListener("resize", updatePopoverPosition)
-    window.addEventListener("scroll", updatePopoverPosition, true)
-
-    return () => {
-      window.removeEventListener("resize", updatePopoverPosition)
-      window.removeEventListener("scroll", updatePopoverPosition, true)
-    }
-  }, [dropdownMode, open, updatePopoverPosition])
-
   const calendarPanelClassName =
     dropdownMode === "inline"
       ? "mt-3 w-full rounded-[24px] border border-slate-200 bg-white p-4 shadow-[0_18px_44px_rgba(15,23,42,0.12)] dark:border-slate-700/80 dark:bg-slate-950 dark:shadow-[0_18px_44px_rgba(0,0,0,0.26)]"
-      : "fixed z-[1200] max-w-[calc(100vw-2rem)] rounded-[24px] border border-slate-200 bg-white p-4 shadow-[0_24px_60px_rgba(15,23,42,0.16)] dark:border-slate-700/80 dark:bg-slate-950 dark:shadow-[0_24px_60px_rgba(0,0,0,0.36)]"
+      : "absolute left-0 top-[calc(100%+8px)] z-[1200] w-[360px] max-w-[calc(100vw-2rem)] rounded-[24px] border border-slate-200 bg-white p-4 shadow-[0_24px_60px_rgba(15,23,42,0.16)] dark:border-slate-700/80 dark:bg-slate-950 dark:shadow-[0_24px_60px_rgba(0,0,0,0.36)]"
 
   return (
     <div ref={containerRef} className={`relative ${containerClassName}`}>
@@ -225,11 +182,7 @@ export default function DatePicker({
       </button>
 
       {open && !disabled ? (
-        <div
-          ref={panelRef}
-          className={calendarPanelClassName}
-          style={dropdownMode === "inline" ? undefined : popoverStyle}
-        >
+        <div className={calendarPanelClassName}>
           <div className="flex items-center gap-2">
             <ChevronButton onClick={() => setVisibleMonth((current) => addMonths(current, -1))} />
             <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_120px] gap-2">
