@@ -1,0 +1,532 @@
+import { useCallback, useEffect, useMemo, useState } from "react"
+import { Link } from "react-router-dom"
+import AdminLayout from "../../components/layout/AdminLayout"
+import Button from "../../components/ui/Button"
+import ErrorAlert from "../../components/ui/ErrorAlert"
+import Input from "../../components/ui/Input"
+import Select from "../../components/ui/Select"
+import { usePreferences } from "../../hooks/usePreferences"
+import {
+  approveAdminServiceApplication,
+  confirmAdminServiceApplicationManualPayment,
+  getAdminServiceApplicationDetail,
+  getAdminServiceApplications,
+  rejectAdminServiceApplication,
+  retryAdminServiceApplicationMayarInvoice,
+} from "../../lib/serviceRegistrationApi"
+
+const PACKAGE_LABELS = {
+  none: "None",
+  medium_40l: "Non-organic 30L",
+  large_120l: "Non-organic 60L",
+  extra_large_200l: "Non-organic 200L",
+  bucket_1: "Organic 30L",
+  bucket_2: "Organic 40L",
+  bucket_3: "Organic 60L",
+  bucket_4: "Organic 80L",
+  bucket_5: "Organic 100L",
+}
+
+function formatMoney(value) {
+  const numeric = Number(value || 0)
+  return `Rp ${new Intl.NumberFormat("id-ID").format(numeric)}`
+}
+
+function formatDateTime(value, locale) {
+  if (!value) return "-"
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return "-"
+  return date.toLocaleString(locale, {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  })
+}
+
+function formatStatus(value) {
+  if (!value) return "-"
+  return String(value).replaceAll("_", " ")
+}
+
+function statusTone(value) {
+  if (["paid", "active", "auto_approved", "passed", true].includes(value)) return "emerald"
+  if (["unpaid", "pending_payment", "pending_application", "pending_confirmation"].includes(value)) return "amber"
+  if (["needs_review", "failed", "cancelled"].includes(value)) return "rose"
+  return "slate"
+}
+
+function StatusBadge({ value }) {
+  const tone = statusTone(value)
+  const toneClass = {
+    emerald: "bg-emerald-100 text-emerald-700 dark:bg-emerald-400/14 dark:text-emerald-200",
+    amber: "bg-amber-100 text-amber-700 dark:bg-amber-400/14 dark:text-amber-200",
+    rose: "bg-rose-100 text-rose-700 dark:bg-rose-400/14 dark:text-rose-200",
+    slate: "bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200",
+  }
+
+  return (
+    <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold capitalize ${toneClass[tone]}`}>
+      {formatStatus(value)}
+    </span>
+  )
+}
+
+function StatCard({ label, value, hint }) {
+  return (
+    <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/80 dark:bg-slate-950 dark:ring-white/10">
+      <p className="text-sm font-medium text-slate-500 dark:text-slate-400">{label}</p>
+      <p className="mt-2 text-3xl font-semibold text-slate-900 dark:text-white">{value}</p>
+      <p className="mt-2 text-xs leading-5 text-slate-500 dark:text-slate-400">{hint}</p>
+    </div>
+  )
+}
+
+function packageSummary(row) {
+  const parts = []
+  if (row?.non_organic_package && row.non_organic_package !== "none") {
+    parts.push(PACKAGE_LABELS[row.non_organic_package] || row.non_organic_package)
+  }
+  if (row?.organic_package && row.organic_package !== "none") {
+    parts.push(PACKAGE_LABELS[row.organic_package] || row.organic_package)
+  }
+  return parts.length ? parts.join(" + ") : "-"
+}
+
+function pickupDays(row, t) {
+  const days = row?.pickup_schedule_days?.length ? row.pickup_schedule_days : row?.pickup_day_preferences || [row?.pickup_day]
+  return days.filter(Boolean).map((day) => t(`day.${day}`, day)).join(", ") || "-"
+}
+
+function InfoRow({ label, value }) {
+  return (
+    <div className="flex items-start justify-between gap-4 border-b border-slate-100 py-3 last:border-b-0 dark:border-white/10">
+      <dt className="text-sm text-slate-500 dark:text-slate-400">{label}</dt>
+      <dd className="max-w-[60%] text-right text-sm font-semibold text-slate-900 dark:text-white">{value || "-"}</dd>
+    </div>
+  )
+}
+
+function LoadingBlock() {
+  return (
+    <div className="grid gap-3">
+      {Array.from({ length: 5 }).map((_, index) => (
+        <div key={index} className="h-20 animate-pulse rounded-2xl bg-slate-100 dark:bg-white/8" />
+      ))}
+    </div>
+  )
+}
+
+export default function CustomerApplications() {
+  const { t, language } = usePreferences()
+  const locale = language === "id" ? "id-ID" : "en-US"
+  const [rows, setRows] = useState([])
+  const [selectedId, setSelectedId] = useState(null)
+  const [detail, setDetail] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [detailLoading, setDetailLoading] = useState(false)
+  const [error, setError] = useState("")
+  const [query, setQuery] = useState("")
+  const [paymentFilter, setPaymentFilter] = useState("all")
+  const [subscriptionFilter, setSubscriptionFilter] = useState("all")
+  const [actionNote, setActionNote] = useState("")
+  const [actionLoading, setActionLoading] = useState("")
+  const [actionMessage, setActionMessage] = useState("")
+
+  const loadRows = useCallback(async () => {
+    setLoading(true)
+    setError("")
+    try {
+      const data = await getAdminServiceApplications()
+      setRows(data)
+      setSelectedId((current) => current || data[0]?.id || null)
+    } catch (err) {
+      setError(err?.response?.data?.detail || err.message || "Failed to load customer applications.")
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    loadRows()
+  }, [loadRows])
+
+  useEffect(() => {
+    if (!selectedId) {
+      setDetail(null)
+      return
+    }
+
+    let active = true
+    setDetailLoading(true)
+    getAdminServiceApplicationDetail(selectedId)
+      .then((data) => {
+        if (active) setDetail(data)
+      })
+      .catch(() => {
+        if (active) setDetail(null)
+      })
+      .finally(() => {
+        if (active) setDetailLoading(false)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [selectedId])
+
+  const filteredRows = useMemo(() => {
+    const needle = query.trim().toLowerCase()
+    return rows.filter((row) => {
+      const matchesSearch = !needle || [
+        row.application_code,
+        row.customer_name,
+        row.email,
+        row.phone,
+        row.service_area,
+        row.pickup_node?.node_code,
+      ].some((value) => String(value || "").toLowerCase().includes(needle))
+      const matchesPayment = paymentFilter === "all" || row.payment_status === paymentFilter
+      const matchesSubscription = subscriptionFilter === "all" || row.subscription_status === subscriptionFilter
+      return matchesSearch && matchesPayment && matchesSubscription
+    })
+  }, [paymentFilter, query, rows, subscriptionFilter])
+
+  useEffect(() => {
+    if (!filteredRows.length) {
+      setSelectedId(null)
+      return
+    }
+    if (!filteredRows.some((row) => row.id === selectedId)) {
+      setSelectedId(filteredRows[0].id)
+    }
+  }, [filteredRows, selectedId])
+
+  const stats = useMemo(() => {
+    const paid = rows.filter((row) => row.payment_status === "paid").length
+    const pending = rows.filter((row) => row.payment_status !== "paid").length
+    const active = rows.filter((row) => row.subscription_status === "active").length
+    const needsReview = rows.filter((row) => row.status === "needs_review").length
+    return { paid, pending, active, needsReview }
+  }, [rows])
+
+  const selectedRow = detail || rows.find((row) => row.id === selectedId)
+  const canApprove = selectedRow && selectedRow.status !== "auto_approved" && selectedRow.status !== "rejected"
+  const canReject = selectedRow && selectedRow.status !== "rejected" && selectedRow.payment_status !== "paid"
+  const canConfirmManualPayment =
+    selectedRow &&
+    selectedRow.status === "auto_approved" &&
+    selectedRow.payment_status !== "paid" &&
+    selectedRow.pickup_node_id
+  const canRetryInvoice =
+    selectedRow &&
+    selectedRow.status === "auto_approved" &&
+    selectedRow.subscription_status === "pending_payment" &&
+    selectedRow.payment_status !== "paid"
+
+  async function runAdminAction(actionKey, actionFn, successMessage) {
+    if (!selectedRow?.id) return
+    setActionLoading(actionKey)
+    setActionMessage("")
+    setError("")
+    try {
+      const updated = await actionFn(selectedRow.id, actionNote.trim())
+      if (updated) {
+        setDetail(updated)
+        setRows((currentRows) => currentRows.map((row) => (row.id === updated.id ? { ...row, ...updated } : row)))
+      }
+      setActionNote("")
+      setActionMessage(successMessage)
+      await loadRows()
+    } catch (err) {
+      setError(err?.response?.data?.detail || err.message || "Failed to run admin action.")
+    } finally {
+      setActionLoading("")
+    }
+  }
+
+  return (
+    <AdminLayout>
+      <div className="space-y-5">
+        <div className="rounded-[26px] bg-white p-6 shadow-sm ring-1 ring-slate-200/80 dark:bg-slate-950 dark:ring-white/10">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+            <div>
+              <p className="text-sm font-semibold uppercase tracking-[0.24em] text-teal-600 dark:text-teal-200">
+                Customer Intake
+              </p>
+              <h1 className="mt-2 text-3xl font-semibold text-slate-900 dark:text-white">
+                Customer Applications
+              </h1>
+              <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500 dark:text-slate-400">
+                Review paid customers, pickup node creation, and schedule readiness before the data flows into Pickup Data.
+              </p>
+            </div>
+            <div className="w-36">
+              <Button onClick={loadRows} loading={loading}>
+                Refresh
+              </Button>
+            </div>
+          </div>
+        </div>
+
+        <ErrorAlert message={error} onRefresh={loadRows} />
+
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          <StatCard label="Paid Customers" value={stats.paid} hint="Ready for active pickup schedule generation." />
+          <StatCard label="Pending Payment" value={stats.pending} hint="Waiting invoice payment or manual review." />
+          <StatCard label="Active Plans" value={stats.active} hint="Subscription has been activated." />
+          <StatCard label="Needs Review" value={stats.needsReview} hint="Operational team must check before pickup master data is created." />
+        </div>
+
+        <div className="rounded-[26px] bg-white p-5 shadow-sm ring-1 ring-slate-200/80 dark:bg-slate-950 dark:ring-white/10">
+          <div className="grid gap-3 lg:grid-cols-[1fr_220px_220px]">
+            <Input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search customer, email, application code, pickup node, or area"
+              className="rounded-2xl border-slate-200 text-sm"
+            />
+            <Select
+              value={paymentFilter}
+              onChange={(event) => setPaymentFilter(event.target.value)}
+              className="rounded-2xl border-slate-200 text-sm"
+            >
+              <option value="all">All payments</option>
+              <option value="paid">Paid</option>
+              <option value="unpaid">Unpaid</option>
+              <option value="pending_confirmation">Pending confirmation</option>
+            </Select>
+            <Select
+              value={subscriptionFilter}
+              onChange={(event) => setSubscriptionFilter(event.target.value)}
+              className="rounded-2xl border-slate-200 text-sm"
+            >
+              <option value="all">All subscriptions</option>
+              <option value="active">Active</option>
+              <option value="pending_payment">Pending payment</option>
+              <option value="pending_application">Pending application</option>
+            </Select>
+          </div>
+        </div>
+
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(360px,0.7fr)]">
+          <div className="rounded-[26px] bg-white shadow-sm ring-1 ring-slate-200/80 dark:bg-slate-950 dark:ring-white/10">
+            <div className="border-b border-slate-100 px-5 py-4 dark:border-white/10">
+              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Application Queue</h2>
+              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                {filteredRows.length} of {rows.length} records shown.
+              </p>
+            </div>
+
+            <div className="p-4">
+              {loading ? (
+                <LoadingBlock />
+              ) : filteredRows.length ? (
+                <div className="overflow-x-auto">
+                  <table className="min-w-full text-left text-sm">
+                    <thead className="text-xs uppercase tracking-[0.16em] text-slate-400">
+                      <tr>
+                        <th className="px-3 py-3 font-semibold">Customer</th>
+                        <th className="px-3 py-3 font-semibold">Plan</th>
+                        <th className="px-3 py-3 font-semibold">Payment</th>
+                        <th className="px-3 py-3 font-semibold">Schedule</th>
+                        <th className="px-3 py-3 font-semibold">Amount</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-white/10">
+                      {filteredRows.map((row) => (
+                        <tr
+                          key={row.id}
+                          onClick={() => setSelectedId(row.id)}
+                          className={`cursor-pointer transition hover:bg-slate-50 dark:hover:bg-white/5 ${
+                            selectedId === row.id ? "bg-teal-50/80 dark:bg-teal-400/10" : ""
+                          }`}
+                        >
+                          <td className="px-3 py-4 align-top">
+                            <p className="font-semibold text-slate-900 dark:text-white">{row.customer_name || "-"}</p>
+                            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{row.application_code}</p>
+                            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{row.email || row.phone || "-"}</p>
+                          </td>
+                          <td className="px-3 py-4 align-top">
+                            <p className="font-semibold text-slate-800 dark:text-slate-100">{packageSummary(row)}</p>
+                            <p className="mt-1 text-xs capitalize text-slate-500 dark:text-slate-400">
+                              {formatStatus(row.customer_type)} | {row.service_area || "-"}
+                            </p>
+                          </td>
+                          <td className="px-3 py-4 align-top">
+                            <div className="space-y-2">
+                              <StatusBadge value={row.payment_status} />
+                              <StatusBadge value={row.subscription_status} />
+                            </div>
+                          </td>
+                          <td className="px-3 py-4 align-top">
+                            <p className="font-semibold text-slate-800 dark:text-slate-100">
+                              {row.pickup_node?.node_code || "-"}
+                            </p>
+                            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{pickupDays(row, t)}</p>
+                          </td>
+                          <td className="px-3 py-4 align-top font-semibold text-slate-900 dark:text-white">
+                            {formatMoney(row.payment_amount_idr)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-dashed border-slate-200 px-5 py-10 text-center text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
+                  No customer applications match the current filter.
+                </div>
+              )}
+            </div>
+          </div>
+
+          <aside className="rounded-[26px] bg-white p-5 shadow-sm ring-1 ring-slate-200/80 dark:bg-slate-950 dark:ring-white/10">
+            {detailLoading ? (
+              <LoadingBlock />
+            ) : selectedRow ? (
+              <div className="space-y-5">
+                <div>
+                  <p className="text-sm font-semibold uppercase tracking-[0.18em] text-teal-600 dark:text-teal-200">
+                    Selected Application
+                  </p>
+                  <h2 className="mt-2 text-2xl font-semibold text-slate-900 dark:text-white">
+                    {selectedRow.customer_name || "-"}
+                  </h2>
+                  <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{selectedRow.application_code}</p>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <StatusBadge value={selectedRow.status} />
+                  <StatusBadge value={selectedRow.payment_status} />
+                  <StatusBadge value={selectedRow.subscription_status} />
+                </div>
+
+                <div className="rounded-2xl border border-slate-100 p-4 dark:border-white/10">
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Admin Actions</h3>
+                  {actionMessage ? (
+                    <p className="mt-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-200">
+                      {actionMessage}
+                    </p>
+                  ) : null}
+                  <textarea
+                    value={actionNote}
+                    onChange={(event) => setActionNote(event.target.value)}
+                    rows={3}
+                    placeholder="Audit note for approval, rejection, or manual payment"
+                    className="mt-3 w-full resize-none rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-teal-500 focus:ring-2 focus:ring-teal-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-teal-400/20"
+                  />
+                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                    <Button
+                      onClick={() =>
+                        runAdminAction("approve", approveAdminServiceApplication, "Application approved and prepared for payment.")
+                      }
+                      loading={actionLoading === "approve"}
+                      disabled={!canApprove || Boolean(actionLoading)}
+                      className="rounded-2xl py-2.5 text-sm"
+                    >
+                      Approve
+                    </Button>
+                    <Button
+                      onClick={() =>
+                        runAdminAction("reject", rejectAdminServiceApplication, "Application rejected.")
+                      }
+                      loading={actionLoading === "reject"}
+                      disabled={!canReject || Boolean(actionLoading)}
+                      className="rounded-2xl bg-rose-600 py-2.5 text-sm hover:bg-rose-700"
+                    >
+                      Reject
+                    </Button>
+                    <Button
+                      onClick={() =>
+                        runAdminAction(
+                          "manual-payment",
+                          confirmAdminServiceApplicationManualPayment,
+                          "Manual payment confirmed and pickup schedule activated."
+                        )
+                      }
+                      loading={actionLoading === "manual-payment"}
+                      disabled={!canConfirmManualPayment || Boolean(actionLoading)}
+                      className="rounded-2xl bg-emerald-600 py-2.5 text-sm hover:bg-emerald-700"
+                    >
+                      Confirm Manual Payment
+                    </Button>
+                    <Button
+                      onClick={() =>
+                        runAdminAction(
+                          "retry-invoice",
+                          (applicationId) => retryAdminServiceApplicationMayarInvoice(applicationId),
+                          "Mayar invoice recreated."
+                        )
+                      }
+                      loading={actionLoading === "retry-invoice"}
+                      disabled={!canRetryInvoice || Boolean(actionLoading)}
+                      className="rounded-2xl bg-slate-800 py-2.5 text-sm hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600"
+                    >
+                      Retry Mayar Invoice
+                    </Button>
+                  </div>
+                </div>
+
+                <dl className="rounded-2xl border border-slate-100 px-4 dark:border-white/10">
+                  <InfoRow label="Plan" value={packageSummary(selectedRow)} />
+                  <InfoRow label="Duration" value={`${selectedRow.subscription_months || 6} months`} />
+                  <InfoRow label="Amount" value={formatMoney(selectedRow.payment_amount_idr)} />
+                  <InfoRow label="Submitted" value={formatDateTime(selectedRow.submitted_at, locale)} />
+                  <InfoRow label="Paid at" value={formatDateTime(selectedRow.paid_at, locale)} />
+                  <InfoRow label="Pickup node" value={selectedRow.pickup_node?.node_code || "-"} />
+                  <InfoRow label="Pickup days" value={pickupDays(selectedRow, t)} />
+                  <InfoRow label="Active schedules" value={String(selectedRow.pickup_schedule_active_count ?? 0)} />
+                </dl>
+
+                <div className="grid gap-3">
+                  <Link
+                    to="/admin/pickup-schedules"
+                    className="inline-flex items-center justify-center rounded-2xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/8"
+                  >
+                    View Pickup Schedules
+                  </Link>
+                  <Link
+                    to="/admin/pickup"
+                    className="inline-flex items-center justify-center rounded-2xl bg-teal-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-teal-700"
+                  >
+                    Continue to Pickup Data
+                  </Link>
+                </div>
+
+                {selectedRow.payment_events?.length ? (
+                  <div>
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Payment Events</h3>
+                    <div className="mt-3 space-y-2">
+                      {selectedRow.payment_events.slice(0, 4).map((event) => (
+                        <div
+                          key={event.id}
+                          className="rounded-2xl border border-slate-100 p-3 text-sm dark:border-white/10"
+                        >
+                          <div className="flex items-center justify-between gap-3">
+                            <span className="font-semibold text-slate-900 dark:text-white">
+                              {formatStatus(event.event_type)}
+                            </span>
+                            <StatusBadge value={event.processing_status} />
+                          </div>
+                          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                            {formatDateTime(event.received_at, locale)}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-dashed border-slate-200 px-5 py-10 text-center text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
+                Select an application to inspect operational readiness.
+              </div>
+            )}
+          </aside>
+        </div>
+      </div>
+    </AdminLayout>
+  )
+}
