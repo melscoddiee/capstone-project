@@ -1,7 +1,19 @@
-from fastapi import APIRouter, Body, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.encoders import jsonable_encoder
 
 from app.api.auth import get_current_user
 from app.core.rbac import has_assigned_role
+from app.schemas.resource import (
+    DepotCreate,
+    DepotUpdate,
+    DriverResourceUpdate,
+    PickupNodeCreate,
+    PickupNodeUpdate,
+    PickupScheduleCreate,
+    PickupScheduleUpdate,
+    VehicleCreate,
+    VehicleUpdate,
+)
 from app.services.resource_service import (
     create_depot,
     create_pickup_node,
@@ -37,19 +49,23 @@ def admin_only(user=Depends(get_current_user)):
     return user
 
 
+def resource_payload(payload, *, exclude_unset: bool = False):
+    return jsonable_encoder(payload, exclude_unset=exclude_unset)
+
+
 @router.get("/depots")
 def get_depots(user=Depends(admin_only)):
     return {"data": list_depots()}
 
 
 @router.post("/depots")
-def post_depot(payload: dict = Body(...), user=Depends(admin_only)):
-    return {"data": create_depot(payload)}
+def post_depot(payload: DepotCreate, user=Depends(admin_only)):
+    return {"data": create_depot(resource_payload(payload))}
 
 
 @router.put("/depots/{row_id}")
-def put_depot(row_id: str, payload: dict = Body(...), user=Depends(admin_only)):
-    return {"data": update_depot(row_id, payload)}
+def put_depot(row_id: str, payload: DepotUpdate, user=Depends(admin_only)):
+    return {"data": update_depot(row_id, resource_payload(payload, exclude_unset=True))}
 
 
 @router.put("/depots/{row_id}/toggle-active")
@@ -63,13 +79,13 @@ def get_vehicles(user=Depends(admin_only)):
 
 
 @router.post("/vehicles")
-def post_vehicle(payload: dict = Body(...), user=Depends(admin_only)):
-    return {"data": create_vehicle(payload)}
+def post_vehicle(payload: VehicleCreate, user=Depends(admin_only)):
+    return {"data": create_vehicle(resource_payload(payload))}
 
 
 @router.put("/vehicles/{row_id}")
-def put_vehicle(row_id: str, payload: dict = Body(...), user=Depends(admin_only)):
-    return {"data": update_vehicle(row_id, payload)}
+def put_vehicle(row_id: str, payload: VehicleUpdate, user=Depends(admin_only)):
+    return {"data": update_vehicle(row_id, resource_payload(payload, exclude_unset=True))}
 
 
 @router.put("/vehicles/{row_id}/toggle-active")
@@ -83,8 +99,8 @@ def get_drivers(user=Depends(admin_only)):
 
 
 @router.put("/drivers/{row_id}")
-def put_driver(row_id: str, payload: dict = Body(...), user=Depends(admin_only)):
-    return {"data": update_driver(row_id, payload)}
+def put_driver(row_id: str, payload: DriverResourceUpdate, user=Depends(admin_only)):
+    return {"data": update_driver(row_id, resource_payload(payload, exclude_unset=True))}
 
 
 @router.put("/drivers/{row_id}/toggle-active")
@@ -98,13 +114,13 @@ def get_pickup_nodes(user=Depends(admin_only)):
 
 
 @router.post("/pickup-nodes")
-def post_pickup_node(payload: dict = Body(...), user=Depends(admin_only)):
-    return {"data": create_pickup_node(payload)}
+def post_pickup_node(payload: PickupNodeCreate, user=Depends(admin_only)):
+    return {"data": create_pickup_node(resource_payload(payload))}
 
 
 @router.put("/pickup-nodes/{row_id}")
-def put_pickup_node(row_id: str, payload: dict = Body(...), user=Depends(admin_only)):
-    return {"data": update_pickup_node(row_id, payload)}
+def put_pickup_node(row_id: str, payload: PickupNodeUpdate, user=Depends(admin_only)):
+    return {"data": update_pickup_node(row_id, resource_payload(payload, exclude_unset=True))}
 
 
 @router.put("/pickup-nodes/{row_id}/toggle-active")
@@ -118,13 +134,13 @@ def get_pickup_schedules(user=Depends(admin_only)):
 
 
 @router.post("/pickup-schedules")
-def post_pickup_schedule(payload: dict = Body(...), user=Depends(admin_only)):
-    return {"data": create_pickup_schedule(payload)}
+def post_pickup_schedule(payload: PickupScheduleCreate, user=Depends(admin_only)):
+    return {"data": create_pickup_schedule(resource_payload(payload))}
 
 
 @router.put("/pickup-schedules/{row_id}")
-def put_pickup_schedule(row_id: str, payload: dict = Body(...), user=Depends(admin_only)):
-    return {"data": update_pickup_schedule(row_id, payload)}
+def put_pickup_schedule(row_id: str, payload: PickupScheduleUpdate, user=Depends(admin_only)):
+    return {"data": update_pickup_schedule(row_id, resource_payload(payload, exclude_unset=True))}
 
 
 @router.put("/pickup-schedules/{row_id}/toggle-active")

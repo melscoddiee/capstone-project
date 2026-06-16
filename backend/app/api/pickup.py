@@ -86,4 +86,11 @@ def regenerate_batch(
     payload: RegenerateBatchRequest,
     user=Depends(operations_only),
 ):
-    return {"data": regenerate_pickup_jobs_for_date(payload.service_date)}
+    return {
+        "data": regenerate_pickup_jobs_for_date(
+            payload.service_date,
+            dry_run=payload.dry_run,
+            reason=payload.reason,
+            actor=user["id"],
+        )
+    }

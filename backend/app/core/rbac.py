@@ -9,6 +9,7 @@ ROLE_EQUIVALENTS = {
     "procurement_staff": {"procurement_staff", "procurement"},
     "driver": {"driver"},
     "vendor": {"vendor"},
+    "customer": {"customer"},
 }
 
 

@@ -60,6 +60,7 @@ class GenerateBatchRequest(BaseModel):
 
 class RegenerateBatchRequest(BaseModel):
     service_date: str
+    dry_run: bool = True
     reason: Optional[str] = None
 
 
