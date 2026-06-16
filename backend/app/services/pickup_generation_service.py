@@ -3,9 +3,12 @@ from __future__ import annotations
 import time
 from collections import Counter
 from datetime import date, datetime, timedelta, timezone
+from socket import gethostname
+from uuid import uuid4
 
 import httpx
 from fastapi import HTTPException
+from postgrest.exceptions import APIError
 
 from app.core.supabase_client import supabase_admin
 
@@ -13,6 +16,10 @@ from app.core.supabase_client import supabase_admin
 PAGE_SIZE = 1000
 QUERY_RETRY_ATTEMPTS = 3
 QUERY_RETRY_DELAY_SECONDS = 0.35
+LOCK_TTL_SECONDS = 600
+LOCK_OWNER = f"{gethostname()}:{uuid4()}"
+REGENERATE_BLOCKED_ROUTE_STATUSES = {"pending_driver_confirmation", "confirmed", "in_progress", "dispatched", "completed"}
+REGENERATE_BLOCKED_EXECUTION_STATUSES = {"in_progress", "completed", "interrupted"}
 VALID_WEEKDAYS = {
     "monday": 0,
     "tuesday": 1,
@@ -41,6 +48,45 @@ def _execute_with_retry(query, action_label: str):
         status_code=503,
         detail=f"Temporary data service issue while {action_label}. Please try again.",
     ) from last_error
+
+
+def _is_unique_violation(error: Exception) -> bool:
+    return getattr(error, "code", None) == "23505" or "duplicate key" in str(error).lower()
+
+
+def _lock_key(service_date: date) -> str:
+    return f"pickup-generation:{service_date.isoformat()}"
+
+
+def _acquire_generation_lock(service_date: date) -> bool:
+    response = _execute_with_retry(
+        supabase_admin.rpc(
+            "try_acquire_app_job_lock",
+            {
+                "p_lock_key": _lock_key(service_date),
+                "p_ttl_seconds": LOCK_TTL_SECONDS,
+                "p_locked_by": LOCK_OWNER,
+            },
+        ),
+        "acquiring pickup generation lock",
+    )
+    return bool(response.data)
+
+
+def _release_generation_lock(service_date: date) -> None:
+    try:
+        _execute_with_retry(
+            supabase_admin.rpc(
+                "release_app_job_lock",
+                {
+                    "p_lock_key": _lock_key(service_date),
+                    "p_locked_by": LOCK_OWNER,
+                },
+            ),
+            "releasing pickup generation lock",
+        )
+    except Exception as exc:  # pragma: no cover - cleanup guard
+        print(f"[pickup-generation] failed to release lock for {service_date.isoformat()}: {exc}")
 
 
 def _fetch_all_rows(table_name: str, select_query: str = "*", order_by: str | None = None, filters=None):
@@ -76,11 +122,25 @@ def _insert_rows_in_chunks(table_name: str, rows: list[dict], chunk_size: int = 
     inserted = []
     for start in range(0, len(rows), chunk_size):
         chunk = rows[start : start + chunk_size]
-        response = _execute_with_retry(
-            supabase_admin.table(table_name).insert(chunk),
-            f"inserting rows into {table_name}",
-        )
-        inserted.extend(response.data or [])
+        try:
+            response = _execute_with_retry(
+                supabase_admin.table(table_name).insert(chunk),
+                f"inserting rows into {table_name}",
+            )
+            inserted.extend(response.data or [])
+        except APIError as error:
+            if not _is_unique_violation(error):
+                raise
+            for row in chunk:
+                try:
+                    response = _execute_with_retry(
+                        supabase_admin.table(table_name).insert(row),
+                        f"inserting row into {table_name}",
+                    )
+                    inserted.extend(response.data or [])
+                except APIError as row_error:
+                    if not _is_unique_violation(row_error):
+                        raise
     return inserted
 
 
@@ -266,8 +326,40 @@ def next_sequence(existing_jobs: list[dict]):
     return (max(numbers) if numbers else 0) + 1
 
 
-def generate_pickup_jobs_for_date(service_date_value: str | date, write: bool = True):
+def generate_pickup_jobs_for_date(
+    service_date_value: str | date,
+    write: bool = True,
+    *,
+    use_lock: bool = True,
+    lock_conflict: str = "raise",
+):
     service_date = parse_service_date(service_date_value)
+    lock_acquired = False
+    if write and use_lock:
+        lock_acquired = _acquire_generation_lock(service_date)
+        if not lock_acquired:
+            if lock_conflict == "skip":
+                return {
+                    "service_date": service_date.isoformat(),
+                    "weekday": service_date.strftime("%A"),
+                    "metadata_rows": 0,
+                    "existing_jobs": 0,
+                    "new_due_jobs": 0,
+                    "generated_job_codes": [],
+                    "inserted_count": 0,
+                    "skipped": {"generation_lock_busy": 1},
+                    "message": f"Pickup generation skipped because another worker owns {service_date.isoformat()}.",
+                }
+            raise HTTPException(status_code=409, detail=f"Pickup generation is already running for {service_date.isoformat()}.")
+
+    try:
+        return _generate_pickup_jobs_for_date_unlocked(service_date, write=write)
+    finally:
+        if lock_acquired:
+            _release_generation_lock(service_date)
+
+
+def _generate_pickup_jobs_for_date_unlocked(service_date: date, write: bool = True):
     metadata_by_node_id = load_metadata_by_node_id()
     candidates, skipped, existing_jobs = build_due_candidates(service_date, metadata_by_node_id)
 
@@ -339,12 +431,129 @@ def _cleanup_generated_batch_for_date(service_date: date):
     return deleted
 
 
-def regenerate_pickup_jobs_for_date(service_date_value: str | date):
+def _insert_pickup_generation_audit_log(service_date: date, action: str, *, reason: str | None, actor: str | None, payload: dict):
+    _execute_with_retry(
+        supabase_admin.table("pickup_generation_audit_logs").insert(
+            {
+                "service_date": service_date.isoformat(),
+                "action": action,
+                "actor": actor,
+                "reason": reason,
+                "payload_json": payload,
+            }
+        ),
+        "writing pickup generation audit log",
+    )
+
+
+def _regenerate_safety_report(service_date: date) -> dict:
+    existing_jobs = _fetch_all_rows(
+        "pickup_jobs",
+        filters=[("eq", "service_date", service_date.isoformat()), ("eq", "source_type", "scheduled")],
+    )
+    job_ids = [row["id"] for row in existing_jobs]
+    run_rows = _fetch_all_rows("optimization_runs", filters=[("eq", "service_date", service_date.isoformat())])
+    run_ids = [row["id"] for row in run_rows]
+    route_rows = _fetch_all_rows("routes", filters=[("in", "optimization_run_id", run_ids)]) if run_ids else []
+    route_ids = [row["id"] for row in route_rows]
+    execution_rows = _fetch_all_rows("route_executions", filters=[("in", "route_id", route_ids)]) if route_ids else []
+    issue_rows = _fetch_all_rows("issues", filters=[("in", "route_id", route_ids)]) if route_ids else []
+    job_issue_rows = _fetch_all_rows("issues", filters=[("in", "pickup_job_id", job_ids)]) if job_ids else []
+
+    blocked_routes = [
+        row
+        for row in route_rows
+        if str(row.get("route_status") or "").lower() in REGENERATE_BLOCKED_ROUTE_STATUSES
+    ]
+    blocked_executions = [
+        row
+        for row in execution_rows
+        if str(row.get("execution_status") or "").lower() in REGENERATE_BLOCKED_EXECUTION_STATUSES
+    ]
+    blockers = []
+    if blocked_routes:
+        blockers.append(
+            {
+                "type": "blocked_route_status",
+                "count": len(blocked_routes),
+                "route_codes": [row.get("route_code") for row in blocked_routes[:10]],
+            }
+        )
+    if blocked_executions:
+        blockers.append(
+            {
+                "type": "blocked_route_execution",
+                "count": len(blocked_executions),
+                "route_ids": [row.get("route_id") for row in blocked_executions[:10]],
+            }
+        )
+    if issue_rows or job_issue_rows:
+        blockers.append(
+            {
+                "type": "route_or_pickup_issue",
+                "count": len(issue_rows) + len(job_issue_rows),
+                "issue_ids": [row.get("id") for row in (issue_rows + job_issue_rows)[:10]],
+            }
+        )
+
+    return {
+        "service_date": service_date.isoformat(),
+        "existing_scheduled_jobs": len(existing_jobs),
+        "optimization_runs": len(run_rows),
+        "routes": len(route_rows),
+        "route_executions": len(execution_rows),
+        "issues": len(issue_rows) + len(job_issue_rows),
+        "blockers": blockers,
+    }
+
+
+def regenerate_pickup_jobs_for_date(
+    service_date_value: str | date,
+    *,
+    dry_run: bool = True,
+    reason: str | None = None,
+    actor: str | None = None,
+):
     service_date = parse_service_date(service_date_value)
-    deleted = _cleanup_generated_batch_for_date(service_date)
-    generated = generate_pickup_jobs_for_date(service_date, write=True)
+    safety_report = _regenerate_safety_report(service_date)
+    preview = generate_pickup_jobs_for_date(service_date, write=False, use_lock=False)
+
+    if dry_run:
+        result = {
+            **preview,
+            "dry_run": True,
+            "safety": safety_report,
+            "deleted": {},
+            "message": f"Dry run completed for scheduled pickup regeneration on {service_date.isoformat()}.",
+        }
+        _insert_pickup_generation_audit_log(service_date, "regenerate_dry_run", reason=reason, actor=actor, payload=result)
+        return result
+
+    if not reason or not reason.strip():
+        raise HTTPException(status_code=422, detail="A reason is required before regenerating pickup jobs.")
+    if safety_report["blockers"]:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "message": "Pickup regeneration is blocked because routes are active/completed or have issues.",
+                "safety": safety_report,
+            },
+        )
+
+    if not _acquire_generation_lock(service_date):
+        raise HTTPException(status_code=409, detail=f"Pickup regeneration is already running for {service_date.isoformat()}.")
+
+    try:
+        deleted = _cleanup_generated_batch_for_date(service_date)
+        generated = generate_pickup_jobs_for_date(service_date, write=True, use_lock=False)
+    finally:
+        _release_generation_lock(service_date)
+
     generated["deleted"] = deleted
+    generated["dry_run"] = False
+    generated["safety"] = safety_report
     generated["message"] = f"Scheduled pickup jobs regenerated for {service_date.isoformat()}"
+    _insert_pickup_generation_audit_log(service_date, "regenerate", reason=reason, actor=actor, payload=generated)
     return generated
 
 
@@ -353,7 +562,7 @@ def auto_generate_daily_pickup_jobs(lookahead_days: int = 1):
     results = []
     for offset in range(0, max(lookahead_days, 0) + 1):
         target_date = today + timedelta(days=offset)
-        results.append(generate_pickup_jobs_for_date(target_date, write=True))
+        results.append(generate_pickup_jobs_for_date(target_date, write=True, lock_conflict="skip"))
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "lookahead_days": lookahead_days,

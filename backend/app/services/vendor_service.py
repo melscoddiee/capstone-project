@@ -900,7 +900,14 @@ def register_vendor(db: Session, data: VendorCreate) -> Vendor:
 
 def login_vendor(db: Session, data: VendorLogin) -> str:
     vendor = db.query(Vendor).filter(Vendor.email == data.email.lower()).first()
-    if not vendor or not _verify_password(data.password, vendor.password_hash):
+    password_valid = False
+    if vendor:
+        try:
+            password_valid = _verify_password(data.password, vendor.password_hash)
+        except ValueError:
+            password_valid = False
+
+    if not vendor or not password_valid:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password.",

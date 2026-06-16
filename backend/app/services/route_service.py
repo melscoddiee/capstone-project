@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 from datetime import datetime, timezone
+from urllib.parse import unquote, urlparse
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
@@ -16,6 +17,8 @@ from app.services.resource_service import sync_driver_master_records
 
 ACTIVE_ROUTE_STATUSES = {"pending_driver_confirmation", "confirmed", "in_progress"}
 OPERATIONAL_TIMEZONE = os.getenv("APP_OPERATIONAL_TIMEZONE", "Asia/Jakarta")
+LOCATION_UPDATE_MIN_INTERVAL_SECONDS = max(1, int(os.getenv("DRIVER_LOCATION_MIN_INTERVAL_SECONDS", "15")))
+INTERNAL_STORAGE_BUCKETS = {"documents", "vendor-docs"}
 
 
 def _now_iso() -> str:
@@ -42,6 +45,68 @@ def _parse_json_array(value) -> list[str]:
             return [str(item) for item in parsed if item]
 
     return []
+
+
+def _parse_datetime(value) -> datetime | None:
+    if not value:
+        return None
+
+    try:
+        return datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def _normalize_storage_reference(file_reference: str | None) -> str:
+    if not file_reference:
+        return ""
+
+    reference = str(file_reference).strip()
+    if reference.startswith("storage://"):
+        reference = reference[len("storage://") :]
+
+    try:
+        parsed = urlparse(reference)
+        storage_markers = (
+            "/storage/v1/object/public/",
+            "/storage/v1/object/sign/",
+            "/storage/v1/object/authenticated/",
+        )
+        marker = next((item for item in storage_markers if item in parsed.path), None)
+        if marker:
+            reference = parsed.path.split(marker, 1)[1]
+        elif parsed.scheme and parsed.path:
+            reference = parsed.path.lstrip("/")
+    except Exception:
+        reference = reference.lstrip("/")
+
+    reference = unquote(reference)
+    parts = [part for part in reference.split("/") if part]
+    if parts and parts[0] in INTERNAL_STORAGE_BUCKETS:
+        parts = parts[1:]
+    return "/".join(parts)
+
+
+def _validate_driver_evidence_reference(file_reference: str | None, route_id: str, field_name: str) -> str | None:
+    if not file_reference:
+        return None
+
+    normalized = _normalize_storage_reference(file_reference)
+    parts = normalized.split("/")
+    if len(parts) < 3 or parts[0] != "driver-route-evidence":
+        raise HTTPException(status_code=422, detail=f"{field_name} must point to internal driver route evidence storage")
+    if parts[1] != str(route_id):
+        raise HTTPException(status_code=422, detail=f"{field_name} must belong to the active route")
+    return normalized
+
+
+def _validate_driver_evidence_list(file_references: list[str] | None, route_id: str, field_name: str) -> list[str]:
+    normalized_references = []
+    for reference in file_references or []:
+        normalized = _validate_driver_evidence_reference(reference, route_id, field_name)
+        if normalized:
+            normalized_references.append(normalized)
+    return normalized_references
 
 
 def _fetch_single(table_name: str, filters: list[tuple[str, str, object]], select_query: str = "*"):
@@ -209,6 +274,24 @@ def _upsert_driver_location(route_id: str, driver_id: str, latitude: float, long
         "driver_id": driver_id,
         **payload,
     }
+
+
+def _enforce_location_update_rate_limit(route_id: str, driver_id: str):
+    existing = _fetch_single(
+        "driver_locations",
+        [("eq", "route_id", route_id), ("eq", "driver_id", driver_id)],
+        select_query="recorded_at",
+    )
+    last_recorded_at = _parse_datetime(existing.get("recorded_at")) if existing else None
+    if not last_recorded_at:
+        return
+
+    elapsed_seconds = (datetime.now(timezone.utc) - last_recorded_at.astimezone(timezone.utc)).total_seconds()
+    if elapsed_seconds < LOCATION_UPDATE_MIN_INTERVAL_SECONDS:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Driver location updates are limited to one every {LOCATION_UPDATE_MIN_INTERVAL_SECONDS} seconds.",
+        )
 
 
 def _ensure_driver_has_no_other_active_route(driver_id: str, excluded_route_id: str):
@@ -563,13 +646,19 @@ def reject_driver_route(
     if route.get("route_status") in {"completed", "cancelled"}:
         raise HTTPException(status_code=400, detail="Completed or cancelled routes cannot be rejected")
 
+    normalized_evidence_photo_urls = _validate_driver_evidence_list(
+        evidence_photo_urls,
+        route["id"],
+        "evidence_photo_urls",
+    )
+
     if route.get("route_status") == "in_progress":
         return interrupt_driver_route(
             profile_id,
             route["id"],
             reason=clean_reason,
             issue_type=issue_type or "driver_cannot_continue",
-            evidence_photo_urls=evidence_photo_urls,
+            evidence_photo_urls=normalized_evidence_photo_urls,
         )
 
     now_iso = _now_iso()
@@ -593,7 +682,7 @@ def reject_driver_route(
         issue_type or "driver_rejected_route",
         "medium",
         clean_reason,
-        evidence_photo_urls=evidence_photo_urls,
+        evidence_photo_urls=normalized_evidence_photo_urls,
     )
     _update_route_cache(route["id"], driver_code="", route_status="optimized")
 
@@ -621,6 +710,12 @@ def interrupt_driver_route(
     if route.get("route_status") in {"completed", "cancelled"}:
         raise HTTPException(status_code=400, detail="Completed or cancelled routes cannot be interrupted")
 
+    normalized_evidence_photo_urls = _validate_driver_evidence_list(
+        evidence_photo_urls,
+        route["id"],
+        "evidence_photo_urls",
+    )
+
     now_iso = _now_iso()
     (
         supabase_admin.table("routes")
@@ -642,7 +737,7 @@ def interrupt_driver_route(
         issue_type or "driver_emergency_stop",
         "high",
         clean_reason,
-        evidence_photo_urls=evidence_photo_urls,
+        evidence_photo_urls=normalized_evidence_photo_urls,
     )
     _update_route_cache(route["id"], driver_code="", route_status="optimized")
 
@@ -966,6 +1061,9 @@ def complete_driver_stop(
 
     if route.get("route_status") in {"pending_driver_confirmation", "confirmed"}:
         start_driver_route(profile_id, route["id"])
+        route = _get_route_record(route["id"])
+    elif route.get("route_status") != "in_progress":
+        raise HTTPException(status_code=409, detail="Stops can only be completed while the route is in progress")
 
     stop = _fetch_single(
         "route_stops",
@@ -976,6 +1074,28 @@ def complete_driver_stop(
 
     if stop.get("stop_status") == "completed":
         return _build_driver_dashboard_payload(driver)
+
+    ordered_stops = _fetch_rows(
+        "route_stops",
+        filters=[("eq", "route_id", route["id"])],
+        select_query="id,stop_order,stop_status",
+        order_by="stop_order",
+    )
+    next_pending_stop = next(
+        (item for item in ordered_stops if item.get("stop_status") not in {"completed", "cancelled"}),
+        None,
+    )
+    if next_pending_stop and next_pending_stop.get("id") != stop["id"]:
+        raise HTTPException(
+            status_code=409,
+            detail="Stops must be completed in their planned order.",
+        )
+
+    normalized_proof_photo_url = _validate_driver_evidence_reference(
+        proof_photo_url,
+        route["id"],
+        "proof_photo_url",
+    )
 
     now_iso = _now_iso()
     (
@@ -988,7 +1108,7 @@ def complete_driver_stop(
         stop["id"],
         actual_bag_count=actual_bag_count,
         issue_note=issue_note,
-        proof_photo_url=proof_photo_url,
+        proof_photo_url=normalized_proof_photo_url,
     )
 
     remaining_stops = _fetch_rows(
@@ -1029,6 +1149,10 @@ def update_driver_location(profile_id: str, route_id: str, *, latitude: float, l
 
     if route.get("driver_id") != driver["id"]:
         raise HTTPException(status_code=403, detail="This route is not assigned to the current driver")
+    if route.get("route_status") not in ACTIVE_ROUTE_STATUSES:
+        raise HTTPException(status_code=409, detail="Driver location can only be updated for an active route")
+
+    _enforce_location_update_rate_limit(route["id"], driver["id"])
 
     location = _upsert_driver_location(
         route["id"],
