@@ -64,11 +64,12 @@ export async function generatePickupBatch(serviceDate, reason = null) {
   return response.data.data || response.data
 }
 
-export async function regeneratePickupBatch(serviceDate, reason = null) {
+export async function regeneratePickupBatch(serviceDate, { dryRun = true, reason = null } = {}) {
   const response = await api.post(
     "/pickup/jobs/regenerate-batch",
     {
       service_date: serviceDate,
+      dry_run: dryRun,
       reason,
     },
     { timeout: PICKUP_ACTION_TIMEOUT_MS }

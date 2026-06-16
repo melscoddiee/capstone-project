@@ -1,6 +1,59 @@
 import { api } from "./api"
+import { createSignedDocumentUrl } from "./storage"
 
 const LONG_RUNNING_TIMEOUT_MS = 180000
+
+async function resolveEvidenceUrl(reference) {
+  if (!reference) return ""
+
+  const normalizedReference = String(reference)
+  if (/^https?:\/\//i.test(normalizedReference)) {
+    return normalizedReference
+  }
+
+  try {
+    return await createSignedDocumentUrl(normalizedReference)
+  } catch {
+    return normalizedReference
+  }
+}
+
+async function hydrateRouteMonitoringEvidence(payload) {
+  if (!payload?.routes?.length) {
+    return payload
+  }
+
+  const routes = await Promise.all(
+    payload.routes.map(async (route) => ({
+      ...route,
+      latest_stop_proof_photo_url: route.latest_stop_proof_photo_url
+        ? await resolveEvidenceUrl(route.latest_stop_proof_photo_url)
+        : route.latest_stop_proof_photo_url,
+      latest_issue_photo_urls: route.latest_issue_photo_urls?.length
+        ? await Promise.all(route.latest_issue_photo_urls.map(resolveEvidenceUrl))
+        : route.latest_issue_photo_urls,
+    }))
+  )
+
+  return { ...payload, routes }
+}
+
+async function hydrateRouteIssueEvidence(payload) {
+  if (!payload?.issues?.length) {
+    return payload
+  }
+
+  const issues = await Promise.all(
+    payload.issues.map(async (issue) => ({
+      ...issue,
+      evidence_photo_urls: issue.evidence_photo_urls?.length
+        ? await Promise.all(issue.evidence_photo_urls.map(resolveEvidenceUrl))
+        : issue.evidence_photo_urls,
+    }))
+  )
+
+  return { ...payload, issues }
+}
 
 export async function getOptimizationStatus() {
   const response = await api.get("/route/optimization/status")
@@ -66,7 +119,7 @@ export async function getRouteMonitoring(serviceDate) {
   const response = await api.get("/route/monitoring", {
     params: serviceDate ? { service_date: serviceDate } : {},
   })
-  return response.data.data || null
+  return hydrateRouteMonitoringEvidence(response.data.data || null)
 }
 
 export async function getRouteHistory(serviceDate) {
@@ -80,5 +133,5 @@ export async function getRouteIssues(serviceDate) {
   const response = await api.get("/route/issues", {
     params: serviceDate ? { service_date: serviceDate } : {},
   })
-  return response.data.data || null
+  return hydrateRouteIssueEvidence(response.data.data || null)
 }

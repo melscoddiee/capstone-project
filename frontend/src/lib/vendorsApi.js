@@ -193,5 +193,5 @@ export async function getMyEvaluationResult() {
 
 export async function uploadVendorDocumentFile(file, vendorId, documentType) {
   const result = await uploadVendorDocumentToStorage(file, vendorId, documentType)
-  return result.publicUrl
+  return result.storageReference || result.filePath
 }

@@ -19,7 +19,7 @@ const authEn = {
   "login.forgot_password_help": "Enter your username or email, then we will send a password reset link.",
   "login.send_reset_link": "Send Reset Link",
   "login.reset_sent": "Your password reset link has been sent to your email.",
-  "login.notice_registered": "Registration submitted successfully. Sign in after your account is approved.",
+  "login.notice_registered": "Registration submitted successfully",
   "login.notice_reset_success": "Password updated successfully. Please sign in with your new password.",
   "login.error_identifier_required": "Username or email is required.",
   "login.error_username_not_found": "Username was not found.",
