@@ -1,6 +1,6 @@
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, root_validator, validator
 
 
 RunStatus = Literal["queued", "clustering", "clustered", "optimizing", "running", "success", "partial_success", "failed", "cancelled"]
@@ -79,23 +79,41 @@ class AssignDriverRequest(BaseModel):
 
 
 class CompleteStopRequest(BaseModel):
-    actual_bag_count: Optional[int] = None
-    issue_note: Optional[str] = None
-    proof_photo_url: Optional[str] = None
+    actual_bag_count: Optional[int] = Field(default=None, ge=0, le=100000)
+    issue_note: Optional[str] = Field(default=None, max_length=1000)
+    proof_photo_url: Optional[str] = Field(default=None, max_length=2000)
+
+    @validator("proof_photo_url")
+    def validate_proof_photo_url(cls, value):
+        if value and "driver-route-evidence/" not in value:
+            raise ValueError("proof_photo_url must reference internal driver route evidence storage")
+        return value
 
 
 class DriverLocationUpdateRequest(BaseModel):
-    latitude: float
-    longitude: float
-    heading: Optional[float] = None
-    speed_kph: Optional[float] = None
+    latitude: float = Field(..., ge=-90, le=90)
+    longitude: float = Field(..., ge=-180, le=180)
+    heading: Optional[float] = Field(default=None, ge=0, le=360)
+    speed_kph: Optional[float] = Field(default=None, ge=0, le=300)
     source: Optional[str] = "driver_device"
+
+    @root_validator(skip_on_failure=True)
+    def reject_zero_coordinate_pair(cls, values):
+        if values.get("latitude") == 0 and values.get("longitude") == 0:
+            raise ValueError("latitude and longitude cannot both be 0")
+        return values
 
 
 class DriverRouteIssueRequest(BaseModel):
-    reason: str
-    issue_type: Optional[str] = None
-    evidence_photo_urls: list[str] = Field(default_factory=list)
+    reason: str = Field(..., min_length=1, max_length=1000)
+    issue_type: Optional[str] = Field(default=None, max_length=100)
+    evidence_photo_urls: list[str] = Field(default_factory=list, max_items=6)
+
+    @validator("evidence_photo_urls", each_item=True)
+    def validate_evidence_photo_url(cls, value):
+        if value and "driver-route-evidence/" not in value:
+            raise ValueError("evidence_photo_urls must reference internal driver route evidence storage")
+        return value
 
 
 class RouteStopDetail(BaseModel):

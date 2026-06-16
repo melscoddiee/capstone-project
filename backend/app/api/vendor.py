@@ -24,6 +24,7 @@ from app.services.procurement_service import (
     link_vendor_document,
     submit_vendor_performance,
 )
+from app.services.auth_service import require_legacy_vendor_auth_enabled
 from app.services.vendor_service import (
     create_company,
     get_company_by_vendor,
@@ -104,11 +105,13 @@ def init_vendor_tables() -> None:
 
 @router.post("/register", response_model=VendorResponse, status_code=status.HTTP_201_CREATED)
 def register_vendor_route(data: VendorCreate, db: Session = Depends(get_db)):
+    require_legacy_vendor_auth_enabled()
     return register_vendor(db, data)
 
 
 @router.post("/login", response_model=VendorLoginResponse)
 def login_vendor_route(data: VendorLogin, db: Session = Depends(get_db)):
+    require_legacy_vendor_auth_enabled()
     token = login_vendor(db, data)
     return VendorLoginResponse(access_token=token)
 
