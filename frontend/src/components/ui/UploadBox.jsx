@@ -7,7 +7,16 @@ function getPreviewUrl(file, previewUrl) {
     return URL.createObjectURL(file)
   }
 
-  if (previewUrl && /\.(jpg|jpeg|png|webp)$/i.test(previewUrl)) {
+  const previewPath = (() => {
+    if (!previewUrl) return ""
+    try {
+      return new URL(previewUrl).pathname
+    } catch {
+      return String(previewUrl).split("?")[0]
+    }
+  })()
+
+  if (previewPath && /\.(jpg|jpeg|png|webp)$/i.test(previewPath)) {
     return previewUrl
   }
 
