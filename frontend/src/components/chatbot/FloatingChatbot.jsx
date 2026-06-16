@@ -430,26 +430,6 @@ function getResponseText(payload) {
   return typeof text === "string" ? sanitizeChatText(text) : sanitizeChatText(JSON.stringify(text))
 }
 
-function buildNoReplyFallback(pageContext, pageSnapshot) {
-  const pageLabel = pageContext?.pageLabel || "halaman ini"
-  const nextRecommendedStep = String(
-    pageSnapshot?.pageData?.nextRecommendedStep || ""
-  ).trim()
-  const visibleActions = Array.isArray(pageSnapshot?.visibleActions)
-    ? pageSnapshot.visibleActions.filter(Boolean).slice(0, 3)
-    : []
-
-  if (nextRecommendedStep) {
-    return `Aku belum menerima jawaban otomatis untuk ${pageLabel}. Untuk sementara, kamu bisa lanjut dengan ${nextRecommendedStep}.`
-  }
-
-  if (visibleActions.length) {
-    return `Aku belum menerima jawaban otomatis untuk ${pageLabel}. Untuk sementara, coba cek aksi berikut di halaman ini: ${visibleActions.join(", ")}.`
-  }
-
-  return `Aku belum menerima jawaban otomatis untuk ${pageLabel}. Coba gunakan pertanyaan panduan di bawah atau cek status yang terlihat di halaman ini.`
-}
-
 function resolveWebhookUrl() {
   const configuredWebhookUrl = import.meta.env.VITE_CHATBOT_WEBHOOK_URL?.trim()
 
@@ -589,7 +569,7 @@ function getDynamicFollowUpPrompts(pageScope, assistantText, fallbackPrompts) {
 
 export default function FloatingChatbot() {
   const { user } = useAuth()
-  const { language, t } = usePreferences()
+  const { language } = usePreferences()
   const location = useLocation()
   const { pageContext, pageSnapshot, pageSnapshotSummary } = usePageSnapshot()
   const webhookUrl = resolveWebhookUrl()
@@ -824,7 +804,7 @@ export default function FloatingChatbot() {
   }
 
   return (
-    <div className="fixed bottom-20 right-3 z-[10000] sm:bottom-5 sm:right-5">
+    <div className="floating-chatbot fixed bottom-[5.6rem] right-1 z-[900] sm:bottom-3 sm:right-3 sm:z-[8000]">
       {open ? (
         <section className="flex h-[min(620px,calc(100vh-6rem))] w-[calc(100vw-1.25rem)] max-w-[25rem] flex-col overflow-hidden rounded-[2rem] border border-teal-200/80 bg-white shadow-[0_28px_80px_rgba(15,118,135,0.22)] sm:w-[25rem]">
           <header className="relative overflow-hidden border-b border-teal-200 bg-[linear-gradient(135deg,#0f766e_0%,#0f9b8e_55%,#8ce3d7_160%)] px-5 py-4 text-white">

@@ -1,4 +1,4 @@
-import { useContext, useEffect } from "react"
+import { useContext, useEffect, useMemo, useRef } from "react"
 
 import { PageSnapshotContext } from "../context/page-snapshot-context"
 
@@ -14,17 +14,26 @@ export function usePageSnapshot() {
 
 export function useRegisterPageSnapshot(snapshot) {
   const { setPageSnapshot, clearPageSnapshot } = usePageSnapshot()
+  const registeredSnapshotRef = useRef("")
+  const snapshotKey = useMemo(() => (snapshot ? JSON.stringify(snapshot) : ""), [snapshot])
 
   useEffect(() => {
-    if (!snapshot) {
+    if (!snapshotKey) {
+      registeredSnapshotRef.current = ""
       clearPageSnapshot()
       return undefined
     }
 
-    setPageSnapshot(snapshot)
+    if (registeredSnapshotRef.current === snapshotKey) {
+      return undefined
+    }
+
+    registeredSnapshotRef.current = snapshotKey
+    setPageSnapshot(JSON.parse(snapshotKey))
 
     return () => {
+      registeredSnapshotRef.current = ""
       clearPageSnapshot()
     }
-  }, [clearPageSnapshot, setPageSnapshot, snapshot])
+  }, [clearPageSnapshot, setPageSnapshot, snapshotKey])
 }

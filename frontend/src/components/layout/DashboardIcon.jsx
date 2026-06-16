@@ -17,6 +17,12 @@ const ICONS = {
       <path d="M19 12H5" />
     </>
   ),
+  arrowRight: (
+    <>
+      <path d="M5 12h14" />
+      <path d="m12 5 7 7-7 7" />
+    </>
+  ),
   barChart: (
     <>
       <path d="M4 19V9" />
@@ -88,10 +94,25 @@ const ICONS = {
       <path d="M8 17h6" />
     </>
   ),
+  document: (
+    <>
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+      <path d="M14 2v6h6" />
+      <path d="M8 13h8" />
+      <path d="M8 17h6" />
+    </>
+  ),
   home: (
     <>
       <path d="M3 11.5 12 4l9 7.5" />
       <path d="M5 10.5V20h5v-5h4v5h5v-9.5" />
+    </>
+  ),
+  helpCircle: (
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M9.1 9a3 3 0 1 1 4.9 2.3c-.9.6-1.5 1.1-1.5 2.2" />
+      <path d="M12 17h.01" />
     </>
   ),
   filter: (
@@ -125,6 +146,12 @@ const ICONS = {
       <path d="m12 3 9 4.5-9 4.5-9-4.5L12 3Z" />
       <path d="m3 12 9 4.5 9-4.5" />
       <path d="m3 16.5 9 4.5 9-4.5" />
+    </>
+  ),
+  lock: (
+    <>
+      <rect x="4" y="11" width="16" height="10" rx="2" />
+      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
     </>
   ),
   logout: (
@@ -166,6 +193,12 @@ const ICONS = {
   phone: (
     <>
       <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.4 19.4 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.5 3a2 2 0 0 1-.6 1.8L7.2 10.3a16 16 0 0 0 6.5 6.5l1.8-1.8a2 2 0 0 1 1.8-.6l3 .5a2 2 0 0 1 1.7 2Z" />
+    </>
+  ),
+  plus: (
+    <>
+      <path d="M12 5v14" />
+      <path d="M5 12h14" />
     </>
   ),
   pencil: (
@@ -216,6 +249,12 @@ const ICONS = {
     </>
   ),
   user: (
+    <>
+      <path d="M20 21a8 8 0 0 0-16 0" />
+      <circle cx="12" cy="7" r="4" />
+    </>
+  ),
+  profile: (
     <>
       <path d="M20 21a8 8 0 0 0-16 0" />
       <circle cx="12" cy="7" r="4" />

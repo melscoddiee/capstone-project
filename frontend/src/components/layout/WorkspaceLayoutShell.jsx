@@ -425,8 +425,11 @@ function WorkspaceMobileBottomNav({ items }) {
   }
 
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-slate-300 bg-white/95 px-2 pb-[max(env(safe-area-inset-bottom),0.4rem)] pt-1.5 shadow-[0_-10px_30px_rgba(15,23,42,0.12)] backdrop-blur dark:border-white/10 dark:bg-slate-950/92 lg:hidden">
-      <div className="mx-auto grid max-w-lg grid-cols-2 gap-1">
+    <nav className="role-mobile-bottom-nav fixed inset-x-0 bottom-0 z-50 border-t border-slate-300 bg-white/95 px-2 pb-[max(env(safe-area-inset-bottom),0.4rem)] pt-1.5 shadow-[0_-10px_30px_rgba(15,23,42,0.12)] backdrop-blur dark:border-white/10 dark:bg-slate-950/92 lg:hidden">
+      <div
+        className="mx-auto grid max-w-lg gap-1"
+        style={{ gridTemplateColumns: `repeat(${Math.max(items.length, 1)}, minmax(0, 1fr))` }}
+      >
         {items.map((item) => {
           const active = isActiveMenuItem(item, location.pathname)
 
@@ -462,6 +465,8 @@ export default function WorkspaceLayoutShell({
   standaloneItems,
   sections = [],
   sectionLabel = "Workspace",
+  brand = "Workspace",
+  accountLabel = "Workspace",
   storageKey = "workspace-sidebar-collapsed",
   sectionStorageKey,
   homePath,
@@ -492,7 +497,7 @@ export default function WorkspaceLayoutShell({
   }, [menu, sections, standaloneItems])
 
   return (
-    <div className="flex min-h-screen bg-slate-100 text-slate-900 dark:bg-[#071321] dark:text-slate-100">
+    <div className="role-mobile-shell flex min-h-screen bg-slate-100 text-slate-900 dark:bg-[#071321] dark:text-slate-100">
       <WorkspaceSidebar
         standaloneItems={standaloneItems || menu}
         sections={sections}
@@ -503,12 +508,27 @@ export default function WorkspaceLayoutShell({
       />
 
       <div className="relative min-w-0 flex-1">
+        <header className="role-mobile-header sticky top-0 z-40 hidden border-b border-slate-200 bg-white px-5 py-4 shadow-sm dark:border-white/10 dark:bg-[#111a2a] lg:hidden">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="role-mobile-header-title text-xl font-bold leading-tight text-slate-950 dark:text-white">
+                {brand}
+              </p>
+              <p className="role-mobile-header-subtitle mt-0.5 text-sm font-semibold text-slate-500 dark:text-slate-400">
+                {accountLabel}
+              </p>
+            </div>
+            <span className="inline-flex h-11 w-11 items-center justify-center rounded-full text-slate-400 dark:text-slate-300">
+              <DashboardIcon name="bell" className="h-7 w-7" />
+            </span>
+          </div>
+        </header>
         {mobileNavVariant === "bottom" ? (
           <WorkspaceMobileBottomNav items={navItems} />
         ) : (
           <WorkspaceMobileMenu items={navItems} />
         )}
-        <main className="min-h-screen px-4 py-6 pb-28 lg:px-5 lg:py-7 lg:pb-8 xl:px-5 xl:py-8 xl:pb-8 2xl:px-6">
+        <main className="role-mobile-content min-h-screen px-4 py-6 pb-28 lg:px-5 lg:py-7 lg:pb-8 xl:px-5 xl:py-8 xl:pb-8 2xl:px-6">
           <WorkspaceActions
             homePath={homePath || navItems[0]?.path || "/"}
             sidebarCollapsed={sidebarCollapsed}

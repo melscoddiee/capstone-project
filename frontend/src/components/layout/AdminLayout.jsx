@@ -55,6 +55,7 @@ export default function AdminLayout({ children }) {
       key: "operations",
       title: t("admin.section_operations", "Operations"),
       items: [
+        { title: "Customer Applications", path: "/admin/customer-applications", icon: "clipboard" },
         { title: t("admin.menu_pickup_data", "Pickup Data"), path: "/admin/pickup", icon: "clipboard" },
         { title: t("admin.menu_route_optimization", "Route Optimization"), path: "/admin/route", icon: "route" },
         { title: t("admin.menu_route_monitoring", "Route Monitoring"), path: "/admin/monitoring", icon: "activity" },

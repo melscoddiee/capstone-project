@@ -182,7 +182,7 @@ export default function DatePicker({
       </button>
 
       {open && !disabled ? (
-        <div className={calendarPanelClassName}>
+        <div className={calendarPanelClassName} data-datepicker-panel>
           <div className="flex items-center gap-2">
             <ChevronButton onClick={() => setVisibleMonth((current) => addMonths(current, -1))} />
             <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_120px] gap-2">
@@ -254,6 +254,10 @@ export default function DatePicker({
                   key={iso}
                   type="button"
                   onClick={() => selectDate(day)}
+                  data-datepicker-day
+                  data-selected={isSelected ? "true" : "false"}
+                  data-in-month={inMonth ? "true" : "false"}
+                  data-today={isToday ? "true" : "false"}
                   className={`mx-auto flex h-9 w-9 items-center justify-center rounded-xl text-sm transition ${
                     isSelected
                       ? "bg-teal-500 font-semibold text-white dark:bg-teal-500/20 dark:text-teal-100 dark:ring-1 dark:ring-teal-300/70"
