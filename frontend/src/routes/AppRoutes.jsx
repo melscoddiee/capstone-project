@@ -21,6 +21,7 @@ const AdminDashboard = lazy(() => import("../pages/admin/Dashboard"))
 const AdminProfile = lazy(() => import("../pages/admin/AdminProfile"))
 const DriverManagement = lazy(() => import("../pages/admin/DriverManagement"))
 const VehicleManagement = lazy(() => import("../pages/admin/VehicleManagement"))
+const CustomerApplications = lazy(() => import("../pages/admin/CustomerApplications"))
 const PickupData = lazy(() => import("../pages/admin/PickupData"))
 const RouteOptimization = lazy(() => import("../pages/admin/RouteOptimization"))
 const RouteDetail = lazy(() => import("../pages/admin/RouteDetail"))
@@ -54,10 +55,16 @@ const VendorRanking = lazy(() => import("../pages/procurement-staff/VendorRankin
 const ProcurementAnalytics = lazy(() => import("../pages/procurement-staff/ProcurementAnalytics"))
 const ProcurementProfile = lazy(() => import("../pages/procurement-staff/ProcurementProfile"))
 
-const VendorDashboardLegacy = lazy(() => import("../pages/vendor/VendorDashboardLegacy"))
+const VendorDashboard = lazy(() => import("../pages/vendor/VendorDashboard"))
 const VendorProfile = lazy(() => import("../pages/vendor/VendorProfile"))
 const VendorNotifications = lazy(() => import("../pages/vendor/VendorNotifications"))
 const VendorFeedback = lazy(() => import("../pages/vendor/VendorFeedback"))
+const CustomerLanding = lazy(() => import("../pages/customer/CustomerLanding"))
+const CustomerRegister = lazy(() => import("../pages/customer/CustomerRegister"))
+const CustomerDashboard = lazy(() => import("../pages/customer/CustomerDashboard"))
+const ServiceRegistration = lazy(() => import("../pages/customer/ServiceRegistration"))
+const CustomerPickupStatus = lazy(() => import("../pages/customer/CustomerPickupStatus"))
+const CustomerProfile = lazy(() => import("../pages/customer/CustomerProfile"))
 
 function LegacyVendorAccountDetailRedirect() {
   const { role, id } = useParams()
@@ -83,6 +90,9 @@ export default function AppRoutes() {
         <Suspense fallback={<PageLoader />}>
           <Routes>
           <Route path="/" element={<LandingPage />} />
+          <Route path="/service-registration" element={<Navigate to="/customer" replace />} />
+          <Route path="/customer" element={<CustomerLanding />} />
+          <Route path="/customer/register" element={<CustomerRegister />} />
           <Route path="/login" element={<Login />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/reset-password" element={<ResetPassword />} />
@@ -94,6 +104,39 @@ export default function AppRoutes() {
           <Route path="/vendor/login" element={<Navigate to="/login" replace />} />
           <Route path="/vendor/register" element={<Navigate to="/register/vendor" replace />} />
           <Route path="/vendor/portal" element={<Navigate to="/vendor/dashboard" replace />} />
+
+          <Route
+            path="/customer/dashboard"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRole="customer">
+                <CustomerDashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/customer/service-registration"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRole="customer">
+                <ServiceRegistration />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/customer/pickup-status"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRole="customer">
+                <CustomerPickupStatus />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/customer/profile"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRole="customer">
+                <CustomerProfile />
+              </ProtectedRoute>
+            }
+          />
 
           <Route
             path="/onboarding"
@@ -136,6 +179,14 @@ export default function AppRoutes() {
             element={
               <ProtectedRoute user={user} loading={loading} allowedRoles={operationsRoles}>
                 <AdminProfile />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/customer-applications"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRoles={operationsRoles}>
+                <CustomerApplications />
               </ProtectedRoute>
             }
           />
@@ -395,7 +446,7 @@ export default function AppRoutes() {
             path="/vendor/dashboard"
             element={
               <ProtectedRoute user={user} loading={loading} allowedRole="vendor">
-                <VendorDashboardLegacy />
+                <VendorDashboard />
               </ProtectedRoute>
             }
           />

@@ -19,5 +19,5 @@ export async function saveVendorDocumentLink(payload) {
 
 export async function uploadVendorDocument(file, documentType) {
   const result = await uploadVendorDocumentToStorage(file, "legacy-portal", documentType)
-  return result.publicUrl
+  return result.storageReference || result.filePath
 }

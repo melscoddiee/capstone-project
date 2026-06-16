@@ -1,10 +1,80 @@
 import { api } from "./api"
 
-export async function getDriverDashboard(serviceDate) {
+const DRIVER_DASHBOARD_CACHE_TTL_MS = 45_000
+const driverDashboardCache = new Map()
+const driverDashboardRequests = new Map()
+
+function getDashboardCacheKey(serviceDate) {
+  return serviceDate || "__default__"
+}
+
+function storeDriverDashboardCache(serviceDate, data) {
+  if (!data) return
+
+  const cached = {
+    data,
+    expiresAt: Date.now() + DRIVER_DASHBOARD_CACHE_TTL_MS,
+  }
+  driverDashboardCache.set(getDashboardCacheKey(serviceDate), cached)
+
+  if (data.selected_service_date) {
+    driverDashboardCache.set(getDashboardCacheKey(data.selected_service_date), cached)
+  }
+}
+
+export function getCachedDriverDashboard(serviceDate, options = {}) {
+  const cached = driverDashboardCache.get(getDashboardCacheKey(serviceDate))
+  if (!cached) {
+    return null
+  }
+
+  if (!options.allowExpired && cached.expiresAt <= Date.now()) {
+    return null
+  }
+
+  return cached.data
+}
+
+export function invalidateDriverDashboardCache(serviceDate) {
+  if (serviceDate) {
+    driverDashboardCache.delete(getDashboardCacheKey(serviceDate))
+  }
+  driverDashboardCache.delete(getDashboardCacheKey(""))
+}
+
+export async function getDriverDashboard(serviceDate, options = {}) {
+  const cacheKey = getDashboardCacheKey(serviceDate)
+  const cached = options.force ? null : getCachedDriverDashboard(serviceDate)
+  if (cached) {
+    return cached
+  }
+
+  if (!options.force && driverDashboardRequests.has(cacheKey)) {
+    return driverDashboardRequests.get(cacheKey)
+  }
+
+  const request = api.get("/driver/me/dashboard", {
+    params: serviceDate ? { service_date: serviceDate } : {},
+  }).then((response) => {
+    const data = response.data.data || null
+    storeDriverDashboardCache(serviceDate, data)
+    return data
+  }).finally(() => {
+    driverDashboardRequests.delete(cacheKey)
+  })
+
+  driverDashboardRequests.set(cacheKey, request)
+  return request
+}
+
+export async function refreshDriverDashboard(serviceDate) {
+  invalidateDriverDashboardCache(serviceDate)
   const response = await api.get("/driver/me/dashboard", {
     params: serviceDate ? { service_date: serviceDate } : {},
   })
-  return response.data.data || null
+  const data = response.data.data || null
+  storeDriverDashboardCache(serviceDate, data)
+  return data
 }
 
 export async function updateDriverProfile(payload) {

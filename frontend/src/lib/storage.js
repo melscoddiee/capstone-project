@@ -7,6 +7,9 @@ import {
 
 const DEFAULT_DOCUMENT_BUCKET = "documents"
 const LEGACY_VENDOR_BUCKET = "vendor-docs"
+const DEFAULT_SIGNED_URL_EXPIRES_SECONDS = Number(
+  import.meta.env.VITE_DOCUMENT_SIGNED_URL_EXPIRES_SECONDS || 600
+)
 
 function getConfiguredVendorBucket() {
   return (
@@ -25,6 +28,84 @@ export const VENDOR_DOCUMENT_BUCKETS = uniqueValues([
   DEFAULT_DOCUMENT_BUCKET,
   LEGACY_VENDOR_BUCKET,
 ])
+
+export function normalizeDocumentStorageReference(fileReference, defaultBucketName = DEFAULT_DOCUMENT_BUCKET) {
+  if (!fileReference) {
+    return { bucketName: defaultBucketName, filePath: "" }
+  }
+
+  let reference = String(fileReference).trim()
+
+  if (reference.startsWith("storage://")) {
+    reference = reference.slice("storage://".length)
+  }
+
+  try {
+    const url = new URL(reference)
+    const storageMarkers = [
+      "/storage/v1/object/public/",
+      "/storage/v1/object/sign/",
+      "/storage/v1/object/authenticated/",
+    ]
+    const marker = storageMarkers.find((item) => url.pathname.includes(item))
+
+    if (marker) {
+      reference = url.pathname.slice(url.pathname.indexOf(marker) + marker.length)
+    } else {
+      reference = url.pathname.replace(/^\/+/, "")
+    }
+  } catch {
+    reference = reference.replace(/^\/+/, "")
+  }
+
+  reference = decodeURIComponent(reference)
+  const parts = reference.split("/").filter(Boolean)
+  const firstPart = parts[0]
+  const knownBuckets = uniqueValues([defaultBucketName, ...VENDOR_DOCUMENT_BUCKETS])
+  const bucketName = knownBuckets.includes(firstPart) ? firstPart : defaultBucketName
+  const filePath = knownBuckets.includes(firstPart) ? parts.slice(1).join("/") : parts.join("/")
+
+  return { bucketName, filePath }
+}
+
+export function buildDocumentStorageReference(bucketName, filePath) {
+  if (!filePath) return ""
+  return bucketName && bucketName !== DEFAULT_DOCUMENT_BUCKET
+    ? `${bucketName}/${filePath}`
+    : filePath
+}
+
+export async function createSignedDocumentUrl(
+  fileReference,
+  {
+    bucketName: fallbackBucketName = DEFAULT_DOCUMENT_BUCKET,
+    expiresIn = DEFAULT_SIGNED_URL_EXPIRES_SECONDS,
+  } = {}
+) {
+  const { bucketName, filePath } = normalizeDocumentStorageReference(fileReference, fallbackBucketName)
+
+  if (!filePath) {
+    return ""
+  }
+
+  const { data, error } = await supabase.storage
+    .from(bucketName)
+    .createSignedUrl(filePath, expiresIn)
+
+  if (error) {
+    throw new Error(error.message)
+  }
+
+  return data?.signedUrl || ""
+}
+
+export async function openSignedDocument(fileReference, options = {}) {
+  const signedUrl = await createSignedDocumentUrl(fileReference, options)
+  if (signedUrl) {
+    window.open(signedUrl, "_blank", "noopener,noreferrer")
+  }
+  return signedUrl
+}
 
 export function buildVendorDocumentPath(vendorId, documentType, file) {
   const extension = file.name.includes(".") ? file.name.split(".").pop() : "bin"
@@ -130,11 +211,13 @@ export async function uploadVendorDocumentToStorage(file, vendorId, documentType
     })
 
     if (!error) {
-      const { data } = supabase.storage.from(bucketName).getPublicUrl(filePath)
+      const signedUrl = await createSignedDocumentUrl(filePath, { bucketName })
       return {
         bucketName,
         filePath,
-        publicUrl: data.publicUrl,
+        storageReference: buildDocumentStorageReference(bucketName, filePath),
+        signedUrl,
+        publicUrl: signedUrl,
       }
     }
 
@@ -164,11 +247,13 @@ export async function uploadDriverRouteEvidenceToStorage(file, routeId, category
     })
 
     if (!error) {
-      const { data } = supabase.storage.from(bucketName).getPublicUrl(filePath)
+      const signedUrl = await createSignedDocumentUrl(filePath, { bucketName })
       return {
         bucketName,
         filePath,
-        publicUrl: data.publicUrl,
+        storageReference: buildDocumentStorageReference(bucketName, filePath),
+        signedUrl,
+        publicUrl: signedUrl,
       }
     }
 

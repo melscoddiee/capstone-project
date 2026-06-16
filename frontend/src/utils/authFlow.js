@@ -54,6 +54,7 @@ export function getRoleLabel(role) {
     driver: "Driver",
     vendor: "Vendor",
     procurement_staff: "Procurement Staff",
+    customer: "Customer",
   }
 
   return labels[normalizedRole] || "User"
@@ -74,6 +75,7 @@ export function getApprovedRoute(profile) {
   if (role === "driver") return "/driver/dashboard"
   if (role === "vendor") return "/vendor/dashboard"
   if (role === "procurement_staff") return "/procurement/dashboard"
+  if (role === "customer") return "/customer/dashboard"
 
   return "/login"
 }

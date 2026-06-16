@@ -19,7 +19,6 @@ function resolveApiBaseUrl() {
 }
 
 const API_BASE_URL = resolveApiBaseUrl()
-const VENDOR_TOKEN_KEY = "vendor_token"
 
 const vendorApi = axios.create({
   baseURL: API_BASE_URL,
@@ -58,18 +57,6 @@ function getAuthHeaders(token) {
   }
 }
 
-export function saveVendorToken(token) {
-  localStorage.setItem(VENDOR_TOKEN_KEY, token)
-}
-
-export function getVendorToken() {
-  return localStorage.getItem(VENDOR_TOKEN_KEY)
-}
-
-export function clearVendorToken() {
-  localStorage.removeItem(VENDOR_TOKEN_KEY)
-}
-
 export async function registerVendor(data) {
   const response = await vendorApi.post("/vendor/register", data)
   return response.data
@@ -77,11 +64,6 @@ export async function registerVendor(data) {
 
 export async function loginVendor(data) {
   const response = await vendorApi.post("/vendor/login", data)
-
-  if (response.data?.access_token) {
-    saveVendorToken(response.data.access_token)
-  }
-
   return response.data
 }
 
