@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { useNavigate } from "react-router-dom"
 
 import AccountActionMenu from "../../../components/admin/AccountActionMenu"
@@ -45,18 +45,7 @@ export default function VendorAccount() {
   const [documentFilter, setDocumentFilter] = useState("all")
   const [search, setSearch] = useState("")
 
-  useEffect(() => {
-    const timeoutId = setTimeout(() => {
-      void loadVendors(page)
-    }, 200)
-    return () => clearTimeout(timeoutId)
-  }, [page, search, statusFilter])
-
-  useEffect(() => {
-    setPage(1)
-  }, [search, statusFilter])
-
-  async function loadVendors(targetPage = page) {
+  const loadVendors = useCallback(async (targetPage = page) => {
     setLoading(true)
     setError("")
 
@@ -76,7 +65,18 @@ export default function VendorAccount() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [page, search, statusFilter])
+
+  useEffect(() => {
+    const timeoutId = setTimeout(() => {
+      void loadVendors(page)
+    }, 200)
+    return () => clearTimeout(timeoutId)
+  }, [loadVendors, page])
+
+  useEffect(() => {
+    setPage(1)
+  }, [search, statusFilter])
 
   async function handleReviewVendor(vendorId, payload) {
     setActionBusy(`${vendorId}:${payload.action}`)

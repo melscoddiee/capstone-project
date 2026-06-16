@@ -35,13 +35,21 @@ export default function ForgotPassword() {
       return trimmedValue
     }
 
-    const { data } = await supabase
+    const { data, error } = await supabase.rpc("resolve_login_email", {
+      identifier: trimmedValue,
+    })
+
+    if (!error && data) {
+      return data
+    }
+
+    const { data: fallbackData } = await supabase
       .from("profiles")
       .select("email")
       .eq("username", trimmedValue)
       .maybeSingle()
 
-    return data?.email || null
+    return fallbackData?.email || null
   }
 
   const handleSendReset = async () => {
