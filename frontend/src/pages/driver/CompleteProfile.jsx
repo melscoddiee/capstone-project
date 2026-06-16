@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom"
 
 import PendingWorkspaceLayout from "../../components/layout/PendingWorkspaceLayout"
 import DashboardIcon from "../../components/layout/DashboardIcon"
+import logo from "../../assets/images/logo.jpg"
 import ApprovalRedirectScreen from "../../components/ui/ApprovalRedirectScreen"
 import ConfirmDialog from "../../components/ui/ConfirmDialog"
 import DatePicker from "../../components/ui/DatePicker"
@@ -18,7 +19,11 @@ import {
   LOW_EGRESS_NOTICE,
   LOW_EGRESS_PROFILE_POLL_INTERVAL_MS,
 } from "../../lib/egressMode"
-import { prepareFileForUpload } from "../../lib/storage"
+import {
+  createSignedDocumentUrl,
+  openSignedDocument,
+  prepareFileForUpload,
+} from "../../lib/storage"
 import { supabase } from "../../lib/supabase"
 import {
   DRIVER_DOCUMENT_ACCEPT,
@@ -65,7 +70,7 @@ const REQUIRED_FIELD_LABELS = {
   address_detail: "Full Address",
   emergency_contact_name: "Emergency Contact Name",
   emergency_contact_phone: "Emergency Contact Phone",
-  vehicle_name: "Vehicle Name",
+  // vehicle_name: "Vehicle Name",
   plate: "License Plate",
   vehicle_type: "Vehicle Type",
   fuel_type: "Fuel Type",
@@ -106,12 +111,6 @@ function createEmptyFiles() {
     safetyFile: null,
     employeeCardFile: null,
   }
-}
-
-function getPublicDocumentUrl(filePath) {
-  if (!filePath) return ""
-  const { data } = supabase.storage.from("documents").getPublicUrl(filePath)
-  return data?.publicUrl || ""
 }
 
 function formatDateLabel(value) {
@@ -209,9 +208,91 @@ function SectionCard({ icon, title, description, children }) {
   )
 }
 
+function MobileDriverProfileHome({
+  form,
+  user,
+  roleLabel,
+  siteLabel,
+  heroPhotoUrl,
+  canEdit,
+  onEdit,
+  onLogout
+}) {
+  const driverCode = readDriverCode(user);
+
+  return (
+    <div className="driver-mobile-profile-home md:hidden">
+      {/* 1. Area Avatar & Status */}
+      <section className="driver-mobile-profile-hero">
+        <div className="driver-mobile-profile-avatar">
+          {heroPhotoUrl ? (
+            <img src={heroPhotoUrl} alt={form.full_name || roleLabel} />
+          ) : (
+            <span>{(form.full_name || roleLabel).slice(0, 2).toUpperCase()}</span>
+          )}
+        </div>
+        <h1>{form.full_name || roleLabel}</h1>
+        <p>Driver ID: {driverCode} • {siteLabel}</p>
+        <span className="driver-status-pill-green">Tersedia & Online</span>
+      </section>
+
+      {/* 2. Area Kendaraan Aktif */}
+      <section className="driver-mobile-profile-section">
+        <p className="driver-mobile-section-title">KENDARAAN AKTIF</p>
+        <div className="driver-mobile-menu-card">
+          <div className="flex items-center gap-4">
+            <span className="driver-mobile-profile-icon">
+              <DashboardIcon name="truck" />
+            </span>
+            <div className="flex-1 min-w-0">
+              <strong className="block text-slate-900 dark:text-white font-bold text-base truncate">
+                {form.vehicle_type || "Vehicle Info"}
+              </strong>
+              <small className="block text-slate-500 dark:text-slate-400 text-sm mt-0.5 truncate">
+                Plat: {form.plate || "-"} • Kapasitas: {formatCapacity(form.capacity_bag)}
+              </small>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 3. Area Pengaturan Akun (Stacked Buttons) */}
+      <section className="driver-mobile-profile-section">
+        <p className="driver-mobile-section-title">PENGATURAN AKUN</p>
+        <div className="flex flex-col gap-3">
+
+          <button type="button" onClick={onEdit} disabled={!canEdit} className="driver-mobile-menu-item">
+            <div className="flex items-center gap-3">
+              <DashboardIcon name="user" className="w-5 h-5 text-slate-400" />
+              <span className="font-semibold">Informasi Pribadi & Dokumen</span>
+            </div>
+            <DashboardIcon name="chevronRight" className="w-5 h-5 text-slate-500" />
+          </button>
+
+          {/* <button type="button" className="driver-mobile-menu-item">
+            <div className="flex items-center gap-3">
+              <DashboardIcon name="info" className="w-5 h-5 text-slate-400" />
+              <span className="font-semibold">Pusat Bantuan / SOP</span>
+            </div>
+            <DashboardIcon name="chevronRight" className="w-5 h-5 text-slate-500" />
+          </button> */}
+
+          <button type="button" onClick={onLogout} className="driver-mobile-menu-item logout-variant">
+            <div className="flex items-center gap-3">
+              <DashboardIcon name="logout" className="w-5 h-5" />
+              <span className="font-semibold">Akhiri Shift & Keluar</span>
+            </div>
+          </button>
+
+        </div>
+      </section>
+    </div>
+  )
+}
+
 function FieldBlock({ label, required = false, children }) {
   return (
-    <div>
+    <div className="driver-mobile-onboarding-field-card">
       <p className="mb-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
         {label}
         {required ? <span className="text-rose-500"> *</span> : null}
@@ -250,6 +331,156 @@ function DocumentStatusCard({ label, uploaded, onOpen }) {
   )
 }
 
+function MobileOnboardingProgress({ step }) {
+  return (
+    <div className="driver-mobile-onboarding-progress" aria-label={`Step ${step} of 4`}>
+      {[1, 2, 3, 4].map((item) => (
+        <span key={item} className={item <= step ? "active" : ""} />
+      ))}
+    </div>
+  )
+}
+
+function MobileOnboardingHeader({ step, onBack, onLogout }) {
+  return (
+    <div className="driver-mobile-onboarding-header">
+      <button
+        type="button"
+        onClick={onBack}
+        aria-label="Back"
+        className="driver-mobile-onboarding-header-back"
+      >
+        <DashboardIcon name="arrowLeft" />
+      </button>
+      <div className="driver-mobile-onboarding-header-title">
+        <span>Driver onboarding</span>
+        <strong>Step {step} of 4</strong>
+      </div>
+      <button
+        type="button"
+        onClick={onLogout}
+        aria-label="Logout"
+        className="driver-mobile-onboarding-header-logout"
+      >
+        <DashboardIcon name="logout" />
+        <span>Logout</span>
+      </button>
+    </div>
+  )
+}
+
+function MobilePendingChecklist({ user, progress }) {
+  const completedDocs = progress.completedDocumentCount || 0
+  const hasSubmitted = user?.status === APPROVAL_STATUS.SUBMITTED
+  const hasDocuments = completedDocs > 0
+  const hasCoreData =
+    progress.totalFieldCount > 0 &&
+    progress.completedFieldCount >= Math.ceil(progress.totalFieldCount * 0.6)
+
+  // LOGIKA STATUS: done, active, pending, locked
+  const items = [
+    {
+      title: "Account Created",
+      subtitle: user?.email || "Account ready",
+      state: "done",
+      icon: "check",
+    },
+    {
+      title: "Personal Data & Vehicle",
+      subtitle: "Provide your identity, address, and vehicle details.",
+      state: hasSubmitted || hasCoreData ? "done" : "active",
+      icon: hasSubmitted || hasCoreData ? "check" : "", // Kosong, dot dibuat pakai CSS
+    },
+    {
+      title: "Document Upload",
+      subtitle: "Upload KTP, SIM, and STNK.",
+      state: hasDocuments ? "done" : hasSubmitted ? "done" : (hasCoreData ? "active" : "pending"),
+      icon: hasDocuments || hasSubmitted ? "check" : "",
+    },
+    {
+      title: "Admin Verification",
+      subtitle: "Wait for our team to verify your application.",
+      state: hasSubmitted ? "active" : "locked",
+      icon: hasSubmitted ? "clock" : "lock", // Ikon gembok untuk status locked
+    },
+  ]
+
+  return (
+    <section className="driver-mobile-onboarding-checklist">
+      <p className="driver-mobile-section-title">PROGRESS CHECKLIST</p>
+      <div className="driver-mobile-checklist-card">
+        {items.map((item) => (
+          <div key={item.title} className={`driver-mobile-onboarding-checkitem ${item.state}`}>
+            <span>
+              {item.icon ? <DashboardIcon name={item.icon} /> : null}
+            </span>
+            <div>
+              <strong>{item.title}</strong>
+              <p>{item.subtitle}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function MobilePendingOnboardingHome({
+  user,
+  progress,
+  canEdit,
+  onContinue,
+  feedback,
+  onDismissFeedback,
+}) {
+  const isSubmitted = user?.status === APPROVAL_STATUS.SUBMITTED
+  const isRevision =
+    user?.status === APPROVAL_STATUS.SEND_BACK ||
+    user?.status === APPROVAL_STATUS.REJECTED
+
+  const title = isSubmitted ? "Application Submitted" : isRevision ? "Revision Needed" : "Registration Draft"
+  const description = isSubmitted
+    ? "Your application is waiting for admin verification."
+    : isRevision
+      ? "Review the admin note, update your data, then submit again."
+      : "Complete your data to join EcoBali as a driver."
+  const buttonLabel = isSubmitted ? "Waiting Verification" : isRevision ? "Perbaiki Registrasi" : "Lanjutkan Registrasi"
+
+  return (
+    <div className="driver-mobile-onboarding-home">
+      <div className="driver-mobile-onboarding-workspace-header">
+        <div className="driver-mobile-workspace-brand">
+          <img src={logo} alt="Waste4Change" />
+          <strong>Driver Workspace</strong>
+        </div>
+        <span aria-hidden="true">
+          <DashboardIcon name="helpCircle" />
+        </span>
+      </div>
+
+      {feedback?.message ? (
+        <NoticeBanner
+          message={feedback.message}
+          tone={feedback.tone || "info"}
+          onClose={onDismissFeedback}
+        />
+      ) : null}
+
+      <section className="driver-mobile-onboarding-status-card">
+        <p>ONBOARDING STATUS</p>
+        <h1>{title}</h1>
+        <span>{description}</span>
+        <button type="button" onClick={onContinue} disabled={!canEdit}>
+          {buttonLabel}
+          {!isSubmitted ? <DashboardIcon name="arrowRight" className="w-5 h-5" /> : null}
+        </button>
+      </section>
+
+      <MobilePendingChecklist user={user} progress={progress} />
+    </div>
+  )
+}
+
 export function DriverProfileWorkspace({ workspace = "pending" }) {
   const navigate = useNavigate()
   const { user, refreshUser } = useAuth()
@@ -266,6 +497,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
   const [touched, setTouched] = useState({})
   const [fileErrors, setFileErrors] = useState({})
   const [removedDocuments, setRemovedDocuments] = useState({})
+  const [signedDocumentUrls, setSignedDocumentUrls] = useState({})
   const [confirmAction, setConfirmAction] = useState(null)
   const [approvedTransition, setApprovedTransition] = useState(false)
   const [verificationDialogOpen, setVerificationDialogOpen] = useState(
@@ -273,11 +505,13 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
   )
   const [form, setForm] = useState(createInitialForm(user))
   const [files, setFiles] = useState(createEmptyFiles())
+  const [mobileOnboardingStep, setMobileOnboardingStep] = useState(1)
 
   const role = getEffectiveRole(user)
   const roleLabel = getRoleLabel(role)
   const siteLabel = formatSiteLabel(user?.site)
   const isDriver = role === "driver"
+  const isDriverOnboardingWorkspace = isPendingWorkspace && workspace === "pending"
   const isDriverOutOfScope = isDriver && !canAccessEcoBaliRouteModule(user)
   const documents = useMemo(() => getPendingDocumentDefinitions(role), [role])
   const roleLabelLower = roleLabel.toLowerCase()
@@ -347,6 +581,12 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
   }, [editMode, user])
 
   useEffect(() => {
+    if (editMode && isDriver) {
+      setMobileOnboardingStep(1)
+    }
+  }, [editMode, isDriver])
+
+  useEffect(() => {
     if (isPendingWorkspace && !canEditPendingProfile && editMode) {
       setEditMode(false)
     }
@@ -396,6 +636,46 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
     }
   }, [isPendingWorkspace, user?.status])
 
+  useEffect(() => {
+    let active = true
+    const documentPaths = [
+      user?.photo_url,
+      user?.vehicle_photo_url,
+      ...documents.map((document) => user?.[document.column]),
+    ].filter(Boolean)
+
+    async function loadSignedDocumentUrls() {
+      const entries = await Promise.all(
+        [...new Set(documentPaths)].map(async (path) => {
+          try {
+            const signedUrl = await createSignedDocumentUrl(path, { bucketName: "documents" })
+            return [path, signedUrl]
+          } catch {
+            return [path, ""]
+          }
+        })
+      )
+
+      if (active) {
+        setSignedDocumentUrls(Object.fromEntries(entries))
+      }
+    }
+
+    if (documentPaths.length) {
+      loadSignedDocumentUrls()
+    } else {
+      Promise.resolve().then(() => {
+        if (active) {
+          setSignedDocumentUrls({})
+        }
+      })
+    }
+
+    return () => {
+      active = false
+    }
+  }, [documents, user])
+
   const localProfileSnapshot = useMemo(() => {
     const localDocuments = Object.fromEntries(
       documents.map((document) => {
@@ -427,12 +707,12 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
     ? ""
     : files.photoFile
       ? URL.createObjectURL(files.photoFile)
-      : getPublicDocumentUrl(user?.photo_url)
+      : signedDocumentUrls[user?.photo_url] || ""
   const vehiclePhotoUrl = removedDocuments.vehicle_photo_url
     ? ""
     : files.vehiclePhotoFile
       ? URL.createObjectURL(files.vehiclePhotoFile)
-      : getPublicDocumentUrl(user?.vehicle_photo_url)
+      : signedDocumentUrls[user?.vehicle_photo_url] || ""
 
   const fieldErrors = {
     full_name: validateRequired(form.full_name, "Full name is required."),
@@ -477,6 +757,15 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
       ? validateRequired(form.fuel_efficiency_kmpl, "Fuel efficiency selection is required.")
       : "",
   }
+  const draftFieldErrors = {
+    full_name: validateRequired(form.full_name, "Full name is required."),
+    username: validateRequired(form.username, "Username is required."),
+    phone: validatePhoneNumber(form.phone, fallbackTranslate),
+    emergency_contact_phone: form.emergency_contact_phone
+      ? validatePhoneNumber(form.emergency_contact_phone, fallbackTranslate)
+      : "",
+    plate: form.plate ? validatePlateNumber(form.plate) : "",
+  }
 
   const requiredFieldKeys = getPendingRequiredFields(role)
   const hasFieldErrors = requiredFieldKeys.some((key) => fieldErrors[key])
@@ -506,10 +795,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
       missingDocuments,
     }
   }
-  const missingRequirements = useMemo(
-    () => getMissingRequirements(),
-    [documents, fieldErrors, files, localProfileSnapshot, requiredFieldKeys]
-  )
+  const missingRequirements = getMissingRequirements()
   const pendingOnboardingSnapshot = useMemo(() => {
     const statusLabel = formatStatusLabel(progress.status, progress.siteBlocked)
     const nextRecommendedStep = progress.siteBlocked
@@ -562,7 +848,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
     roleStatusLabel,
     siteLabel,
   ])
-  useRegisterPageSnapshot(pendingOnboardingSnapshot)
+  useRegisterPageSnapshot(isPendingWorkspace ? pendingOnboardingSnapshot : null)
 
   function handleChange(field, value) {
     const nextValue =
@@ -705,6 +991,21 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
       return
     }
 
+    const { data: isAvailable, error: availabilityError } = await supabase.rpc(
+      "is_profile_username_available",
+      {
+        candidate_username: trimmedUsername,
+        current_profile_id: user?.id || null,
+      }
+    )
+
+    if (!availabilityError) {
+      if (!isAvailable) {
+        throw new Error("Username is already registered.")
+      }
+      return
+    }
+
     const { data, error } = await supabase
       .from("profiles")
       .select("id")
@@ -724,7 +1025,10 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
   async function uploadFile(file, folder) {
     // NOTE: Low-egress mode compresses image uploads more aggressively before upgrade.
     const preparedFile = await prepareFileForUpload(file)
-    const filePath = `${folder}/${Date.now()}_${preparedFile.name}`
+    const safeUserId = String(user?.id || "anonymous").replace(/[^a-zA-Z0-9-]/g, "")
+    const safeFolder = String(folder || "document").replace(/[^a-zA-Z0-9-]/g, "")
+    const safeFileName = String(preparedFile.name || "document").replace(/[^a-zA-Z0-9._-]/g, "_")
+    const filePath = `profiles/${safeUserId}/${safeFolder}/${Date.now()}_${safeFileName}`
     const { error } = await supabase.storage
       .from("documents")
       .upload(filePath, preparedFile, {
@@ -746,28 +1050,53 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
       return
     }
 
-    if (hasFieldErrors || (submitForReview && missingRequiredDocument)) {
-      const nextTouched = Object.fromEntries([
-        ...requiredFieldKeys.map((key) => [key, true]),
-        ...documents.map((document) => [document.key, true]),
-      ])
-      const { missingFields, missingDocuments } = missingRequirements
-      const messageParts = []
+    const activeFieldErrors = submitForReview ? fieldErrors : draftFieldErrors
+    const activeErrorKeys = Object.entries(activeFieldErrors)
+      .filter(([, message]) => message)
+      .map(([key]) => key)
+    const hasActiveFieldErrors = activeErrorKeys.length > 0
 
-      if (missingFields.length) {
-        messageParts.push(`Required fields: ${missingFields.join(", ")}`)
+    if (hasActiveFieldErrors || (submitForReview && missingRequiredDocument)) {
+      const nextTouched = submitForReview
+        ? Object.fromEntries([
+            ...requiredFieldKeys.map((key) => [key, true]),
+            ...documents.map((document) => [document.key, true]),
+          ])
+        : Object.fromEntries(activeErrorKeys.map((key) => [key, true]))
+
+      if (submitForReview) {
+        const { missingFields, missingDocuments } = missingRequirements
+        const messageParts = []
+
+        if (missingFields.length) {
+          messageParts.push(`Required fields: ${missingFields.join(", ")}`)
+        }
+
+        if (missingDocuments.length) {
+          messageParts.push(`Required documents: ${missingDocuments.join(", ")}`)
+        }
+
+        setTouched(nextTouched)
+        setFeedback({
+          tone: "error",
+          message: messageParts.length
+            ? `Please complete the missing onboarding requirements. ${messageParts.join(" | ")}`
+            : "Please fix the highlighted fields first.",
+        })
+        return
       }
 
-      if (missingDocuments.length) {
-        messageParts.push(`Required documents: ${missingDocuments.join(", ")}`)
-      }
+      const draftErrorLabels = activeErrorKeys.map((key) => REQUIRED_FIELD_LABELS[key] || key)
 
-      setTouched(nextTouched)
+      setTouched((current) => ({
+        ...current,
+        ...nextTouched,
+      }))
       setFeedback({
         tone: "error",
-        message: messageParts.length
-          ? `Please complete the missing onboarding requirements. ${messageParts.join(" | ")}`
-          : "Please fix the highlighted fields first.",
+        message: draftErrorLabels.length
+          ? `Draft belum bisa disimpan. Tolong periksa field inti ini dulu: ${draftErrorLabels.join(", ")}.`
+          : "Draft belum bisa disimpan. Tolong periksa field yang sedang diisi.",
       })
       return
     }
@@ -858,7 +1187,9 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
 
       setFeedback({
         tone: "success",
-        message: "Profile changes saved successfully.",
+        message: isPendingWorkspace
+          ? "Draft berhasil disimpan. Kamu bisa lanjut lagi nanti."
+          : "Profile changes saved successfully.",
       })
     } catch (error) {
       setFeedback({
@@ -870,10 +1201,20 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
     }
   }
 
-  const openDocument = (path) => {
-    const url = getPublicDocumentUrl(path)
-    if (!url) return
-    window.open(url, "_blank", "noopener,noreferrer")
+  const openDocument = async (path) => {
+    try {
+      await openSignedDocument(path, { bucketName: "documents" })
+    } catch (error) {
+      setFeedback({
+        tone: "error",
+        message: error.message || "Failed to open document.",
+      })
+    }
+  }
+
+  async function handleMobileLogout() {
+    await supabase.auth.signOut()
+    navigate("/login", { replace: true })
   }
 
   const actionButtons = (
@@ -947,8 +1288,467 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
       },
     }[confirmAction || "save"]
 
+    const mobileStepMeta = {
+      1: {
+        title: "Personal Info",
+        subtitle: "Upload your photo and basic identity.",
+      },
+      2: {
+        title: "Address Details",
+        subtitle: "Where are you located?",
+      },
+      3: {
+        title: "Vehicle Info",
+        subtitle: "Details about your operating vehicle.",
+      },
+      4: {
+        title: "Required Documents",
+        subtitle: "Please upload clear photos. Max 5MB per file.",
+      },
+    }[mobileOnboardingStep]
+
+    const mobileRequiredDocuments = documents.filter(
+      (document) => !["photo_url", "vehicle_photo_url"].includes(document.column)
+    )
+    const mobileSaveHint = isPendingWorkspace
+      ? "Progress bisa disimpan sebagai draft kapan saja sebelum submit."
+      : "Perubahan di langkah ini bisa langsung disimpan kapan saja."
+    const showMobileSaveAction = mobileOnboardingStep < 4 || isPendingWorkspace
+
+    const handleMobileStepBack = () => {
+      if (mobileOnboardingStep > 1) {
+        setMobileOnboardingStep((current) => Math.max(1, current - 1))
+        return
+      }
+      requestConfirm("cancel")
+    }
+
+    const mobileOnboardingEdit = isDriver ? (
+      <div className="driver-mobile-onboarding">
+        <MobileOnboardingHeader
+          step={mobileOnboardingStep}
+          onBack={handleMobileStepBack}
+          onLogout={handleMobileLogout}
+        />
+        <div className="driver-mobile-onboarding-body">
+          <MobileOnboardingProgress step={mobileOnboardingStep} />
+
+          {feedback.message ? (
+            <NoticeBanner
+              message={feedback.message}
+              tone={feedback.tone || "info"}
+              onClose={() => setFeedback({ tone: "", message: "" })}
+            />
+          ) : null}
+
+          <section key={mobileOnboardingStep} className="driver-mobile-onboarding-step">
+            <div className="driver-mobile-onboarding-step-intro">
+              <span className="driver-mobile-onboarding-step-kicker">Profile Setup</span>
+              <h1>{mobileStepMeta.title}</h1>
+              <p>{mobileStepMeta.subtitle}</p>
+              <div className="driver-mobile-onboarding-step-hint">
+                <DashboardIcon name="shield" />
+                <span>{mobileSaveHint}</span>
+              </div>
+            </div>
+
+            {mobileOnboardingStep === 1 ? (
+              <>
+                {showProfilePhotoSection ? (
+                  <div className="driver-mobile-onboarding-photo">
+                    <div>
+                      {heroPhotoUrl ? (
+                        <img src={heroPhotoUrl} alt={form.full_name || roleLabel} />
+                      ) : (
+                        <DashboardIcon name="user" />
+                      )}
+                    </div>
+                    <label htmlFor="pending-mobile-profile-photo-input" aria-label="Upload driver photo">
+                      <DashboardIcon name="camera" />
+                    </label>
+                    <input
+                      id="pending-mobile-profile-photo-input"
+                      type="file"
+                      accept={DRIVER_IMAGE_ACCEPT}
+                      className="hidden"
+                      onChange={(event) =>
+                        handleFileChange(
+                          profilePhotoDocument,
+                          event.target.files?.[0] || null
+                        )
+                      }
+                    />
+                  </div>
+                ) : null}
+
+                <div className="driver-mobile-onboarding-fields">
+                  <FieldBlock label="Full Name" required>
+                    <Input
+                      placeholder="Full Name"
+                      value={form.full_name}
+                      onChange={(event) => handleChange("full_name", event.target.value)}
+                      onBlur={() => setTouched((current) => ({ ...current, full_name: true }))}
+                      error={touched.full_name ? fieldErrors.full_name : ""}
+                    />
+                  </FieldBlock>
+
+                  <FieldBlock label="Username" required>
+                    <Input
+                      placeholder="Username"
+                      value={form.username}
+                      onChange={(event) => handleChange("username", event.target.value)}
+                      onBlur={() => setTouched((current) => ({ ...current, username: true }))}
+                      error={touched.username ? fieldErrors.username : ""}
+                    />
+                  </FieldBlock>
+
+                  <FieldBlock label="Phone Number" required>
+                    <Input
+                      placeholder="Phone Number"
+                      value={form.phone}
+                      onChange={(event) => handleChange("phone", event.target.value)}
+                      onBlur={() => setTouched((current) => ({ ...current, phone: true }))}
+                      inputMode="numeric"
+                      maxLength={15}
+                      error={touched.phone ? fieldErrors.phone : ""}
+                    />
+                  </FieldBlock>
+
+                  <FieldBlock label="Email">
+                    <Input value={user?.email || ""} readOnly />
+                  </FieldBlock>
+
+                  <FieldBlock label={statusFieldLabel}>
+                    <Input value={statusFieldValue} readOnly />
+                  </FieldBlock>
+
+                  <FieldBlock label="Date of Birth" required>
+                    <DatePicker
+                      value={form.date_of_birth}
+                      onChange={(event) => handleChange("date_of_birth", event.target.value)}
+                      error={touched.date_of_birth ? fieldErrors.date_of_birth : ""}
+                      containerClassName="driver-mobile-onboarding-datepicker"
+                      placeholder="dd/mm/yyyy"
+                    />
+                  </FieldBlock>
+                </div>
+              </>
+            ) : null}
+
+            {mobileOnboardingStep === 2 ? (
+              <div className="driver-mobile-onboarding-fields">
+                <FieldBlock label="Province" required>
+                  <Select
+                    value={form.address_province}
+                    onChange={(event) => handleChange("address_province", event.target.value)}
+                    error={touched.address_province ? fieldErrors.address_province : ""}
+                  >
+                    <option value="">Select province</option>
+                    <option value="Bali">Bali</option>
+                  </Select>
+                </FieldBlock>
+
+                <FieldBlock label="City / Regency" required>
+                  <Select
+                    value={form.address_city_regency}
+                    onChange={(event) => handleChange("address_city_regency", event.target.value)}
+                    error={touched.address_city_regency ? fieldErrors.address_city_regency : ""}
+                    disabled={form.address_province !== "Bali"}
+                  >
+                    <option value="">Select city...</option>
+                    {cityRegencyOptions.map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </Select>
+                </FieldBlock>
+
+                <FieldBlock label="District" required>
+                  <Select
+                    value={form.address_district}
+                    onChange={(event) => handleChange("address_district", event.target.value)}
+                    error={touched.address_district ? fieldErrors.address_district : ""}
+                    disabled={!form.address_city_regency}
+                  >
+                    <option value="">Select district...</option>
+                    {districtOptions.map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </Select>
+                </FieldBlock>
+
+                <FieldBlock label="Full Street Address" required>
+                  <textarea
+                    value={form.address_detail}
+                    onChange={(event) => handleChange("address_detail", event.target.value)}
+                    onBlur={() => setTouched((current) => ({ ...current, address_detail: true }))}
+                    rows={4}
+                    placeholder="Street name, house number, details..."
+                  />
+                  {touched.address_detail && fieldErrors.address_detail ? (
+                    <p className="mt-2 text-sm text-rose-600">{fieldErrors.address_detail}</p>
+                  ) : null}
+                </FieldBlock>
+
+                <div className="driver-mobile-onboarding-subtitle">Emergency Contact</div>
+
+                <FieldBlock label="Contact Name" required>
+                  <Input
+                    placeholder="E.g., Wife, Brother"
+                    value={form.emergency_contact_name}
+                    onChange={(event) =>
+                      handleChange("emergency_contact_name", event.target.value)
+                    }
+                    onBlur={() =>
+                      setTouched((current) => ({ ...current, emergency_contact_name: true }))
+                    }
+                    error={
+                      touched.emergency_contact_name
+                        ? fieldErrors.emergency_contact_name
+                        : ""
+                    }
+                  />
+                </FieldBlock>
+
+                <FieldBlock label="Contact Phone" required>
+                  <Input
+                    placeholder="08..."
+                    value={form.emergency_contact_phone}
+                    onChange={(event) =>
+                      handleChange("emergency_contact_phone", event.target.value)
+                    }
+                    onBlur={() =>
+                      setTouched((current) => ({ ...current, emergency_contact_phone: true }))
+                    }
+                    inputMode="numeric"
+                    maxLength={15}
+                    error={
+                      touched.emergency_contact_phone
+                        ? fieldErrors.emergency_contact_phone
+                        : ""
+                    }
+                  />
+                </FieldBlock>
+              </div>
+            ) : null}
+
+            {mobileOnboardingStep === 3 ? (
+              <div className="driver-mobile-onboarding-fields">
+                <FieldBlock label="Vehicle Name" required>
+                  <Input
+                    placeholder="E.g., Pickup Unit 01"
+                    value={form.vehicle_name}
+                    onChange={(event) => handleChange("vehicle_name", event.target.value)}
+                    onBlur={() => setTouched((current) => ({ ...current, vehicle_name: true }))}
+                    error={touched.vehicle_name ? fieldErrors.vehicle_name : ""}
+                  />
+                </FieldBlock>
+
+                <FieldBlock label="License Plate" required>
+                  <Input
+                    placeholder="E.G., DK 8123 AB"
+                    value={form.plate}
+                    onChange={(event) => handleChange("plate", event.target.value)}
+                    onBlur={() => setTouched((current) => ({ ...current, plate: true }))}
+                    error={touched.plate ? fieldErrors.plate : ""}
+                  />
+                </FieldBlock>
+
+                <FieldBlock label="Vehicle Type" required>
+                  <Select
+                    value={form.vehicle_type}
+                    onChange={(event) => handleChange("vehicle_type", event.target.value)}
+                    error={touched.vehicle_type ? fieldErrors.vehicle_type : ""}
+                  >
+                    <option value="">Select type...</option>
+                    {DRIVER_VEHICLE_TYPE_OPTIONS.map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </Select>
+                </FieldBlock>
+
+                <FieldBlock label="Fuel Type" required>
+                  <Select
+                    value={form.fuel_type}
+                    onChange={(event) => handleChange("fuel_type", event.target.value)}
+                    error={touched.fuel_type ? fieldErrors.fuel_type : ""}
+                  >
+                    <option value="">Select fuel...</option>
+                    {DRIVER_FUEL_TYPE_OPTIONS.map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </Select>
+                </FieldBlock>
+
+                <FieldBlock label="Capacity (Bags/Ton)" required>
+                  <Select
+                    value={form.capacity_bag}
+                    onChange={(event) => handleChange("capacity_bag", event.target.value)}
+                    disabled={!form.vehicle_type || !capacityOptions.length}
+                    error={touched.capacity_bag ? fieldErrors.capacity_bag : ""}
+                  >
+                    <option value="">Select capacity...</option>
+                    {capacityOptions.map((option) => (
+                      <option key={option} value={option}>
+                        {option} bags
+                      </option>
+                    ))}
+                  </Select>
+                </FieldBlock>
+
+                <FieldBlock label="Fuel Efficiency (km/L)" required>
+                  <Select
+                    value={form.fuel_efficiency_kmpl}
+                    onChange={(event) =>
+                      handleChange("fuel_efficiency_kmpl", event.target.value)
+                    }
+                    disabled={!form.vehicle_type || !form.fuel_type || !fuelEfficiencyOptions.length}
+                    error={
+                      touched.fuel_efficiency_kmpl
+                        ? fieldErrors.fuel_efficiency_kmpl
+                        : ""
+                    }
+                  >
+                    <option value="">Select efficiency...</option>
+                    {fuelEfficiencyOptions.map((option) => (
+                      <option key={option} value={option}>
+                        {`${option} km/L`}
+                      </option>
+                    ))}
+                  </Select>
+                </FieldBlock>
+
+                <FieldBlock label="Vehicle Photo" required>
+                  <UploadBox
+                    label="Vehicle Photo"
+                    required
+                    requirementLabel="Required"
+                    file={files.vehiclePhotoFile}
+                    previewUrl={vehiclePhotoUrl}
+                    accept={DRIVER_IMAGE_ACCEPT}
+                    helperText="JPG, PNG"
+                    actionLabel="Change Photo"
+                    emptyActionLabel="Tap to upload vehicle photo"
+                    statusLabel={vehiclePhotoUrl || files.vehiclePhotoFile ? "Uploaded" : ""}
+                    error={fileErrors.vehiclePhotoFile}
+                    onOpen={
+                      user?.vehicle_photo_url
+                        ? () => openDocument(user.vehicle_photo_url)
+                        : null
+                    }
+                    onChange={(file) => handleFileChange(vehiclePhotoDocument, file)}
+                  />
+                </FieldBlock>
+              </div>
+            ) : null}
+
+            {mobileOnboardingStep === 4 ? (
+              <div className="driver-mobile-onboarding-uploads">
+                {mobileRequiredDocuments.map((document) => {
+                  const previewUrl = removedDocuments[document.column]
+                    ? ""
+                    : signedDocumentUrls[user?.[document.column]] || ""
+                  const accept = document.kind === "image" ? DRIVER_IMAGE_ACCEPT : DRIVER_DOCUMENT_ACCEPT
+
+                  return (
+                    <UploadBox
+                      key={document.column}
+                      label={document.label}
+                      required={document.required}
+                      requirementLabel={document.required ? "Required" : "Optional"}
+                      file={files[document.key]}
+                      previewUrl={previewUrl}
+                      accept={accept}
+                      helperText={document.kind === "image" ? "JPG, PNG" : "JPG, PNG, PDF"}
+                      actionLabel="Change"
+                      emptyActionLabel={`Tap to upload ${document.label}`}
+                      statusLabel={files[document.key] || previewUrl ? "Uploaded" : ""}
+                      error={
+                        fileErrors[document.key]
+                        || (document.required &&
+                          touched[document.key] &&
+                          !files[document.key] &&
+                          !localProfileSnapshot?.[document.column]
+                          ? `${document.label} is required.`
+                          : "")
+                      }
+                      onOpen={
+                        user?.[document.column]
+                          ? () => openDocument(user[document.column])
+                          : null
+                      }
+                      onChange={(file) => handleFileChange(document, file)}
+                    />
+                  )
+                })}
+              </div>
+            ) : null}
+          </section>
+        </div>
+
+        <div className="driver-mobile-onboarding-footer">
+          {showMobileSaveAction ? (
+            <button
+              type="button"
+              onClick={() => requestConfirm("save")}
+              disabled={saving}
+              className="driver-mobile-onboarding-footer-utility"
+            >
+              {saving ? "Saving..." : isPendingWorkspace ? "Save Draft" : "Save Changes"}
+            </button>
+          ) : null}
+
+          <div className="driver-mobile-onboarding-footer-main">
+            <button
+              type="button"
+              onClick={handleMobileStepBack}
+              className="driver-mobile-onboarding-footer-secondary"
+            >
+              {mobileOnboardingStep === 1 ? "Cancel" : "Back"}
+            </button>
+            {mobileOnboardingStep < 4 ? (
+              <button
+                type="button"
+                onClick={() => setMobileOnboardingStep((current) => Math.min(4, current + 1))}
+                className="driver-mobile-onboarding-footer-primary"
+              >
+                Next Step
+              </button>
+            ) : !isPendingWorkspace ? (
+              <button
+                type="button"
+                onClick={() => requestConfirm("save")}
+                disabled={saving}
+                className="driver-mobile-onboarding-footer-primary"
+              >
+                {saving ? "Saving..." : "Save Changes"}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => requestConfirm("submit")}
+                disabled={saving || isDriverOutOfScope}
+                className="driver-mobile-onboarding-footer-primary"
+              >
+                {saving ? "Submitting..." : "Submit Application"}
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    ) : null
+
     const editContent = (
-      <div className="space-y-6">
+      <>
+      {mobileOnboardingEdit}
+      <div className={`space-y-6 ${!isPendingWorkspace && isDriver ? "driver-mobile-profile-edit" : ""} ${isDriver ? "driver-profile-edit-desktop-content" : ""} ${isDriverOnboardingWorkspace ? "driver-pending-desktop-edit" : ""}`}>
         {!isPendingWorkspace ? (
           <div className="flex flex-wrap justify-end gap-2 rounded-[28px] bg-slate-100/92 px-3 py-3 shadow-sm backdrop-blur-md">
             {actionButtons}
@@ -1249,7 +2049,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
               description="Vehicle basics used during driver access review."
             >
               <div className="grid gap-4 md:grid-cols-2">
-                <FieldBlock label="Vehicle Name" required>
+                {/* <FieldBlock label="Vehicle Name" required>
                   <Input
                     placeholder="Vehicle Name"
                     value={form.vehicle_name}
@@ -1257,7 +2057,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
                     onBlur={() => setTouched((current) => ({ ...current, vehicle_name: true }))}
                     error={touched.vehicle_name ? fieldErrors.vehicle_name : ""}
                   />
-                </FieldBlock>
+                </FieldBlock> */}
 
                 <FieldBlock label="License Plate" required>
                   <Input
@@ -1386,7 +2186,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
               {documents.map((document) => {
                 const previewUrl = removedDocuments[document.column]
                   ? ""
-                  : getPublicDocumentUrl(user?.[document.column])
+                  : signedDocumentUrls[user?.[document.column]] || ""
                 const accept = document.kind === "image" ? DRIVER_IMAGE_ACCEPT : DRIVER_DOCUMENT_ACCEPT
 
                 return (
@@ -1428,6 +2228,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
           </SectionCard>
 
       </div>
+      </>
     )
 
     return (
@@ -1453,7 +2254,46 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
   }
 
   const viewContent = (
-    <div className="space-y-6">
+    <div className={`space-y-6 ${!isPendingWorkspace && isDriver ? "driver-mobile-profile-view" : ""}`}>
+        {isDriverOnboardingWorkspace ? (
+          <MobilePendingOnboardingHome
+            user={user}
+            progress={progress}
+            canEdit={canEditPendingProfile}
+            feedback={feedback}
+            onDismissFeedback={() => setFeedback({ tone: "", message: "" })}
+            onContinue={() => {
+              if (canEditPendingProfile) {
+                setMobileOnboardingStep(1)
+                setEditMode(true)
+              }
+            }}
+          />
+        ) : null}
+
+        {!isPendingWorkspace && isDriver ? (
+          <MobileDriverProfileHome
+            form={form}
+            user={user}
+            roleLabel={roleLabel}
+            siteLabel={siteLabel}
+            heroPhotoUrl={heroPhotoUrl}
+            vehiclePhotoUrl={vehiclePhotoUrl}
+            documents={documents}
+            localProfileSnapshot={localProfileSnapshot}
+            fullAddress={fullAddress}
+            canEdit={canEditPendingProfile}
+            onEdit={() => {
+              if (canEditPendingProfile) {
+                setEditMode(true)
+              }
+            }}
+            onLogout={handleMobileLogout}
+            openDocument={openDocument}
+          />
+        ) : null}
+
+        <div className={!isPendingWorkspace && isDriver ? "driver-profile-desktop-content" : isDriverOnboardingWorkspace ? "driver-pending-desktop-edit" : ""}>
         <section className="overflow-hidden rounded-[32px] bg-[linear-gradient(135deg,#0f7b8a_0%,#0b5f73_100%)] px-6 py-7 text-white shadow-[0_22px_60px_rgba(15,118,135,0.24)] lg:px-8">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
             <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
@@ -1650,7 +2490,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
                 </div>
 
                 <div>
-                  <DetailRow icon="truck" label="Vehicle Name" value={form.vehicle_name} />
+                  {/* <DetailRow icon="truck" label="Vehicle Name" value={form.vehicle_name} /> */}
                   <DetailRow icon="truck" label="License Plate" value={form.plate} />
                   <DetailRow icon="layers" label="Vehicle Type" value={form.vehicle_type} />
                   <DetailRow icon="activity" label="Fuel Type" value={form.fuel_type} />
@@ -1755,6 +2595,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
             </div>
           </div>
         </section>
+        </div>
     </div>
   )
 

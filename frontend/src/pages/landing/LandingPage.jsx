@@ -1,13 +1,28 @@
+import { useEffect } from "react"
 import { useNavigate } from "react-router-dom"
 import truckImage from "../../assets/images/truck.png"
 import logoImage from "../../assets/images/logo.jpg"
+import PageLoader from "../../components/ui/PageLoader"
+import { useAuth } from "../../hooks/useAuth"
 import { usePreferences } from "../../hooks/usePreferences"
 import PreferencesDock from "../../components/ui/PreferencesDock"
+import { getEffectiveRole } from "../../utils/authFlow"
 
 export default function LandingPage() {
   const navigate = useNavigate()
+  const { user, loading } = useAuth()
   const { t } = usePreferences()
   const title = t("landing.title", "Logistics Management System")
+
+  useEffect(() => {
+    if (!loading && user && getEffectiveRole(user) === "customer") {
+      navigate("/customer/dashboard", { replace: true })
+    }
+  }, [loading, navigate, user])
+
+  if (!loading && user && getEffectiveRole(user) === "customer") {
+    return <PageLoader message={t("loader.redirecting", "Redirecting...")} />
+  }
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-[#eef8f9] px-4 py-8 text-slate-900 transition-colors duration-500 dark:bg-[#071321] dark:text-white sm:px-6 md:flex md:items-center md:justify-center">

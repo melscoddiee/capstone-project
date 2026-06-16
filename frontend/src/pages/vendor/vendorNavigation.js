@@ -1,16 +1,21 @@
 export const VENDOR_MENU = [
-  { label: "Home", path: "/vendor/dashboard", icon: "dashboard" },
+  { label: "Beranda", path: "/vendor/dashboard", icon: "dashboard" },
   {
-    label: "Company Profile",
+    label: "Profil",
     path: "/vendor/profile",
-    icon: "building",
-    match: ["/vendor/profile", "/vendor/setup", "/vendor/documents"],
+    icon: "profile",
+    match: ["/vendor/profile", "/vendor/setup"],
   },
   {
-    label: "Performance Feedback",
+    label: "Notifikasi",
+    path: "/vendor/notifications",
+    icon: "bell",
+    match: ["/vendor/notifications"],
+  },
+  {
+    label: "Performa",
     path: "/vendor/feedback",
     icon: "barChart",
     match: ["/vendor/feedback", "/vendor/analytics"],
   },
-  { label: "Notifications", path: "/vendor/notifications", icon: "bell" },
 ]
