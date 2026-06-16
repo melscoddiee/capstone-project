@@ -10,6 +10,7 @@ import NoticeBanner from "../../components/ui/NoticeBanner"
 import Select from "../../components/ui/Select"
 import UploadBox from "../../components/ui/UploadBox"
 import { useAuth } from "../../context/AuthContext"
+import { supabase } from "../../lib/supabase"
 import {
   ALL_VENDOR_DOCUMENTS,
   REQUIRED_VENDOR_DOCUMENTS,
@@ -22,6 +23,7 @@ import {
   uploadVendorDocumentFile,
   uploadVendorDocumentRecord,
 } from "../../lib/vendorsApi"
+import { createSignedDocumentUrl, openSignedDocument } from "../../lib/storage"
 import { APPROVAL_STATUS, getApprovedRoute, getEffectiveRole } from "../../utils/authFlow"
 import { VENDOR_MENU } from "./vendorNavigation"
 
@@ -96,13 +98,17 @@ const BACKUP_UNIT_OPTIONS = [
 ]
 
 const PROFILE_SECTIONS = [
-  { id: "company", label: "Company Info", icon: "building" },
-  { id: "fleet", label: "Service & Fleet", icon: "activity" },
-  { id: "commercial", label: "Commercial Info", icon: "clipboard" },
-  { id: "documents", label: "Documents", icon: "file" },
-  { id: "review", label: "Review Summary", icon: "shield" },
-  { id: "security", label: "Security", icon: "user" },
+  { id: "company", label: "Info Perusahaan", icon: "building" },
+  { id: "fleet", label: "Layanan & Armada", icon: "truck" },
+  { id: "commercial", label: "Info Komersial", icon: "clipboard" },
+  { id: "documents", label: "Dokumen", icon: "file" },
+  { id: "review", label: "Review Summary", icon: "clipboard" },
+  { id: "security", label: "Keamanan Akun", icon: "shield" },
 ]
+
+const MOBILE_PROFILE_SECTIONS = PROFILE_SECTIONS.filter(
+  (section) => !["review", "security"].includes(section.id)
+)
 
 const ACCEPTED_TYPES = ["application/pdf", "image/jpeg", "image/png"]
 const MAX_FILE_SIZE = 5 * 1024 * 1024
@@ -122,8 +128,8 @@ function serializeMultiValue(value) {
   return value.length ? value.join(", ") : null
 }
 
-function getDocumentPreviewUrl(document) {
-  return document?.file_url || ""
+function getDocumentPreviewUrl(document, signedDocumentUrls) {
+  return signedDocumentUrls[document?.file_url] || ""
 }
 
 function hasValue(value) {
@@ -164,6 +170,18 @@ function getSectionCompletion(sectionId, form, documentsByType) {
     total: fields.length,
     missing: fields.filter((field) => !hasValue(form[field])),
   }
+}
+
+function getSectionIssueCount(sectionId, form, documentsByType) {
+  const completion = getSectionCompletion(sectionId, form, documentsByType)
+  const missingCount = Math.max(completion.total - completion.completed, 0)
+
+  if (sectionId !== "documents") {
+    return missingCount
+  }
+
+  const rejectedCount = Object.values(documentsByType).filter((document) => document?.status === "rejected").length
+  return missingCount + rejectedCount
 }
 
 function getSectionStatus(sectionId, form, documentsByType) {
@@ -213,17 +231,20 @@ function StatusBadge({ status }) {
   )
 }
 
-function SectionCard({ icon, title, description, children }) {
+function SectionCard({ icon, title, description, action = null, children }) {
   return (
     <section className="rounded-[32px] border border-slate-200/80 bg-white p-6 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none lg:p-8">
-      <div className="flex items-center gap-3">
-        <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-sky-50 text-sky-700 dark:border dark:border-sky-300/45 dark:bg-transparent dark:text-sky-100">
-          <DashboardIcon name={icon} className="h-5 w-5" />
-        </span>
-        <div>
-          <p className="text-2xl font-semibold text-slate-900 dark:text-white">{title}</p>
-          {description ? <p className="text-sm text-slate-500 dark:text-slate-400">{description}</p> : null}
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-sky-50 text-sky-700 dark:border dark:border-sky-300/45 dark:bg-transparent dark:text-sky-100">
+            <DashboardIcon name={icon} className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-2xl font-semibold text-slate-900 dark:text-white">{title}</p>
+            {description ? <p className="text-sm text-slate-500 dark:text-slate-400">{description}</p> : null}
+          </div>
         </div>
+        {action}
       </div>
       <div className="mt-6">{children}</div>
     </section>
@@ -239,6 +260,31 @@ function FieldBlock({ label, required = false, children }) {
       </p>
       {children}
     </div>
+  )
+}
+
+function MobileSectionTile({ section, issueCount = 0, active = false, onClick }) {
+  const complete = issueCount === 0
+  const attention = issueCount > 0
+
+  return (
+    <button
+      type="button"
+      className={`vendor-mobile-profile-tile ${active ? "active" : ""} ${attention ? "attention" : ""}`}
+      onClick={onClick}
+    >
+      <span className="vendor-mobile-profile-tile-status">
+        {complete ? (
+          <DashboardIcon name="check" />
+        ) : (
+          <span className="vendor-mobile-profile-tile-badge">{issueCount}</span>
+        )}
+      </span>
+      <span className="vendor-mobile-profile-tile-icon">
+        <DashboardIcon name={section.icon} />
+      </span>
+      <strong>{section.label}</strong>
+    </button>
   )
 }
 
@@ -373,12 +419,19 @@ export default function VendorProfile() {
   const [saving, setSaving] = useState(false)
   const [loading, setLoading] = useState(true)
   const [feedback, setFeedback] = useState({ tone: "", message: "" })
+  const [signedDocumentUrls, setSignedDocumentUrls] = useState({})
+  const [mobileEditingSection, setMobileEditingSection] = useState("")
   const effectiveRole = getEffectiveRole(user)
   const redirectPath = getApprovedRoute(user)
   const isApprovedVendor = user?.status === APPROVAL_STATUS.APPROVED
   const userId = user?.id || ""
   const userEmail = user?.email || ""
   const userPhone = user?.phone || ""
+
+  async function handleMobileLogout() {
+    await supabase.auth.signOut()
+    navigate("/login", { replace: true })
+  }
 
   useEffect(() => {
     const nextSection = searchParams.get("section")
@@ -458,8 +511,62 @@ export default function VendorProfile() {
     }, {})
   }, [vendor])
 
+  useEffect(() => {
+    let active = true
+    const documentPaths = (vendor?.documents || [])
+      .map((document) => document.file_url)
+      .filter(Boolean)
+
+    async function loadSignedDocumentUrls() {
+      const entries = await Promise.all(
+        [...new Set(documentPaths)].map(async (path) => {
+          try {
+            const signedUrl = await createSignedDocumentUrl(path)
+            return [path, signedUrl]
+          } catch {
+            return [path, ""]
+          }
+        })
+      )
+
+      if (active) {
+        setSignedDocumentUrls(Object.fromEntries(entries))
+      }
+    }
+
+    if (documentPaths.length) {
+      loadSignedDocumentUrls()
+    } else {
+      Promise.resolve().then(() => {
+        if (active) {
+          setSignedDocumentUrls({})
+        }
+      })
+    }
+
+    return () => {
+      active = false
+    }
+  }, [vendor?.documents])
+
+  useEffect(() => {
+    const documentType = searchParams.get("document")
+    if (activeSection !== "documents" || !documentType) {
+      return undefined
+    }
+
+    const frame = requestAnimationFrame(() => {
+      document
+        .getElementById(`vendor-document-${documentType}`)
+        ?.scrollIntoView({ block: "center", behavior: "smooth" })
+    })
+
+    return () => cancelAnimationFrame(frame)
+  }, [activeSection, searchParams, vendor?.documents])
+
   function openSection(sectionId) {
     setActiveSection(sectionId)
+    setMobileEditingSection("")
     setSearchParams({ section: sectionId })
   }
 
@@ -582,6 +689,7 @@ export default function VendorProfile() {
             ? "Profile and selected documents saved successfully."
             : "Vendor profile saved successfully.",
       })
+      setMobileEditingSection("")
     } catch (nextError) {
       setFeedback({
         tone: "error",
@@ -598,12 +706,50 @@ export default function VendorProfile() {
   const requiredUploadedCount = REQUIRED_VENDOR_DOCUMENTS.filter(
     (documentType) => documentsByType[documentType]
   ).length
+  const activeSectionFromUrl = searchParams.get("section")
+  const focusedDocumentType = searchParams.get("document")
+  const isMobileSectionDetail = PROFILE_SECTIONS.some((section) => section.id === activeSectionFromUrl)
+  const activeSectionMeta =
+    PROFILE_SECTIONS.find((section) => section.id === activeSection) || PROFILE_SECTIONS[0]
+  const editableMobileSections = ["company", "fleet", "commercial", "documents"]
+  const canEditMobileSection = editableMobileSections.includes(activeSection)
+  const isEditingMobileSection = mobileEditingSection === activeSection
+  const mobileSectionAction = canEditMobileSection ? (
+    isEditingMobileSection ? (
+      <div className="vendor-mobile-profile-section-actions">
+        <button
+          type="button"
+          className="vendor-mobile-profile-cancel-button"
+          onClick={() => setMobileEditingSection("")}
+        >
+          Batal
+        </button>
+        <button
+          type="submit"
+          className="vendor-mobile-profile-save-button"
+          disabled={saving}
+        >
+          {saving ? "Menyimpan..." : hasSelectedDocuments ? "Simpan + Dokumen" : "Simpan"}
+        </button>
+      </div>
+    ) : (
+      <button
+        type="button"
+        className="vendor-mobile-profile-edit-button"
+        onClick={() => setMobileEditingSection(activeSection)}
+      >
+        <DashboardIcon name="pencil" />
+        Edit
+      </button>
+    )
+  ) : null
 
-  const renderCompanySection = () => (
+  const renderCompanySection = (action = null) => (
     <SectionCard
       icon="building"
       title="Company Info"
       description="Basic company identity used by procurement to review your vendor account."
+      action={action}
     >
       <div className="grid gap-4 md:grid-cols-2">
         <FieldBlock label="Company Name" required>
@@ -639,11 +785,12 @@ export default function VendorProfile() {
     </SectionCard>
   )
 
-  const renderFleetSection = () => (
+  const renderFleetSection = (action = null) => (
     <SectionCard
       icon="activity"
       title="Service & Fleet"
       description="Tell procurement what services, coverage, vehicles, and operating capacity you can support."
+      action={action}
     >
       <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
         <div className="space-y-6">
@@ -714,11 +861,12 @@ export default function VendorProfile() {
     </SectionCard>
   )
 
-  const renderCommercialSection = () => (
+  const renderCommercialSection = (action = null) => (
     <SectionCard
       icon="clipboard"
       title="Commercial Info"
       description="Pricing and commercial terms help procurement understand your offer before review."
+      action={action}
     >
       <div className="grid gap-4 md:grid-cols-2">
         <FieldBlock label="Pricing Model" required>
@@ -755,7 +903,7 @@ export default function VendorProfile() {
     </SectionCard>
   )
 
-  const renderDocumentsSection = () => {
+  const renderDocumentsSection = (action = null) => {
     const sortedDocumentTypes = [...ALL_VENDOR_DOCUMENTS].sort((first, second) => {
       const firstDocument = documentsByType[first]
       const secondDocument = documentsByType[second]
@@ -773,6 +921,7 @@ export default function VendorProfile() {
         icon="file"
         title="Documents"
         description="Required documents are reviewed by procurement. Fix rejected or missing documents first."
+        action={action}
       >
         <div className="mb-6 grid gap-4 md:grid-cols-3">
           <div className="rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-600 dark:border dark:border-slate-700/70 dark:bg-slate-950 dark:text-slate-400">
@@ -795,30 +944,35 @@ export default function VendorProfile() {
             const requirementLabel = getVendorDocumentRequirementLabel(documentType)
 
             return (
-              <UploadBox
+              <div
                 key={documentType}
-                label={definition.label}
-                required={requirementLabel === "Required"}
-                requirementLabel={requirementLabel}
-                file={selectedFiles[documentType]}
-                previewUrl={getDocumentPreviewUrl(existingDocument)}
-                accept=".pdf,.jpg,.jpeg,.png"
-                helperText={`${definition.description} • PDF, JPG, PNG`}
-                actionLabel={existingDocument?.status === "rejected" ? "Replace" : "Change"}
-                emptyActionLabel="Upload"
-                statusLabel={
-                  selectedFiles[documentType] || existingDocument?.file_url
-                    ? existingDocument?.status === "verified" || existingDocument?.status === "approved"
-                      ? "Verified"
-                      : existingDocument?.status === "rejected"
-                      ? "Rejected"
-                      : "Uploaded"
-                    : ""
-                }
-                error={docErrors[documentType] || existingDocument?.reject_reason || ""}
-                onOpen={existingDocument?.file_url ? () => window.open(existingDocument.file_url, "_blank", "noopener,noreferrer") : null}
-                onChange={(file) => handleSelectFile(documentType, file)}
-              />
+                id={`vendor-document-${documentType}`}
+                className={focusedDocumentType === documentType ? "vendor-document-target" : ""}
+              >
+                <UploadBox
+                  label={definition.label}
+                  required={requirementLabel === "Required"}
+                  requirementLabel={requirementLabel}
+                  file={selectedFiles[documentType]}
+                  previewUrl={getDocumentPreviewUrl(existingDocument, signedDocumentUrls)}
+                  accept=".pdf,.jpg,.jpeg,.png"
+                  helperText={`${definition.description} • PDF, JPG, PNG`}
+                  actionLabel={existingDocument?.status === "rejected" ? "Replace" : "Change"}
+                  emptyActionLabel="Upload"
+                  statusLabel={
+                    selectedFiles[documentType] || existingDocument?.file_url
+                      ? existingDocument?.status === "verified" || existingDocument?.status === "approved"
+                        ? "Verified"
+                        : existingDocument?.status === "rejected"
+                        ? "Rejected"
+                        : "Uploaded"
+                      : ""
+                  }
+                  error={docErrors[documentType] || existingDocument?.reject_reason || ""}
+                  onOpen={existingDocument?.file_url ? () => openSignedDocument(existingDocument.file_url) : null}
+                  onChange={(file) => handleSelectFile(documentType, file)}
+                />
+              </div>
             )
           })}
         </div>
@@ -869,17 +1023,105 @@ export default function VendorProfile() {
     )
   }
 
-  const renderActiveSection = () => {
-    if (activeSection === "fleet") return renderFleetSection()
-    if (activeSection === "commercial") return renderCommercialSection()
-    if (activeSection === "documents") return renderDocumentsSection()
+  const renderActiveSection = (action = null) => {
+    if (activeSection === "fleet") return renderFleetSection(action)
+    if (activeSection === "commercial") return renderCommercialSection(action)
+    if (activeSection === "documents") return renderDocumentsSection(action)
     if (activeSection === "review") return renderReviewSection()
     if (activeSection === "security") return <AccountSecurityPanel accountType="vendor" />
-    return renderCompanySection()
+    return renderCompanySection(action)
   }
 
+  const mobileProfileContent = (
+    <div className="vendor-mobile-profile">
+      {!isMobileSectionDetail ? (
+        <>
+          <header className="vendor-mobile-profile-hero">
+            <div>
+              <h1>Profil</h1>
+              <p>Kelola data operasional dan akun Anda.</p>
+            </div>
+            <button
+              type="button"
+              className="vendor-mobile-profile-logout"
+              onClick={handleMobileLogout}
+            >
+              <DashboardIcon name="logout" />
+              Logout
+            </button>
+          </header>
+
+          {feedback.message ? (
+            <NoticeBanner
+              message={feedback.message}
+              tone={feedback.tone || "info"}
+              onClose={() => setFeedback({ tone: "", message: "" })}
+            />
+          ) : null}
+
+          {loading ? (
+            <div className="vendor-mobile-profile-loading">Memuat profil...</div>
+          ) : (
+            <div className="vendor-mobile-profile-grid">
+              {MOBILE_PROFILE_SECTIONS.map((section) => (
+                <MobileSectionTile
+                  key={section.id}
+                  section={section}
+                  issueCount={getSectionIssueCount(section.id, form, documentsByType)}
+                  active={section.id === "company"}
+                  onClick={() => openSection(section.id)}
+                />
+              ))}
+            </div>
+          )}
+        </>
+      ) : (
+        <form onSubmit={handleSave} className="vendor-mobile-profile-detail">
+          <header className="vendor-mobile-profile-detail-header">
+            <button
+              type="button"
+              onClick={() => {
+                setSearchParams({})
+                setActiveSection("company")
+                setMobileEditingSection("")
+              }}
+              aria-label="Back to profile overview"
+            >
+              <DashboardIcon name="arrowLeft" />
+            </button>
+            <div>
+              <p>Profil Vendor</p>
+              <h1>{activeSectionMeta.label}</h1>
+            </div>
+          </header>
+
+          <NoticeBanner
+            message={feedback.message}
+            tone={feedback.tone || "info"}
+            onClose={() => setFeedback({ tone: "", message: "" })}
+          />
+
+              {loading ? (
+            <div className="vendor-mobile-profile-loading">Memuat profil...</div>
+          ) : (
+            <>
+              <div
+                className={!isEditingMobileSection && canEditMobileSection ? "vendor-mobile-profile-readonly" : ""}
+              >
+                {renderActiveSection(mobileSectionAction)}
+              </div>
+
+            </>
+          )}
+        </form>
+      )}
+    </div>
+  )
+
   const pageContent = (
-    <div className="space-y-6">
+    <>
+      {mobileProfileContent}
+      <div className="vendor-profile-desktop-content space-y-6">
       <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none lg:p-8">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
@@ -963,12 +1205,19 @@ export default function VendorProfile() {
           {renderActiveSection()}
         </form>
       )}
-    </div>
+      </div>
+    </>
   )
 
   if (isApprovedVendor) {
     return (
-      <PortalLayout brand="Vendor Workspace" accountLabel="Vendor Profile" menu={VENDOR_MENU}>
+      <PortalLayout
+        brand="Vendor Workspace"
+        accountLabel="Vendor Profile"
+        menu={VENDOR_MENU}
+        mobileTitle="Profil"
+        mobileSubtitle={vendor?.company_name || user?.company_name || user?.full_name || "Vendor"}
+      >
         {pageContent}
       </PortalLayout>
     )

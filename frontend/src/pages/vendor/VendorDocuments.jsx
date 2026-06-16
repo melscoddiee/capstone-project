@@ -18,6 +18,7 @@ import {
   uploadVendorDocumentFile,
   uploadVendorDocumentRecord,
 } from "../../lib/vendorsApi"
+import { openSignedDocument } from "../../lib/storage"
 import { APPROVAL_STATUS, getApprovedRoute, getEffectiveRole } from "../../utils/authFlow"
 import { VENDOR_MENU } from "./vendorNavigation"
 
@@ -184,15 +185,14 @@ function DocumentCard({
 
           <div className="mt-4 text-sm text-slate-500">
             {existingDocument?.file_url ? (
-              <a
-                href={existingDocument.file_url}
-                target="_blank"
-                rel="noreferrer"
+              <button
+                type="button"
+                onClick={() => openSignedDocument(existingDocument.file_url)}
                 className="inline-flex items-center gap-2 font-semibold text-teal-700 underline"
               >
                 Preview uploaded file
                 <DashboardIcon name="chevronRight" className="h-4 w-4" />
-              </a>
+              </button>
             ) : (
               "No file uploaded yet."
             )}
@@ -590,7 +590,13 @@ export default function VendorDocuments() {
 
   if (isApprovedVendor) {
     return (
-      <PortalLayout brand="Vendor Workspace" accountLabel="Document Upload" menu={VENDOR_MENU}>
+      <PortalLayout
+        brand="Vendor Workspace"
+        accountLabel="Document Upload"
+        menu={VENDOR_MENU}
+        mobileTitle="Dokumen"
+        mobileSubtitle={vendor?.company_name || user?.company_name || "Vendor"}
+      >
         {pageContent}
       </PortalLayout>
     )

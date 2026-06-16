@@ -13,6 +13,9 @@ import { getApprovedRoute, getEffectiveRole } from "../../utils/authFlow"
 import { PerformanceCategoryBadge } from "./VendorPerformanceSummary"
 import { VENDOR_MENU } from "./vendorNavigation"
 
+const CARD_CLASS = "rounded-[24px] border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 sm:p-5 lg:p-6"
+const INNER_CARD_CLASS = "rounded-[18px] border border-slate-100 bg-slate-50 p-3 dark:border-slate-700/70 dark:bg-slate-900/60 sm:p-4"
+
 function StatusBadge({ status }) {
   const tones = {
     approved: "bg-emerald-50 text-emerald-700 ring-emerald-200",
@@ -42,17 +45,17 @@ function MetricCard({ label, value, helper, icon, tone = "teal" }) {
   }
 
   return (
-    <div className="rounded-lg bg-white p-5 shadow-sm ring-1 ring-slate-100 transition hover:-translate-y-0.5 hover:shadow-md">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-sm font-semibold uppercase text-slate-400">{label}</p>
-          <div className="mt-4 text-2xl font-semibold text-slate-900">{value}</div>
+    <div className={CARD_CLASS}>
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{label}</p>
+          <div className="mt-2 truncate text-xl font-semibold text-slate-900 dark:text-white sm:text-2xl">{value}</div>
         </div>
-        <div className={`flex h-10 w-10 items-center justify-center rounded-lg ring-1 ${tones[tone]}`}>
-          <DashboardIcon name={icon} className="h-5 w-5" />
+        <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ring-1 ${tones[tone]}`}>
+          <DashboardIcon name={icon} className="h-4 w-4" />
         </div>
       </div>
-      <p className="mt-4 text-sm leading-6 text-slate-500">{helper}</p>
+      <p className="mt-2 line-clamp-2 text-xs leading-5 text-slate-500 sm:text-sm">{helper}</p>
     </div>
   )
 }
@@ -190,29 +193,29 @@ function ActionCenterCard({ action, vendor, onNavigate }) {
   }
 
   return (
-    <section className="rounded-lg bg-white p-6 shadow-sm ring-1 ring-slate-100 lg:p-7">
-      <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
-        <div className="flex gap-4">
-          <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border ${tones[action.tone] || tones.teal}`}>
-            <DashboardIcon name={action.icon} className="h-6 w-6" />
+    <section className={CARD_CLASS}>
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div className="flex gap-3 sm:gap-4">
+          <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border ${tones[action.tone] || tones.teal}`}>
+            <DashboardIcon name={action.icon} className="h-5 w-5" />
           </div>
-          <div>
-            <p className="text-sm font-semibold uppercase tracking-wide text-slate-400">Next required action</p>
-            <h2 className="mt-2 text-2xl font-semibold text-slate-900">{action.title}</h2>
-            <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">{action.description}</p>
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Tindakan berikutnya</p>
+            <h2 className="mt-1 text-lg font-semibold leading-snug text-slate-900 dark:text-white sm:text-2xl">{action.title}</h2>
+            <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-500">{action.description}</p>
             {vendor?.review_note ? (
-              <div className="mt-4 rounded-lg border border-sky-100 bg-sky-50 px-4 py-3 text-sm leading-6 text-sky-700">
+              <div className="mt-3 rounded-2xl border border-sky-100 bg-sky-50 px-3 py-2 text-sm leading-6 text-sky-700 sm:px-4 sm:py-3">
                 {vendor.review_note}
               </div>
             ) : null}
           </div>
         </div>
 
-        <div className="flex shrink-0 flex-wrap gap-3">
+        <div className="grid shrink-0 grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:gap-3">
           <button
             type="button"
             onClick={() => onNavigate(action.path)}
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-teal-600 px-5 text-sm font-semibold text-white transition hover:bg-teal-700"
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-teal-700 px-5 text-sm font-semibold text-white transition hover:bg-teal-800"
           >
             <DashboardIcon name={action.icon} className="h-4 w-4" />
             {action.label}
@@ -220,7 +223,7 @@ function ActionCenterCard({ action, vendor, onNavigate }) {
           <button
             type="button"
             onClick={() => onNavigate("/vendor/notifications")}
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
           >
             <DashboardIcon name="bell" className="h-4 w-4" />
             Notifications
@@ -241,14 +244,16 @@ function ActivityItem({ icon, title, detail, time, tone = "slate" }) {
   }
 
   return (
-    <div className="flex gap-4 rounded-lg border border-slate-100 bg-white p-4">
-      <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${tones[tone]}`}>
-        <DashboardIcon name={icon} className="h-5 w-5" />
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="font-semibold text-slate-900">{title}</p>
-        <p className="mt-1 text-sm leading-6 text-slate-500">{detail}</p>
-        <p className="mt-2 text-xs font-medium uppercase text-slate-400">{time}</p>
+    <div className={INNER_CARD_CLASS}>
+      <div className="flex gap-3">
+        <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl ${tones[tone]}`}>
+          <DashboardIcon name={icon} className="h-4 w-4" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{title}</p>
+          <p className="mt-1 line-clamp-2 text-xs leading-5 text-slate-500 sm:text-sm sm:leading-6">{detail}</p>
+          <p className="mt-2 text-xs font-medium uppercase text-slate-400">{time}</p>
+        </div>
       </div>
     </div>
   )
@@ -280,30 +285,30 @@ function ProgressChecklist({ vendor, documentCounts, onNavigate }) {
   const completedCount = items.filter((item) => item.done).length
 
   return (
-    <section className="rounded-lg bg-white p-6 shadow-sm ring-1 ring-slate-100">
+    <section className={CARD_CLASS}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <p className="text-xl font-semibold text-slate-900">Account readiness</p>
-          <p className="mt-1 text-sm text-slate-500">Complete these steps before procurement can fully review your account.</p>
+          <p className="text-lg font-semibold text-slate-900 dark:text-white sm:text-xl">Progress akun</p>
+          <p className="mt-1 text-sm text-slate-500">Tahap yang perlu selesai sebelum review procurement.</p>
         </div>
         <span className="inline-flex w-fit rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-700 ring-1 ring-teal-100">
-          {completedCount}/{items.length} complete
+          {completedCount}/{items.length} selesai
         </span>
       </div>
 
-      <div className="mt-5 space-y-3">
+      <div className="mt-4 space-y-2 sm:space-y-3">
         {items.map((item) => (
           <button
             key={item.label}
             type="button"
             onClick={() => onNavigate(item.path)}
-            className="flex w-full items-center justify-between gap-4 rounded-lg border border-slate-100 p-4 text-left transition hover:border-teal-200 hover:bg-teal-50"
+            className="flex w-full items-center justify-between gap-3 rounded-[18px] border border-slate-100 bg-slate-50 p-3 text-left transition hover:border-teal-200 hover:bg-teal-50 dark:border-slate-700/70 dark:bg-slate-900/60 sm:p-4"
           >
             <div className="flex items-center gap-3">
-              <span className={`flex h-8 w-8 items-center justify-center rounded-lg ${item.done ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
+              <span className={`flex h-8 w-8 items-center justify-center rounded-2xl ${item.done ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
                 <DashboardIcon name={item.done ? "check" : "clock"} className="h-4 w-4" />
               </span>
-              <span className="text-sm font-semibold text-slate-800">{item.label}</span>
+              <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">{item.label}</span>
             </div>
             <StatusBadge status={item.done ? "complete" : "pending"} />
           </button>
@@ -315,30 +320,30 @@ function ProgressChecklist({ vendor, documentCounts, onNavigate }) {
 
 function DocumentSummaryCard({ documentCounts, onNavigate }) {
   return (
-    <section className="rounded-lg bg-white p-6 shadow-sm ring-1 ring-slate-100">
+    <section className={CARD_CLASS}>
       <div className="flex items-center justify-between gap-4">
         <div>
-          <p className="text-xl font-semibold text-slate-900">Documents</p>
-          <p className="mt-1 text-sm text-slate-500">Required documents are prioritized for admin verification.</p>
+          <p className="text-lg font-semibold text-slate-900 dark:text-white sm:text-xl">Dokumen</p>
+          <p className="mt-1 text-sm text-slate-500">Ringkasan dokumen wajib.</p>
         </div>
         <button
           type="button"
           onClick={() => onNavigate("/vendor/profile?section=documents")}
-          className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm font-semibold text-slate-600 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
+          className="inline-flex h-10 shrink-0 items-center gap-2 rounded-2xl border border-slate-200 px-3 text-sm font-semibold text-slate-600 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700 dark:border-slate-700 dark:text-slate-200"
         >
           <DashboardIcon name="file" className="h-4 w-4" />
           Manage
         </button>
       </div>
 
-      <div className="mt-5 grid gap-3 sm:grid-cols-2">
+      <div className="mt-4 grid grid-cols-2 gap-3">
         {[
           ["Required uploaded", `${documentCounts.requiredUploaded}/${documentCounts.requiredTotal}`, "teal"],
           ["Rejected", documentCounts.rejected.length, "rose"],
           ["Pending review", documentCounts.pending.length, "amber"],
           ["Verified", documentCounts.verified.length, "emerald"],
         ].map(([label, value, tone]) => (
-          <div key={label} className="rounded-lg border border-slate-100 bg-slate-50 p-4">
+          <div key={label} className={INNER_CARD_CLASS}>
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{label}</p>
             <p className={`mt-3 text-2xl font-semibold ${
               tone === "rose" ? "text-rose-700" : tone === "amber" ? "text-amber-700" : tone === "emerald" ? "text-emerald-700" : "text-teal-700"
@@ -420,40 +425,40 @@ function PerformanceSnapshotCard({ performance, latestEvaluation, onNavigate }) 
   const category = performance?.performance_category || performance?.ml_prediction_category || latestEvaluation?.status
 
   return (
-    <section className="rounded-lg bg-white p-6 shadow-sm ring-1 ring-slate-100">
+    <section className={CARD_CLASS}>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <p className="text-xl font-semibold text-slate-900">Performance snapshot</p>
-          <p className="mt-1 text-sm text-slate-500">A short summary of the latest procurement feedback.</p>
+          <p className="text-lg font-semibold text-slate-900 dark:text-white sm:text-xl">Feedback</p>
+          <p className="mt-1 text-sm text-slate-500">Ringkasan evaluasi yang sudah dipublikasikan.</p>
         </div>
         <button
           type="button"
           onClick={() => onNavigate("/vendor/feedback")}
-          className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm font-semibold text-slate-600 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
+          className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-2xl border border-slate-200 px-3 text-sm font-semibold text-slate-600 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700 dark:border-slate-700 dark:text-slate-200 sm:w-auto"
         >
           <DashboardIcon name="barChart" className="h-4 w-4" />
           View Feedback
         </button>
       </div>
 
-      <div className="mt-5 grid gap-4 md:grid-cols-3">
-        <div className="rounded-lg border border-slate-100 bg-slate-50 p-4">
+      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        <div className={INNER_CARD_CLASS}>
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Category</p>
           <div className="mt-3">
             <PerformanceCategoryBadge category={category || null} />
           </div>
         </div>
-        <div className="rounded-lg border border-slate-100 bg-slate-50 p-4">
+        <div className={`${INNER_CARD_CLASS} hidden sm:block`}>
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Evaluation score</p>
-          <p className="mt-3 text-2xl font-semibold text-slate-900">{latestEvaluation?.ahp_score ?? latestEvaluation?.total_score ?? "-"}</p>
+          <p className="mt-3 text-2xl font-semibold text-slate-900 dark:text-white">{latestEvaluation?.ahp_score ?? latestEvaluation?.total_score ?? "-"}</p>
         </div>
-        <div className="rounded-lg border border-slate-100 bg-slate-50 p-4">
+        <div className={INNER_CARD_CLASS}>
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Period</p>
-          <p className="mt-3 text-base font-semibold text-slate-900">{performance?.evaluation_period || "Not evaluated yet"}</p>
+          <p className="mt-3 text-base font-semibold text-slate-900 dark:text-white">{performance?.evaluation_period || "Not evaluated yet"}</p>
         </div>
       </div>
       {(performance?.recommendation || latestEvaluation?.decision_note) ? (
-        <div className="mt-4 rounded-lg border border-sky-100 bg-sky-50 p-4 text-sm leading-6 text-sky-700">
+        <div className="mt-4 rounded-2xl border border-sky-100 bg-sky-50 p-3 text-sm leading-6 text-sky-700 sm:p-4">
           {performance?.recommendation || latestEvaluation?.decision_note}
         </div>
       ) : null}
@@ -528,20 +533,20 @@ export default function VendorDashboardLegacy() {
 
   return (
     <PortalLayout brand="Vendor Workspace" accountLabel="Home" menu={VENDOR_MENU}>
-      <div className="space-y-6">
-        <section className="rounded-lg bg-white p-6 shadow-sm ring-1 ring-slate-100 lg:p-8">
-          <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
-            <div>
-              <p className="text-sm font-semibold uppercase tracking-wide text-teal-600">Vendor account overview</p>
-              <h1 className="mt-3 text-3xl font-semibold leading-tight text-slate-900 lg:text-4xl">
+      <div className="space-y-4 sm:space-y-5 lg:space-y-6">
+        <section className={CARD_CLASS}>
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-wide text-teal-700">Vendor dashboard</p>
+              <h1 className="mt-2 truncate text-2xl font-semibold leading-tight text-slate-900 dark:text-white sm:text-3xl lg:text-4xl">
                 {vendor?.company_name || vendor?.name || "Vendor Workspace"}
               </h1>
-              <p className="mt-3 max-w-3xl text-base leading-7 text-slate-500">
-                Check your account status, complete required actions, and monitor procurement updates from one place.
+              <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500 sm:text-base">
+                Cek status, dokumen, dan tindakan berikutnya.
               </p>
             </div>
 
-            <div className="rounded-lg border border-slate-100 bg-slate-50 px-4 py-3">
+            <div className={INNER_CARD_CLASS}>
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Account status</p>
               <div className="mt-2">
                 <StatusBadge status={vendor?.status || "pending"} />
@@ -551,51 +556,51 @@ export default function VendorDashboardLegacy() {
         </section>
 
         {error ? (
-          <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
             {error}
           </div>
         ) : null}
 
         {loading ? (
-          <div className="rounded-lg bg-white p-8 text-slate-400 shadow-sm ring-1 ring-slate-100">
+          <div className={CARD_CLASS}>
             Loading vendor home...
           </div>
         ) : (
           <>
             <ActionCenterCard action={nextAction} vendor={vendor} onNavigate={navigate} />
 
-            <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 lg:gap-5 xl:grid-cols-4">
               <MetricCard
-                label="Account status"
+                label="Status"
                 value={<StatusBadge status={vendor?.status || "pending"} />}
-                helper="Admin verifies your company profile and required documents."
+                helper="Status verifikasi admin."
                 icon="shield"
                 tone={vendor?.status === "approved" ? "emerald" : vendor?.status === "rejected" ? "rose" : vendor?.status === "on_hold" ? "amber" : "amber"}
               />
               <MetricCard
-                label="Current step"
+                label="Tahap"
                 value={formatJourneyStep(vendor?.current_journey_step)}
-                helper="Shows where your account is in the review process."
+                helper="Posisi akun dalam alur review."
                 icon="clipboard"
                 tone="teal"
               />
               <MetricCard
-                label="Required documents"
+                label="Dokumen"
                 value={`${documentCounts.requiredUploaded}/${documentCounts.requiredTotal}`}
-                helper={documentCounts.missingRequired.length ? `${documentCounts.missingRequired.length} required document${documentCounts.missingRequired.length > 1 ? "s are" : " is"} still missing.` : "All required documents have been uploaded."}
+                helper={documentCounts.missingRequired.length ? `${documentCounts.missingRequired.length} dokumen wajib belum ada.` : "Semua dokumen wajib sudah diupload."}
                 icon="file"
                 tone={documentCounts.missingRequired.length || documentCounts.rejected.length ? "amber" : "emerald"}
               />
               <MetricCard
-                label="Performance category"
+                label="Feedback"
                 value={<PerformanceCategoryBadge category={performanceCategory || null} />}
-                helper={performanceCategory ? "Latest published procurement feedback." : "Performance feedback will appear after evaluation."}
+                helper={performanceCategory ? "Feedback terbaru dari procurement." : "Muncul setelah evaluasi."}
                 icon="barChart"
                 tone={performanceCategory === "Good" ? "emerald" : performanceCategory === "Poor" ? "rose" : "amber"}
               />
             </div>
 
-            <div className="grid gap-6 xl:grid-cols-[1fr_0.9fr]">
+            <div className="grid gap-4 lg:gap-6 xl:grid-cols-[1fr_0.9fr]">
               <ProgressChecklist
                 vendor={vendor}
                 documentCounts={documentCounts}
@@ -604,38 +609,36 @@ export default function VendorDashboardLegacy() {
               <DocumentSummaryCard documentCounts={documentCounts} onNavigate={navigate} />
             </div>
 
-            <div className="grid gap-6 xl:grid-cols-[1fr_0.85fr]">
+            <div className="grid gap-4 lg:gap-6 xl:grid-cols-[1fr_0.85fr]">
               <PerformanceSnapshotCard
                 performance={performanceResult}
                 latestEvaluation={latestEvaluation}
                 onNavigate={navigate}
               />
 
-              <section className="rounded-lg bg-white p-6 shadow-sm ring-1 ring-slate-100">
+              <section className={CARD_CLASS}>
                 <div className="flex items-center justify-between gap-4">
                   <div>
-                    <p className="text-xl font-semibold text-slate-900">Recent Activity</p>
-                    <p className="mt-1 text-sm text-slate-500">
-                      Latest profile, document, and evaluation updates.
-                    </p>
+                    <p className="text-lg font-semibold text-slate-900 dark:text-white sm:text-xl">Aktivitas terbaru</p>
+                    <p className="mt-1 text-sm text-slate-500">Update penting akun vendor.</p>
                   </div>
                   <button
                     type="button"
                     onClick={() => navigate("/vendor/notifications")}
-                    className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
+                    className="inline-flex shrink-0 items-center gap-2 rounded-2xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700 dark:border-slate-700 dark:text-slate-200"
                   >
                     <DashboardIcon name="bell" className="h-4 w-4" />
                     View All
                   </button>
                 </div>
 
-                <div className="mt-5 space-y-3">
+                <div className="mt-4 space-y-3">
                   {activities.length ? (
                     activities.map((activity) => (
                       <ActivityItem key={`${activity.title}-${activity.time}`} {...activity} />
                     ))
                   ) : (
-                    <div className="rounded-lg border border-dashed border-slate-200 px-4 py-8 text-center text-sm text-slate-400">
+                    <div className="rounded-2xl border border-dashed border-slate-200 px-4 py-8 text-center text-sm text-slate-400">
                       No dashboard activity yet.
                     </div>
                   )}

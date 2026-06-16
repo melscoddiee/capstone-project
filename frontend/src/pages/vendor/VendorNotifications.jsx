@@ -4,6 +4,10 @@ import { useNavigate } from "react-router-dom"
 import DashboardIcon from "../../components/layout/DashboardIcon"
 import PortalLayout from "../../components/layout/PortalLayout"
 import { useAuth } from "../../context/AuthContext"
+import {
+  REQUIRED_VENDOR_DOCUMENTS,
+  getVendorDocumentDefinition,
+} from "../../lib/vendorDocuments"
 import { getMyEvaluationResult, getMyVendorProfile } from "../../lib/vendorsApi"
 import { getApprovedRoute, getEffectiveRole } from "../../utils/authFlow"
 import { VENDOR_MENU } from "./vendorNavigation"
@@ -12,7 +16,7 @@ const READ_KEY = "vendor_notification_read_ids"
 
 function formatDate(value) {
   if (!value) {
-    return "Current"
+    return "Sekarang"
   }
 
   return new Date(value).toLocaleString("id-ID")
@@ -30,103 +34,155 @@ function saveReadIds(ids) {
   localStorage.setItem(READ_KEY, JSON.stringify(ids))
 }
 
+function buildDocumentPath(documentType) {
+  const suffix = documentType ? `&document=${encodeURIComponent(documentType)}` : ""
+  return `/vendor/profile?section=documents${suffix}`
+}
+
 function buildNotifications(vendor, performance) {
   const notifications = []
+  const documents = vendor?.documents || []
+  const documentsByType = documents.reduce((accumulator, document) => {
+    accumulator[document.document_type] = document
+    return accumulator
+  }, {})
+  const missingRequired = REQUIRED_VENDOR_DOCUMENTS.filter((documentType) => !documentsByType[documentType])
+  const rejectedDocuments = documents.filter((document) => document.status === "rejected")
+
+  rejectedDocuments.forEach((document) => {
+    const definition = getVendorDocumentDefinition(document.document_type)
+
+    notifications.push({
+      id: `document-rejected-${document.id}-${document.updated_at}`,
+      icon: "file",
+      title: `${definition.label} ditolak`,
+      message: document.reject_reason || "Upload ulang dokumen yang benar agar admin bisa review ulang.",
+      time: document.reviewed_at || document.updated_at || document.created_at,
+      tone: "rose",
+      actionLabel: "Perbaiki dokumen",
+      actionPath: buildDocumentPath(document.document_type),
+    })
+  })
+
+  missingRequired.forEach((documentType) => {
+    const definition = getVendorDocumentDefinition(documentType)
+
+    notifications.push({
+      id: `document-missing-${documentType}`,
+      icon: "upload",
+      title: `${definition.label} belum diupload`,
+      message: definition.description || "Dokumen wajib ini masih kosong dan perlu dilengkapi.",
+      time: vendor?.updated_at || vendor?.created_at,
+      tone: "amber",
+      actionLabel: "Upload dokumen",
+      actionPath: buildDocumentPath(documentType),
+    })
+  })
+
+  if (vendor?.status === "rejected") {
+    notifications.push({
+      id: `status-rejected-${vendor.reviewed_at || vendor.created_at}`,
+      icon: "alert",
+      title: "Review admin perlu diperbaiki",
+      message: vendor.review_note || "Ada catatan admin yang perlu ditindaklanjuti sebelum approval.",
+      time: vendor.reviewed_at || vendor.created_at,
+      tone: "rose",
+      actionLabel: "Lihat catatan",
+      actionPath: "/vendor/profile?section=review",
+    })
+  }
 
   if (performance?.updated_at) {
     notifications.push({
       id: `performance-${performance.updated_at}`,
       icon: "barChart",
-      title: "Performance summary published",
-      message: `${performance.performance_category || "Pending"} category: ${performance.recommendation}`,
+      title: "Feedback performa tersedia",
+      message: performance.recommendation || "Ada evaluasi performa terbaru yang perlu Anda cek.",
       time: performance.updated_at,
       tone: performance.performance_category === "Poor" ? "rose" : "teal",
+      actionLabel: "Lihat feedback",
+      actionPath: "/vendor/feedback",
     })
   }
 
-  if (vendor?.status) {
+  const pendingCount = documents.filter((document) => document.status === "pending").length
+  if (pendingCount > 0 && !rejectedDocuments.length && !missingRequired.length) {
+    notifications.push({
+      id: `documents-pending-${pendingCount}-${vendor?.updated_at || vendor?.created_at}`,
+      icon: "clock",
+      title: "Dokumen sedang direview",
+      message: `${pendingCount} dokumen sudah masuk dan menunggu verifikasi admin.`,
+      time: vendor?.updated_at || vendor?.created_at,
+      tone: "amber",
+      actionLabel: "Cek dokumen",
+      actionPath: buildDocumentPath(),
+    })
+  }
+
+  if (vendor?.status === "approved" && !rejectedDocuments.length && !missingRequired.length) {
+    notifications.push({
+      id: `status-approved-${vendor.reviewed_at || vendor.created_at}`,
+      icon: "check",
+      title: "Akun vendor aktif",
+      message: "Akun Anda sudah aktif dan siap mengikuti proses procurement.",
+      time: vendor.reviewed_at || vendor.created_at,
+      tone: "emerald",
+      actionLabel: "Lihat profil",
+      actionPath: "/vendor/profile",
+    })
+  }
+
+  if (vendor?.status && vendor.status !== "approved" && vendor.status !== "rejected") {
     notifications.push({
       id: `status-${vendor.status}-${vendor.reviewed_at || vendor.created_at}`,
-      icon: vendor.status === "approved" ? "check" : "shield",
-      title: "Vendor approval update",
-      message:
-        vendor.status === "approved"
-          ? "Your vendor account has been approved for procurement evaluation."
-          : vendor.status === "rejected"
-          ? "Your vendor submission requires correction before approval."
-          : "Your vendor submission is waiting for admin verification.",
+      icon: "shield",
+      title: "Menunggu verifikasi admin",
+      message: "Profil vendor Anda sedang dalam proses pengecekan.",
       time: vendor.reviewed_at || vendor.created_at,
-      tone: vendor.status === "approved" ? "emerald" : vendor.status === "rejected" ? "rose" : "amber",
+      tone: "amber",
+      actionLabel: "Cek progres",
+      actionPath: "/vendor/profile?section=review",
     })
   }
-
-  ;(vendor?.documents || []).forEach((document) => {
-    const verified = ["verified", "approved"].includes(document.status)
-
-    notifications.push({
-      id: `document-${document.id}-${document.status}-${document.updated_at}`,
-      icon: "file",
-      title: `${document.document_type} verification`,
-      message:
-        verified
-          ? "Document verified by admin."
-          : document.status === "rejected"
-          ? "Document rejected. Please upload a corrected file."
-          : "Document is pending admin verification.",
-      time: document.reviewed_at || document.updated_at || document.created_at,
-      tone: verified ? "emerald" : document.status === "rejected" ? "rose" : "amber",
-    })
-  })
 
   if (!notifications.length) {
     notifications.push({
       id: "welcome",
       icon: "bell",
-      title: "Vendor workspace ready",
-      message: "Complete your profile and upload required documents to start the procurement evaluation flow.",
+      title: "Belum ada notifikasi",
+      message: "Update admin, dokumen send back, dan feedback performa akan muncul di sini.",
       time: vendor?.created_at,
       tone: "teal",
+      actionLabel: "Buka profil",
+      actionPath: "/vendor/profile",
     })
   }
 
   return notifications.sort((first, second) => new Date(second.time || 0) - new Date(first.time || 0))
 }
 
-function NotificationCard({ notification, read, onToggle }) {
-  const tones = {
-    teal: "bg-teal-50 text-teal-700",
-    amber: "bg-amber-50 text-amber-700",
-    emerald: "bg-emerald-50 text-emerald-700",
-    rose: "bg-rose-50 text-rose-700",
-  }
+function NotificationCard({ notification, read, onOpen }) {
+  const timeLabel = read ? formatDate(notification.time) : "Baru saja"
 
   return (
     <button
       type="button"
-      onClick={() => onToggle(notification.id)}
-      className={`flex w-full gap-4 rounded-lg border p-4 text-left transition hover:-translate-y-0.5 hover:shadow-sm dark:hover:shadow-none ${
-        read
-          ? "border-slate-100 bg-white dark:border-slate-700/70 dark:bg-slate-950"
-          : "border-teal-200 bg-teal-50/50 dark:border-teal-300/70 dark:bg-transparent"
+      onClick={() => onOpen(notification)}
+      className={`vendor-notification-card vendor-notification-tone-${notification.tone || "teal"} ${
+        read ? "is-read" : "is-unread"
       }`}
     >
-      <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${tones[notification.tone] || tones.teal}`}>
+      <span className="vendor-notification-card-icon">
         <DashboardIcon name={notification.icon} className="h-5 w-5" />
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="font-semibold text-slate-900 dark:text-white">{notification.title}</p>
-          {!read ? (
-            <span className="rounded-full border border-teal-300 bg-teal-50 px-2 py-0.5 text-xs font-semibold uppercase text-teal-700 ring-1 ring-teal-200 dark:bg-transparent dark:text-teal-100 dark:ring-teal-300/70">
-              New
-            </span>
-          ) : null}
-        </div>
-        <p className="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">{notification.message}</p>
-        <p className="mt-2 text-xs font-semibold uppercase text-slate-400">
-          {formatDate(notification.time)}
-        </p>
-      </div>
+        {!read ? <span className="vendor-notification-unread-dot" /> : null}
+      </span>
+      <span className="vendor-notification-card-body">
+        <span className="vendor-notification-card-head">
+          <span>{notification.title}</span>
+          <span>{timeLabel}</span>
+        </span>
+        <span className="vendor-notification-card-message">{notification.message}</span>
+      </span>
     </button>
   )
 }
@@ -191,13 +247,10 @@ export default function VendorNotifications() {
     saveReadIds(nextIds)
   }
 
-  function toggleRead(id) {
-    if (readIds.includes(id)) {
-      updateReadIds(readIds.filter((item) => item !== id))
-      return
-    }
-
-    updateReadIds([...readIds, id])
+  function openNotification(notification) {
+    const nextIds = readIds.includes(notification.id) ? readIds : [...readIds, notification.id]
+    updateReadIds(nextIds)
+    navigate(notification.actionPath || "/vendor/profile")
   }
 
   function markAllRead() {
@@ -205,68 +258,46 @@ export default function VendorNotifications() {
   }
 
   return (
-    <PortalLayout brand="Vendor Workspace" accountLabel="Notifications" menu={VENDOR_MENU}>
-      <div className="space-y-6">
-        <section className="rounded-lg border border-slate-200/80 bg-white p-8 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <div>
-              <p className="text-sm font-semibold uppercase text-teal-600">Notification Center</p>
-              <h1 className="mt-3 text-4xl font-semibold text-slate-900 dark:text-white">Vendor notifications</h1>
-              <p className="mt-4 max-w-3xl text-base leading-7 text-slate-500 dark:text-slate-400">
-                Track approval updates, document verification, performance feedback, and admin review notes.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={markAllRead}
-              className="inline-flex items-center gap-2 rounded-lg border border-teal-300 bg-teal-50 px-4 py-3 text-sm font-semibold text-teal-700 ring-1 ring-teal-200 transition hover:bg-teal-100 dark:bg-transparent dark:text-teal-100 dark:ring-teal-300/70 dark:hover:bg-teal-400/10"
-            >
-              <DashboardIcon name="check" className="h-4 w-4" />
-              Mark All Read
-            </button>
+    <PortalLayout
+      brand="Vendor Workspace"
+      accountLabel="Notifications"
+      menu={VENDOR_MENU}
+      mobileTitle="Notifikasi"
+      mobileSubtitle={vendor?.company_name || user?.company_name || "Vendor"}
+    >
+      <div className="vendor-notifications-page">
+        <header className="vendor-notifications-compact-header">
+          <div>
+            <h1>Notifikasi</h1>
+            <p>{unreadCount > 0 ? `${unreadCount} belum dibaca` : `${notifications.length} update`}</p>
           </div>
-        </section>
+          <button type="button" onClick={markAllRead} className="vendor-notifications-mark-read">
+            <DashboardIcon name="check" className="h-4 w-4" />
+            Tandai dibaca
+          </button>
+        </header>
 
         {error ? (
-          <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          <div className="vendor-notifications-error rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
             {error}
           </div>
         ) : null}
 
         {loading ? (
-          <div className="rounded-lg border border-slate-200/80 bg-white p-8 text-slate-400 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:text-slate-500 dark:shadow-none">
-            Loading notifications...
+          <div className="vendor-notifications-loading rounded-lg border border-slate-200/80 bg-white p-8 text-slate-400 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:text-slate-500 dark:shadow-none">
+            Memuat notifikasi...
           </div>
         ) : (
-          <>
-            <div className="grid gap-4 md:grid-cols-3">
-              <div className="rounded-lg border border-slate-200/80 bg-white p-5 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
-                <p className="text-sm font-semibold uppercase text-slate-400">Unread</p>
-                <p className="mt-4 text-3xl font-semibold text-slate-900">{unreadCount}</p>
-              </div>
-              <div className="rounded-lg border border-slate-200/80 bg-white p-5 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
-                <p className="text-sm font-semibold uppercase text-slate-400">Total Updates</p>
-                <p className="mt-4 text-3xl font-semibold text-slate-900">{notifications.length}</p>
-              </div>
-              <div className="rounded-lg border border-slate-200/80 bg-white p-5 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
-                <p className="text-sm font-semibold uppercase text-slate-400">Latest</p>
-                <p className="mt-4 text-base font-semibold text-slate-900 dark:text-white">
-                  {notifications[0]?.title || "No updates"}
-                </p>
-              </div>
-            </div>
-
-            <section className="space-y-3">
-              {notifications.map((notification) => (
-                <NotificationCard
-                  key={notification.id}
-                  notification={notification}
-                  read={readIds.includes(notification.id)}
-                  onToggle={toggleRead}
-                />
-              ))}
-            </section>
-          </>
+          <section className="vendor-notifications-list">
+            {notifications.map((notification) => (
+              <NotificationCard
+                key={notification.id}
+                notification={notification}
+                read={readIds.includes(notification.id)}
+                onOpen={openNotification}
+              />
+            ))}
+          </section>
         )}
       </div>
     </PortalLayout>

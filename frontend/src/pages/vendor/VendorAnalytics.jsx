@@ -159,7 +159,13 @@ export default function VendorAnalytics() {
   }, [vendor])
 
   return (
-    <PortalLayout brand="Vendor Workspace" accountLabel="Analytics" menu={VENDOR_MENU}>
+    <PortalLayout
+      brand="Vendor Workspace"
+      accountLabel="Analytics"
+      menu={VENDOR_MENU}
+      mobileTitle="Analitik"
+      mobileSubtitle={vendor?.company_name || user?.company_name || "Vendor"}
+    >
       <div className="space-y-6">
         <section className="rounded-lg border border-slate-200/80 bg-white p-8 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
           <p className="text-sm font-semibold uppercase text-teal-600">Vendor Analytics</p>
