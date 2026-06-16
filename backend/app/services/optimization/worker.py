@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+import os
 import time
 import traceback
+from uuid import uuid4
 
 from app.core.supabase_client import supabase_admin
 from app.services.optimization.common import _fetch_all_rows, _insert_audit_log, _now, _set_run_failed
 from app.services.optimization.constants import WORKER_POLL_INTERVAL_SECONDS
+
+WORKER_ID = f"{os.getenv('HOSTNAME', 'optimization-worker')}:{uuid4()}"
 
 
 def _fetch_pending_queue_rows():
@@ -59,12 +63,19 @@ def clear_run_task(db_run_id: str):
 
 def _claim_run_task(run_record: dict):
     heartbeat = _now().isoformat()
-    (
-        supabase_admin.table("optimization_runs")
-        .update({"worker_started_at": heartbeat, "worker_heartbeat_at": heartbeat})
-        .eq("id", run_record["id"])
+    response = (
+        supabase_admin.rpc(
+            "claim_optimization_run_task",
+            {
+                "p_run_id": run_record["id"],
+                "p_worker_id": WORKER_ID,
+                "p_heartbeat_at": heartbeat,
+            },
+        )
         .execute()
     )
+    rows = response.data or []
+    return rows[0] if rows else None
 
 
 def run_queued_optimization_jobs_once(load_run, generate_clusters_sync, optimize_run_sync):
@@ -78,7 +89,9 @@ def run_queued_optimization_jobs_once(load_run, generate_clusters_sync, optimize
         if not run_id or task_name not in {"clusters", "optimize"}:
             continue
 
-        _claim_run_task(row)
+        claimed_row = _claim_run_task(row)
+        if not claimed_row:
+            continue
         try:
             if task_name == "clusters":
                 generate_clusters_sync(run_id)

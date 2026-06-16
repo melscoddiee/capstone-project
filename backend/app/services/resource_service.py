@@ -336,19 +336,46 @@ def toggle_pickup_node_active(row_id: str):
 
 
 def list_pickup_schedules():
-    schedules = _fetch_all_rows("pickup_node_schedules", order_by="pickup_day")
+    schedules = _fetch_all_rows("pickup_node_schedules", order_by="created_at", ascending=False)
     nodes = _fetch_all_rows("pickup_nodes", "id,node_code,node_name,service_area")
+    applications = _fetch_all_rows(
+        "service_applications",
+        (
+            "id,application_code,pickup_node_id,customer_name,payment_status,"
+            "subscription_status,source_channel,non_organic_package,organic_package"
+        ),
+        order_by="submitted_at",
+        ascending=False,
+    )
     node_map = {str(item["id"]): item for item in nodes}
+    application_map = {}
+    for application in applications:
+        pickup_node_id = application.get("pickup_node_id")
+        if pickup_node_id and str(pickup_node_id) not in application_map:
+            application_map[str(pickup_node_id)] = application
 
     serialized = []
     for item in schedules:
         node = node_map.get(str(item.get("pickup_node_id")))
+        application = application_map.get(str(item.get("pickup_node_id")))
         serialized.append(
             {
                 **item,
                 "node_code": node["node_code"] if node else "-",
                 "node_name": node["node_name"] if node else "-",
                 "service_area": node["service_area"] if node else "-",
+                "application_id": application["id"] if application else None,
+                "application_code": application["application_code"] if application else "-",
+                "customer_name": application["customer_name"] if application else "-",
+                "payment_status": application["payment_status"] if application else "-",
+                "subscription_status": application["subscription_status"] if application else "-",
+                "source_channel": application["source_channel"] if application else "-",
+                "package_summary": (
+                    f"Non-organic: {application.get('non_organic_package') or 'none'} | "
+                    f"Organic: {application.get('organic_package') or 'none'}"
+                    if application
+                    else "-"
+                ),
             }
         )
 

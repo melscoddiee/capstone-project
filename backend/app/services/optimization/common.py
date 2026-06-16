@@ -288,11 +288,9 @@ def _fetch_jobs_for_run(service_date: str, job_codes: list[str]):
             supabase_admin.table("pickup_jobs")
             .select("*")
             .eq("service_date", service_date)
+            .eq("optimization_status", "waiting")
             .range(start, start + PAGE_SIZE - 1)
         )
-
-        if not job_codes:
-            jobs_query = jobs_query.eq("optimization_status", "waiting")
 
         batch = jobs_query.execute().data or []
         jobs.extend(batch)
@@ -306,8 +304,25 @@ def _fetch_jobs_for_run(service_date: str, job_codes: list[str]):
         selected_codes = set(job_codes)
         jobs = [job for job in jobs if job.get("job_code") in selected_codes]
 
+    jobs = [job for job in jobs if not job.get("locked_by_run_id")]
+
+    if job_codes:
+        available_codes = {job.get("job_code") for job in jobs}
+        unavailable_codes = sorted(selected_codes - available_codes)
+        if unavailable_codes:
+            raise HTTPException(
+                status_code=400,
+                detail={
+                    "message": "Some selected pickup jobs are not waiting, unlocked, or scheduled for the requested service date.",
+                    "unavailable_job_codes": unavailable_codes,
+                },
+            )
+
     if not jobs:
-        raise HTTPException(status_code=400, detail="No pickup jobs available for this optimization run")
+        raise HTTPException(
+            status_code=400,
+            detail="No waiting, unlocked pickup jobs are available for this optimization run and service date.",
+        )
 
     node_ids = list({job["pickup_node_id"] for job in jobs})
     nodes = _fetch_rows_by_ids_in_chunks(
