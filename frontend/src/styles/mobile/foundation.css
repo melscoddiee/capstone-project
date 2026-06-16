@@ -1,0 +1,234 @@
+@media (max-width: 767px) {
+  /* ========================================================
+     1. VARIABEL & PENGATURAN DASAR TEMA MOBILE
+  ======================================================== */
+  :root {
+    --role-mobile-bg: #f3f7fb;
+    --role-mobile-surface: #ffffff;
+    --role-mobile-surface-2: #eef4f8;
+    --role-mobile-border: rgba(100, 116, 139, 0.22);
+    --role-mobile-muted: #64748b;
+    --role-mobile-text: #0f172a;
+    --role-mobile-accent: #0f9f93;
+    --role-mobile-accent-strong: #0d9488;
+    --role-mobile-warning: #f59e0b;
+    --role-mobile-danger: #ef4444;
+    --role-mobile-header: #ffffff;
+    --role-mobile-nav: rgba(255, 255, 255, 0.96);
+  }
+
+  html.dark {
+    --role-mobile-bg: #070d18;
+    --role-mobile-surface: #121b2b;
+    --role-mobile-surface-2: #1a2638;
+    --role-mobile-border: rgba(148, 163, 184, 0.18);
+    --role-mobile-muted: #9aa8bd;
+    --role-mobile-text: #f8fafc;
+    --role-mobile-accent: #19aba6;
+    --role-mobile-accent-strong: #19aba6;
+    --role-mobile-warning: #f59e0b;
+    --role-mobile-danger: #fb4d55;
+    --role-mobile-header: #111a2a;
+    --role-mobile-nav: rgba(17, 26, 42, 0.96);
+  }
+
+  /* ========================================================
+     2. PENGAMAN LAYAR ANTI-MELAR (GLOBAL MOBILE RESET)
+  ======================================================== */
+  *, *::before, *::after {
+    box-sizing: border-box !important;
+  }
+
+  html, body, #root, .role-mobile-shell {
+    overflow-x: hidden !important;
+    max-width: 100vw !important;
+    width: 100% !important;
+  }
+
+  body:has(.role-mobile-shell) {
+    background: var(--role-mobile-bg);
+  }
+
+  .role-mobile-shell {
+    background: var(--role-mobile-bg) !important;
+    color: var(--role-mobile-text) !important;
+  }
+
+  /* ========================================================
+     3. HEADER MOBILE (App Bar Atas)
+  ======================================================== */
+  .role-mobile-header {
+    display: block !important;
+    min-height: 4.5rem !important;
+    padding: 1rem 1.25rem !important;
+    border-color: var(--role-mobile-border) !important;
+    background: var(--role-mobile-bg) !important;
+    color: var(--role-mobile-text) !important;
+    box-shadow: none !important;
+  }
+
+  .role-mobile-header > div {
+    align-items: center;
+    max-width: 100%;
+  }
+
+  .role-mobile-header > div > div:first-child,
+  .role-mobile-header > div > div:first-child > div {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .role-mobile-header-title,
+  .role-mobile-header-subtitle {
+    margin: 0 !important;
+    color: var(--role-mobile-text) !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    display: block !important;
+    width: 100%;
+  }
+
+  .role-mobile-header-title {
+    font-size: 1.15rem !important;
+    font-weight: 700 !important;
+    line-height: 1.2 !important;
+    letter-spacing: 0 !important;
+  }
+
+  .role-mobile-header-subtitle {
+    margin-top: 0.15rem !important;
+    color: var(--role-mobile-muted) !important;
+    font-size: 0.85rem !important;
+    font-weight: 600 !important;
+    letter-spacing: 0 !important;
+    text-transform: none !important;
+  }
+
+  .role-mobile-header-actions { display: none !important; }
+  .role-mobile-header-bell { display: inline-flex !important; margin-left: auto; }
+  .role-mobile-header .role-mobile-desktop-copy { display: none; }
+  .role-mobile-header .role-mobile-only-copy { display: inline; }
+  .role-mobile-header .rounded-\[28px\], .role-mobile-header .rounded-2xl { background: transparent !important; box-shadow: none !important; }
+
+  /* ========================================================
+     4. BOTTOM NAVIGATION (Menu Bawah)
+  ======================================================== */
+  .role-mobile-bottom-nav {
+    border-color: var(--role-mobile-border) !important;
+    background: var(--role-mobile-nav) !important;
+    padding: 0.45rem 0.5rem max(env(safe-area-inset-bottom), 0.45rem) !important;
+    box-shadow: 0 -18px 48px rgba(0, 0, 0, 0.18) !important;
+    z-index: 9999 !important;
+    pointer-events: auto !important;
+  }
+
+  .role-mobile-bottom-nav button {
+    min-height: 3.55rem !important;
+    border: 0 !important;
+    border-radius: 0.95rem !important;
+    background: transparent !important;
+    color: var(--role-mobile-muted) !important;
+    font-size: 0.72rem !important;
+    font-weight: 800 !important;
+    line-height: 1.15 !important;
+    letter-spacing: 0 !important;
+    pointer-events: auto !important;
+    touch-action: manipulation;
+  }
+
+  .role-mobile-bottom-nav button[class*="text-teal"],
+  .role-mobile-bottom-nav button[class*="bg-teal"],
+  .role-mobile-bottom-nav button[class*="ring-teal"] {
+    color: var(--role-mobile-accent) !important;
+  }
+
+  .role-mobile-bottom-nav button[class*="bg-teal"],
+  .role-mobile-bottom-nav button[class*="ring-teal"] {
+    border: 1px solid color-mix(in srgb, var(--role-mobile-accent) 72%, transparent) !important;
+    background: color-mix(in srgb, var(--role-mobile-accent) 10%, transparent) !important;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--role-mobile-accent) 12%, transparent) inset;
+  }
+
+  .role-mobile-bottom-nav button > span:first-child {
+    width: 1.85rem !important;
+    height: 1.85rem !important;
+    border: 0 !important;
+    background: transparent !important;
+    color: currentColor !important;
+  }
+
+  .role-mobile-bottom-nav svg { width: 1.45rem !important; height: 1.45rem !important; stroke-width: 2.25; }
+
+  /* ========================================================
+     5. KONTEN & BACKGROUND WARNA UMUM
+  ======================================================== */
+  .role-mobile-content {
+    width: 100% !important;
+    max-width: 100vw !important;
+    padding: 1.5rem 1.5rem 6.6rem !important;
+    box-sizing: border-box !important;
+    overflow-x: hidden !important;
+    position: relative;
+    z-index: 1;
+  }
+
+  .role-mobile-content > .space-y-4, .role-mobile-content > .space-y-5,
+  .role-mobile-content > .space-y-6, .role-mobile-content .space-y-6 { gap: 1.35rem; }
+
+  .role-mobile-content section, .role-mobile-content form,
+  .role-mobile-content .rounded-\[32px\], .role-mobile-content .rounded-\[30px\],
+  .role-mobile-content .rounded-\[28px\], .role-mobile-content .rounded-\[26px\], .role-mobile-content .rounded-2xl {
+    border-color: var(--role-mobile-border) !important;
+  }
+
+  .role-mobile-content section, .role-mobile-content .rounded-\[32px\],
+  .role-mobile-content .rounded-\[30px\], .role-mobile-content .rounded-\[28px\], .role-mobile-content .rounded-\[26px\] {
+    border-radius: 1.55rem !important;
+    background: var(--role-mobile-surface) !important;
+    box-shadow: none !important;
+  }
+
+  .role-mobile-content .bg-white, .role-mobile-content .bg-slate-50,
+  .role-mobile-content .bg-slate-100, .role-mobile-content .bg-gray-50 { background-color: var(--role-mobile-surface) !important; }
+
+  .role-mobile-content .bg-teal-50, .role-mobile-content .bg-emerald-50 { background-color: color-mix(in srgb, var(--role-mobile-accent) 12%, var(--role-mobile-surface)) !important; }
+  .role-mobile-content .bg-amber-50 { background-color: color-mix(in srgb, var(--role-mobile-warning) 12%, var(--role-mobile-surface)) !important; }
+  .role-mobile-content .bg-rose-50 { background-color: color-mix(in srgb, var(--role-mobile-danger) 10%, var(--role-mobile-surface)) !important; }
+
+  .role-mobile-content .rounded-full.bg-teal-100, .role-mobile-content .rounded-full.bg-emerald-100 {
+    background: color-mix(in srgb, var(--role-mobile-accent) 15%, transparent) !important;
+    color: var(--role-mobile-accent) !important;
+  }
+
+  /* WARNA TEKS UMUM */
+  .role-mobile-content h1, .role-mobile-content h2, .role-mobile-content h3,
+  .role-mobile-content .text-slate-950, .role-mobile-content .text-slate-900, .role-mobile-content .text-slate-800 { color: var(--role-mobile-text) !important; }
+  .role-mobile-content .text-slate-700, .role-mobile-content .text-slate-600,
+  .role-mobile-content .text-slate-500, .role-mobile-content .text-slate-400 { color: var(--role-mobile-muted) !important; }
+  .role-mobile-content .text-teal-800, .role-mobile-content .text-teal-700, .role-mobile-content .text-teal-600 { color: var(--role-mobile-accent) !important; }
+  .role-mobile-content .text-amber-800, .role-mobile-content .text-amber-700, .role-mobile-content .text-amber-600 { color: var(--role-mobile-warning) !important; }
+  .role-mobile-content .text-rose-900, .role-mobile-content .text-rose-800,
+  .role-mobile-content .text-rose-700, .role-mobile-content .text-rose-600 { color: var(--role-mobile-danger) !important; }
+  .role-mobile-content p[class*="uppercase"], .role-mobile-content span[class*="uppercase"] { letter-spacing: 0.12em !important; }
+
+  /* INPUT & TOMBOL UMUM */
+  .role-mobile-content button, .role-mobile-content a[role="button"] { min-height: 3.65rem; border-radius: 1.05rem !important; font-weight: 800 !important; }
+  .role-mobile-content button[class*="bg-teal"], .role-mobile-content button[class*="bg-emerald"] { background: var(--role-mobile-accent-strong) !important; color: #ffffff !important; }
+
+  .role-mobile-content input, .role-mobile-content textarea, .role-mobile-content select {
+    min-height: 4.1rem;
+    border-radius: 1.05rem !important;
+    border-color: color-mix(in srgb, var(--role-mobile-border) 78%, var(--role-mobile-muted)) !important;
+    background: var(--role-mobile-bg) !important;
+    color: var(--role-mobile-text) !important;
+    font-size: 1rem !important;
+    font-weight: 700;
+  }
+  .role-mobile-content textarea { min-height: 8.5rem; }
+  .role-mobile-content input::placeholder, .role-mobile-content textarea::placeholder { color: color-mix(in srgb, var(--role-mobile-muted) 82%, transparent) !important; }
+  .role-mobile-content label > span, .role-mobile-content label > p, .role-mobile-content .mb-2.text-sm.font-semibold { color: var(--role-mobile-muted) !important; font-size: 0.95rem !important; font-weight: 800 !important; }
+  .role-mobile-content .grid { row-gap: 1rem; }
+  .role-mobile-content .h-\[280px\] { height: 20rem !important; }
+
+}

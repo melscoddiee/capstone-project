@@ -1,0 +1,192 @@
+@media (max-width: 767px) {
+  /* ========================================================
+     10. KOMPONEN: PROFIL (Anti-Melar Terintegrasi)
+  ======================================================== */
+  .driver-profile-desktop-content { display: none; }
+  .driver-profile-edit-desktop-content { display: none !important; }
+  .driver-mobile-profile-edit {
+    width: calc(100% + 0.8rem);
+    margin-left: -0.4rem;
+  }
+  .driver-mobile-profile-edit > div:first-child {
+    border: 0 !important;
+    background: transparent !important;
+    padding: 0 0.4rem !important;
+    box-shadow: none !important;
+  }
+
+  .driver-mobile-profile-home {
+    display: grid;
+    gap: 1.55rem;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  .role-mobile-content section.driver-mobile-profile-hero {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 1rem 0 1.5rem !important;
+    text-align: center;
+  }
+
+  .driver-mobile-profile-avatar {
+    display: flex;
+    margin-inline: auto;
+    width: 8.2rem;
+    height: 8.2rem;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border: 0.5rem solid color-mix(in srgb, var(--role-mobile-bg) 88%, #0f172a);
+    border-radius: 999px;
+    background: linear-gradient(135deg, #119b9a, #2563eb) !important;
+    color: white;
+    font-size: 2.55rem;
+    font-weight: 900;
+  }
+
+  .driver-mobile-profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+  /* Memaksa teks profil untuk wrap ke bawah, tidak melar ke kanan */
+  .driver-mobile-profile-hero h1,
+  .driver-mobile-profile-hero p {
+    white-space: normal !important;
+    word-break: break-word !important;
+    overflow-wrap: break-word !important;
+    max-width: 100% !important;
+  }
+
+  .driver-mobile-profile-hero h1 {
+    margin-top: 1.35rem;
+    color: var(--role-mobile-text) !important;
+    font-size: 1.55rem !important;
+    font-weight: 900 !important;
+  }
+
+  .driver-mobile-profile-hero p {
+    margin-top: 0.45rem;
+    color: var(--role-mobile-muted) !important;
+    font-size: 0.95rem !important; /* Dikecilkan sedikit */
+    font-weight: 700;
+    line-height: 1.4 !important;
+    padding: 0 0.5rem;
+  }
+
+  .driver-status-pill-green {
+    display: inline-flex;
+    margin-top: 0.8rem;
+    border-radius: 999px;
+    background-color: rgba(16, 185, 129, 0.15);
+    padding: 0.35rem 1.1rem;
+    color: #10b981;
+    font-size: 0.85rem;
+    font-weight: 700;
+  }
+
+  .driver-mobile-profile-section {
+    display: grid;
+    gap: 0rem;
+    border: 0 !important;
+    background: transparent !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  .driver-mobile-profile-icon {
+    display: inline-flex;
+    width: 3.55rem;
+    height: 3.55rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.9rem;
+    background: var(--role-mobile-surface-2);
+    color: var(--role-mobile-accent);
+  }
+
+  .driver-mobile-profile-icon svg { width: 1.55rem; height: 1.55rem; }
+
+  .driver-mobile-menu-card {
+    border: 1px solid var(--role-mobile-border);
+    border-radius: 1.25rem;
+    background: var(--role-mobile-surface);
+    padding: 1.25rem;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  /* Memaksa teks di dalam kartu untuk wrap ke bawah */
+  .driver-mobile-menu-card strong,
+  .driver-mobile-menu-card small {
+    white-space: normal !important;
+    word-break: break-word !important;
+    overflow-wrap: break-word !important;
+    display: block !important;
+  }
+
+  .driver-mobile-menu-card small {
+    font-size: 0.82rem !important;
+    margin-top: 0.35rem !important;
+  }
+
+  /* List Menu Tersusun (Grid) untuk menghindari overflow dan melar elastis ke bawah */
+  .driver-mobile-menu-item {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    align-items: flex-start !important;
+    justify-content: space-between;
+    width: 100%;
+    max-width: 100% !important;
+    height: auto !important;
+    min-height: 4.25rem !important;
+    border: 1px solid var(--role-mobile-border);
+    border-radius: 1.15rem !important;
+    background: var(--role-mobile-surface) !important;
+    padding: 1.15rem 1.25rem !important;
+    color: var(--role-mobile-text);
+    gap: 1rem;
+    overflow: hidden !important;
+    transition: background-color 0.2s ease;
+    box-sizing: border-box !important;
+  }
+
+  .driver-mobile-menu-item:active {
+    background-color: var(--role-mobile-surface-2) !important;
+  }
+
+  .driver-mobile-menu-item.logout-variant {
+    border-color: rgba(244, 63, 94, 0.3) !important;
+    color: #f43f5e !important;
+  }
+
+  .driver-mobile-menu-item > div:first-child {
+    display: flex;
+    align-items: flex-start !important;
+    gap: 0.75rem;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .driver-mobile-menu-item > div:first-child svg {
+    margin-top: 0.15rem !important;
+    flex-shrink: 0;
+  }
+
+  .driver-mobile-menu-item span.font-semibold {
+    white-space: normal !important;
+    word-break: break-word !important;
+    overflow-wrap: break-word !important;
+    display: block !important;
+    line-height: 1.4 !important;
+  }
+
+  .role-mobile-content {
+    padding-bottom: 12rem !important;
+  }
+
+
+}

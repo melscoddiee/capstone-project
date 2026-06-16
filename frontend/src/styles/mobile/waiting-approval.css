@@ -1,0 +1,220 @@
+@media (max-width: 767px) {
+  /* HEADER KOTAK ATAS */
+  .driver-mobile-onboarding-workspace-header {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 70;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 2.2rem;
+    align-items: center;
+    width: 100%;
+    min-height: 4.35rem;
+    margin: 0;
+    border-bottom: 1px solid var(--role-mobile-border);
+    background: var(--role-mobile-nav);
+    padding: env(safe-area-inset-top) 1.1rem 0;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.14);
+  }
+
+  .driver-mobile-workspace-brand {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  .driver-mobile-workspace-brand img {
+    width: 1.85rem;
+    height: 1.85rem;
+    flex: 0 0 auto;
+    border-radius: 0.55rem;
+    background: #fff;
+    object-fit: contain;
+    padding: 0.15rem;
+  }
+
+  .driver-mobile-workspace-brand strong {
+    min-width: 0;
+    color: var(--role-mobile-text);
+    font-size: 0.98rem;
+    font-weight: 900;
+    line-height: 1.15;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .driver-mobile-onboarding-workspace-header > span {
+    display: inline-flex;
+    width: 2.2rem;
+    height: 2.2rem;
+    align-items: center;
+    justify-content: center;
+    color: var(--role-mobile-muted);
+  }
+
+  .driver-mobile-onboarding-workspace-header > span svg {
+    width: 1.35rem;
+    height: 1.35rem;
+    stroke-width: 2.2;
+  }
+
+  /* KARTU STATUS GRADASI HIJAU */
+  .driver-mobile-onboarding-status-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+    border: 1px solid rgba(20, 184, 166, 0.25) !important;
+    border-radius: 1.5rem !important;
+    /* Gradient persis seperti di gambar */
+    background: linear-gradient(135deg, #0f4a47 0%, #0d2830 100%) !important;
+    padding: 1.85rem 1.65rem;
+    box-shadow: 0 12px 30px -10px rgba(13, 148, 136, 0.25) !important;
+  }
+
+  .driver-mobile-onboarding-status-card p {
+    color: #34d399 !important; /* Warna emerald terang */
+    font-size: 0.75rem !important;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .driver-mobile-onboarding-status-card h1 {
+    color: #ffffff !important;
+    font-size: 1.75rem !important;
+    font-weight: 800;
+    line-height: 1.1;
+  }
+
+  .driver-mobile-onboarding-status-card span {
+    color: #ccfbf1 !important;
+    font-size: 0.95rem;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+
+  .driver-mobile-onboarding-status-card button {
+    display: inline-flex;
+    width: 100%;
+    min-height: 3.8rem !important;
+    margin-top: 0.5rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border: 0 !important;
+    border-radius: 1rem !important;
+    background: #14b8a6 !important; /* Hijau solid */
+    color: #ffffff !important;
+    font-size: 1.05rem !important;
+    font-weight: 800 !important;
+  }
+
+  /* AREA CHECKLIST UNIFIED CARD */
+  .driver-mobile-onboarding-checklist {
+    margin-top: 1.5rem;
+  }
+  .driver-mobile-checklist-card {
+    border: 1px solid var(--role-mobile-border);
+    border-radius: 1.25rem;
+    background: var(--role-mobile-surface); /* Background gelap seragam */
+    padding: 1.5rem 1.25rem;
+  }
+
+  /* ITEM CHECKLIST */
+  .driver-mobile-onboarding-checkitem {
+    position: relative;
+    display: grid;
+    grid-template-columns: 2rem minmax(0, 1fr);
+    gap: 1.2rem;
+    padding-bottom: 2rem;
+  }
+  .driver-mobile-onboarding-checkitem:last-child {
+    padding-bottom: 0;
+  }
+
+  /* GARIS PENGHUBUNG */
+  .driver-mobile-onboarding-checkitem:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    left: 0.95rem; /* Berada tepat di tengah ikon 2rem */
+    top: 2rem;
+    bottom: 0.2rem;
+    width: 2px;
+    background: var(--role-mobile-border);
+  }
+
+  /* STYLING IKON LINGKARAN UMUM */
+  .driver-mobile-onboarding-checkitem > span {
+    z-index: 2;
+    display: inline-flex;
+    width: 2rem;
+    height: 2rem;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid var(--role-mobile-muted);
+    border-radius: 50%;
+    background: var(--role-mobile-surface);
+    color: var(--role-mobile-muted);
+  }
+  .driver-mobile-onboarding-checkitem > span svg {
+    width: 1.1rem;
+    height: 1.1rem;
+  }
+
+  /* STATE: DONE (Centang Hijau) */
+  .driver-mobile-onboarding-checkitem.done > span {
+    border-color: #10b981;
+    background: #10b981;
+    color: #ffffff;
+  }
+
+  /* STATE: ACTIVE (Lingkaran Teal dengan titik di tengah) */
+  .driver-mobile-onboarding-checkitem.active > span {
+    border-color: #14b8a6;
+    color: #14b8a6;
+    background: transparent;
+  }
+  .driver-mobile-onboarding-checkitem.active > span::after {
+    content: "";
+    width: 0.75rem;
+    height: 0.75rem;
+    border-radius: 50%;
+    background: #14b8a6;
+  }
+
+  /* STATE: PENDING (Lingkaran kosong) */
+  .driver-mobile-onboarding-checkitem.pending > span {
+    border-color: var(--role-mobile-border);
+    color: transparent;
+  }
+
+  /* STATE: LOCKED (Gembok tanpa lingkaran luar) */
+  .driver-mobile-onboarding-checkitem.locked > span {
+    border: none;
+    background: transparent;
+    color: var(--role-mobile-muted);
+  }
+  .driver-mobile-onboarding-checkitem.locked > span svg {
+    width: 1.3rem;
+    height: 1.3rem;
+  }
+
+  /* TEKS CHECKLIST */
+  .driver-mobile-onboarding-checkitem strong {
+    display: block;
+    color: var(--role-mobile-text);
+    font-size: 1.05rem;
+    font-weight: 800;
+    line-height: 1.2;
+  }
+  .driver-mobile-onboarding-checkitem p {
+    margin-top: 0.2rem;
+    color: var(--role-mobile-muted);
+    font-size: 0.85rem;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+}
