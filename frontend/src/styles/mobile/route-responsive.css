@@ -1,0 +1,218 @@
+@media (max-width: 767px) {
+  .driver-mobile-route-stats {
+    background: var(--role-mobile-surface) !important;
+    border: 1px solid var(--role-mobile-border) !important;
+    border-radius: 1.2rem !important;
+    gap: 0 !important;
+    margin-bottom: 0 !important;
+    padding: 0.9rem 0.35rem !important;
+  }
+
+  .driver-mobile-route-stats > div {
+    position: relative;
+    min-width: 0;
+    padding: 0 0.35rem;
+  }
+
+  .driver-mobile-route-stats > div:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: 0.15rem;
+    right: 0;
+    bottom: 0.15rem;
+    width: 1px;
+    background: var(--role-mobile-border);
+  }
+
+  .driver-mobile-route-stats span {
+    font-size: 0.67rem !important;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+  }
+
+  .driver-mobile-route-stats strong {
+    margin-top: 0.35rem !important;
+    font-size: clamp(1.05rem, 5.2vw, 1.35rem) !important;
+    white-space: nowrap;
+  }
+
+  .driver-mobile-current-stop {
+    padding-left: 1.5rem !important;
+    padding-right: 1.5rem !important;
+  }
+
+
+  .driver-mobile-map-frame {
+    width: 100% !important;
+    margin: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 1.1rem !important;
+    height: clamp(10.5rem, 25dvh, 16rem) !important;
+    overflow: hidden;
+    position: relative;
+    z-index: 1;
+  }
+
+  .driver-mobile-map-frame > div {
+    height: 100% !important;
+    border: 0 !important;
+    border-radius: inherit !important;
+  }
+
+  .driver-mobile-map-frame .leaflet-container {
+    height: 100% !important;
+    border-radius: inherit !important;
+  }
+
+  .role-mobile-content section.driver-mobile-current-stop {
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .driver-mobile-current-stop h2 {
+    margin-top: 1rem !important;
+  }
+
+  .driver-mobile-route-map-area {
+    display: grid;
+    gap: 0.75rem;
+    margin-top: 1rem;
+  }
+
+  .driver-mobile-route-actions {
+    display: grid;
+    gap: 0.6rem;
+  }
+
+  .driver-mobile-route-actions .driver-mobile-nav-external-btn {
+    width: 100% !important;
+    min-height: 3.15rem !important;
+    margin: 0 !important;
+    border: 1px solid var(--role-mobile-border) !important;
+    border-radius: 1rem !important;
+    background: var(--role-mobile-surface-2) !important;
+    color: var(--role-mobile-text) !important;
+    box-shadow: none !important;
+    font-size: 0.95rem !important;
+  }
+
+  .driver-mobile-route-actions .driver-mobile-nav-external-btn svg {
+    color: var(--role-mobile-accent) !important;
+  }
+
+  .driver-mobile-route-actions .driver-mobile-complete-button {
+    display: inline-flex !important;
+    width: 100% !important;
+    min-height: 3.35rem !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 0.65rem !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 1rem !important;
+    background: var(--role-mobile-accent-strong) !important;
+    color: #fff !important;
+    font-size: 1rem !important;
+    font-weight: 900 !important;
+    box-shadow: none !important;
+  }
+
+  body:has(.driver-mobile-route) .role-mobile-content {
+    padding-bottom: 6.5rem !important;
+  }
+
+  .driver-mobile-timeline-section {
+    display: grid;
+    gap: 0.7rem;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+  }
+
+  .driver-mobile-timeline-section .driver-mobile-section-title {
+    margin: 0 !important;
+    font-size: 0.9rem !important;
+  }
+
+  .driver-mobile-timeline-card {
+    padding: 1rem !important;
+    border: 1px solid var(--role-mobile-border) !important;
+    border-radius: 1.15rem !important;
+    background: var(--role-mobile-surface) !important;
+  }
+
+  .driver-mobile-timeline-item {
+    grid-template-columns: 2.65rem minmax(0, 1fr) !important;
+    gap: 0.7rem !important;
+    min-height: 3.65rem !important;
+  }
+
+  .driver-mobile-timeline-item:not(:last-child)::before {
+    left: 1.05rem !important;
+    top: 2.05rem !important;
+    bottom: -0.25rem !important;
+  }
+
+  .driver-mobile-timeline-item > span {
+    width: 2.1rem !important;
+    height: 2.1rem !important;
+    font-size: 0.78rem;
+  }
+
+  .driver-mobile-timeline-item svg {
+    width: 1rem !important;
+    height: 1rem !important;
+  }
+
+  .driver-mobile-timeline-item strong {
+    font-size: 0.98rem !important;
+    line-height: 1.2 !important;
+  }
+
+  .driver-mobile-timeline-item p {
+    margin-top: 0.18rem !important;
+    font-size: 0.82rem !important;
+    line-height: 1.35 !important;
+  }
+
+  .driver-mobile-timeline-item.completed strong {
+    color: var(--role-mobile-muted) !important;
+    text-decoration: line-through;
+  }
+
+  .driver-mobile-timeline-item.current strong {
+    color: var(--role-mobile-text) !important;
+  }
+
+  @media (max-height: 720px) {
+    .driver-mobile-route {
+      gap: 1rem;
+    }
+
+    .driver-mobile-current-badge {
+      padding: 0.25rem 0.65rem !important;
+      font-size: 0.68rem !important;
+    }
+
+    .driver-mobile-current-stop h2 {
+      margin-top: 0.7rem !important;
+      font-size: 1.35rem !important;
+    }
+
+    .driver-mobile-current-stop > p {
+      margin-top: 0.4rem !important;
+      font-size: 0.9rem !important;
+      line-height: 1.3 !important;
+    }
+
+    .driver-mobile-map-frame {
+      height: clamp(9rem, 22dvh, 12rem) !important;
+    }
+  }
+
+}

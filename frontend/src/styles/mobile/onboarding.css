@@ -1,0 +1,474 @@
+@media (max-width: 767px) {
+  /* ========================================================
+     6B. KOMPONEN: PENDING DRIVER ONBOARDING
+  ======================================================== */
+  .driver-pending-desktop-edit {
+    display: none !important;
+  }
+
+  .pending-waiting-desktop-content {
+    display: none !important;
+  }
+
+  body:has(.driver-mobile-onboarding) .role-mobile-header,
+  body:has(.driver-mobile-onboarding-home) .role-mobile-header,
+  body:has(.driver-mobile-onboarding) .role-mobile-bottom-nav,
+  body:has(.driver-mobile-onboarding) .role-mobile-content > .sticky,
+  body:has(.driver-mobile-onboarding-home) .role-mobile-content > .sticky {
+    display: none !important;
+  }
+
+  .driver-mobile-onboarding,
+  .driver-mobile-onboarding-home {
+    display: block !important;
+    width: calc(100% + 3rem);
+    min-height: 100dvh;
+    margin: -1.5rem -1.5rem -7.75rem;
+    background: var(--role-mobile-bg);
+    color: var(--role-mobile-text);
+  }
+
+  .driver-mobile-onboarding {
+    padding-top: calc(env(safe-area-inset-top) + 4.9rem);
+    padding-bottom: 6.2rem;
+  }
+
+  .driver-mobile-onboarding-home {
+    display: grid !important;
+    gap: 1.45rem;
+    padding: calc(env(safe-area-inset-top) + 4.9rem) 1.15rem 6.25rem;
+  }
+
+  .driver-mobile-onboarding-header {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 70;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0.75rem;
+    align-items: center;
+    min-height: 4.9rem;
+    border-bottom: 1px solid var(--role-mobile-border);
+    background: var(--role-mobile-nav);
+    padding: env(safe-area-inset-top) 1rem 0;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.14);
+  }
+
+  .driver-mobile-onboarding-header button,
+  .driver-mobile-onboarding-header span {
+    display: inline-flex;
+    width: 2.2rem;
+    height: 2.2rem;
+    min-height: 2.2rem !important;
+    align-items: center;
+    justify-content: center;
+    border: 0 !important;
+    border-radius: 999px !important;
+    background: transparent !important;
+    color: var(--role-mobile-muted) !important;
+    padding: 0 !important;
+  }
+
+  .driver-mobile-onboarding-header strong {
+    color: var(--role-mobile-text);
+    font-size: 1.05rem;
+    font-weight: 900;
+    text-align: center;
+  }
+
+  .driver-mobile-onboarding-header-title {
+    min-width: 0;
+    display: grid;
+    justify-items: center;
+    gap: 0.1rem;
+  }
+
+  .driver-mobile-onboarding-header-title span {
+    width: auto;
+    height: auto;
+    min-height: auto !important;
+    color: var(--role-mobile-muted) !important;
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .driver-mobile-onboarding-header-logout {
+    gap: 0.35rem;
+    width: auto !important;
+    min-width: 4.9rem;
+    padding: 0 0.85rem !important;
+    border: 1px solid color-mix(in srgb, var(--role-mobile-border) 75%, transparent) !important;
+    background: color-mix(in srgb, var(--role-mobile-surface) 55%, transparent) !important;
+    color: var(--role-mobile-text) !important;
+  }
+
+  .driver-mobile-onboarding-header-logout span {
+    width: auto;
+    height: auto;
+    min-height: auto !important;
+    color: inherit !important;
+    font-size: 0.76rem;
+    font-weight: 800;
+  }
+
+  .driver-mobile-onboarding-header svg {
+    width: 1.35rem;
+    height: 1.35rem;
+  }
+
+  .driver-mobile-onboarding-body {
+    display: grid;
+    gap: 1.35rem;
+    padding: 4.65rem 0.85rem 0;
+  }
+
+  .driver-mobile-onboarding-progress {
+    position: fixed;
+    top: calc(env(safe-area-inset-top) + 4.9rem);
+    left: 0;
+    right: 0;
+    z-index: 69;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.55rem;
+    border-bottom: 1px solid color-mix(in srgb, var(--role-mobile-border) 65%, transparent);
+    background: var(--role-mobile-bg);
+    padding: 1rem 1.25rem 1.15rem;
+  }
+
+  .driver-mobile-onboarding-progress span {
+    height: 0.24rem;
+    border-radius: 999px;
+    background: var(--role-mobile-border);
+  }
+
+  .driver-mobile-onboarding-progress span.active {
+    background: var(--role-mobile-accent-strong);
+  }
+
+  .driver-mobile-onboarding-step {
+    display: grid;
+    gap: 1.35rem;
+    width: 100%;
+    border: 1px solid var(--role-mobile-border) !important;
+    border-radius: 1.55rem !important;
+    background: var(--role-mobile-surface) !important;
+    padding: 1.35rem 1.15rem 1.45rem !important;
+    box-shadow: none !important;
+    animation: driver-mobile-onboarding-step-enter 220ms ease;
+  }
+
+  .driver-mobile-onboarding-step-intro {
+    display: grid;
+    gap: 0.45rem;
+  }
+
+  .driver-mobile-onboarding-step-kicker {
+    color: var(--role-mobile-accent-strong);
+    font-size: 0.75rem;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .driver-mobile-onboarding-step-hint {
+    display: inline-flex;
+    width: fit-content;
+    max-width: 100%;
+    align-items: flex-start;
+    gap: 0.5rem;
+    border: 1px solid color-mix(in srgb, var(--role-mobile-accent) 22%, var(--role-mobile-border));
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--role-mobile-surface) 66%, transparent);
+    color: var(--role-mobile-muted);
+    padding: 0.65rem 0.85rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+    line-height: 1.35;
+  }
+
+  .driver-mobile-onboarding-step-hint svg {
+    flex-shrink: 0;
+    width: 1rem;
+    height: 1rem;
+    margin-top: 0.05rem;
+    color: var(--role-mobile-accent-strong);
+  }
+
+  .driver-mobile-onboarding-step h1 {
+    color: var(--role-mobile-text) !important;
+    font-size: clamp(1.72rem, 9vw, 2.1rem) !important;
+    font-weight: 900;
+    line-height: 1.08;
+    overflow-wrap: anywhere;
+  }
+
+  .driver-mobile-onboarding-step-intro > p {
+    margin-top: -0.85rem;
+    color: var(--role-mobile-muted) !important;
+    font-size: 1.02rem !important;
+    font-weight: 700;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  .driver-mobile-onboarding-photo {
+    position: relative;
+    justify-self: center;
+    width: 7.4rem;
+    height: 7.4rem;
+    margin: 0.5rem 0 0.7rem;
+  }
+
+  .driver-mobile-onboarding-photo > div {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border: 0.25rem solid var(--role-mobile-border);
+    border-radius: 999px;
+    background: var(--role-mobile-surface-2);
+    color: var(--role-mobile-muted);
+  }
+
+  .driver-mobile-onboarding-photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .driver-mobile-onboarding-photo > div svg {
+    width: 2.4rem;
+    height: 2.4rem;
+  }
+
+  .driver-mobile-onboarding-photo label {
+    position: absolute;
+    right: -0.15rem;
+    bottom: 0.45rem;
+    display: inline-flex;
+    width: 2.55rem;
+    height: 2.55rem;
+    align-items: center;
+    justify-content: center;
+    border: 0.25rem solid var(--role-mobile-bg);
+    border-radius: 999px;
+    background: var(--role-mobile-accent-strong);
+    color: #fff !important;
+    cursor: pointer;
+  }
+
+  .driver-mobile-onboarding-photo label svg {
+    width: 1.2rem;
+    height: 1.2rem;
+  }
+
+  .driver-mobile-onboarding-fields,
+  .driver-mobile-onboarding-uploads {
+    display: grid;
+    gap: 1.05rem;
+  }
+
+  .driver-mobile-onboarding-field-card {
+    border: 1px solid color-mix(in srgb, var(--role-mobile-border) 82%, transparent);
+    border-radius: 1.2rem;
+    background: color-mix(in srgb, var(--role-mobile-surface) 72%, transparent);
+    padding: 0.9rem 1rem 0.75rem;
+    transition: border-color 160ms ease, background-color 160ms ease, transform 160ms ease;
+  }
+
+  .driver-mobile-onboarding-field-card:focus-within {
+    border-color: color-mix(in srgb, var(--role-mobile-accent) 75%, transparent);
+    background: color-mix(in srgb, var(--role-mobile-surface) 82%, transparent);
+    transform: translateY(-1px);
+  }
+
+  .driver-mobile-onboarding-subtitle {
+    margin-top: 0.45rem;
+    color: var(--role-mobile-text);
+    font-size: 1.18rem;
+    font-weight: 900;
+  }
+
+  .driver-mobile-onboarding .mb-2.text-sm.font-semibold {
+    margin-bottom: 0.15rem !important;
+    color: var(--role-mobile-muted) !important;
+    font-size: 0.88rem !important;
+    font-weight: 900 !important;
+  }
+
+  .driver-mobile-onboarding input,
+  .driver-mobile-onboarding select,
+  .driver-mobile-onboarding textarea {
+    width: 100%;
+    min-height: 4.55rem !important;
+    border: 1.5px solid color-mix(in srgb, var(--role-mobile-border) 82%, var(--role-mobile-muted)) !important;
+    border-radius: 1.1rem !important;
+    background: var(--role-mobile-bg) !important;
+    color: var(--role-mobile-text) !important;
+    padding: 0.95rem 1.2rem !important;
+    font-size: 1.08rem !important;
+    font-weight: 800 !important;
+    box-shadow: none !important;
+  }
+
+  .driver-mobile-onboarding-field-card input,
+  .driver-mobile-onboarding-field-card select,
+  .driver-mobile-onboarding-field-card textarea,
+  .driver-mobile-onboarding-field-card .driver-mobile-onboarding-datepicker > button {
+    min-height: 3rem !important;
+    border: 0 !important;
+    background: transparent !important;
+    padding: 0.3rem 0 0 !important;
+    box-shadow: none !important;
+  }
+
+  .driver-mobile-onboarding-field-card textarea {
+    min-height: 5.4rem !important;
+  }
+
+  .driver-mobile-onboarding textarea {
+    min-height: 8rem !important;
+    resize: vertical;
+  }
+
+  .driver-mobile-onboarding input:focus,
+  .driver-mobile-onboarding select:focus,
+  .driver-mobile-onboarding textarea:focus {
+    border-color: var(--role-mobile-accent) !important;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--role-mobile-accent) 45%, transparent) !important;
+  }
+
+  .driver-mobile-onboarding input::placeholder,
+  .driver-mobile-onboarding textarea::placeholder {
+    color: color-mix(in srgb, var(--role-mobile-muted) 72%, transparent) !important;
+  }
+
+  .driver-mobile-onboarding-datepicker > button {
+    min-height: 4.55rem !important;
+    border-radius: 1.1rem !important;
+    background: var(--role-mobile-bg) !important;
+    font-size: 1.08rem !important;
+    font-weight: 800 !important;
+  }
+
+  .driver-mobile-onboarding-datepicker [data-datepicker-panel] {
+    position: fixed !important;
+    top: 50% !important;
+    left: 50% !important;
+    z-index: 10050 !important;
+    width: min(22rem, calc(100vw - 2rem)) !important;
+    max-width: calc(100vw - 2rem) !important;
+    margin: 0 !important;
+    transform: translate(-50%, -50%) !important;
+    border: 1px solid var(--role-mobile-border) !important;
+    border-radius: 1.35rem !important;
+    background: var(--role-mobile-surface) !important;
+    padding: 1rem !important;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.38), 0 0 0 100vmax rgba(2, 6, 23, 0.62) !important;
+  }
+
+  .driver-mobile-onboarding-datepicker [data-datepicker-panel] > div:first-child {
+    gap: 0.55rem !important;
+  }
+
+  .driver-mobile-onboarding-datepicker [data-datepicker-panel] select {
+    min-height: 2.75rem !important;
+    border-radius: 0.9rem !important;
+    background: var(--role-mobile-bg) !important;
+    font-size: 0.9rem !important;
+    font-weight: 800 !important;
+    padding: 0.55rem 0.75rem !important;
+  }
+
+  .driver-mobile-onboarding-datepicker [data-datepicker-panel] button {
+    min-height: auto !important;
+  }
+
+  .driver-mobile-onboarding-datepicker [data-datepicker-panel] [data-datepicker-day] {
+    width: 2.15rem !important;
+    height: 2.15rem !important;
+    min-height: 2.15rem !important;
+    border: 0 !important;
+    border-radius: 0.75rem !important;
+    background: transparent !important;
+    color: var(--role-mobile-muted) !important;
+    box-shadow: none !important;
+  }
+
+  .driver-mobile-onboarding-datepicker [data-datepicker-panel] [data-datepicker-day][data-in-month="true"] {
+    color: var(--role-mobile-text) !important;
+  }
+
+  .driver-mobile-onboarding-datepicker [data-datepicker-panel] [data-datepicker-day][data-selected="true"] {
+    background: color-mix(in srgb, var(--role-mobile-accent) 16%, transparent) !important;
+    color: var(--role-mobile-accent) !important;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--role-mobile-accent) 72%, transparent) !important;
+  }
+
+  .driver-mobile-onboarding-datepicker [data-datepicker-panel] [data-datepicker-day][data-today="true"][data-selected="false"] {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--role-mobile-muted) 45%, transparent) !important;
+  }
+
+  .driver-mobile-onboarding-footer {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 80;
+    display: grid;
+    gap: 0.7rem;
+    border-top: 1px solid var(--role-mobile-border);
+    background: var(--role-mobile-nav);
+    padding: 0.55rem 1rem max(env(safe-area-inset-bottom), 0.55rem);
+  }
+
+  .driver-mobile-onboarding-footer-main {
+    display: grid;
+    grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.4fr);
+    gap: 0.8rem;
+  }
+
+  .driver-mobile-onboarding-footer button {
+    min-height: 3.1rem !important;
+    border-radius: 0.95rem !important;
+    font-size: 0.9rem !important;
+    font-weight: 900 !important;
+  }
+
+  .driver-mobile-onboarding-footer-utility {
+    border: 1px solid color-mix(in srgb, var(--role-mobile-accent) 34%, var(--role-mobile-border)) !important;
+    background: color-mix(in srgb, var(--role-mobile-surface) 72%, transparent) !important;
+    color: var(--role-mobile-accent-strong) !important;
+  }
+
+  .driver-mobile-onboarding-footer-secondary {
+    border: 1px solid var(--role-mobile-border) !important;
+    background: transparent !important;
+    color: var(--role-mobile-text) !important;
+  }
+
+  .driver-mobile-onboarding-footer-primary {
+    border: 0 !important;
+    background: var(--role-mobile-accent-strong) !important;
+    color: #fff !important;
+  }
+
+  @keyframes driver-mobile-onboarding-step-enter {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+}

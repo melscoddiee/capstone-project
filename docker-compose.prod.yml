@@ -1,0 +1,59 @@
+services:
+  frontend:
+    container_name: frontend-prod
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+
+  backend:
+    container_name: backend-prod
+    build: ./backend
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env.docker
+    environment:
+      - APP_ENV=production
+      - APP_AUTO_INIT_TABLES=false
+      - CORS_ALLOW_ORIGIN_REGEX=
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+
+  n8n:
+    container_name: n8n-prod
+    image: ${N8N_IMAGE:?Set N8N_IMAGE to a pinned n8n tag, for example n8nio/n8n:<version>}
+    ports:
+      - "5678:5678"
+    env_file:
+      - .env.docker
+    environment:
+      - N8N_HOST=${N8N_HOST:-localhost}
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=${N8N_PROTOCOL:-https}
+      - N8N_EDITOR_BASE_URL=${N8N_EDITOR_BASE_URL:-https://localhost:5678}
+      - WEBHOOK_URL=${WEBHOOK_URL:-https://localhost:5678/}
+      - GENERIC_TIMEZONE=Asia/Jakarta
+      - TZ=Asia/Jakarta
+      - N8N_SECURE_COOKIE=true
+      - N8N_RESTRICT_FILE_ACCESS_TO=/home/node/.n8n-files;/data/chatbot-knowledge
+      - N8N_BLOCK_ENV_ACCESS_IN_NODE=true
+    volumes:
+      - ./n8n-data:/home/node/.n8n
+      - ./docs/chatbot-knowledge:/data/chatbot-knowledge:ro
+    restart: unless-stopped
+
+  optimization-worker:
+    container_name: optimization-worker-prod
+    build: ./backend
+    env_file:
+      - .env.docker
+    environment:
+      - APP_ENV=production
+      - APP_AUTO_INIT_TABLES=false
+    command: python -m app.workers.optimization_worker
+    restart: unless-stopped
+    depends_on:
+      - backend

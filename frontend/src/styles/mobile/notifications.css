@@ -1,0 +1,16 @@
+@media (max-width: 767px) {
+  /* ========================================================
+     9. KOMPONEN: NOTIFICATIONS
+  ======================================================== */
+  .driver-mobile-notifications { display: grid; gap: 1.45rem; width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; }
+  .driver-mobile-notifications > div:first-child button, .driver-mobile-notifications > div:first-child span { min-height: auto !important; background: transparent !important; color: var(--role-mobile-accent) !important; font-size: 0.95rem; font-weight: 900; }
+  .driver-mobile-notifications article { border: 1px solid var(--role-mobile-border); border-left-width: 0.45rem; border-radius: 1.35rem; background: var(--role-mobile-surface); padding: 1.45rem 1.35rem; }
+  .driver-mobile-notifications article.danger { border-left-color: var(--role-mobile-danger); background: color-mix(in srgb, var(--role-mobile-danger) 8%, var(--role-mobile-surface)) !important; }
+  .driver-mobile-notifications article.warning { border-left-color: var(--role-mobile-warning); }
+  .driver-mobile-notifications article.info { border-left-color: #3b82f6; }
+  .driver-mobile-notifications article.success { border-left-color: var(--role-mobile-accent); }
+  .driver-mobile-notifications h3 { color: var(--role-mobile-text) !important; font-size: 1.15rem; font-weight: 900; }
+  .driver-mobile-notifications span { color: var(--role-mobile-muted); font-size: 0.92rem; font-weight: 800; white-space: nowrap; }
+  .driver-mobile-notifications p { margin-top: 1.05rem; color: var(--role-mobile-muted) !important; font-size: 1.02rem !important; font-weight: 700; line-height: 1.45; }
+
+}

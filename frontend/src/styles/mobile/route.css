@@ -1,0 +1,43 @@
+@media (max-width: 767px) {
+  /* ========================================================
+     7. KOMPONEN: ROUTE & TIMELINE
+  ======================================================== */
+  .driver-mobile-route { display: grid; gap: 1.45rem; width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; }
+  .driver-mobile-route-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; padding: 1.3rem 0.95rem; }
+  .driver-mobile-route-stats div { text-align: center; }
+  .driver-mobile-route-stats span { display: block; color: var(--role-mobile-muted); font-size: 0.75rem; font-weight: 900; line-height: 1.15; text-transform: uppercase; word-wrap: break-word; }
+  .driver-mobile-route-stats strong { display: block; margin-top: 0.7rem; color: var(--role-mobile-text); font-size: 1.45rem; font-weight: 900; line-height: 1.05; }
+
+  .driver-mobile-current-stop { padding: 1.55rem; }
+  .driver-mobile-current-badge {
+    display: inline-flex;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--role-mobile-warning) 20%, var(--role-mobile-surface));
+    padding: 0.35rem 0.85rem !important; /* Padding diperkecil */
+    color: var(--role-mobile-warning) !important;
+    font-size: 0.75rem !important; /* Font diperkecil */
+    font-weight: 900;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    white-space: nowrap !important; /* DILARANG patah ke baris baru */
+  }
+  .driver-mobile-current-stop > div > strong { color: var(--role-mobile-muted); font-size: 1rem; font-weight: 900; }
+  .driver-mobile-current-stop h2 { margin-top: 1.7rem; color: var(--role-mobile-text) !important; font-size: 1.72rem; font-weight: 900; line-height: 1.12; }
+  .driver-mobile-current-stop p { margin-top: 0.7rem; color: var(--role-mobile-muted) !important; font-size: 1.05rem !important; font-weight: 700; line-height: 1.45; }
+
+  .driver-mobile-map-frame { height: 16rem; margin-top: 1.45rem; overflow: hidden; border: 1px solid var(--role-mobile-border); border-radius: 1.25rem; background: var(--role-mobile-bg); }
+  .driver-mobile-complete-button { display: inline-flex; width: 100%; align-items: center; justify-content: center; gap: 0.8rem; margin-top: 1.5rem; background: #18bf86 !important; color: white !important; font-size: 1.05rem; text-transform: uppercase; }
+  .driver-mobile-complete-button svg { width: 1.55rem; height: 1.55rem; }
+  .driver-mobile-issue-link { width: 100%; min-height: 2.75rem !important; margin-top: 1.15rem; background: transparent !important; color: var(--role-mobile-muted) !important; font-size: 0.95rem; text-decoration: underline; }
+
+  .driver-mobile-timeline-card { padding: 1.35rem 1.15rem; }
+  .driver-mobile-timeline-item { position: relative; display: grid; grid-template-columns: 3.4rem minmax(0, 1fr); gap: 0.85rem; min-height: 4.4rem; }
+  .driver-mobile-timeline-item:not(:last-child)::before { content: ""; position: absolute; left: 1.35rem; top: 2.3rem; bottom: -0.4rem; width: 2px; background: var(--role-mobile-border); }
+  .driver-mobile-timeline-item > span { z-index: 1; display: inline-flex; width: 2.7rem; height: 2.7rem; align-items: center; justify-content: center; border-radius: 999px; background: var(--role-mobile-surface-2); color: var(--role-mobile-muted); font-weight: 900; }
+  .driver-mobile-timeline-item > span.done { background: #18bf86; color: #02140f; }
+  .driver-mobile-timeline-item > span.active { background: var(--role-mobile-warning); color: #111827; box-shadow: 0 0 1.2rem color-mix(in srgb, var(--role-mobile-warning) 52%, transparent); }
+  .driver-mobile-timeline-item svg { width: 1.25rem; height: 1.25rem; }
+  .driver-mobile-timeline-item strong { display: block; color: var(--role-mobile-text); font-size: 1.15rem; font-weight: 900; line-height: 1.15; }
+  .driver-mobile-timeline-item p { margin-top: 0.35rem; color: var(--role-mobile-muted) !important; font-size: 0.98rem !important; font-weight: 700; }
+
+}
