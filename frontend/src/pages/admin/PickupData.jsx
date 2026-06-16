@@ -662,13 +662,23 @@ export default function PickupDataPage() {
 
   async function confirmRegenerateBatch() {
     setShowRegenerateConfirm(false)
+    const reason = window.prompt(
+      t(
+        "pickup.regenerate_reason_prompt",
+        "Enter the audit reason for regenerating this pickup batch."
+      )
+    )
+    if (!reason?.trim()) {
+      setError(t("pickup.regenerate_reason_required", "Regeneration cancelled. Audit reason is required."))
+      return
+    }
 
     setBatchActionLoading("regenerate")
     setError("")
     setSuccess("")
 
     try {
-      const result = await regeneratePickupBatch(serviceDateInput)
+      const result = await regeneratePickupBatch(serviceDateInput, { dryRun: false, reason: reason.trim() })
       const generatedJobCodes = result.generated_job_codes || []
       setSuccess(
         result.inserted_count > 0

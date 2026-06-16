@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 
 import DashboardIcon from "../layout/DashboardIcon"
+import { createSignedDocumentUrl, openSignedDocument } from "../../lib/storage"
 import { getVendorDocumentLabel, getVendorDocumentRequirementLabel } from "../../lib/vendorDocuments"
 import {
   REQUIRED_VENDOR_DOCUMENTS,
@@ -126,6 +127,36 @@ function CloseIcon() {
 }
 
 function DocumentPreviewModal({ previewItem, onClose }) {
+  const [signedUrl, setSignedUrl] = useState("")
+
+  useEffect(() => {
+    let active = true
+
+    async function loadSignedUrl() {
+      if (!previewItem?.file_url) {
+        setSignedUrl("")
+        return
+      }
+
+      try {
+        const nextUrl = await createSignedDocumentUrl(previewItem.file_url)
+        if (active) {
+          setSignedUrl(nextUrl)
+        }
+      } catch {
+        if (active) {
+          setSignedUrl("")
+        }
+      }
+    }
+
+    loadSignedUrl()
+
+    return () => {
+      active = false
+    }
+  }, [previewItem?.file_url])
+
   if (!previewItem) {
     return null
   }
@@ -158,9 +189,9 @@ function DocumentPreviewModal({ previewItem, onClose }) {
         </div>
 
         <div className="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 dark:border-slate-700/70 dark:bg-slate-950">
-          {previewItem.file_url ? (
+          {signedUrl ? (
             <iframe
-              src={previewItem.file_url}
+              src={signedUrl}
               title={`Preview ${getVendorDocumentLabel(previewItem.document_type)}`}
             className="h-[70vh] w-full bg-white dark:bg-slate-950"
             />
@@ -172,15 +203,14 @@ function DocumentPreviewModal({ previewItem, onClose }) {
         </div>
 
         <div className="mt-4 flex justify-end">
-          <a
-            href={previewItem.file_url}
-            target="_blank"
-            rel="noreferrer"
+          <button
+            type="button"
+            onClick={() => openSignedDocument(previewItem.file_url)}
             className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700 dark:border-slate-700/80 dark:text-slate-200 dark:hover:border-teal-400/50 dark:hover:bg-teal-400/10 dark:hover:text-teal-100"
           >
             <DashboardIcon name="file" className="h-4 w-4" />
             Open in new tab
-          </a>
+          </button>
         </div>
       </div>
     </div>,

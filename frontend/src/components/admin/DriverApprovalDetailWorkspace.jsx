@@ -1,11 +1,11 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 
 import DashboardIcon from "../layout/DashboardIcon"
 import DatePicker from "../ui/DatePicker"
 import Input from "../ui/Input"
 import NoticeBanner from "../ui/NoticeBanner"
 import Select from "../ui/Select"
-import { supabase } from "../../lib/supabase"
+import { createSignedDocumentUrl } from "../../lib/storage"
 import {
   DRIVER_FUEL_TYPE_OPTIONS,
   DRIVER_VEHICLE_TYPE_OPTIONS,
@@ -31,18 +31,6 @@ const SITE_OPTIONS = [
   { value: "surabaya", label: "Surabaya" },
   { value: "all", label: "All Sites" },
 ]
-
-function normalizeStoragePath(filePath) {
-  if (!filePath) return ""
-  return decodeURIComponent(String(filePath).replace(/^documents\//, "").replace(/^\/+/, ""))
-}
-
-function getPublicDocumentUrl(filePath) {
-  const normalizedPath = normalizeStoragePath(filePath)
-  if (!normalizedPath) return ""
-  const { data } = supabase.storage.from("documents").getPublicUrl(normalizedPath)
-  return data?.publicUrl || ""
-}
 
 function formatStatusLabel(status) {
   if (!status) return "Draft"
@@ -264,8 +252,7 @@ function MiniMetricCard({ icon, label, value }) {
   )
 }
 
-function DocumentCard({ document, value, createdAt, onOpen }) {
-  const previewUrl = getPublicDocumentUrl(value)
+function DocumentCard({ document, value, createdAt, previewUrl, onOpen }) {
   const isImage = /\.(png|jpe?g|gif|webp|svg)$/i.test(String(value || ""))
 
   return (
@@ -387,8 +374,9 @@ export default function DriverApprovalDetailWorkspace({
 }) {
   const [activeTab, setActiveTab] = useState("personal")
   const [editingSection, setEditingSection] = useState("")
-  const profilePhotoUrl = getPublicDocumentUrl(profile?.photo_url)
-  const vehiclePhotoUrl = getPublicDocumentUrl(profile?.vehicle_photo_url)
+  const [signedDocumentUrls, setSignedDocumentUrls] = useState({})
+  const profilePhotoUrl = signedDocumentUrls[profile?.photo_url] || ""
+  const vehiclePhotoUrl = signedDocumentUrls[profile?.vehicle_photo_url] || ""
   const joinedDate = formatDate(profile?.created_at)
   const documentCountLabel = `${documentStats.uploaded}/${documentStats.total}`
   const cityOptions = useMemo(() => getBaliCityRegencyOptions(), [])
@@ -406,6 +394,46 @@ export default function DriverApprovalDetailWorkspace({
   )
   const isPersonalEditing = editingSection === "personal"
   const isVehicleEditing = editingSection === "vehicle"
+
+  useEffect(() => {
+    let active = true
+    const documentPaths = [
+      profile?.photo_url,
+      profile?.vehicle_photo_url,
+      ...documents.map((document) => profile?.[document.column]),
+    ].filter(Boolean)
+
+    async function loadSignedDocumentUrls() {
+      const entries = await Promise.all(
+        [...new Set(documentPaths)].map(async (path) => {
+          try {
+            const signedUrl = await createSignedDocumentUrl(path, { bucketName: "documents" })
+            return [path, signedUrl]
+          } catch {
+            return [path, ""]
+          }
+        })
+      )
+
+      if (active) {
+        setSignedDocumentUrls(Object.fromEntries(entries))
+      }
+    }
+
+    if (documentPaths.length) {
+      loadSignedDocumentUrls()
+    } else {
+      Promise.resolve().then(() => {
+        if (active) {
+          setSignedDocumentUrls({})
+        }
+      })
+    }
+
+    return () => {
+      active = false
+    }
+  }, [documents, profile])
 
   async function saveActiveSection() {
     await onSave?.()
@@ -557,7 +585,7 @@ export default function DriverApprovalDetailWorkspace({
           </div>
 
           <div className="grid gap-4 md:grid-cols-2">
-            <TextField label="Vehicle Name" value={form.vehicle_name} disabled={!isVehicleEditing} onChange={(event) => onChange("vehicle_name", event.target.value)} />
+            {/* <TextField label="Vehicle Name" value={form.vehicle_name} disabled={!isVehicleEditing} onChange={(event) => onChange("vehicle_name", event.target.value)} /> */}
             <TextField label="License Plate" value={form.plate} disabled={!isVehicleEditing} onChange={(event) => onChange("plate", event.target.value)} />
             <SelectField label="Vehicle Type" value={form.vehicle_type} disabled={!isVehicleEditing} onChange={(event) => onChange("vehicle_type", event.target.value)}>
               {DRIVER_VEHICLE_TYPE_OPTIONS.map((option) => (
@@ -619,6 +647,7 @@ export default function DriverApprovalDetailWorkspace({
               key={document.column}
               document={document}
               value={profile?.[document.column]}
+              previewUrl={signedDocumentUrls[profile?.[document.column]] || ""}
               createdAt={profile?.reviewed_at || profile?.created_at}
               onOpen={() => onOpenDocument(profile?.[document.column], document.folder)}
             />

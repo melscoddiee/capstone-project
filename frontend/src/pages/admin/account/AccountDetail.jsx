@@ -5,7 +5,7 @@ import AdminLayout from "../../../components/layout/AdminLayout"
 import DriverApprovalDetailWorkspace from "../../../components/admin/DriverApprovalDetailWorkspace"
 import Input from "../../../components/ui/Input"
 import Button from "../../../components/ui/Button"
-import { supabase } from "../../../lib/supabase"
+import { openSignedDocument } from "../../../lib/storage"
 import AccountActionMenu from "../../../components/admin/AccountActionMenu"
 import { useAuth } from "../../../context/AuthContext"
 import {
@@ -230,15 +230,20 @@ export default function AccountDetail({
     const candidates = getDocumentCandidates(filePath, folder)
 
     for (const candidate of candidates) {
-      const { data } = supabase.storage
-        .from("documents")
-        .getPublicUrl(candidate)
-
-      if (data?.publicUrl) {
-        window.open(data.publicUrl, "_blank", "noopener,noreferrer")
-        return
+      try {
+        const signedUrl = await openSignedDocument(candidate, { bucketName: "documents" })
+        if (signedUrl) {
+          return
+        }
+      } catch {
+        // Try the next historical path shape before surfacing a failure.
       }
     }
+
+    setFeedback({
+      tone: "error",
+      message: "Failed to open document.",
+    })
   }
 
   const commonFields = [
@@ -261,7 +266,7 @@ export default function AccountDetail({
   const extraFields =
     role === "driver"
       ? [
-          { key: "vehicle_name", label: "Vehicle Name" },
+          // { key: "vehicle_name", label: "Vehicle Name" },
           { key: "plate", label: "Plate Number" },
           { key: "vehicle_type", label: "Vehicle Type" },
           { key: "fuel_type", label: "Fuel Type" },

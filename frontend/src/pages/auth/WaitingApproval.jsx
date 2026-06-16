@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom"
 
 import PendingWorkspaceLayout from "../../components/layout/PendingWorkspaceLayout"
 import DashboardIcon from "../../components/layout/DashboardIcon"
+import logo from "../../assets/images/logo.jpg"
 import ApprovalRedirectScreen from "../../components/ui/ApprovalRedirectScreen"
 import ConfirmDialog from "../../components/ui/ConfirmDialog"
 import NoticeBanner from "../../components/ui/NoticeBanner"
@@ -310,6 +311,105 @@ function TimelineStepCard({ item, isLast, onNavigate }) {
   )
 }
 
+function MobileWaitingApprovalChecklist({ user, progress }) {
+  const hasSubmitted = user?.status === APPROVAL_STATUS.SUBMITTED
+  const hasCoreData =
+    progress.totalFieldCount > 0 &&
+    progress.completedFieldCount >= Math.ceil(progress.totalFieldCount * 0.6)
+  const hasDocuments = progress.completedDocumentCount > 0 || progress.documentsComplete
+  const items = [
+    {
+      title: "Account Created",
+      subtitle: user?.email || "Account ready",
+      state: "done",
+      icon: "check",
+    },
+    {
+      title: "Personal Data & Vehicle",
+      subtitle: "Provide your identity, address, and vehicle details.",
+      state: hasSubmitted || hasCoreData ? "done" : "active",
+      icon: hasSubmitted || hasCoreData ? "check" : "",
+    },
+    {
+      title: "Document Upload",
+      subtitle: "Upload KTP, SIM, and STNK.",
+      state: hasDocuments || hasSubmitted ? "done" : hasCoreData ? "active" : "pending",
+      icon: hasDocuments || hasSubmitted ? "check" : "",
+    },
+    {
+      title: "Admin Verification",
+      subtitle: "Wait for our team to verify your application.",
+      state: hasSubmitted ? "active" : "locked",
+      icon: hasSubmitted ? "clock" : "lock",
+    },
+  ]
+
+  return (
+    <section className="driver-mobile-onboarding-checklist">
+      <p className="driver-mobile-section-title">PROGRESS CHECKLIST</p>
+      <div className="driver-mobile-checklist-card">
+        {items.map((item) => (
+          <div key={item.title} className={`driver-mobile-onboarding-checkitem ${item.state}`}>
+            <span>{item.icon ? <DashboardIcon name={item.icon} /> : null}</span>
+            <div>
+              <strong>{item.title}</strong>
+              <p>{item.subtitle}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function MobileWaitingApprovalDashboard({ user, progress, onContinue }) {
+  const isSubmitted = user?.status === APPROVAL_STATUS.SUBMITTED
+  const isRevision =
+    user?.status === APPROVAL_STATUS.SEND_BACK ||
+    user?.status === APPROVAL_STATUS.REJECTED
+  const title = isSubmitted
+    ? "Application Submitted"
+    : isRevision
+      ? "Revision Needed"
+      : "Registration Draft"
+  const description = isSubmitted
+    ? "Your application is waiting for admin verification."
+    : isRevision
+      ? "Review the admin note, update your data, then submit again."
+      : "Complete your data to join EcoBali as a driver."
+  const buttonLabel = isSubmitted
+    ? "Waiting Verification"
+    : isRevision
+      ? "Perbaiki Registrasi"
+      : "Lanjutkan Registrasi"
+
+  return (
+    <div className="driver-mobile-onboarding-home">
+      <div className="driver-mobile-onboarding-workspace-header">
+        <div className="driver-mobile-workspace-brand">
+          <img src={logo} alt="Waste4Change" />
+          <strong>Driver Workspace</strong>
+        </div>
+        <span aria-hidden="true">
+          <DashboardIcon name="helpCircle" />
+        </span>
+      </div>
+
+      <section className="driver-mobile-onboarding-status-card">
+        <p>ONBOARDING STATUS</p>
+        <h1>{title}</h1>
+        <span>{description}</span>
+        <button type="button" onClick={onContinue} disabled={isSubmitted}>
+          {buttonLabel}
+          {!isSubmitted ? <DashboardIcon name="arrowRight" className="w-5 h-5" /> : null}
+        </button>
+      </section>
+
+      <MobileWaitingApprovalChecklist user={user} progress={progress} />
+    </div>
+  )
+}
+
 export default function WaitingApproval() {
   const navigate = useNavigate()
   const location = useLocation()
@@ -341,6 +441,7 @@ export default function WaitingApproval() {
     () => buildReviewNotice(user?.status, user?.review_note),
     [user?.review_note, user?.status]
   )
+  const isDriverWaitingWorkspace = progress.role === "driver" || getEffectiveRole(user) === "driver"
   const waitingApprovalSnapshot = useMemo(() => {
     const statusLabel = formatStatusLabel(progress.status, progress.siteBlocked)
     const nextRecommendedStep = progress.siteBlocked
@@ -408,7 +509,11 @@ export default function WaitingApproval() {
     let active = true
 
     if (getEffectiveRole(user) !== "vendor" || isApproved) {
-      setVendorPendingProgress(null)
+      window.queueMicrotask(() => {
+        if (active) {
+          setVendorPendingProgress(null)
+        }
+      })
       return () => {
         active = false
       }
@@ -487,7 +592,15 @@ export default function WaitingApproval() {
 
   return (
     <PendingWorkspaceLayout>
-      <div className="space-y-6">
+      {isDriverWaitingWorkspace ? (
+        <MobileWaitingApprovalDashboard
+          user={user}
+          progress={progress}
+          onContinue={() => navigate("/onboarding")}
+        />
+      ) : null}
+
+      <div className={`space-y-6 ${isDriverWaitingWorkspace ? "pending-waiting-desktop-content" : ""}`}>
         {LOW_EGRESS_MODE_ENABLED ? (
           <NoticeBanner message={LOW_EGRESS_NOTICE} tone="info" />
         ) : null}

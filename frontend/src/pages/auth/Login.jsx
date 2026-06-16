@@ -35,6 +35,10 @@ const ROLE_COPY = {
     title: "Welcome Admin!",
     subtitle: "Please enter your details to login.",
   },
+  customer: {
+    title: "Welcome Customer!",
+    subtitle: "Sign in to track your service registration and pickup status.",
+  },
 }
 
 export default function Login() {
@@ -64,6 +68,11 @@ export default function Login() {
       }
 
   function handleBack() {
+    if (roleHint === "customer") {
+      navigate("/customer", { replace: true })
+      return
+    }
+
     navigate("/", { replace: true })
   }
 
@@ -71,7 +80,7 @@ export default function Login() {
     if (noticeCode === "register-success") {
       return t(
         "login.notice_registered",
-        "Registration submitted successfully. Sign in after your account is approved."
+        "Registration submitted successfully"
       )
     }
 
@@ -106,17 +115,25 @@ export default function Login() {
       return trimmedValue
     }
 
-    const { data, error } = await supabase
+    const { data, error } = await supabase.rpc("resolve_login_email", {
+      identifier: trimmedValue,
+    })
+
+    if (!error && data) {
+      return data
+    }
+
+    const { data: fallbackData, error: fallbackError } = await supabase
       .from("profiles")
       .select("email")
       .eq("username", trimmedValue)
       .single()
 
-    if (error || !data?.email) {
+    if (fallbackError || !fallbackData?.email) {
       throw new Error(t("login.error_username_not_found", "Username was not found."))
     }
 
-    return data.email
+    return fallbackData.email
   }
 
   const forgotPasswordHref = roleHint ? `/forgot-password?role=${roleHint}` : "/forgot-password"
@@ -223,13 +240,46 @@ export default function Login() {
         throw new Error(t("login.error_failed", "Login failed. Please try again."))
       }
 
-      const { data: profile, error: profileError } = await supabase
+      let { data: profile, error: profileError } = await supabase
         .from("profiles")
         .select("*")
         .eq("id", authResult.user.id)
-        .single()
+        .maybeSingle()
 
       if (profileError) throw profileError
+
+      if (!profile && roleHint === "customer") {
+        const emailUsername = String(authResult.user.email || email).split("@")[0]
+        const { data: createdProfile, error: createProfileError } = await supabase
+          .from("profiles")
+          .insert([
+            {
+              id: authResult.user.id,
+              username: emailUsername,
+              full_name: emailUsername,
+              email: authResult.user.email || email,
+              phone: null,
+              role: "customer",
+              requested_role: "customer",
+              site: "ecobali",
+              status: "approved",
+            },
+          ])
+          .select("*")
+          .maybeSingle()
+
+        if (createProfileError) throw createProfileError
+        profile = createdProfile
+      }
+
+      if (!profile) {
+        throw new Error(
+          t(
+            "login.error_profile_missing",
+            "Account profile was not found. Please complete registration again or contact admin."
+          )
+        )
+      }
 
       const userRole = normalizeRole(profile.role || profile.requested_role)
       const normalizedRoleHint = roleHint === "admin" ? "admin" : normalizeRole(roleHint)
