@@ -1,10 +1,13 @@
 services:
   frontend:
     container_name: frontend
-    build: ./frontend
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
     ports:
       - "5173:5173"
     environment:
+      - APP_ENV=development
       - API_PROXY_TARGET=http://backend:8000
       - N8N_PROXY_TARGET=http://n8n:5678
     volumes:
@@ -21,6 +24,9 @@ services:
       - "8000:8000"
     env_file:
       - .env.docker
+    environment:
+      - APP_ENV=development
+      - APP_AUTO_INIT_TABLES=true
     volumes:
       - ./backend:/app
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
@@ -53,6 +59,9 @@ services:
     build: ./backend
     env_file:
       - .env.docker
+    environment:
+      - APP_ENV=development
+      - APP_AUTO_INIT_TABLES=true
     volumes:
       - ./backend:/app
     command: python -m app.workers.optimization_worker
