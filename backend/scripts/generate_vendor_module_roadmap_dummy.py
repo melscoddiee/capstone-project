@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import json
 import math
+import os
 import random
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -14,6 +15,63 @@ OUTPUT_DIR = ROOT / "fixtures" / "vendor_module_roadmap_dummy"
 SEED = 20260510
 RNG = random.Random(SEED)
 SELECTION_VENDOR_COUNT = 1000
+
+# ─── Hybrid mode (opt-in) ──────────────────────────────────────────────────────
+# When enabled, vendor identities are sourced from the real cleaned dataset
+# (vendors_real.csv) and capability patterns are sampled from the Tier 1 anchor
+# distribution (tier1_distribution_summary.json) instead of being generated from
+# scratch. Scores and outcomes remain synthetic because real performance data is
+# not yet available. Disable by leaving the env var unset to fall back to the
+# original generator behaviour.
+USE_HYBRID = os.getenv("USE_HYBRID_GENERATOR", "false").strip().lower() in {"1", "true", "yes"}
+REAL_DATA_DIR = ROOT / "fixtures" / "vendor_real"
+REAL_IDENTITIES_PATH = REAL_DATA_DIR / "vendors_real.csv"
+TIER1_DISTRIBUTION_PATH = REAL_DATA_DIR / "tier1_distribution_summary.json"
+
+
+def _load_real_identities() -> list[dict]:
+    if not REAL_IDENTITIES_PATH.exists():
+        return []
+    with REAL_IDENTITIES_PATH.open(newline="", encoding="utf-8") as fh:
+        return list(csv.DictReader(fh))
+
+
+def _load_tier1_distribution() -> dict:
+    if not TIER1_DISTRIBUTION_PATH.exists():
+        return {}
+    return json.loads(TIER1_DISTRIBUTION_PATH.read_text(encoding="utf-8"))
+
+
+REAL_IDENTITIES: list[dict] = _load_real_identities() if USE_HYBRID else []
+TIER1_DISTRIBUTION: dict = _load_tier1_distribution() if USE_HYBRID else {}
+
+if USE_HYBRID and (not REAL_IDENTITIES or not TIER1_DISTRIBUTION):
+    # Hybrid was requested but inputs are missing — bail rather than silently
+    # producing a half-real dataset that would be impossible to defend.
+    raise RuntimeError(
+        "Hybrid generator requested but real-data inputs are missing. "
+        f"Expected: {REAL_IDENTITIES_PATH} and {TIER1_DISTRIBUTION_PATH}. "
+        "Run extract_tier1_anchor.py and clean_real_vendor_data.py first."
+    )
+
+
+# Map Tier 1 service-type labels to the generator's internal service types so
+# that the anchor distribution can drive realistic service-mix sampling.
+HYBRID_SERVICE_TYPE_MAP = {
+    "Trading": "Last mile collection",
+    "RWM": "Municipal waste hauling",
+    "Trading & RWM": "MRF to landfill transfer",
+}
+
+# Anchor capability key → generator's vehicle_type label
+HYBRID_CAPABILITY_TO_VEHICLE = {
+    "capability_pickup": "Pickup Truck",
+    "capability_cde": "Box Truck",
+    "capability_cdd": "Box Truck",
+    "capability_fuso": "Container Truck",
+    "capability_tronton": "Container Truck",
+    "capability_dumptruck": "Dump Truck",
+}
 SELECTION_REQUIRED_DOCUMENTS = ("NIB_OSS", "NPWP", "COMPANY_PROFILE", "LOGISTICS_CAPABILITY")
 SELECTION_CONDITIONAL_DOCUMENTS = ("OPERATIONAL_TRANSPORT_DOCS",)
 SELECTION_OPTIONAL_DOCUMENTS = ("PROJECT_REFERENCE", "CERTIFICATION")
@@ -426,6 +484,51 @@ def _selection_recommendation(qualification_status: str, ahp_score: float, risk_
     return "Not recommended"
 
 
+# ─── Hybrid sampling helpers (no-op when USE_HYBRID is False) ─────────────────
+
+def _sample_from_proportions(proportions: dict[str, float]) -> str:
+    """Categorical sample from {label: probability}. RNG is the shared seeded generator."""
+    if not proportions:
+        return ""
+    labels = list(proportions.keys())
+    weights = [max(0.0, float(proportions[label])) for label in labels]
+    return RNG.choices(labels, weights=weights, k=1)[0] if any(weights) else labels[0]
+
+
+def _sample_anchor_service_type() -> str:
+    """Pick a Tier 1 service-type label (Trading / RWM / Trading & RWM)."""
+    return _sample_from_proportions(TIER1_DISTRIBUTION.get("service_type_distribution", {}))
+
+
+def _sample_anchor_capabilities(anchor_service: str) -> dict[str, bool]:
+    """Per-capability Bernoulli sample using the conditional distribution from
+    Tier 1 (capability_by_service_type). Falls back to the marginal if the
+    service-type bucket is missing."""
+    by_service = TIER1_DISTRIBUTION.get("capability_by_service_type", {})
+    distribution = by_service.get(anchor_service) or TIER1_DISTRIBUTION.get("capability_marginal", {})
+    return {key: RNG.random() < float(probability) for key, probability in distribution.items()}
+
+
+def _capability_strength_from_anchor(capabilities: dict[str, bool]) -> float:
+    """Translate sampled capability flags into a [0,1] strength used downstream
+    by the rest of the generator. More vehicle types present → higher strength,
+    weighted slightly toward heavy-duty types (Tronton, Fuso, Dumptruck)."""
+    weights = {
+        "capability_pickup": 0.5,
+        "capability_cde": 0.7,
+        "capability_cdd": 1.0,
+        "capability_fuso": 1.1,
+        "capability_tronton": 1.2,
+        "capability_dumptruck": 0.9,
+        "capability_other_vehicle": 0.4,
+    }
+    numerator = sum(weights[key] for key, present in capabilities.items() if present and key in weights)
+    denominator = sum(weights.values())
+    raw = numerator / denominator if denominator else 0.0
+    # Soft floor so vendors with no flagged capability still produce a usable score band.
+    return clamp(0.35 + raw * 0.65, 0.35, 0.99)
+
+
 def build_initial_selection_tables(total_vendors: int = SELECTION_VENDOR_COUNT) -> tuple[list[dict], list[dict]]:
     cities = [
         "Jakarta",
@@ -485,10 +588,31 @@ def build_initial_selection_tables(total_vendors: int = SELECTION_VENDOR_COUNT) 
     january_2026_count = total_vendors - historical_2024_count - historical_2025_count
 
     for index in range(1, total_vendors + 1):
-        vendor_id = f"SELV-{index:04d}"
-        city = cities[(index - 1) % len(cities)]
-        service_type = service_types[(index - 1) % len(service_types)]
-        vehicle_type = vehicle_types[(index - 1) % len(vehicle_types)]
+        # ── Identity & capability: hybrid mode draws from real data + anchor distribution ──
+        real_row = REAL_IDENTITIES[index - 1] if (USE_HYBRID and index - 1 < len(REAL_IDENTITIES)) else None
+        if USE_HYBRID and real_row:
+            vendor_id = real_row.get("vendor_code") or f"SELV-{index:04d}"
+            # City: prefer real value when present, else fall back to the cyclic list
+            city = real_row.get("city") or cities[(index - 1) % len(cities)]
+            # Service mix follows the Tier 1 distribution and maps to generator's labels
+            anchor_service = _sample_anchor_service_type()
+            service_type = HYBRID_SERVICE_TYPE_MAP.get(anchor_service, service_types[(index - 1) % len(service_types)])
+            # Capability flags sampled conditional on the anchor service type
+            anchor_caps = _sample_anchor_capabilities(anchor_service)
+            # Pick a primary vehicle from the sampled capability set
+            present_caps = [key for key, present in anchor_caps.items() if present]
+            if present_caps:
+                primary_cap = RNG.choice(present_caps)
+                vehicle_type = HYBRID_CAPABILITY_TO_VEHICLE.get(primary_cap, vehicle_types[(index - 1) % len(vehicle_types)])
+            else:
+                vehicle_type = vehicle_types[(index - 1) % len(vehicle_types)]
+        else:
+            vendor_id = f"SELV-{index:04d}"
+            city = cities[(index - 1) % len(cities)]
+            service_type = service_types[(index - 1) % len(service_types)]
+            vehicle_type = vehicle_types[(index - 1) % len(vehicle_types)]
+            anchor_caps = None
+
         pricing_model = pricing_models[(index - 1) % len(pricing_models)]
         business_type = business_types[(index - 1) % len(business_types)]
         if index <= historical_2024_count:
@@ -503,10 +627,21 @@ def build_initial_selection_tables(total_vendors: int = SELECTION_VENDOR_COUNT) 
             created_at = datetime(2026, 1, 1) + timedelta(days=offset % max(january_2026_count, 1))
             submission_period = "2026-01"
         quote_valid_until = created_at.date() + timedelta(days=30 + (index % 45))
-        base_strength = clamp(RNG.betavariate(2.8, 1.7), 0.35, 0.97)
+
+        # In hybrid mode, capability strength is derived from the anchor-sampled
+        # vehicle profile so that downstream logistics scores follow real patterns.
+        if USE_HYBRID and anchor_caps is not None:
+            anchor_capability_strength = _capability_strength_from_anchor(anchor_caps)
+            base_strength = clamp(anchor_capability_strength + RNG.uniform(-0.05, 0.05), 0.35, 0.97)
+        else:
+            base_strength = clamp(RNG.betavariate(2.8, 1.7), 0.35, 0.97)
 
         legal_strength = clamp(base_strength + RNG.uniform(-0.08, 0.08), 0.25, 0.99)
-        capability_strength = clamp(base_strength + RNG.uniform(-0.10, 0.10), 0.25, 0.99)
+        if USE_HYBRID and anchor_caps is not None:
+            # Anchor-derived capability strength replaces the noisy strength
+            capability_strength = clamp(anchor_capability_strength + RNG.uniform(-0.06, 0.06), 0.25, 0.99)
+        else:
+            capability_strength = clamp(base_strength + RNG.uniform(-0.10, 0.10), 0.25, 0.99)
         fit_strength = clamp(base_strength + RNG.uniform(-0.10, 0.12), 0.20, 0.99)
         experience_strength = clamp(base_strength + RNG.uniform(-0.15, 0.08), 0.15, 0.99)
         responsiveness_strength = clamp(base_strength + RNG.uniform(-0.12, 0.12), 0.20, 0.99)
@@ -1379,6 +1514,15 @@ def write_readme() -> None:
 
 def main() -> None:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+
+    if USE_HYBRID:
+        print(
+            f"Hybrid mode ON — using {len(REAL_IDENTITIES)} real identities from "
+            f"{REAL_IDENTITIES_PATH.name} and anchor distribution (n={TIER1_DISTRIBUTION.get('n_vendors', 0)}) "
+            f"from {TIER1_DISTRIBUTION_PATH.name}."
+        )
+    else:
+        print("Hybrid mode OFF — using fully synthetic identities (legacy behaviour).")
 
     vendors, capabilities = build_vendor_catalog()
     selection_master_rows, selection_assessment_rows = build_initial_selection_tables()

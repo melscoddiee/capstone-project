@@ -1,0 +1,17 @@
+vendor_code,status,location_raw,location_area,service_type,goods_type,has_waste_permit,waste_permit_field_present,capability_count,capability_pickup,capability_cde,capability_cdd,capability_fuso,capability_tronton,capability_dumptruck,capability_other_vehicle
+V_T1_001,Mitra,Jakarta Selatan,Jakarta,Trading & RWM,Finished Goods & Sampah Domestik,0,1,5,1,1,1,1,1,0,0
+V_T1_002,Mitra,Kab. Bogor,Bogor,RWM,Residu-RDF,1,1,1,0,0,0,0,1,0,0
+V_T1_003,Mitra,Kota Bekasi,Bekasi,Trading & RWM,Finished Goods & Sampah Domestik,0,1,1,0,0,1,0,0,0,0
+V_T1_004,Potensial,Kota Bekasi,Bekasi,Trading,Finished Goods,0,1,0,0,0,0,0,0,0,0
+V_T1_005,Potensial,Kota Depok,Depok,RWM,Sampah Domestik,0,0,0,0,0,0,0,0,0,0
+V_T1_006,Potensial,Jakarta Utara,Jakarta,RWM,Sampah Domestik,0,0,2,1,0,0,0,0,1,0
+V_T1_007,Mitra,Jakarta Timur,Jakarta,RWM,Sampah Domestik,1,1,2,0,0,1,0,0,1,0
+V_T1_008,Potensial,Kota Bekasi,Bekasi,RWM,Finished Goods & Sampah Domestik,0,1,1,0,1,0,0,0,0,0
+V_T1_009,Mitra,Bekasi,Bekasi,Trading & RWM,Finished Goods & Sampah Domestik,0,1,1,0,0,1,0,0,0,0
+V_T1_010,Potensial,Jakarta Selatan,Jakarta,Trading,Finished Goods,0,1,4,1,1,1,0,1,0,0
+V_T1_011,Potensial,Jakarta Selatan,Jakarta,RWM,Sampah Domestik,1,1,1,0,0,0,0,1,0,0
+V_T1_012,Mitra,Kota Bekasi,Bekasi,Trading,Finished Goods,0,1,5,1,1,1,1,1,0,0
+V_T1_013,Potensial,Tanggerang Selatan,Tangerang,Trading,Finished Goods,0,0,0,0,0,0,0,0,0,0
+V_T1_014,Mitra,Jakarta Pusat,Jakarta,RWM,Finished Goods & Sampah Domestik,1,1,2,0,0,1,0,0,1,0
+V_T1_015,Mitra,Jakarta Selatan,Jakarta,Trading & RWM,Finished Goods & Sampah Domestik,0,1,5,1,1,1,1,1,0,0
+V_T1_016,Potensial,Jakarta Selatan,Jakarta,Trading,Finished Goods,0,1,4,1,1,1,1,0,0,0
