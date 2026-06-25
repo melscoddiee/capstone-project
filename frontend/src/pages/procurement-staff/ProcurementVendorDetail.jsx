@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 
 import ApprovalDecisionBar from "../../components/admin/ApprovalDecisionBar"
+import QualificationScoreCard from "../../components/admin/QualificationScoreCard"
 import VendorReviewPanel, { VendorStatusBadge } from "../../components/admin/VendorReviewPanel"
 import { ApprovalErrorBanner } from "../../components/admin/ApprovalWorkspace"
 import {
@@ -143,6 +144,16 @@ export default function ProcurementVendorDetail() {
                     <VendorStatusBadge status={vendor.status} />
                     <VendorStatusBadge status={vendor.qualification_status || "missing"} />
                     <VendorStatusBadge status={vendor.selection_status || "missing"} />
+                    {vendor.revision_count > 0 ? (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800 dark:border-amber-300/60 dark:bg-amber-400/10 dark:text-amber-100">
+                        Revision {vendor.revision_count} / 3
+                      </span>
+                    ) : null}
+                  </div>
+                ) : null}
+                {vendor?.last_send_back_reason && vendor.status === "revision_requested" ? (
+                  <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-300/60 dark:bg-amber-400/10 dark:text-amber-100">
+                    <span className="font-semibold">Pending revision:</span> {vendor.last_send_back_reason}
                   </div>
                 ) : null}
               </div>
@@ -183,6 +194,10 @@ export default function ProcurementVendorDetail() {
         </section>
 
         <ApprovalErrorBanner message={error} />
+
+        {!loading && vendor?.qualification_score ? (
+          <QualificationScoreCard score={vendor.qualification_score} />
+        ) : null}
 
         {loading ? (
           <div className="rounded-2xl border border-slate-200/80 bg-white px-6 py-16 text-center text-sm text-slate-400 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:text-slate-500 dark:shadow-none">
