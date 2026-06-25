@@ -142,7 +142,7 @@ export default function ApprovalDecisionBar({
         value={reason}
         onChange={setReason}
         onClose={closeDialog}
-        onSubmit={() => submitAction(dialogMode === "send_back" ? "hold" : dialogMode, reason)}
+        onSubmit={() => submitAction(dialogMode, reason)}
         loading={loading}
         error={error}
         placeholder={copy.reasonPlaceholder}
