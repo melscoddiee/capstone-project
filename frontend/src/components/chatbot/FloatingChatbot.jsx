@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useLocation } from "react-router-dom"
 import { useAuth } from "../../hooks/useAuth"
 import { usePageSnapshot } from "../../hooks/usePageSnapshot"
@@ -11,7 +11,11 @@ const PUBLIC_CHATBOT_PATH_PREFIXES = [
   "/reset-password",
 ]
 const CHAT_SESSION_STORAGE_KEY_PREFIX = "w4c-chat-session-id"
+const CHAT_MESSAGES_STORAGE_KEY_PREFIX = "w4c-chat-messages"
 const HISTORY_LIMIT = 8
+const STORED_MESSAGE_LIMIT = 50
+const SOURCE_DISPLAY_LIMIT = 3
+const SUGGESTED_QUESTION_LIMIT = 4
 const BASE_WELCOME_MESSAGE =
   "Aku bisa bantu jelaskan alur halaman ini, langkah berikutnya, dan alasan kenapa status tertentu masih tertahan."
 const DEFAULT_STARTER_PROMPTS = [
@@ -95,6 +99,36 @@ const FOLLOW_UP_RULES_BY_SCOPE = {
         "Apa yang harus driver lakukan berikutnya?",
         "Bagaimana cek next stop?",
         "Kalau route belum muncul saya cek apa?",
+      ],
+    },
+  ],
+  customer_dashboard: [
+    {
+      pattern: /pickup|jadwal|payment|bayar|subscription|langganan/i,
+      prompts: [
+        "Kenapa customer belum melihat jadwal pickup?",
+        "Apa arti status payment dan subscription?",
+        "Langkah berikutnya apa untuk customer ini?",
+      ],
+    },
+  ],
+  customer_pickup_status: [
+    {
+      pattern: /jadwal|pickup|schedule|payment|subscription|aktif/i,
+      prompts: [
+        "Kenapa jadwal pickup belum muncul?",
+        "Apa readiness yang harus dicek?",
+        "Kalau subscription active tapi belum ada next pickup kenapa?",
+      ],
+    },
+  ],
+  customer_service_registration: [
+    {
+      pattern: /payment|continue|disabled|lokasi|package|paket/i,
+      prompts: [
+        "Kenapa Continue to Payment disabled?",
+        "Apa field wajib di service registration?",
+        "Kenapa koordinat Bali penting?",
       ],
     },
   ],
@@ -324,6 +358,45 @@ const PROMPT_PRESETS_BY_SCOPE = {
       "Apa batasan vendor module saat ini?",
     ],
   },
+  customer_dashboard: {
+    starters: [
+      "Halaman ini digunakan untuk apa?",
+      "Kenapa customer belum melihat jadwal pickup?",
+      "Apa arti payment dan subscription status?",
+      "Langkah berikutnya apa?",
+    ],
+    followUps: [
+      "Kalau payment belum paid harus apa?",
+      "Kalau subscription active tapi next pickup kosong kenapa?",
+      "Apa yang perlu dicek dari service overview?",
+    ],
+  },
+  customer_pickup_status: {
+    starters: [
+      "Halaman ini digunakan untuk apa?",
+      "Kenapa jadwal pickup belum muncul?",
+      "Apa readiness yang harus dicek?",
+      "Apa arti schedule visible?",
+    ],
+    followUps: [
+      "Apa urutan readiness customer?",
+      "Kalau next pickup belum ada apa penyebabnya?",
+      "Kapan admin perlu generate pickup jobs?",
+    ],
+  },
+  customer_service_registration: {
+    starters: [
+      "Halaman ini digunakan untuk apa?",
+      "Kenapa Continue to Payment disabled?",
+      "Field wajib apa saja?",
+      "Kenapa lokasi Bali harus valid?",
+    ],
+    followUps: [
+      "Apa yang perlu dicek sebelum submit?",
+      "Bagaimana package memengaruhi pickup day?",
+      "Apa langkah setelah submit registration?",
+    ],
+  },
   vendor_profile: {
     starters: [
       "Halaman ini digunakan untuk apa?",
@@ -421,15 +494,6 @@ function normalizeChatError(error) {
   return message
 }
 
-function getResponseText(payload) {
-  if (!payload) return ""
-  if (typeof payload === "string") return payload
-  if (Array.isArray(payload)) return getResponseText(payload[0])
-
-  const text = payload.reply || payload.text || payload.output || ""
-  return typeof text === "string" ? sanitizeChatText(text) : sanitizeChatText(JSON.stringify(text))
-}
-
 function resolveWebhookUrl() {
   const configuredWebhookUrl = import.meta.env.VITE_CHATBOT_WEBHOOK_URL?.trim()
 
@@ -471,6 +535,92 @@ function sanitizeChatText(value) {
     .trim()
 }
 
+function normalizeConfidence(value) {
+  const confidence = String(value || "").trim().toLowerCase()
+  return ["high", "medium", "low"].includes(confidence) ? confidence : ""
+}
+
+function normalizeResponseSources(value) {
+  if (!value) {
+    return []
+  }
+
+  const sourceItems = Array.isArray(value) ? value : [value]
+
+  return sourceItems
+    .map((source) => {
+      if (typeof source === "string") {
+        return {
+          file: sanitizeChatText(source),
+          section: "",
+        }
+      }
+
+      if (!source || typeof source !== "object") {
+        return null
+      }
+
+      return {
+        file: sanitizeChatText(
+          source.file || source.file_name || source.source_path || source.source || ""
+        ),
+        section: sanitizeChatText(source.section || source.heading || source.topic || ""),
+      }
+    })
+    .filter((source) => source?.file || source?.section)
+    .slice(0, SOURCE_DISPLAY_LIMIT)
+}
+
+function normalizeSuggestedQuestions(value) {
+  const questionItems = Array.isArray(value) ? value : []
+
+  return uniquePrompts(
+    questionItems.map((question) => sanitizeChatText(question))
+  ).slice(0, SUGGESTED_QUESTION_LIMIT)
+}
+
+function normalizeChatbotResponse(payload) {
+  if (!payload) {
+    return {
+      reply: "",
+      sources: [],
+      confidence: "",
+      suggestedQuestions: [],
+    }
+  }
+
+  if (typeof payload === "string") {
+    return {
+      reply: sanitizeChatText(payload),
+      sources: [],
+      confidence: "",
+      suggestedQuestions: [],
+    }
+  }
+
+  if (Array.isArray(payload)) {
+    return normalizeChatbotResponse(payload[0])
+  }
+
+  const text = payload.reply || payload.text || payload.output || ""
+  const reply =
+    typeof text === "string"
+      ? sanitizeChatText(text)
+      : sanitizeChatText(JSON.stringify(text))
+
+  return {
+    reply,
+    sources: normalizeResponseSources(payload.sources || payload.source),
+    confidence: normalizeConfidence(payload.confidence),
+    suggestedQuestions: normalizeSuggestedQuestions(
+      payload.suggestedQuestions ||
+        payload.suggested_questions ||
+        payload.followUpPrompts ||
+        payload.follow_up_prompts
+    ),
+  }
+}
+
 function resolveViewerRole(user, pageScope) {
   const explicitRole = user?.role || user?.requested_role
   if (explicitRole) return explicitRole
@@ -501,7 +651,7 @@ function buildWelcomeMessage(pageContext, pageSnapshot) {
   return messageByScope[pageContext?.pageScope] || `${BASE_WELCOME_MESSAGE} Fokus saat ini: ${pageLabel}.${statusText}`
 }
 
-function buildChatScopeKey(user, userRole, pageScope, pathname) {
+function buildChatScopeKey(user, userRole) {
   const userIdentity =
     user?.id ||
     user?.email ||
@@ -510,7 +660,14 @@ function buildChatScopeKey(user, userRole, pageScope, pathname) {
     user?.requested_email ||
     "anonymous"
 
-  return `${CHAT_SESSION_STORAGE_KEY_PREFIX}:${userRole}:${userIdentity}:${pageScope || "unknown-page"}:${pathname || "/"}`
+  return `${CHAT_SESSION_STORAGE_KEY_PREFIX}:${userRole}:${userIdentity}`
+}
+
+function buildChatMessagesStorageKey(chatScopeKey) {
+  return chatScopeKey.replace(
+    CHAT_SESSION_STORAGE_KEY_PREFIX,
+    CHAT_MESSAGES_STORAGE_KEY_PREFIX
+  )
 }
 
 function resolveChatSessionId(storageKey) {
@@ -536,6 +693,107 @@ function buildHistoryPayload(messages) {
       role: message.sender === "assistant" ? "assistant" : "user",
       content: message.text,
     }))
+}
+
+function createWelcomeChatMessage(welcomeMessage) {
+  return {
+    id: "welcome",
+    sender: "assistant",
+    text: welcomeMessage,
+  }
+}
+
+function normalizeStoredChatMessages(value) {
+  if (!Array.isArray(value)) {
+    return []
+  }
+
+  return value
+    .filter((message) => message?.id && message?.sender && message?.text)
+    .filter((message) => ["assistant", "user"].includes(message.sender))
+    .map((message) => ({
+      id: String(message.id),
+      sender: message.sender,
+      text: sanitizeChatText(message.text),
+      confidence: normalizeConfidence(message.confidence),
+      sources: normalizeResponseSources(message.sources),
+      suggestedQuestions: normalizeSuggestedQuestions(message.suggestedQuestions),
+    }))
+    .filter((message) => message.text)
+    .slice(-STORED_MESSAGE_LIMIT)
+}
+
+function loadStoredChatMessages(storageKey) {
+  if (typeof window === "undefined") {
+    return []
+  }
+
+  try {
+    const rawMessages = window.localStorage.getItem(storageKey)
+    return normalizeStoredChatMessages(JSON.parse(rawMessages || "[]"))
+  } catch {
+    return []
+  }
+}
+
+function persistStoredChatMessages(storageKey, messages) {
+  if (typeof window === "undefined") {
+    return
+  }
+
+  const storedMessages = normalizeStoredChatMessages(
+    messages.filter((message) => message.id !== "welcome")
+  )
+
+  try {
+    window.localStorage.setItem(storageKey, JSON.stringify(storedMessages))
+  } catch {
+    // localStorage may be unavailable or full; chatbot should still work in-memory.
+  }
+}
+
+function clearStoredChat(storageKey, messagesStorageKey) {
+  if (typeof window === "undefined") {
+    return
+  }
+
+  try {
+    window.localStorage.removeItem(storageKey)
+    window.localStorage.removeItem(messagesStorageKey)
+  } catch {
+    // Clearing chat is best-effort; the in-memory conversation can still reset.
+  }
+}
+
+function buildCurrentPageContext(pathname, pageContext, pageSnapshotSummary) {
+  return {
+    pathname,
+    pageScope: pageContext.pageScope,
+    pageLabel: pageContext.pageLabel,
+    pageHint: pageContext.pageHint,
+    pageSnapshotSummary,
+  }
+}
+
+function hasPageContextChanged(previousContext, currentContext) {
+  if (!previousContext || !currentContext) {
+    return false
+  }
+
+  return (
+    previousContext.pathname !== currentContext.pathname ||
+    previousContext.pageScope !== currentContext.pageScope
+  )
+}
+
+function buildPageTransition(previousContext, currentContext) {
+  const changed = hasPageContextChanged(previousContext, currentContext)
+
+  return {
+    changed,
+    from: changed ? previousContext : null,
+    to: currentContext,
+  }
 }
 
 function getPromptPreset(pageScope) {
@@ -587,6 +845,11 @@ export default function FloatingChatbot() {
     copy: isIndonesian ? "Salin" : "Copy",
     copied: isIndonesian ? "Tersalin" : "Copied",
     assistant: isIndonesian ? "Asisten" : "Assistant",
+    clearChat: isIndonesian ? "Hapus chat" : "Clear chat",
+    extendUp: isIndonesian ? "Perpanjang ke atas" : "Extend upward",
+    shrinkHeight: isIndonesian ? "Pendekkan panel" : "Shrink panel",
+    expand: isIndonesian ? "Perbesar" : "Expand",
+    collapse: isIndonesian ? "Perkecil" : "Collapse",
     closeAssistant: isIndonesian ? "Tutup asisten" : "Close assistant",
     openAssistant: isIndonesian
       ? "Buka Asisten Waste4Change"
@@ -603,28 +866,40 @@ export default function FloatingChatbot() {
     () => buildWelcomeMessage(pageContext, pageSnapshot),
     [pageContext, pageSnapshot]
   )
-  const chatScopeKey = useMemo(
+  const welcomeMessageRef = useRef(welcomeMessage)
+  const chatScrollContainerRef = useRef(null)
+  const chatEndRef = useRef(null)
+  const currentPageContext = useMemo(
     () =>
-      buildChatScopeKey(
-        user,
-        userRole,
-        pageContext.pageScope,
-        location.pathname
+      buildCurrentPageContext(
+        location.pathname,
+        pageContext,
+        pageSnapshotSummary
       ),
-    [location.pathname, pageContext.pageScope, user, userRole]
+    [location.pathname, pageContext, pageSnapshotSummary]
+  )
+  const previousPageContextRef = useRef(currentPageContext)
+  const latestPageTransitionRef = useRef(
+    buildPageTransition(null, currentPageContext)
+  )
+  const chatScopeKey = useMemo(
+    () => buildChatScopeKey(user, userRole),
+    [user, userRole]
+  )
+  const chatMessagesStorageKey = useMemo(
+    () => buildChatMessagesStorageKey(chatScopeKey),
+    [chatScopeKey]
   )
   const [open, setOpen] = useState(false)
   const [input, setInput] = useState("")
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
   const [copiedMessageId, setCopiedMessageId] = useState("")
-  const [messages, setMessages] = useState([
-    {
-      id: "welcome",
-      sender: "assistant",
-      text: welcomeMessage,
-    },
-  ])
+  const [chatHydrated, setChatHydrated] = useState(false)
+  const [expanded, setExpanded] = useState(false)
+  const [extendedHeight, setExtendedHeight] = useState(false)
+  const [mobileDocked, setMobileDocked] = useState(false)
+  const [messages, setMessages] = useState([createWelcomeChatMessage(welcomeMessage)])
   const promptPreset = useMemo(
     () => getPromptPreset(pageContext.pageScope),
     [pageContext.pageScope]
@@ -641,6 +916,10 @@ export default function FloatingChatbot() {
       return starterPrompts
     }
 
+    if (latestAssistantMessage?.suggestedQuestions?.length) {
+      return latestAssistantMessage.suggestedQuestions
+    }
+
     return getDynamicFollowUpPrompts(
       pageContext.pageScope,
       latestAssistantMessage?.text,
@@ -649,6 +928,7 @@ export default function FloatingChatbot() {
   }, [
     followUpPrompts,
     hasConversation,
+    latestAssistantMessage?.suggestedQuestions,
     latestAssistantMessage?.text,
     pageContext.pageScope,
     starterPrompts,
@@ -669,19 +949,112 @@ export default function FloatingChatbot() {
   )
 
   useEffect(() => {
+    setMobileDocked(false)
+  }, [location.pathname])
+
+  useEffect(() => {
+    if (open) {
+      setMobileDocked(false)
+    }
+  }, [open])
+
+  useEffect(() => {
+    if (shouldHide || open || typeof window === "undefined") {
+      return undefined
+    }
+
+    const mobileQuery = window.matchMedia("(max-width: 640px)")
+    const dockOnPageInteraction = (event) => {
+      if (!mobileQuery.matches) {
+        return
+      }
+
+      if (event?.target?.closest?.(".floating-chatbot")) {
+        return
+      }
+
+      setMobileDocked(true)
+    }
+
+    window.addEventListener("scroll", dockOnPageInteraction, { passive: true })
+    window.addEventListener("touchstart", dockOnPageInteraction, { passive: true, capture: true })
+    window.addEventListener("pointerdown", dockOnPageInteraction, { passive: true, capture: true })
+
+    return () => {
+      window.removeEventListener("scroll", dockOnPageInteraction)
+      window.removeEventListener("touchstart", dockOnPageInteraction, { capture: true })
+      window.removeEventListener("pointerdown", dockOnPageInteraction, { capture: true })
+    }
+  }, [open, shouldHide])
+
+  useEffect(() => {
+    welcomeMessageRef.current = welcomeMessage
+  }, [welcomeMessage])
+
+  useEffect(() => {
+    const previousContext = previousPageContextRef.current
+    const pageTransition = buildPageTransition(
+      previousContext,
+      currentPageContext
+    )
+
+    latestPageTransitionRef.current = pageTransition
+    previousPageContextRef.current = currentPageContext
+  }, [currentPageContext])
+
+  useEffect(() => {
+    setChatHydrated(false)
     setOpen(false)
     setInput("")
     setLoading(false)
     setError("")
     setCopiedMessageId("")
     setMessages([
-      {
-        id: "welcome",
-        sender: "assistant",
-        text: welcomeMessage,
-      },
+      createWelcomeChatMessage(welcomeMessageRef.current),
+      ...loadStoredChatMessages(chatMessagesStorageKey),
     ])
-  }, [chatScopeKey, welcomeMessage])
+    setChatHydrated(true)
+  }, [chatMessagesStorageKey, chatScopeKey])
+
+  useEffect(() => {
+    setMessages((current) => {
+      if (!current.length || current[0]?.id !== "welcome") {
+        return [createWelcomeChatMessage(welcomeMessage), ...current]
+      }
+
+      if (current[0].text === welcomeMessage) {
+        return current
+      }
+
+      return [createWelcomeChatMessage(welcomeMessage), ...current.slice(1)]
+    })
+  }, [welcomeMessage])
+
+  useEffect(() => {
+    if (!chatHydrated) {
+      return
+    }
+
+    persistStoredChatMessages(chatMessagesStorageKey, messages)
+  }, [chatHydrated, chatMessagesStorageKey, messages])
+
+  useEffect(() => {
+    if (!open) {
+      return
+    }
+
+    const scrollContainer = chatScrollContainerRef.current
+    const chatEnd = chatEndRef.current
+
+    if (!scrollContainer || !chatEnd) {
+      return
+    }
+
+    chatEnd.scrollIntoView({
+      behavior: "smooth",
+      block: "end",
+    })
+  }, [messages.length, loading, open])
 
   if (shouldHide) return null
 
@@ -718,6 +1091,11 @@ export default function FloatingChatbot() {
 
     const sessionId = resolveChatSessionId(chatScopeKey)
     const history = buildHistoryPayload(messages)
+    const pageTransition = latestPageTransitionRef.current
+    latestPageTransitionRef.current = buildPageTransition(
+      currentPageContext,
+      currentPageContext
+    )
 
     setInput("")
     setError("")
@@ -758,6 +1136,8 @@ export default function FloatingChatbot() {
           pageHint: pageContext.pageHint,
           pageSnapshot,
           pageSnapshotSummary,
+          currentPageContext,
+          pageTransition,
           currentAssistantReply: latestAssistantMessage?.text || "",
           language,
         }),
@@ -772,7 +1152,8 @@ export default function FloatingChatbot() {
       const payload = contentType.includes("application/json")
         ? (rawResponseBody.trim() ? JSON.parse(rawResponseBody) : null)
         : rawResponseBody
-      const reply = getResponseText(payload)
+      const chatbotResponse = normalizeChatbotResponse(payload)
+      const reply = chatbotResponse.reply
 
       if (!reply) {
         throw new Error("Chatbot returned an empty response")
@@ -780,7 +1161,14 @@ export default function FloatingChatbot() {
 
       setMessages((current) => [
         ...current,
-        { id: `assistant-${Date.now()}`, sender: "assistant", text: sanitizeChatText(reply) },
+        {
+          id: `assistant-${Date.now()}`,
+          sender: "assistant",
+          text: reply,
+          confidence: chatbotResponse.confidence,
+          sources: chatbotResponse.sources,
+          suggestedQuestions: chatbotResponse.suggestedQuestions,
+        },
       ])
     } catch (err) {
       const errorMessage = normalizeChatError(err)
@@ -803,52 +1191,140 @@ export default function FloatingChatbot() {
     await sendMessage(prompt)
   }
 
+  function handleClearChat() {
+    clearStoredChat(chatScopeKey, chatMessagesStorageKey)
+    setInput("")
+    setLoading(false)
+    setError("")
+    setCopiedMessageId("")
+    setMessages([createWelcomeChatMessage(welcomeMessageRef.current)])
+    latestPageTransitionRef.current = buildPageTransition(
+      currentPageContext,
+      currentPageContext
+    )
+  }
+
+  const panelHeightClass = extendedHeight
+    ? "h-[min(760px,calc(100dvh-7.25rem))] sm:h-[min(840px,calc(100vh-1rem))]"
+    : "h-[min(620px,calc(100dvh-7.25rem))] sm:h-[min(640px,calc(100vh-6rem))]"
+  const panelWidthClass = expanded
+    ? "w-[calc(100vw-1rem)] max-w-[54rem] sm:w-[min(54rem,calc(100vw-2rem))]"
+    : "w-[calc(100vw-1.25rem)] max-w-[27rem] sm:w-[27rem]"
+
   return (
-    <div className="floating-chatbot fixed bottom-[5.6rem] right-1 z-[900] sm:bottom-3 sm:right-3 sm:z-[8000]">
+    <div
+      className={`floating-chatbot fixed bottom-[calc(max(env(safe-area-inset-bottom),0.4rem)+4.8rem)] left-2 z-[900] transition-[opacity,transform] duration-300 ease-out sm:bottom-4 sm:left-auto sm:right-4 sm:z-[8000] ${
+        !open && mobileDocked
+          ? "-translate-x-[calc(100%-1.65rem)] opacity-90 sm:translate-x-0 sm:opacity-100"
+          : "translate-x-0 opacity-100"
+      }`}
+    >
       {open ? (
-        <section className="flex h-[min(620px,calc(100vh-6rem))] w-[calc(100vw-1.25rem)] max-w-[25rem] flex-col overflow-hidden rounded-[2rem] border border-teal-200/80 bg-white shadow-[0_28px_80px_rgba(15,118,135,0.22)] sm:w-[25rem]">
-          <header className="relative overflow-hidden border-b border-teal-200 bg-[linear-gradient(135deg,#0f766e_0%,#0f9b8e_55%,#8ce3d7_160%)] px-5 py-4 text-white">
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.22),transparent_40%)]" />
-            <div className="relative flex items-start justify-between gap-3">
-              <div>
-                <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/90 backdrop-blur">
-                  <span className="h-2 w-2 rounded-full bg-emerald-300" />
-                  {chatbotLayoutText.badge}
+        <section
+          className={`flex ${panelHeightClass} ${panelWidthClass} min-h-0 flex-col overflow-hidden rounded-[1.35rem] border border-teal-200/70 bg-white shadow-[0_24px_70px_rgba(15,118,110,0.22)] transition-[width,height,max-width] duration-300 dark:border-slate-700 dark:bg-slate-950`}
+        >
+          <header className="shrink-0 border-b border-teal-100 bg-white/96 px-3.5 py-2.5 text-slate-900 backdrop-blur dark:border-slate-800 dark:bg-slate-950/96 dark:text-slate-100">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(135deg,#0f766e_0%,#13a294_100%)] text-white shadow-[0_10px_24px_rgba(15,118,110,0.28)]">
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 64 64"
+                    className="h-7 w-7"
+                    fill="none"
+                  >
+                    <path
+                      d="M18.5 14.5h27c7.2 0 10 4.2 10 12.8v7.4c0 8.6-2.8 12.8-10 12.8H32.4L20.7 56v-8.5h-2.2c-7.2 0-10-4.2-10-12.8v-7.4c0-8.6 2.8-12.8 10-12.8Z"
+                      stroke="currentColor"
+                      strokeWidth="5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                    <text
+                      x="32"
+                      y="38"
+                      textAnchor="middle"
+                      className="fill-current text-[20px] font-black"
+                    >
+                      AI
+                    </text>
+                  </svg>
                 </div>
-                <p className="mt-3 text-lg font-semibold">{chatbotLayoutText.title}</p>
-                <p className="mt-1 text-sm text-teal-50">{pageContext.pageLabel}</p>
-                <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-semibold">
-                  <span className="rounded-full border border-white/15 bg-white/12 px-2.5 py-1 text-white/90">
-                    {userRole.replace(/_/g, " ")}
-                  </span>
-                  {pageStatusLabel ? (
-                    <span className="rounded-full border border-white/15 bg-white/12 px-2.5 py-1 text-white/90">
-                      {pageStatusLabel}
-                    </span>
-                  ) : null}
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-bold leading-tight">{chatbotLayoutText.title}</p>
+                  <p className="truncate text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    {pageContext.pageLabel}
+                    {pageStatusLabel ? ` - ${pageStatusLabel}` : ""}
+                  </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="relative flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-white/8 text-lg font-semibold text-white transition hover:bg-white/16"
-                aria-label={chatbotLayoutText.closeAssistant}
-              >
-                X
-              </button>
+              <div className="flex shrink-0 items-center gap-1">
+                {hasConversation ? (
+                  <button
+                    type="button"
+                    onClick={handleClearChat}
+                    className="rounded-full px-2.5 py-1.5 text-[11px] font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+                  >
+                    {chatbotLayoutText.clearChat}
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => setExtendedHeight((current) => !current)}
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+                  aria-label={extendedHeight ? chatbotLayoutText.shrinkHeight : chatbotLayoutText.extendUp}
+                  title={extendedHeight ? chatbotLayoutText.shrinkHeight : chatbotLayoutText.extendUp}
+                >
+                  <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                    {extendedHeight ? <path d="M7 10l5 5 5-5" /> : <path d="M7 14l5-5 5 5" />}
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setExpanded((current) => !current)}
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+                  aria-label={expanded ? chatbotLayoutText.collapse : chatbotLayoutText.expand}
+                  title={expanded ? chatbotLayoutText.collapse : chatbotLayoutText.expand}
+                >
+                  {expanded ? (
+                    <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M8 3v5H3" />
+                      <path d="M16 3v5h5" />
+                      <path d="M8 21v-5H3" />
+                      <path d="M16 21v-5h5" />
+                    </svg>
+                  ) : (
+                    <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M8 3H3v5" />
+                      <path d="M16 3h5v5" />
+                      <path d="M8 21H3v-5" />
+                      <path d="M16 21h5v-5" />
+                    </svg>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+                  aria-label={chatbotLayoutText.closeAssistant}
+                  title={chatbotLayoutText.closeAssistant}
+                >
+                  <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+                    <path d="M6 6l12 12" />
+                    <path d="M18 6L6 18" />
+                  </svg>
+                </button>
+              </div>
             </div>
           </header>
 
-          {/* <div className="border-b border-teal-100 bg-[linear-gradient(180deg,#f0fffb_0%,#ffffff_100%)] px-4 py-3">
-            <p className="text-xs leading-5 text-slate-600">
-              Aku membaca konteks halaman ini supaya jawabannya lebih spesifik ke workflow yang sedang kamu buka.
-            </p>
-          </div> */}
-
-          <div className="flex-1 space-y-4 overflow-y-auto bg-[#f8fffe] px-4 py-4 dark:bg-slate-950">
+          <div
+            ref={chatScrollContainerRef}
+            className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-white px-4 py-4 dark:bg-slate-950 sm:px-5"
+          >
             {!hasConversation && visiblePromptChips.length ? (
-              <div className="rounded-[1.5rem] border border-teal-100 bg-white/90 p-3 shadow-[0_12px_30px_rgba(15,23,42,0.05)] dark:border-slate-700 dark:bg-slate-900">
-                <p className="px-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
+              <div className="rounded-2xl border border-teal-100 bg-teal-50/45 p-3 dark:border-slate-800 dark:bg-slate-900">
+                <p className="px-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
                   {chatbotLayoutText.quickHelp}
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
@@ -857,7 +1333,7 @@ export default function FloatingChatbot() {
                       key={prompt}
                       type="button"
                       onClick={() => handlePromptChipClick(prompt)}
-                      className="rounded-full border border-teal-200 bg-teal-50/70 px-3 py-2 text-left text-xs font-semibold text-teal-800 transition hover:border-teal-300 hover:bg-teal-100"
+                      className="rounded-full border border-teal-200 bg-white px-3 py-2 text-left text-xs font-semibold text-teal-800 transition hover:border-teal-300 hover:bg-teal-100 dark:border-slate-700 dark:bg-slate-950 dark:text-teal-200 dark:hover:bg-slate-900"
                     >
                       {prompt}
                     </button>
@@ -868,24 +1344,28 @@ export default function FloatingChatbot() {
 
             {messages.map((message) => {
               const isUser = message.sender === "user"
+
               return (
                 <div key={message.id} className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
                   <div
-                    className={`group max-w-[86%] rounded-[1.6rem] px-4 py-3 text-sm leading-6 shadow-[0_14px_30px_rgba(15,23,42,0.06)] ${
+                    className={`group max-w-[86%] rounded-2xl px-4 py-3 text-sm leading-6 ${
                       isUser
                         ? "bg-[linear-gradient(135deg,#0f766e_0%,#13857f_100%)] text-white"
-                        : "border border-slate-200 bg-white text-slate-800"
+                        : "bg-slate-100 text-slate-800 dark:bg-slate-900 dark:text-slate-100"
                     }`}
                   >
                     {!isUser ? (
-                      <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-teal-600">
+                      <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-white px-2 py-1 text-[10px] font-bold uppercase tracking-[0.08em] text-teal-700 dark:bg-slate-800 dark:text-teal-200">
+                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-teal-600 text-[9px] text-white">
+                          AI
+                        </span>
                         {chatbotLayoutText.assistant}
-                      </p>
+                      </div>
                     ) : null}
                     <div className="mb-3 whitespace-pre-wrap break-words select-text">{message.text}</div>
                     <div className={`flex ${isUser ? "justify-end" : "justify-between"} items-center gap-2`}>
                       {!isUser ? (
-                        <span className="text-[11px] font-medium text-slate-400">{pageContext.pageLabel}</span>
+                        <span className="text-[11px] font-medium text-slate-400">Ask AI</span>
                       ) : null}
                       <button
                         type="button"
@@ -907,8 +1387,13 @@ export default function FloatingChatbot() {
 
             {loading ? (
               <div className="flex justify-start">
-                <div className="rounded-[1.4rem] border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-600 shadow-[0_12px_24px_rgba(15,23,42,0.05)]">
-                  Menyusun jawaban berdasarkan context halaman...
+                <div className="flex items-center gap-2 rounded-2xl bg-slate-100 px-4 py-3 text-sm font-medium text-slate-500 dark:bg-slate-900 dark:text-slate-300">
+                  <span className="flex h-5 items-center gap-1" aria-hidden="true">
+                    <span className="h-2 w-2 animate-bounce rounded-full bg-teal-500 [animation-delay:-0.2s]" />
+                    <span className="h-2 w-2 animate-bounce rounded-full bg-teal-500 [animation-delay:-0.1s]" />
+                    <span className="h-2 w-2 animate-bounce rounded-full bg-teal-500" />
+                  </span>
+                  <span className="sr-only">{chatbotLayoutText.loading}</span>
                 </div>
               </div>
             ) : null}
@@ -924,7 +1409,7 @@ export default function FloatingChatbot() {
                       key={prompt}
                       type="button"
                       onClick={() => handlePromptChipClick(prompt)}
-                      className="rounded-full border border-teal-200 bg-white px-3 py-2 text-left text-xs font-semibold text-teal-700 transition hover:border-teal-300 hover:bg-teal-50"
+                      className="rounded-full border border-teal-200 bg-white px-3 py-2 text-left text-xs font-semibold text-teal-700 transition hover:border-teal-300 hover:bg-teal-50 dark:border-slate-700 dark:bg-slate-950 dark:text-teal-200 dark:hover:bg-slate-900"
                     >
                       {prompt}
                     </button>
@@ -932,6 +1417,7 @@ export default function FloatingChatbot() {
                 </div>
               </div>
             ) : null}
+            <div ref={chatEndRef} aria-hidden="true" />
           </div>
 
           {error ? (
@@ -940,29 +1426,31 @@ export default function FloatingChatbot() {
             </div>
           ) : null}
 
-          <form onSubmit={handleSend} className="border-t border-slate-200 bg-white p-3">
-            <div className="rounded-[1.4rem] border border-teal-100 bg-slate-50/70 p-2">
-              <div className="flex items-end gap-2">
-                <textarea
-                  value={input}
-                  onChange={(event) => setInput(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" && !event.shiftKey) {
-                      handleSend(event)
-                    }
-                  }}
-                  rows={1}
-                  placeholder={chatbotLayoutText.placeholder}
-                  className="max-h-24 min-h-11 flex-1 resize-none rounded-[1rem] border border-white bg-white px-3 py-2.5 text-sm text-slate-800 select-text outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
-                />
-                <button
-                  type="submit"
-                  disabled={loading || !input.trim()}
-                  className="min-h-11 rounded-[1rem] bg-[linear-gradient(135deg,#0f766e_0%,#11867e_100%)] px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-95 disabled:cursor-not-allowed disabled:bg-slate-300"
-                >
-                  {chatbotLayoutText.send}
-                </button>
-              </div>
+          <form onSubmit={handleSend} className="shrink-0 border-t border-slate-100 bg-white p-3 dark:border-slate-800 dark:bg-slate-950">
+            <div className="flex items-end gap-2 rounded-2xl border border-slate-200 bg-white p-2 focus-within:border-teal-300 focus-within:ring-2 focus-within:ring-teal-100 dark:border-slate-800 dark:bg-slate-950 dark:focus-within:ring-teal-900/40">
+              <textarea
+                value={input}
+                onChange={(event) => setInput(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.shiftKey) {
+                    handleSend(event)
+                  }
+                }}
+                rows={1}
+                placeholder={chatbotLayoutText.placeholder}
+                className="max-h-24 min-h-11 flex-1 resize-none border-0 bg-transparent px-3 py-2.5 text-sm text-slate-800 select-text outline-none placeholder:text-slate-400 dark:text-slate-100 dark:placeholder:text-slate-500"
+              />
+              <button
+                type="submit"
+                disabled={loading || !input.trim()}
+                className="flex min-h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[linear-gradient(135deg,#0f766e_0%,#11867e_100%)] text-white transition hover:opacity-95 disabled:cursor-not-allowed disabled:bg-none disabled:bg-slate-300"
+                aria-label={chatbotLayoutText.send}
+              >
+                <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M22 2L11 13" />
+                  <path d="M22 2l-7 20-4-9-9-4 20-7z" />
+                </svg>
+              </button>
             </div>
           </form>
         </section>
@@ -970,23 +1458,31 @@ export default function FloatingChatbot() {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="group flex h-14 w-14 items-center justify-center rounded-full border border-white/40 bg-[linear-gradient(135deg,#0f766e_0%,#0f9b8e_100%)] text-white shadow-[0_22px_50px_rgba(15,118,110,0.32)] transition hover:-translate-y-0.5 hover:shadow-[0_28px_60px_rgba(15,118,110,0.38)]"
+          className="group flex h-12 w-12 items-center justify-center rounded-full border border-white/50 bg-[linear-gradient(135deg,#0f766e_0%,#13a294_100%)] text-white shadow-[0_16px_34px_rgba(15,118,110,0.28)] transition hover:-translate-y-0.5 hover:shadow-[0_22px_48px_rgba(15,118,110,0.34)] sm:h-16 sm:w-16 sm:shadow-[0_22px_50px_rgba(15,118,110,0.34)] sm:hover:shadow-[0_28px_60px_rgba(15,118,110,0.4)]"
           aria-label={chatbotLayoutText.openAssistant}
           title={chatbotLayoutText.openAssistant} 
         >
           <svg
             aria-hidden="true"
-            viewBox="0 0 24 24"
-            className="h-7 w-7"
+            viewBox="0 0 64 64"
+            className="h-8 w-8 sm:h-11 sm:w-11"
             fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
           >
-            <path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z" />
-            <path d="M8 10h8" />
-            <path d="M8 14h5" />
+            <path
+              d="M18.5 14.5h27c7.2 0 10 4.2 10 12.8v7.4c0 8.6-2.8 12.8-10 12.8H32.4L20.7 56v-8.5h-2.2c-7.2 0-10-4.2-10-12.8v-7.4c0-8.6 2.8-12.8 10-12.8Z"
+              stroke="currentColor"
+              strokeWidth="5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <text
+              x="32"
+              y="38"
+              textAnchor="middle"
+              className="fill-current text-[20px] font-black"
+            >
+              AI
+            </text>
           </svg>
         </button>
       )}

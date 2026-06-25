@@ -106,6 +106,24 @@ Contains: practical page guidance for login, registration, vendor documents, ven
 
 Suggested keywords: login, register, vendor documents, procurement review, recommendation, approval readiness, onboarding, decision support, prototype, in development.
 
+### 18-customer-workflows.md
+
+Contains: customer dashboard, customer service registration, payment preparation, pickup readiness timeline, customer profile behavior, and mobile versus desktop customer flow.
+
+Suggested keywords: customer portal, service registration, customer payment, pickup status, customer profile, customer dashboard, next pickup, pending payment, schedule visible, mobile customer.
+
+### 19-expected-answers.md
+
+Contains: expected answer benchmark for admin, driver, customer, vendor, procurement, and chatbot capability questions. Use it to evaluate whether RAG answers are complete, grounded, and non-hallucinated after re-ingest.
+
+Suggested keywords: expected answer, chatbot evaluation, RAG benchmark, answer quality, hallucination guard, eval scorecard, must include, must not say.
+
+### 20-vendor-selection-procurement-staff.md
+
+Contains: procurement staff daily workflow, vendor review queue, vendor detail approval readiness, vendor KPI evaluation, vendor selection, recommendation, ranking, shortlist decision support, and page snapshot guidance.
+
+Suggested keywords: vendor selection, procurement staff, qualified candidates, preferred vendors, selection score, onboarding risk, recommendation, shortlist, decision support, vendor review, ready for evaluation.
+
 ## Global Answering Rules
 
 - Answer in Indonesian if the user asks in Indonesian.
@@ -120,3 +138,6 @@ Suggested keywords: login, register, vendor documents, procurement review, recom
 - Distinguish approval status problems from site-scope restrictions.
 - Prefer answers grounded in role, pathname, workflow docs, troubleshooting docs, and metadata-aware retrieval.
 - For vendor and procurement questions, distinguish clearly between what is already implemented, what is only visible as UI/prototype, and what is still **In development**.
+- For customer questions, distinguish service registration/payment/subscription readiness from operational pickup job generation.
+- Use expected answers as an evaluation benchmark, not as a substitute for checking the more detailed workflow docs.
+- For vendor selection, explain ranking and recommendation as decision-support workflows; never present them as automatic vendor selection.

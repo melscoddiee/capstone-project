@@ -96,6 +96,31 @@ Step-by-step guidance:
 9. Assign an active driver to the route.
 10. Move to route monitoring once routes are assigned/executing.
 
+### Route Optimization Workflow Panel And Scheduler
+
+The Route Optimization page has a workflow panel that starts with the selected `service_date`.
+
+The workflow panel shows:
+
+- Current Run: current optimization run code and status, or "No active run".
+- Scheduler: the next scheduled run time from `optimizationStatus.next_run_at`.
+- Batch window: shown as "Every X minutes" from `optimizationStatus.batch_window_minutes`.
+- Step 1 Select Service Date.
+- Validate Batch if draft jobs still exist.
+- Generate Clusters.
+- Run Optimization.
+- Review/route output after the run exists.
+
+Important: "Scheduler" on this page is an operational status display. It tells when the next automatic/batch window is expected; it is not the same as a customer pickup schedule and it is not a driver route assignment.
+
+If user asks "Apa itu Scheduler di Route Optimization?":
+
+Jawab: Scheduler adalah informasi jadwal otomatis/batch untuk proses route optimization. Di UI, ia menampilkan `next_run_at` dan interval batch window, misalnya "Every 30 minutes". Untuk membuat rute tetap mulai dari service date, pickup jobs, validate batch, generate clusters, lalu run optimization.
+
+If user says "Di halaman ada Scheduler tapi chatbot bilang mungkin":
+
+Jawab: Benar, di halaman Route Optimization ada kartu Scheduler. Artinya knowledge docs perlu mencantumkan detail itu supaya chatbot tidak menganggap istilah Scheduler sebagai istilah umum di luar halaman.
+
 ## Clusters
 
 Clusters group pickup jobs into manageable route groups. The route optimization workflow generates clusters and can assign vehicles to clusters.

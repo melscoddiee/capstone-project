@@ -16,6 +16,29 @@ Driver pages:
 
 The driver UI is mobile-friendly. On mobile, the driver layout uses bottom navigation instead of a desktop sidebar.
 
+Route mapping:
+
+- `/driver/dashboard` opens Driver Dashboard.
+- `/driver/route` opens the route execution panel.
+- `/driver/history` opens route history.
+- `/driver/notifications` opens generated driver notifications.
+- `/driver/profile` opens driver profile.
+
+Implementation note: these routes use the same driver dashboard component with different active panels. The chatbot should still answer by page intent: dashboard, route, history, notifications, or profile.
+
+Desktop layout:
+
+- Uses a role sidebar.
+- Shows broader route cards, map, summary, and timeline together where screen space allows.
+
+Mobile layout:
+
+- Uses a sticky header and bottom navigation.
+- Bottom nav order is History, Route, Dashboard, Notifications, Profile.
+- Content is task-first: route execution actions and next stop are easier to reach.
+
+Do not imply desktop and mobile have different backend workflows. They share the same driver route data; the layout and visible priority differ.
+
 ## Selected Service Date
 
 The driver workspace uses a selected service date to load active route and history context.
@@ -44,6 +67,12 @@ Empty state:
 
 - If no route is assigned, the dashboard tells the driver no route is assigned yet.
 
+Common interpretation:
+
+- If the user is on Dashboard and asks "kenapa kosong", answer around assigned route, selected service date, approved/active driver, and route status.
+- If the route is old, guide the user to History.
+- If route is assigned but not started, guide the user to Start Route or open Route page.
+
 ## Route Page
 
 Route page priority order:
@@ -66,6 +95,15 @@ Route page shows:
 - Remaining stops.
 - Progress bar.
 - Stop order and status.
+
+Common Route page states:
+
+- No assigned route: route is not assigned for the selected/today service date.
+- Pending/confirmed route: driver can start route or use cannot take route before execution.
+- In progress route: driver can confirm pickup, navigate to next stop, or use emergency stop if needed.
+- Completed route: route should be reviewed in History, not as an active route.
+
+When the user asks "kenapa tombol Confirm Pickup tidak ada", check whether there is a next pending stop and whether route is already completed/cancelled/rejected.
 
 ## Start Route
 
@@ -188,6 +226,8 @@ Driver Notifications are generated from dashboard data:
 - Active route message.
 - Next stop message.
 - History summary message if completed routes exist.
+
+Driver notifications are not described as a separate push notification engine. They are generated from the route/dashboard data currently visible to the driver workspace.
 
 ## Profile
 
