@@ -19,6 +19,7 @@ from app.schemas.vendor import (
     VendorProfileDecisionResponse,
     VendorProfileListResponse,
     VendorProfileResponse,
+    VendorSelectionDecisionRequest,
     VendorProfileUpdate,
 )
 from app.services.vendor_evaluation_service import (
@@ -31,6 +32,7 @@ from app.services.vendor_service import (
     approve_vendor_profile,
     approve_vendor_document,
     create_vendor_profile,
+    decide_vendor_selection,
     get_vendor_profile_by_id,
     get_vendor_profile_by_user_id,
     get_vendor_dashboard_summary,
@@ -260,5 +262,21 @@ def review_vendor_route(
         db,
         vendor_id,
         VendorProfileDecisionRequest(**serialized_payload),
+        current_user["id"],
+    )
+
+
+@router.patch("/{vendor_id}/selection", response_model=VendorProfileResponse)
+def decide_vendor_selection_route(
+    vendor_id: str,
+    payload: VendorSelectionDecisionRequest,
+    db: Session = Depends(get_db),
+    current_user=Depends(reviewer_only),
+):
+    serialized_payload = payload.model_dump() if hasattr(payload, "model_dump") else payload.dict()
+    return decide_vendor_selection(
+        db,
+        vendor_id,
+        VendorSelectionDecisionRequest(**serialized_payload),
         current_user["id"],
     )

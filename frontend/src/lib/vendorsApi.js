@@ -149,6 +149,12 @@ export async function reviewVendor(vendorId, payload) {
   return response.data
 }
 
+export async function decideVendorSelection(vendorId, payload) {
+  const response = await api.patch(`/vendors/${vendorId}/selection`, payload)
+  clearVendorApiCache()
+  return response.data
+}
+
 export async function getEvaluationCriteria() {
   const response = await api.get("/vendors/evaluation-criteria")
   return response.data || []

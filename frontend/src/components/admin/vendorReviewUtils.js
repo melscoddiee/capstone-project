@@ -13,20 +13,20 @@ function isDocumentVerified(document) {
   return ["verified", "approved"].includes(document?.status)
 }
 
-export function formatVendorDate(value) {
+export function formatVendorDate(value, language = "id") {
   if (!value) {
     return "-"
   }
 
-  return new Date(value).toLocaleDateString("id-ID", {
+  return new Date(value).toLocaleDateString(language === "id" ? "id-ID" : "en-US", {
     day: "2-digit",
     month: "short",
     year: "numeric",
   })
 }
 
-export function getVendorName(vendor) {
-  return vendor?.company_name || vendor?.name || "Unnamed Vendor"
+export function getVendorName(vendor, fallback = "Unnamed Vendor") {
+  return vendor?.company_name || vendor?.name || fallback
 }
 
 export function getVendorDocumentSummary(vendor) {
@@ -86,10 +86,83 @@ export function formatQualificationLabel(status) {
 
 export function formatSelectionLabel(status) {
   const labels = {
-    preferred: "Preferred",
-    consider_with_caution: "Consider with caution",
-    not_recommended: "Not recommended",
+    preferred: "Selected",
+    consider_with_caution: "Backup",
+    not_recommended: "Not selected",
   }
 
   return labels[status] || "-"
+}
+
+export function formatVendorStatusLabel(status, t = null) {
+  const normalized = normalizeVendorDocumentStatus(status)
+  const fallback = String(normalized).replace(/_/g, " ")
+  return t ? t(`vendor.status.${normalized}`, fallback) : fallback
+}
+
+export function formatVendorRiskLabel(value, t = null) {
+  const normalized = String(value || "").trim().toLowerCase().replace(/_risk$/, "")
+  const fallback = normalized ? normalized.replace(/_/g, " ") : "-"
+  return t && normalized ? t(`vendor.risk.${normalized}`, fallback) : fallback
+}
+
+export function formatVendorSelectionRecommendation(value, t = null) {
+  const normalized = String(value || "").trim().toLowerCase().replace(/\s+/g, "_")
+
+  if (!normalized) {
+    return ""
+  }
+
+  const fallback = String(value).trim()
+  return t ? t(`vendor.selection_recommendation.${normalized}`, fallback) : fallback
+}
+
+function localizeValidationDocuments(value, t) {
+  return REQUIRED_VENDOR_DOCUMENTS.reduce((text, documentType) => {
+    const sourceLabel = getVendorDocumentLabel(documentType)
+    const targetLabel = getVendorDocumentLabel(documentType, t)
+    return text.replaceAll(sourceLabel, targetLabel)
+  }, value)
+}
+
+export function formatVendorValidationIssue(issue, t = null) {
+  const text = String(issue || "").trim()
+
+  if (!text || !t) {
+    return text
+  }
+
+  if (text === "Complete the qualification profile, commercial offer, service coverage, and logistics capability data.") {
+    return t("vendor.validation.complete_profile", text)
+  }
+
+  if (text === "Required qualification documents are still pending admin verification." || text === "Required qualification documents are still pending procurement verification.") {
+    return t("vendor.validation.documents_pending", text)
+  }
+
+  if (text === "Vendor qualification approval is still pending admin verification." || text === "Vendor qualification decision is still pending procurement review.") {
+    return t("vendor.validation.approval_pending", text)
+  }
+
+  if (text.startsWith("Upload required documents:")) {
+    const documents = localizeValidationDocuments(
+      text.replace("Upload required documents:", "").replace(/\.$/, "").trim(),
+      t
+    )
+    return t("vendor.validation.upload_required_documents", "Upload required documents: {documents}.", {
+      documents,
+    })
+  }
+
+  if (text.startsWith("Resolve rejected documents:")) {
+    const documents = localizeValidationDocuments(
+      text.replace("Resolve rejected documents:", "").replace(/\.$/, "").trim(),
+      t
+    )
+    return t("vendor.validation.resolve_rejected_documents", "Resolve rejected documents: {documents}.", {
+      documents,
+    })
+  }
+
+  return text
 }

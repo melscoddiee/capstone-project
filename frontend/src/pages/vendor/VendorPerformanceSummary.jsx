@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react"
 
 import DashboardIcon from "../../components/layout/DashboardIcon"
+import logoAsset from "../../assets/images/logo.jpg"
 
 const CATEGORY_STYLES = {
   Good: {
@@ -37,8 +38,8 @@ const EMPTY_RESULT = {
 }
 
 function formatAssessmentType(value) {
-  if (!value) return "Monthly review"
-  if (value === "monthly") return "Monthly review"
+  if (!value) return "Review bulanan"
+  if (value === "monthly") return "Review bulanan"
   return value
     .split("_")
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
@@ -67,24 +68,18 @@ function formatEvaluationPeriod(value) {
 }
 
 function formatItemStatus(item) {
-  if (item.feedback_status) return item.feedback_status
+  if (item.feedback_status) {
+    const normalized = String(item.feedback_status).toLowerCase()
+    if (normalized.includes("follow")) return "Perlu Tindakan"
+    if (normalized.includes("monitor")) return "Perlu Dipantau"
+    if (normalized.includes("strong") || normalized.includes("safe")) return "Aman"
+    if (normalized.includes("accept")) return "Dipantau"
+    return item.feedback_status
+  }
   if (item.score_category === "strong") return "Aman"
-  if (item.score_category === "acceptable") return "Pantau"
+  if (item.score_category === "acceptable") return "Dipantau"
   if (item.score_category === "follow_up") return "Perlu Tindakan"
   return "Direview"
-}
-
-function getItemTone(item) {
-  if (item.score_category === "follow_up") {
-    return "border-rose-200/80 bg-rose-50/90 text-rose-700 ring-rose-200 dark:border-rose-400/30 dark:bg-rose-400/10 dark:text-rose-200 dark:ring-rose-400/30"
-  }
-  if (item.score_category === "acceptable") {
-    return "border-amber-200/80 bg-amber-50/90 text-amber-700 ring-amber-200 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-200 dark:ring-amber-400/30"
-  }
-  if (item.score_category === "strong") {
-    return "border-emerald-200/80 bg-emerald-50/90 text-emerald-700 ring-emerald-200 dark:border-emerald-400/30 dark:bg-emerald-400/10 dark:text-emerald-200 dark:ring-emerald-400/30"
-  }
-  return "border-slate-200 bg-slate-50 text-slate-600 ring-slate-200 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-700"
 }
 
 function getCategoryLabel(category) {
@@ -107,115 +102,270 @@ function getCategoryNarrative(category) {
   return "Procurement belum menerbitkan ringkasan performa resmi untuk periode ini."
 }
 
-function getTrendSummary(current, previous) {
-  const currentScore = Number(current?.total_score || 0)
-  const previousScore = Number(previous?.total_score || 0)
-  if (!previous) {
-    return {
-      label: "Bulan awal",
-      detail: "Ini adalah periode evaluasi pertama yang tersedia untuk vendor ini.",
-      direction: "neutral",
-    }
-  }
-  const diff = Math.round((currentScore - previousScore) * 10) / 10
-  if (diff > 0.4) {
-    return {
-      label: `Naik ${diff} poin`,
-      detail: `Lebih baik dibanding ${formatEvaluationPeriod(previous.evaluation_period)}.`,
-      direction: "up",
-    }
-  }
-  if (diff < -0.4) {
-    return {
-      label: `Turun ${Math.abs(diff)} poin`,
-      detail: `Perlu perhatian dibanding ${formatEvaluationPeriod(previous.evaluation_period)}.`,
-      direction: "down",
-    }
-  }
-  return {
-    label: "Relatif stabil",
-    detail: `Tidak banyak berubah dari ${formatEvaluationPeriod(previous.evaluation_period)}.`,
-    direction: "neutral",
-  }
+// PDF helpers
+
+function sanitizePdfText(value, fallback = "Procurement telah merangkum area ini menjadi arahan operasional yang dapat ditindaklanjuti.") {
+  const cleaned = String(value || "")
+    .replace(/(?:AHP|ML|machine learning|prediction|predicts?|probability)[^.?!]*(?:[.?!]|$)/gi, " ")
+    .replace(/\b(?:raw score|skor mentah|nilai skor|model|probabilitas)\b[^.?!]*(?:[.?!]|$)/gi, " ")
+    .replace(/\b[A-Za-z]+_[A-Za-z_]+\b/g, " ")
+    .replace(/\bKPIs?\b/gi, "indikator operasional")
+    .replace(/\bscore\b/gi, "hasil evaluasi")
+    .replace(/\b\d+(?:[.,]\d+)?\s*%/g, "")
+    .replace(/\b\d+\.\d+\b/g, "")
+    .replace(/\s+([,.])/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim()
+
+  return cleaned || fallback
 }
 
-function buildFriendlyKpiSummaries(result, category, historyEntry) {
-  if (result?.items?.length) {
-    return result.items.map((item) => ({
-      title: item.criteria_domain || item.criteria_name || "Evaluation area",
-      subtitle: item.criteria_domain ? item.criteria_name : "",
-      status: formatItemStatus(item),
-      detail: item.follow_up_note || item.feedback_note || "This area was reviewed by procurement.",
-      tone: getItemTone(item),
-      hasFollowUp: Boolean(item.follow_up_note),
-      indicator: item.score_category === "follow_up" ? "rose" : item.score_category === "acceptable" ? "amber" : "emerald",
-    }))
+function sanitizePdfTitle(value, fallback = "Area evaluasi") {
+  const cleaned = sanitizePdfText(value, "")
+  return cleaned || fallback
+}
+
+function escapePdf(value) {
+  return String(value || "")
+    .replace(/\\/g, "\\\\")
+    .replace(/\(/g, "\\(")
+    .replace(/\)/g, "\\)")
+    .replace(/[^\x20-\x7E]/g, " ")
+}
+
+function wrapLines(text, maxLen = 80) {
+  const words = String(text || "").trim().split(/\s+/).filter(Boolean)
+  if (!words.length) return [""]
+  const lines = []
+  let cur = words[0]
+  for (let i = 1; i < words.length; i++) {
+    const next = `${cur} ${words[i]}`
+    if (next.length <= maxLen) { cur = next } else { lines.push(cur); cur = words[i] }
   }
+  lines.push(cur)
+  return lines
+}
 
-  const note = historyEntry?.decision_note || result?.decision_note
-  const recommendation = historyEntry?.recommendation || result?.recommendation
+function cmd(text, x, y, size = 10, font = "F1", rgb = "0.13 0.18 0.28") {
+  return `BT /${font} ${size} Tf ${rgb} rg ${x} ${y} Td (${escapePdf(text)}) Tj ET`
+}
 
-  if (!category) {
-    return [
-      {
-        title: "Delivery Execution",
-        status: "Dalam Review",
-        detail: "Konsistensi pengiriman sedang dinilai oleh procurement.",
-        tone: getItemTone({}),
-        indicator: "slate",
-      },
-      {
-        title: "Shipping Document",
-        status: "Menunggu",
-        detail: "Dokumen operasional akan ditampilkan setelah review bulanan dipublikasikan.",
-        tone: getItemTone({}),
-        indicator: "slate",
-      },
-      {
-        title: "Coordination Response",
-        status: "Menunggu",
-        detail: "Respons koordinasi vendor belum memiliki catatan publik.",
-        tone: getItemTone({}),
-        indicator: "slate",
-      },
-    ]
-  }
+function wrappedCmds(text, x, startY, { rgb = "0.31 0.38 0.50", font = "F1", lh = 14, maxLen = 78, size = 10 } = {}) {
+  return wrapLines(text, maxLen).map((line, i) => cmd(line, x, startY - i * lh, size, font, rgb))
+}
 
-  return [
-    {
-      title: "Delivery Execution",
-      status: category === "Good" ? "Aman" : category === "Poor" ? "Perlu Tindakan" : "Pantau",
-      detail:
-        category === "Good"
-          ? "Eksekusi pengiriman dinilai konsisten dan sesuai ekspektasi operasional."
-          : category === "Poor"
-            ? "Perlu perbaikan pada kestabilan pengiriman dan kedisiplinan eksekusi."
-            : "Area ini masih aman, namun procurement akan terus memantau performanya.",
-      tone: category === "Good" ? getItemTone({ score_category: "strong" }) : category === "Poor" ? getItemTone({ score_category: "follow_up" }) : getItemTone({ score_category: "acceptable" }),
-      indicator: category === "Good" ? "emerald" : category === "Poor" ? "rose" : "amber",
-    },
-    {
-      title: "Shipping Document",
-      status: category === "Poor" ? "Perlu Tindakan" : "Direview",
-      detail: note || "Dokumen pendukung tetap menjadi bagian dari review procurement bulanan.",
-      tone: category === "Poor" ? getItemTone({ score_category: "follow_up" }) : getItemTone({ score_category: "acceptable" }),
-      indicator: category === "Poor" ? "rose" : "amber",
-    },
-    {
-      title: "Procurement Recommendation",
-      status: getCategoryLabel(category),
-      detail: recommendation || "Ikuti arahan procurement untuk menjaga performa tetap stabil.",
-      tone: category === "Good" ? getItemTone({ score_category: "strong" }) : category === "Poor" ? getItemTone({ score_category: "follow_up" }) : getItemTone({ score_category: "acceptable" }),
-      indicator: category === "Good" ? "emerald" : category === "Poor" ? "rose" : "amber",
-    },
+function bytesAscii(s) { return new TextEncoder().encode(s) }
+function bytesBin(s) {
+  const b = new Uint8Array(s.length)
+  for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i)
+  return b
+}
+
+function buildPdf(stream, imgData) {
+  const hasLogo = Boolean(imgData?.binary)
+  const xobj = hasLogo ? " /XObject << /Logo 7 0 R >>" : ""
+  const objs = [
+    { parts: [bytesAscii("<< /Type /Catalog /Pages 2 0 R >>\n")] },
+    { parts: [bytesAscii("<< /Type /Pages /Kids [3 0 R] /Count 1 >>\n")] },
+    { parts: [bytesAscii(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R /F2 5 0 R >>${xobj} >> /Contents 6 0 R >>\n`)] },
+    { parts: [bytesAscii("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\n")] },
+    { parts: [bytesAscii("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>\n")] },
+    { parts: [bytesAscii(`<< /Length ${stream.length} >>\nstream\n${stream}endstream\n`)] },
   ]
+  if (hasLogo) {
+    objs.push({
+      parts: [
+        bytesAscii(`<< /Type /XObject /Subtype /Image /Width ${imgData.width} /Height ${imgData.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${imgData.binary.length} >>\nstream\n`),
+        bytesBin(imgData.binary),
+        bytesAscii("\nendstream\n"),
+      ],
+    })
+  }
+
+  const chunks = [bytesAscii("%PDF-1.4\n")]
+  const offsets = [0]
+  let len = chunks[0].length
+
+  objs.forEach((obj, i) => {
+    offsets.push(len)
+    const head = bytesAscii(`${i + 1} 0 obj\n`)
+    const tail = bytesAscii("endobj\n")
+    chunks.push(head, ...obj.parts, tail)
+    len += head.length + obj.parts.reduce((s, p) => s + p.length, 0) + tail.length
+  })
+
+  const xStart = len
+  let trailer = `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`
+  offsets.slice(1).forEach((o) => { trailer += `${String(o).padStart(10, "0")} 00000 n \n` })
+  trailer += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xStart}\n%%EOF`
+  chunks.push(bytesAscii(trailer))
+
+  return new Blob(chunks, { type: "application/pdf" })
+}
+
+function loadLogo() {
+  return new Promise((resolve) => {
+    const img = new Image()
+    img.crossOrigin = "anonymous"
+    img.onload = () => {
+      const c = document.createElement("canvas")
+      c.width = img.naturalWidth; c.height = img.naturalHeight
+      const ctx = c.getContext("2d")
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, c.width, c.height)
+      ctx.drawImage(img, 0, 0)
+      const d = c.toDataURL("image/jpeg", 0.9)
+      resolve({ binary: atob(d.split(",")[1]), width: c.width, height: c.height })
+    }
+    img.onerror = () => resolve(null)
+    img.src = logoAsset
+  })
+}
+
+async function downloadPdf({ vendorName, periodLabel, assessmentType, statusLabel, updatedAt, qualificationTitle, insight, recommendation, decisionNote, items }) {
+  const safeInsight = sanitizePdfText(insight)
+  const safeRec = sanitizePdfText(recommendation)
+  const safeNote = sanitizePdfText(decisionNote)
+  const safeItems = items.map((it) => ({
+    ...it,
+    title: sanitizePdfTitle(it.title),
+    subtitle: sanitizePdfText(it.subtitle, ""),
+    detail: sanitizePdfText(it.detail),
+  }))
+
+  const logo = await loadLogo()
+
+  const L = 50
+  const R = 545
+  const W = R - L
+  const reportVendorName = sanitizePdfText(vendorName, "") || "Vendor"
+  const priorityItems = safeItems.filter((item) => item.status === "Perlu Tindakan" || item.status === "Perlu Dipantau").slice(0, 3)
+  const focusSummary = priorityItems.length
+    ? `Fokus tindak lanjut periode ini: ${priorityItems.map((item) => item.title).join(", ")}.`
+    : "Tidak ada area kritis yang perlu ditindaklanjuti segera pada periode ini."
+
+  const cmds = [
+    "0.96 0.98 0.98 rg 0 0 595 842 re f",
+    "1 1 1 rg 36 56 523 750 re f",
+    "0.04 0.55 0.50 rg 36 790 523 16 re f",
+    logo ? "q 96 0 0 37 50 744 cm /Logo Do Q" : "",
+    cmd("Laporan Evaluasi Kinerja Vendor", L, 718, 18, "F2", "0.05 0.09 0.18"),
+    cmd(reportVendorName, L, 700, 10, "F1", "0.39 0.46 0.58"),
+    "0.88 0.92 0.92 rg 50 690 495 1 re f",
+
+    "0.93 0.97 0.97 rg 50 642 155 38 re f",
+    cmd("PERIODE EVALUASI", L + 8, 673, 7.5, "F2", "0.39 0.46 0.58"),
+    cmd(periodLabel, L + 8, 659, 11, "F2", "0.04 0.55 0.50"),
+
+    "0.93 0.97 0.97 rg 213 642 155 38 re f",
+    cmd("JENIS REVIEW", 221, 673, 7.5, "F2", "0.39 0.46 0.58"),
+    cmd(assessmentType, 221, 659, 10.5, "F2", "0.05 0.09 0.18"),
+
+    "0.93 0.97 0.97 rg 376 642 169 38 re f",
+    cmd("TANGGAL RILIS", 384, 673, 7.5, "F2", "0.39 0.46 0.58"),
+    cmd(updatedAt, 384, 659, 9, "F1", "0.05 0.09 0.18"),
+
+    "0.04 0.55 0.50 rg 50 596 495 32 re f",
+    cmd("RINGKASAN UNTUK VENDOR", L + 12, 615, 9, "F2", "1 1 1"),
+    cmd(`Status akun: ${qualificationTitle}`, L + 12, 602, 8.5, "F1", "0.88 0.98 0.97"),
+    cmd(`Kategori performa: ${statusLabel}`, 340, 602, 8.5, "F1", "0.88 0.98 0.97"),
+
+    cmd("Gambaran Operasional", L, 574, 9, "F2", "0.05 0.09 0.18"),
+    ...wrappedCmds(safeInsight, L, 559, { size: 9, lh: 13, maxLen: 84 }),
+
+    cmd("Arahan Procurement", L, 520, 9, "F2", "0.05 0.09 0.18"),
+    ...wrappedCmds(safeRec, L, 505, { size: 9, lh: 13, maxLen: 84, rgb: "0.39 0.46 0.58" }),
+    ...wrappedCmds(focusSummary, L, 465, { size: 8.7, lh: 12, maxLen: 88, rgb: "0.04 0.55 0.50", font: "F2" }),
+
+    ...(safeNote && safeNote !== safeRec ? [
+      cmd("Catatan Ringkas", L, 438, 9, "F2", "0.05 0.09 0.18"),
+      ...wrappedCmds(safeNote, L, 423, { size: 8.7, lh: 12, maxLen: 88, rgb: "0.39 0.46 0.58" }),
+    ] : []),
+
+    "0.88 0.92 0.92 rg 50 386 495 1 re f",
+    cmd("RINCIAN AREA OPERASIONAL", L, 374, 8.5, "F2", "0.39 0.46 0.58"),
+    cmd(
+      safeItems.length
+        ? "Rincian berikut berasal dari review procurement dan ditulis sebagai arahan operasional untuk vendor."
+        : "Rincian per area tidak tersedia untuk periode ini.",
+      L, 362, 9, "F1", "0.39 0.46 0.58",
+    ),
+  ].filter(Boolean)
+
+  const statusColor = {
+    "Aman": "0.04 0.55 0.50",
+    "Dipantau": "0.60 0.42 0.00",
+    "Perlu Dipantau": "0.60 0.42 0.00",
+    "Perlu Tindakan": "0.75 0.10 0.10",
+    "Direview": "0.39 0.46 0.58",
+  }
+  const statusLabel2 = {
+    "follow_up": "Perlu Tindakan",
+    "acceptable": "Dipantau",
+    "strong": "Aman",
+  }
+
+  let itemY = 346
+  safeItems.slice(0, 5).forEach((item, i) => {
+    const rawStatus = item.status || statusLabel2[item.score_category] || "Direview"
+    const statusRgb = statusColor[rawStatus] || "0.39 0.46 0.58"
+    const isCritical = rawStatus === "Perlu Tindakan"
+
+    const rowBg = isCritical ? "0.99 0.95 0.95" : "0.97 0.99 0.99"
+    cmds.push(`${rowBg} rg ${L} ${itemY - 42} ${W} 44 re f`)
+
+    const accentRgb = isCritical ? "0.75 0.10 0.10" : rawStatus === "Dipantau" || rawStatus === "Perlu Dipantau" ? "0.60 0.42 0.00" : "0.04 0.55 0.50"
+    cmds.push(`${accentRgb} rg ${L} ${itemY - 42} 4 44 re f`)
+
+    cmds.push(cmd(`${i + 1}. ${item.title}`, L + 10, itemY - 8, 10, "F2", "0.05 0.09 0.18"))
+
+    if (item.subtitle) {
+      cmds.push(cmd(item.subtitle, L + 10, itemY - 20, 8.5, "F1", "0.39 0.46 0.58"))
+    }
+
+    cmds.push(cmd(rawStatus, R - 94, itemY - 8, 8.5, "F2", statusRgb))
+
+    const detailLines = wrapLines(item.detail, 76)
+    detailLines.slice(0, 2).forEach((line, li) => {
+      cmds.push(cmd(line, L + 10, itemY - 31 - li * 11, 8, "F1", "0.39 0.46 0.58"))
+    })
+
+    cmds.push(`0.88 0.92 0.92 rg ${L} ${itemY - 43} ${W} 0.5 re f`)
+
+    itemY -= 54
+  })
+
+  cmds.push("0.04 0.55 0.50 rg 36 56 523 18 re f")
+  cmds.push(cmd("Dokumen ini dihasilkan otomatis dari hasil review procurement.", L, 62, 7.5, "F1", "0.85 0.95 0.95"))
+  cmds.push(cmd(`Halaman 1`, 510, 62, 7.5, "F1", "0.85 0.95 0.95"))
+
+  const blob = buildPdf(`${cmds.join("\n")}\n`, logo)
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement("a")
+  const safePeriod = String(periodLabel || "report").toLowerCase().replace(/[^a-z0-9]+/g, "-")
+  a.href = url; a.download = `laporan-evaluasi-vendor-${safePeriod}.pdf`
+  document.body.appendChild(a); a.click(); a.remove()
+  URL.revokeObjectURL(url)
+}
+
+// UI helpers
+
+// Hanya memetakan penilaian asli per kriteria dari procurement.
+// Tidak ada area yang dikarang: kalau procurement belum menilai, kembalikan [].
+function buildEvaluationItemsFromResult(result) {
+  if (!result?.items?.length) return []
+  return result.items.map((item) => ({
+    title: item.criteria_domain || item.criteria_name || "Area evaluasi",
+    subtitle: item.criteria_domain ? item.criteria_name : "",
+    status: formatItemStatus(item),
+    detail: item.follow_up_note || item.feedback_note || "Area ini ditinjau oleh procurement.",
+    score_category: item.score_category,
+  }))
 }
 
 export function PerformanceCategoryBadge({ category }) {
   const styles = CATEGORY_STYLES[category] || {
     badge: "border-slate-200 bg-slate-50 text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300",
   }
-
   if (!category) {
     return (
       <span className="inline-flex rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold uppercase text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
@@ -223,7 +373,6 @@ export function PerformanceCategoryBadge({ category }) {
       </span>
     )
   }
-
   return (
     <span className={`inline-flex rounded-full border px-3 py-1 text-xs font-semibold uppercase ${styles.badge}`}>
       {category}
@@ -231,35 +380,8 @@ export function PerformanceCategoryBadge({ category }) {
   )
 }
 
-function MetricCard({ label, value, helper, icon, tone = "slate" }) {
-  const iconToneClass = {
-    emerald: "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-400/10 dark:text-emerald-200",
-    amber: "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-200",
-    rose: "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-400/30 dark:bg-rose-400/10 dark:text-rose-200",
-    slate: "border-slate-200 bg-slate-50 text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300",
-  }[tone] || "border-slate-200 bg-slate-50 text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
-
-  return (
-    <div className={`vendor-performance-overview-card tone-${tone} rounded-lg border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none`}>
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="vendor-performance-overview-label text-sm font-semibold uppercase text-slate-400">{label}</p>
-          <p className="vendor-performance-overview-value mt-3 text-2xl font-semibold text-slate-900 dark:text-white">{value}</p>
-        </div>
-        <span className={`vendor-performance-overview-icon tone-${tone} inline-flex h-10 w-10 items-center justify-center rounded-xl border ${iconToneClass}`}>
-          <DashboardIcon name={icon} className="h-5 w-5" />
-        </span>
-      </div>
-      <p className="vendor-performance-overview-helper mt-3 text-sm leading-6 text-slate-500 dark:text-slate-400">{helper}</p>
-    </div>
-  )
-}
-
-export default function VendorPerformanceSummary({
-  result,
-  history = [],
-  loading = false,
-}) {
+// ─── Main component ───────────────────────────────────────────────────────────
+export default function VendorPerformanceSummary({ result, history = [], loading = false }) {
   const safeResult = result || EMPTY_RESULT
   const normalizedHistory = useMemo(() => {
     const items = Array.isArray(history) ? [...history] : []
@@ -275,9 +397,9 @@ export default function VendorPerformanceSummary({
       })
     }
     return items.sort((a, b) => {
-      const left = a?.evaluation_period || ""
-      const right = b?.evaluation_period || ""
-      return right.localeCompare(left)
+      const l = a?.evaluation_period || ""
+      const r = b?.evaluation_period || ""
+      return r.localeCompare(l)
     })
   }, [history, safeResult])
 
@@ -287,7 +409,6 @@ export default function VendorPerformanceSummary({
 
   const selectedIndex = normalizedHistory.findIndex((item) => item.evaluation_period === effectiveSelectedPeriod)
   const selectedHistoryEntry = selectedIndex >= 0 ? normalizedHistory[selectedIndex] : null
-  const previousHistoryEntry = selectedIndex >= 0 ? normalizedHistory[selectedIndex + 1] : null
   const showingLatestDetails =
     !effectiveSelectedPeriod ||
     effectiveSelectedPeriod === safeResult.evaluation_period ||
@@ -299,36 +420,19 @@ export default function VendorPerformanceSummary({
     safeResult.ml_prediction_category ||
     null
 
-  const styles = CATEGORY_STYLES[selectedCategory] || {
-    panel: "border-slate-100 bg-slate-50 dark:border-slate-700 dark:bg-slate-900",
-    text: "text-slate-700 dark:text-slate-300",
-    accent: "slate",
-  }
+  const qualification =
+    selectedCategory === "Poor"
+      ? { title: "Perlu Perbaikan", description: "Procurement melihat beberapa area yang perlu ditindaklanjuti sebelum performa dinilai stabil.", icon: "alert" }
+      : selectedCategory
+        ? { title: "Lulus Kualifikasi", description: "Perusahaan Anda memenuhi standar kelayakan pengadaan dan aktif menerima pesanan operasional.", icon: "shield" }
+        : { title: "Dalam Review", description: "Procurement masih meninjau data kinerja dan kelengkapan operasional Anda.", icon: "clock" }
 
-  const qualification = selectedCategory === "Poor"
-    ? {
-        title: "Perlu Perbaikan",
-        description: "Procurement melihat beberapa area yang perlu ditindaklanjuti sebelum performa dinilai stabil.",
-        icon: "alert",
-      }
-    : selectedCategory
-      ? {
-          title: "Lulus Kualifikasi",
-          description: "Perusahaan Anda memenuhi standar kelayakan pengadaan dan aktif menerima pesanan operasional.",
-          icon: "shield",
-        }
-      : {
-          title: "Dalam Review",
-          description: "Procurement masih meninjau data kinerja dan kelengkapan operasional Anda.",
-          icon: "clock",
-        }
+  // Rincian area hanya diambil dari penilaian asli periode terbaru.
+  const evaluationItems = showingLatestDetails ? buildEvaluationItemsFromResult(safeResult) : []
 
-  const trend = getTrendSummary(selectedHistoryEntry, previousHistoryEntry)
-  const kpiSummaries = buildFriendlyKpiSummaries(
-    showingLatestDetails ? safeResult : null,
-    selectedCategory,
-    selectedHistoryEntry
-  )
+  // Procurement dianggap sudah menerbitkan rapor jika ada kategori untuk periode terpilih.
+  const hasPublishedReport = Boolean(selectedCategory)
+
   const visibleInsight = showingLatestDetails ? safeResult.insight : getCategoryNarrative(selectedCategory)
   const visibleRecommendation = selectedHistoryEntry?.recommendation || safeResult.recommendation
   const visibleDecisionNote = selectedHistoryEntry?.decision_note || safeResult.decision_note
@@ -336,13 +440,27 @@ export default function VendorPerformanceSummary({
   const visibleAssessmentType = selectedHistoryEntry?.assessment_type || safeResult.assessment_type
   const visiblePeriod = effectiveSelectedPeriod || safeResult.evaluation_period
   const availableMonths = normalizedHistory.length
-  const reviewStatusValue = visiblePeriod
-    ? `Dipublikasikan ${formatEvaluationPeriod(visiblePeriod)}`
-    : "Menunggu evaluasi"
+  const reportPeriodLabel = formatEvaluationPeriod(visiblePeriod)
+
+  function handleDownload() {
+    if (!hasPublishedReport) return
+    downloadPdf({
+      vendorName: safeResult.vendor_name || "",
+      periodLabel: reportPeriodLabel,
+      assessmentType: formatAssessmentType(visibleAssessmentType),
+      statusLabel: getCategoryLabel(selectedCategory),
+      updatedAt: formatUpdatedAt(visibleUpdatedAt),
+      qualificationTitle: qualification.title,
+      insight: visibleInsight,
+      recommendation: visibleRecommendation,
+      decisionNote: visibleDecisionNote,
+      items: evaluationItems,
+    })
+  }
 
   if (loading) {
     return (
-      <section className="vendor-performance-loading rounded-lg border border-slate-200/80 bg-white p-8 text-slate-400 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:text-slate-500 dark:shadow-none">
+      <section className="rounded-lg border border-slate-200/80 bg-white p-8 text-slate-400 shadow-sm dark:border-slate-700/70 dark:bg-slate-950">
         Memuat rapor performa...
       </section>
     )
@@ -350,161 +468,66 @@ export default function VendorPerformanceSummary({
 
   return (
     <section className="vendor-performance-summary space-y-5">
-      <div className="vendor-performance-desktop-heading flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-        <div>
-          <p className="text-sm font-semibold uppercase text-slate-400">
-            Vendor Performance
-          </p>
-          <h2 className="mt-3 text-3xl font-semibold text-slate-900 dark:text-white">
-            Monthly performance report
-          </h2>
-          <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-500 dark:text-slate-400">
-            Procurement publishes a monthly vendor-facing report, while daily operational scoring stays internal.
-          </p>
-        </div>
-
-        <span className="inline-flex w-fit rounded-full border border-sky-100 bg-sky-50 px-4 py-2 text-xs font-semibold uppercase text-sky-700 dark:border-sky-400/30 dark:bg-sky-400/10 dark:text-sky-200">
-          {safeResult.evaluation_status || "Under Review"}
-        </span>
-      </div>
-
-      <div className="vendor-performance-qualification-card rounded-lg border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
-        <div>
-          <p>Status Kualifikasi Vendor</p>
-          <h2>{qualification.title}</h2>
-          <span>{qualification.description}</span>
+      <div className="vendor-performance-qualification-card flex items-start justify-between gap-4 rounded-lg border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-700/70 dark:bg-slate-950">
+        <div className="flex flex-col gap-2">
+          <p className="text-sm font-semibold uppercase text-slate-400">Status kualifikasi vendor</p>
+          <h2 className="text-2xl font-semibold text-slate-900 dark:text-white">{qualification.title}</h2>
+          <span className="text-sm leading-6 text-slate-500 dark:text-slate-400">{qualification.description}</span>
         </div>
         <DashboardIcon name={qualification.icon} className="h-6 w-6" />
       </div>
 
-      <div className="vendor-performance-period-row">
-        <h2>Rapor Kinerja Bulanan</h2>
-        <label className="vendor-performance-period-select inline-flex min-h-[2.75rem] items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100">
-          <DashboardIcon name="calendar" className="h-4 w-4" />
-          <select
-            value={effectiveSelectedPeriod}
-            onChange={(event) => setSelectedPeriod(event.target.value)}
-            aria-label="Pilih periode rapor"
-            className="bg-transparent outline-none"
-          >
-            {availableMonths ? (
-              normalizedHistory.map((item) => (
-                <option key={item.evaluation_period} value={item.evaluation_period}>
-                  {formatEvaluationPeriod(item.evaluation_period)}
-                </option>
-              ))
-            ) : (
-              <option value="">
-                {formatEvaluationPeriod(safeResult.evaluation_period)}
-              </option>
-            )}
-          </select>
-        </label>
-      </div>
-
-      <div className="vendor-performance-overview-grid mt-6 grid gap-4 lg:grid-cols-3">
-        <MetricCard
-          label="Kategori Bulan Ini"
-          value={getCategoryLabel(selectedCategory)}
-          helper={selectedCategory ? "Kategori publik dari review procurement bulan terpilih." : "Kategori akan tampil setelah evaluasi bulanan dipublikasikan."}
-          icon="shield"
-          tone={styles.accent}
-        />
-        <MetricCard
-          label="Perubahan Tren"
-          value={trend.label}
-          helper={trend.detail}
-          icon={trend.direction === "down" ? "alert" : trend.direction === "up" ? "activity" : "barChart"}
-          tone={trend.direction === "down" ? "rose" : trend.direction === "up" ? "emerald" : "slate"}
-        />
-        <MetricCard
-          label="Status Review"
-          value={reviewStatusValue}
-          helper={visibleUpdatedAt ? `Review terakhir tercatat ${formatUpdatedAt(visibleUpdatedAt)}.` : `${formatAssessmentType(visibleAssessmentType)} akan muncul setelah review procurement selesai.`}
-          icon="calendar"
-          tone={selectedCategory ? styles.accent : "slate"}
-        />
-      </div>
-
-      <div className="vendor-performance-month-card rounded-lg border border-slate-200/80 bg-white p-6 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
-        <div className="vendor-performance-month-card-head flex items-center justify-between gap-3">
-          <div className={`vendor-performance-month-pill inline-flex items-center rounded-xl border px-4 py-2 text-xs font-extrabold uppercase tracking-[0.18em] ${styles.text}`}>
-            Kategori: {getCategoryLabel(selectedCategory)}
-          </div>
-          <PerformanceCategoryBadge category={selectedCategory} />
-        </div>
-        <p className="vendor-performance-month-message mt-4 text-xl font-semibold leading-10 text-slate-900 dark:text-white">
-          {visibleInsight}
-        </p>
-        <p className={`vendor-performance-month-recommendation mt-4 text-base font-semibold leading-8 ${styles.text}`}>
-          Rekomendasi: {visibleRecommendation}
-        </p>
-      </div>
-
-      <div className="vendor-performance-kpi-section">
-        <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+      <div className="vendor-performance-period-row rounded-lg border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-700/70 dark:bg-slate-950">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <p className="text-sm font-semibold uppercase text-slate-400">
-              Detail Bulan Terpilih
-            </p>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              Area yang dipantau procurement pada rapor {formatEvaluationPeriod(visiblePeriod)}.
+            <p className="text-sm font-semibold uppercase text-slate-400">Status bulanan</p>
+            <h2 className="mt-2 text-xl font-semibold text-slate-900 dark:text-white">Laporan evaluasi bulanan</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
+              Detail area penilaian tersedia di file PDF.
             </p>
           </div>
-          <p className="text-xs font-semibold uppercase text-slate-400">
-            {kpiSummaries.length} area ringkasan
-          </p>
-        </div>
-        <div className="vendor-performance-kpi-list grid gap-4 lg:grid-cols-3">
-          {kpiSummaries.map((item) => (
-            <div key={`${item.title}-${item.subtitle || item.status}`} className="vendor-performance-kpi-card rounded-lg border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
-              <div className="vendor-performance-kpi-head flex items-start gap-3">
-                <span className={`vendor-performance-kpi-indicator tone-${item.indicator || "slate"} mt-1 inline-flex h-3 w-3 shrink-0 rounded-full bg-current`} />
-                <div>
-                  <p className="vendor-performance-kpi-title text-sm font-semibold text-slate-900 dark:text-white">{item.title}</p>
-                  {item.subtitle ? (
-                    <p className="vendor-performance-kpi-subtitle mt-1 text-xs font-medium text-slate-400">{item.subtitle}</p>
-                  ) : null}
-                </div>
-              </div>
-              <p className={`vendor-performance-kpi-status mt-3 inline-flex rounded-full border px-3 py-1 text-xs font-semibold ring-1 ${item.tone}`}>
-                {item.status}
-              </p>
-              <p className="vendor-performance-kpi-detail mt-3 text-sm leading-6 text-slate-500 dark:text-slate-400">{item.detail}</p>
-              {item.hasFollowUp ? (
-                <p className="vendor-performance-kpi-followup mt-3 rounded-lg border border-rose-100 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:border-rose-400/30 dark:bg-rose-400/10 dark:text-rose-200">
-                  Follow-up note from procurement
-                </p>
-              ) : null}
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="vendor-performance-notes mt-5 grid gap-4 lg:grid-cols-2">
-        <div className="vendor-performance-note-card rounded-lg border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
-          <p className="text-sm font-semibold uppercase text-slate-400">
-            Review cadence
-          </p>
-          <p className="mt-3 text-base leading-7 text-slate-600 dark:text-slate-400">
-            Procurement menilai performa vendor per bulan. Data harian dan detail scoring internal tidak ditampilkan di portal vendor ini.
-          </p>
+          <span className="inline-flex w-fit rounded-full border border-sky-100 bg-sky-50 px-3 py-1 text-xs font-semibold uppercase text-sky-700 dark:border-sky-400/30 dark:bg-sky-400/10 dark:text-sky-200">
+            {safeResult.evaluation_status || "Under Review"}
+          </span>
         </div>
 
-        <div className="vendor-performance-note-card rounded-lg border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
-          <p className="text-sm font-semibold uppercase text-slate-400">
-            Riwayat tersedia
-          </p>
-          <p className="mt-3 text-base leading-7 text-slate-600 dark:text-slate-400">
-            {availableMonths
-              ? `${availableMonths} periode bulanan tersedia untuk dilihat kembali melalui pemilih bulan di atas.`
-              : "Riwayat bulanan akan muncul setelah review pertama dipublikasikan."}
-          </p>
-        </div>
-      </div>
+        <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
+          <label className="vendor-performance-period-select relative inline-flex min-h-[2.75rem] items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+            <DashboardIcon name="calendar" className="h-4 w-4 text-slate-400" />
+            <span>{reportPeriodLabel}</span>
+            <select
+              value={effectiveSelectedPeriod}
+              onChange={(e) => setSelectedPeriod(e.target.value)}
+              aria-label="Pilih periode rapor"
+              className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+            >
+              {availableMonths ? (
+                normalizedHistory.map((item) => (
+                  <option key={item.evaluation_period} value={item.evaluation_period}>
+                    {formatEvaluationPeriod(item.evaluation_period)}
+                  </option>
+                ))
+              ) : (
+                <option value="">{formatEvaluationPeriod(safeResult.evaluation_period)}</option>
+              )}
+            </select>
+          </label>
 
-      <div className="vendor-performance-decision-note mt-5 rounded-lg border border-sky-100 bg-sky-50 p-5 text-sm leading-6 text-sky-700 dark:border-sky-300/70 dark:bg-transparent dark:text-sky-100">
-        {visibleDecisionNote}
+          {hasPublishedReport ? (
+            <button
+              type="button"
+              onClick={handleDownload}
+              className="inline-flex min-h-[2.75rem] items-center justify-center gap-2 rounded-xl bg-teal-600 px-4 text-sm font-semibold text-white transition hover:bg-teal-700"
+            >
+              <DashboardIcon name="download" className="h-4 w-4" />
+              Download PDF
+            </button>
+          ) : (
+            <span className="inline-flex min-h-[2.75rem] items-center justify-center rounded-xl border border-dashed border-slate-300 px-4 text-sm font-medium text-slate-400 dark:border-slate-700 dark:text-slate-500">
+              Laporan belum tersedia
+            </span>
+          )}
+        </div>
       </div>
     </section>
   )

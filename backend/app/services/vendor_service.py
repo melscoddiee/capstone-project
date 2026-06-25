@@ -17,6 +17,7 @@ from app.schemas.vendor import (
     VendorDocumentCreate,
     VendorLogin,
     VendorProfileDecisionRequest,
+    VendorSelectionDecisionRequest,
     VendorProfileCreate,
     VendorProfileUpdate,
 )
@@ -296,9 +297,9 @@ def _derive_selection_state(vendor: Vendor, validation_state: dict) -> dict:
         recommendation = vendor.selection_recommendation
         if not recommendation:
             recommendation = {
-                "preferred": "Preferred",
-                "consider_with_caution": "Consider with caution",
-                "not_recommended": "Not recommended",
+                "preferred": "Selected for operation",
+                "consider_with_caution": "Backup vendor",
+                "not_recommended": "Not selected",
             }[selection_status]
 
     if qualification_status == "not_qualified":
@@ -507,9 +508,9 @@ def get_vendor_validation_state(vendor: Vendor) -> dict:
         rejected_labels = ", ".join(_document_label(item) for item in rejected_required)
         issues.append(f"Resolve rejected documents: {rejected_labels}.")
     elif pending_required:
-        issues.append("Required qualification documents are still pending admin verification.")
+        issues.append("Required qualification documents are still pending procurement verification.")
     if vendor.status != "approved":
-        issues.append("Vendor qualification approval is still pending admin verification.")
+        issues.append("Vendor qualification decision is still pending procurement review.")
 
     is_vendor_valid = profile_complete and required_documents_uploaded and documents_approved
     ready_for_evaluation = vendor.status == "approved" and is_vendor_valid
@@ -518,7 +519,7 @@ def get_vendor_validation_state(vendor: Vendor) -> dict:
         "required_documents_uploaded": required_documents_uploaded,
         "documents_approved": documents_approved,
     })
-    ready_for_selection = qualification_status in {"qualified", "qualified_with_note"}
+    ready_for_selection = vendor.status == "approved" and qualification_status in {"qualified", "qualified_with_note"}
 
     return {
         "profile_complete": profile_complete,
@@ -751,7 +752,13 @@ def _serialize_vendor(vendor: Vendor) -> dict:
         "selection_recommendation": selection_state["selection_recommendation"],
         "onboarding_risk_probability": selection_state["onboarding_risk_probability"],
         "onboarding_risk_label": selection_state["onboarding_risk_label"],
-        "operational_status": vendor.operational_status or ("active" if vendor.status == "approved" else "inactive"),
+        "operational_status": vendor.operational_status or (
+            "active"
+            if selection_state["selection_status"] == "preferred" and vendor.status == "approved"
+            else "standby"
+            if selection_state["selection_status"] == "consider_with_caution" and vendor.status == "approved"
+            else "inactive"
+        ),
         "external_vendor_code": vendor.external_vendor_code,
         "review_note": vendor.review_note or (profile or {}).get("review_note"),
         "reviewed_by": vendor.reviewed_by,
@@ -806,7 +813,13 @@ def _serialize_vendor_summary(vendor: Vendor, include_profile: bool = False) -> 
         "selection_recommendation": selection_state["selection_recommendation"],
         "onboarding_risk_probability": selection_state["onboarding_risk_probability"],
         "onboarding_risk_label": selection_state["onboarding_risk_label"],
-        "operational_status": vendor.operational_status or ("active" if vendor.status == "approved" else "inactive"),
+        "operational_status": vendor.operational_status or (
+            "active"
+            if selection_state["selection_status"] == "preferred" and vendor.status == "approved"
+            else "standby"
+            if selection_state["selection_status"] == "consider_with_caution" and vendor.status == "approved"
+            else "inactive"
+        ),
         "external_vendor_code": vendor.external_vendor_code,
         "review_note": vendor.review_note or (profile or {}).get("review_note"),
         "reviewed_by": vendor.reviewed_by,
@@ -1277,7 +1290,7 @@ def approve_vendor_profile(db: Session, vendor_id: str) -> dict:
     if not validation_state["is_vendor_valid"]:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Vendor is not valid for approval. " + " ".join(validation_state["validation_issues"]),
+            detail="Vendor is not valid for qualification. " + " ".join(validation_state["validation_issues"]),
         )
 
     previous_status = vendor.status
@@ -1344,10 +1357,10 @@ def review_vendor_profile(
     vendor = _get_vendor_by_id(db, vendor_id)
     reason = (payload.reason or "").strip() or None
 
-    if payload.action in {"hold", "reject"} and not reason:
+    if payload.action in {"accept_with_note", "hold", "reject"} and not reason:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Reason is required for hold or reject action.",
+            detail="Reason is required for qualified with note, hold, or reject action.",
         )
 
     previous_status = vendor.status
@@ -1356,17 +1369,29 @@ def review_vendor_profile(
         if not validation_state["is_vendor_valid"]:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Vendor is not valid for approval. " + " ".join(validation_state["validation_issues"]),
+                detail="Vendor is not valid for qualification. " + " ".join(validation_state["validation_issues"]),
             )
         vendor.status = "approved"
         vendor.is_active = True
         vendor.qualification_status = validation_state["qualification_status"]
         vendor.operational_status = vendor.operational_status or "inactive"
-        vendor.review_note = "Vendor approved from unified review flow."
+        vendor.review_note = "Vendor qualified after procurement review."
+    elif payload.action == "accept_with_note":
+        validation_state = get_vendor_validation_state(vendor)
+        if not validation_state["profile_complete"] or not validation_state["required_documents_uploaded"] or validation_state["document_status"] == "rejected":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Vendor cannot be qualified with note until the profile is complete and required documents are uploaded without rejected required documents.",
+            )
+        vendor.status = "approved"
+        vendor.is_active = True
+        vendor.qualification_status = "qualified_with_note"
+        vendor.operational_status = vendor.operational_status or "inactive"
+        vendor.review_note = reason
     elif payload.action == "hold":
         vendor.status = "on_hold"
         vendor.is_active = False
-        vendor.qualification_status = "qualified_with_note"
+        vendor.qualification_status = "not_qualified"
         vendor.review_note = reason
     else:
         vendor.status = "rejected"
@@ -1396,4 +1421,53 @@ def review_vendor_profile(
     if vendor.user_id:
         _sync_vendor_review_state(vendor.user_id, vendor.status, reviewer_user_id, reason)
 
+    return _serialize_vendor(vendor)
+
+
+def decide_vendor_selection(
+    db: Session,
+    vendor_id: str,
+    payload: VendorSelectionDecisionRequest,
+    reviewer_user_id: str,
+) -> dict:
+    vendor = _get_vendor_by_id(db, vendor_id)
+    validation_state = get_vendor_validation_state(vendor)
+    qualification_status = vendor.qualification_status or validation_state["qualification_status"]
+
+    if vendor.status != "approved" or qualification_status not in {"qualified", "qualified_with_note"}:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Only qualified vendors can receive a selection decision.",
+        )
+
+    previous_status = vendor.selection_status or _derive_selection_state(vendor, validation_state)["selection_status"]
+    vendor.selection_status = payload.selection_status
+    vendor.selection_recommendation = {
+        "preferred": "Selected for operation",
+        "consider_with_caution": "Backup vendor",
+        "not_recommended": "Not selected",
+    }[payload.selection_status]
+    vendor.operational_status = {
+        "preferred": "active",
+        "consider_with_caution": "standby",
+        "not_recommended": "inactive",
+    }[payload.selection_status]
+    vendor.review_note = (payload.reason or vendor.review_note or "").strip() or vendor.review_note
+    vendor.reviewed_by = reviewer_user_id
+    vendor.reviewed_at = datetime.utcnow()
+
+    _log_review_event(
+        db,
+        vendor_id=str(vendor.id),
+        entity_type="selection",
+        entity_id=str(vendor.id),
+        action=payload.selection_status,
+        from_status=previous_status,
+        to_status=payload.selection_status,
+        reviewer_id=reviewer_user_id,
+        review_note=payload.reason,
+    )
+
+    db.commit()
+    vendor = _get_vendor_by_id(db, vendor_id)
     return _serialize_vendor(vendor)
