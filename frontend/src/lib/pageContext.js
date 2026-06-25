@@ -180,6 +180,30 @@ export const PAGE_CONTEXT_RULES = [
     pageHint: "driver identity, assigned vehicle, route scope, and account profile details.",
   },
   {
+    test: (pathname) => pathname === "/customer/dashboard",
+    pageScope: "customer_dashboard",
+    pageLabel: "Customer Dashboard",
+    pageHint: "service overview, payment status, subscription readiness, next pickup visibility, and customer service registration status.",
+  },
+  {
+    test: (pathname) => pathname === "/customer/service-registration",
+    pageScope: "customer_service_registration",
+    pageLabel: "Customer Service Registration",
+    pageHint: "customer service registration form, Bali location validation, package selection, pickup day frequency, subscription duration, and payment preparation.",
+  },
+  {
+    test: (pathname) => pathname === "/customer/pickup-status",
+    pageScope: "customer_pickup_status",
+    pageLabel: "Customer Pickup Status",
+    pageHint: "customer pickup readiness, application approval, payment confirmation, active subscription, next pickup visibility, and operational pickup job generation.",
+  },
+  {
+    test: (pathname) => pathname === "/customer/profile",
+    pageScope: "customer_profile",
+    pageLabel: "Customer Profile",
+    pageHint: "customer account, service identity, pickup address, subscription data, and support path for service data changes.",
+  },
+  {
     test: (pathname) => pathname === "/vendor/dashboard",
     pageScope: "vendor_dashboard",
     pageLabel: "Vendor Dashboard",
@@ -190,6 +214,12 @@ export const PAGE_CONTEXT_RULES = [
     pageScope: "vendor_setup",
     pageLabel: "Vendor Company Profile",
     pageHint: "company profile vendor, dokumen kualifikasi, review summary, dan keamanan akun.",
+  },
+  {
+    test: (pathname, searchParams) => pathname === "/vendor/profile" && searchParams.get("section") === "documents",
+    pageScope: "vendor_documents",
+    pageLabel: "Vendor Company Profile Documents",
+    pageHint: "section dokumen di company profile vendor, status upload, dokumen rejected atau missing, dan kesiapan verifikasi.",
   },
   {
     test: (pathname) => pathname === "/vendor/profile",
@@ -246,12 +276,6 @@ export const PAGE_CONTEXT_RULES = [
     pageHint: "evaluasi vendor, dukungan scoring, dan batasan prototype yang masih relevan.",
   },
   {
-    test: (pathname) => pathname === "/procurement/evaluation-criteria",
-    pageScope: "procurement_evaluation_criteria",
-    pageLabel: "Procurement Evaluation Criteria",
-    pageHint: "kriteria evaluasi, pembobotan, dan setup review procurement.",
-  },
-  {
     test: (pathname) => pathname === "/procurement/recommendations",
     pageScope: "procurement_recommendations",
     pageLabel: "Procurement Recommendations",
@@ -270,12 +294,6 @@ export const PAGE_CONTEXT_RULES = [
     pageHint: "interpretasi ranking vendor dan catatan decision-support.",
   },
   {
-    test: (pathname) => pathname === "/procurement/analytics",
-    pageScope: "procurement_analytics",
-    pageLabel: "Procurement Analytics",
-    pageHint: "analytics procurement sambil tetap menandai batasan prototype dan fitur yang masih in development.",
-  },
-  {
     test: (pathname) => pathname === "/procurement/profile",
     pageScope: "procurement_profile",
     pageLabel: "Procurement Profile",
@@ -284,13 +302,15 @@ export const PAGE_CONTEXT_RULES = [
 ]
 
 export function resolvePageContext(pathname, userRole) {
-  const matchedContext = PAGE_CONTEXT_RULES.find((rule) => rule.test(pathname))
+  const [pathOnly, rawSearch = ""] = String(pathname || "").split("?")
+  const searchParams = new URLSearchParams(rawSearch)
+  const matchedContext = PAGE_CONTEXT_RULES.find((rule) => rule.test(pathOnly, searchParams))
 
   if (matchedContext) {
     return matchedContext
   }
 
-  if (pathname.startsWith("/admin")) {
+  if (pathOnly.startsWith("/admin")) {
     return {
       pageScope: "admin_workspace",
       pageLabel: "Admin Workspace",
@@ -298,7 +318,7 @@ export function resolvePageContext(pathname, userRole) {
     }
   }
 
-  if (pathname.startsWith("/driver")) {
+  if (pathOnly.startsWith("/driver")) {
     return {
       pageScope: "driver_workspace",
       pageLabel: "Driver Workspace",
@@ -306,7 +326,15 @@ export function resolvePageContext(pathname, userRole) {
     }
   }
 
-  if (pathname.startsWith("/vendor")) {
+  if (pathOnly.startsWith("/customer")) {
+    return {
+      pageScope: "customer_workspace",
+      pageLabel: "Customer Workspace",
+      pageHint: "customer service registration, payment, subscription readiness, pickup schedule, and profile support workflow.",
+    }
+  }
+
+  if (pathOnly.startsWith("/vendor")) {
     return {
       pageScope: "vendor_workspace",
       pageLabel: "Vendor Workspace",
@@ -314,7 +342,7 @@ export function resolvePageContext(pathname, userRole) {
     }
   }
 
-  if (pathname.startsWith("/procurement")) {
+  if (pathOnly.startsWith("/procurement")) {
     return {
       pageScope: "procurement_workspace",
       pageLabel: "Procurement Workspace",

@@ -52,6 +52,14 @@ Karena akun non-admin bisa masuk flow pending-access dulu. Status `draft` diarah
 
 Login menerima username atau email. Jika user memasukkan username, sistem akan mencari email profile yang terkait lebih dulu.
 
+### 10c. Apa itu Scheduler di Route Optimization?
+
+Scheduler adalah kartu informasi di halaman Route Optimization yang menampilkan kapan batch/automation berikutnya berjalan (`next_run_at`) dan intervalnya (`Every X minutes`). Ini bukan jadwal pickup customer dan bukan assign driver.
+
+### 10d. Kalau ada Scheduler, apakah route otomatis langsung dibuat?
+
+Tidak selalu. Workflow tetap perlu service date yang benar, pickup jobs, validate batch jika masih ada draft, generate clusters, lalu run optimization. Scheduler hanya memberi informasi batch window/next run.
+
 ## Driver
 
 ### 11. Driver bisa melihat halaman apa saja?
@@ -227,6 +235,28 @@ Vendor bisa melihat summary hasil evaluasi yang dipublikasikan, seperti status r
 ### 45a. Apa arti status approval seperti draft, send_back, dan on_hold?
 
 `draft` berarti onboarding belum selesai. `submitted` berarti menunggu review. `send_back` berarti admin meminta revisi. `on_hold` berarti review ditahan sementara. `approved` membuka workspace final. `rejected` berarti request ditolak.
+
+## Customer
+
+### 45d. Customer bisa membuka halaman apa saja?
+
+Customer bisa membuka Dashboard, Service Registration, Pickup Status/Jadwal, dan Profile. Mobile memakai bottom navigation untuk Beranda, Jadwal, dan Profil.
+
+### 45e. Kenapa customer belum melihat jadwal pickup?
+
+Cek urutannya: registrasi layanan harus ada, aplikasi harus approved, pembayaran harus paid, subscription harus active, lalu pickup job atau pickup schedule harus tersedia. Kalau active tetapi belum ada `next_pickup`, biasanya job operasional untuk service date tersebut belum dibuat.
+
+### 45f. Kenapa tombol bayar muncul?
+
+Tombol bayar muncul saat application sudah `auto_approved`, payment belum `paid`, dan subscription masih `pending_payment`. Sistem memakai checkout URL yang sudah ada atau membuat payment link baru.
+
+### 45g. Kenapa Continue to Payment disabled di service registration?
+
+Biasanya ada field wajib yang belum valid: koordinat belum di Bali, address belum lengkap, pickup day belum sesuai frekuensi, belum pilih paket, durasi bukan 6-36 bulan, business name kosong untuk tipe business, atau tax information kosong saat tax invoice dicentang.
+
+### 45h. Apakah customer profile bisa edit semua data?
+
+Belum. Customer profile saat ini terutama menampilkan data akun, identitas layanan, alamat pickup, dan subscription dari service registration. Untuk perubahan detail, user diarahkan ke support link atau service registration/update service jika tersedia.
 
 ## Chatbot
 

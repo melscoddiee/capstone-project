@@ -52,6 +52,63 @@ function formatSummaryValue(value) {
   return String(value)
 }
 
+const PAGE_DATA_HIGHLIGHTS = [
+  ["Selected service date", "serviceDate"],
+  ["Run status", "runStatus"],
+  ["Scheduler next run", "schedulerNextRun"],
+  ["Batch window minutes", "batchWindowMinutes"],
+  ["Waiting jobs", "waitingJobs"],
+  ["Draft jobs", "draftJobs"],
+  ["Validated jobs", "validatedJobs"],
+  ["Total routes", "totalRoutes"],
+  ["Total clusters", "totalClusters"],
+  ["Assigned route", "assignedRoute"],
+  ["Next stop", "nextStop"],
+  ["Validation status", "validationStatus"],
+  ["Active panel", "activePanel"],
+  ["Application status", "applicationStatus"],
+  ["Payment status", "paymentStatus"],
+  ["Subscription status", "subscriptionStatus"],
+  ["Next pickup", "nextPickup"],
+  ["Pickup source", "pickupSource"],
+  ["Readiness", "readiness"],
+  ["Readiness blockers", "readinessBlockers"],
+  ["Vendor status", "vendorStatus"],
+  ["Vendor next action", "vendorNextAction"],
+  ["Missing required documents", "missingRequiredDocuments"],
+  ["Rejected documents", "rejectedDocuments"],
+  ["Pending documents", "pendingDocuments"],
+  ["Required documents uploaded", "requiredDocumentsUploaded"],
+  ["Documents approved", "documentsApproved"],
+  ["Ready for evaluation", "readyForEvaluation"],
+  ["Qualified candidates", "qualifiedCandidates"],
+  ["Preferred vendors", "preferredVendors"],
+  ["Need caution", "needCaution"],
+  ["Top candidate", "topCandidate"],
+  ["Evaluation due", "evaluationDue"],
+  ["Average score", "averageScore"],
+  ["Top vendor", "topVendor"],
+  ["Active vendor", "activeVendor"],
+  ["Evaluation drawer", "evaluationDrawer"],
+  ["Filters", "filters"],
+]
+
+function shouldShowHighlight(value) {
+  if (value === null || value === undefined || value === "") {
+    return false
+  }
+
+  if (Array.isArray(value)) {
+    return value.length > 0
+  }
+
+  if (typeof value === "object") {
+    return Object.keys(value).length > 0
+  }
+
+  return true
+}
+
 function buildBaseSnapshot(pathname, pageContext, userRole) {
   return {
     schemaVersion: 1,
@@ -121,24 +178,14 @@ function buildPageSnapshotSummary(snapshot) {
   })
 
   const pageData = snapshot.pageData || {}
-  const dataHighlights = [
-    ["Selected service date", pageData.serviceDate],
-    ["Run status", pageData.runStatus],
-    ["Waiting jobs", pageData.waitingJobs],
-    ["Total routes", pageData.totalRoutes],
-    ["Total clusters", pageData.totalClusters],
-    ["Assigned route", pageData.assignedRoute],
-    ["Next stop", pageData.nextStop],
-    ["Validation status", pageData.validationStatus],
-    ["Active panel", pageData.activePanel],
-  ]
-
-  dataHighlights.forEach(([label, value]) => {
-    if (value === null || value === undefined || value === "") {
+  PAGE_DATA_HIGHLIGHTS.forEach(([label, key]) => {
+    const value = pageData[key]
+    if (!shouldShowHighlight(value)) {
       return
     }
 
     if (!seenLabels.has(label.toLowerCase())) {
+      seenLabels.add(label.toLowerCase())
       lines.push(`- ${label}: ${formatSummaryValue(value)}`)
     }
   })
@@ -161,10 +208,11 @@ function buildPageSnapshotSummary(snapshot) {
 export default function PageSnapshotProvider({ children, userRole }) {
   const location = useLocation()
   const [customSnapshotEntry, setCustomSnapshotEntry] = useState(null)
+  const currentPathKey = `${location.pathname}${location.search}`
 
   const pageContext = useMemo(
-    () => resolvePageContext(location.pathname, userRole),
-    [location.pathname, userRole]
+    () => resolvePageContext(currentPathKey, userRole),
+    [currentPathKey, userRole]
   )
 
   const setPageSnapshot = useCallback((nextSnapshot) => {
@@ -176,18 +224,18 @@ export default function PageSnapshotProvider({ children, userRole }) {
           : nextSnapshot
 
       return {
-        pathname: location.pathname,
+        pathname: currentPathKey,
         snapshot: sanitizeSnapshotValue(resolvedSnapshot),
       }
     })
-  }, [location.pathname])
+  }, [currentPathKey])
 
   const clearPageSnapshot = useCallback(() => {
     setCustomSnapshotEntry(null)
   }, [])
 
   const customSnapshot =
-    customSnapshotEntry?.pathname === location.pathname
+    customSnapshotEntry?.pathname === currentPathKey
       ? customSnapshotEntry.snapshot
       : null
 

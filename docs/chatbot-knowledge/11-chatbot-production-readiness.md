@@ -150,6 +150,13 @@ Reason:
 
 ## Logging And Observability
 
+Current implementation:
+
+- `public.chatbot_question_logs` stores unanswered/low-confidence chatbot cases.
+- The active n8n chat workflow inserts a log when `confidence` is `low`, `status` is `degraded`, retrieval fails, or generation fails.
+- Logging is best-effort: a failed log insert must not block the chatbot response.
+- The log stores question, reply, role, path, page scope, confidence, retrieval count, sources, next actions, errors, and review fields.
+
 The chatbot should log at least:
 
 - question text
