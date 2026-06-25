@@ -1,0 +1,402 @@
+{
+  "recordsTotal": 66,
+  "recordsFiltered": 66,
+  "data": [
+    {
+      "name": "PT. ARIE KARYA UTAMA",
+      "address": "Gedung Menara 165 Lt. 4 Jl. TB Simatupang Kav. 1 Jakarta Selatan - 081310015408",
+      "total": "75",
+      "angkutan": "9"
+    },
+    {
+      "name": "PT. Wasteforchange Alam Indonesia",
+      "address": "Gd. Bursa efek Indonesia Tower II Lt. 17 Jend. Sudirman Kebayoran Baru Jakarta Selatan - 021 29372308",
+      "total": "75",
+      "angkutan": "1"
+    },
+    {
+      "name": "PT. Reksa Wijaya Mandiri",
+      "address": "JL.RAYA KALIBATA NO. 3A RT 001 RW 007 KODE POS 13640 -  0857-7649-3967",
+      "total": "26",
+      "angkutan": "1"
+    },
+    {
+      "name": "BLUD UNIT PENGELOLA SAMPAH TERPADU",
+      "address": "JL. MANDALA V NO.67 RT 1 RW 2 KODE POS 13640 - (021) 80876542 / 082211001180",
+      "total": "21",
+      "angkutan": "13"
+    },
+    {
+      "name": "PT. SAMHANA INDAH ",
+      "address": "Jalan Kyai Tapa No. 215 Kel. Tomang Kec. Grogol Petamburan Jakarta Barat - 021-5601769",
+      "total": "19",
+      "angkutan": "4"
+    },
+    {
+      "name": "CV. Arindo Mandiri Sejahtera",
+      "address": "Ruko Golden Fatmawati, Jl. RS Fatmawati No.15, RT.8/RW.6, South Gandaria, South Jakarta City, Jakarta, Indonesia - 021 27081121",
+      "total": "15",
+      "angkutan": "1"
+    },
+    {
+      "name": "CV PANDAWA MANDIRI",
+      "address": "The Belezza Office Tower Lt. 7 Jl. Letjen Soepeno No. 34 Arteri Permata Hijau - 0812 181 8068",
+      "total": "13",
+      "angkutan": "1"
+    },
+    {
+      "name": "CV. SIDO MULYO",
+      "address": "Jl. Pule No. 71 Rt. 012 RW. 04 Kel. Rambutan Kec. Ciracas Jakarta Timur - 081385215779",
+      "total": "10",
+      "angkutan": "3"
+    },
+    {
+      "name": "PT. Astro Niaga Jaya",
+      "address": "Gd. Nariba dua Unit 102 Room 8. Jl. TB Simatupang No. 49 Kel. Gedong Kec. Pasar Rebo Jakarta Timur - 02122324357",
+      "total": "9",
+      "angkutan": "1"
+    },
+    {
+      "name": "CV. Kencana Agung",
+      "address": "Infiniti Office, Permata Regency Blok D/37, Jalan H. Kelik  Kelurahan Srengseng, Kecamatan Kembangan, Jakarta Barat -  081284154508 kencana.agung.99@gmail.com",
+      "total": "8",
+      "angkutan": "1"
+    },
+    {
+      "name": "PT. Fino Jaya Mandiri",
+      "address": "Mal Taman Palem Blok B Lt. 1 No. 50 Jl. Kamal Raya Outer Ringroad, Kel. Cengkareng Timur, Kec, Cengkareng, Kota Adm Jakarta Barat - 0821-1168-5252",
+      "total": "8",
+      "angkutan": "1"
+    },
+    {
+      "name": "PT. KUSUMA ABADI",
+      "address": "Jl. Otista Raya No. 125-127 Kel. Bidara Cina Kec. Jatinegara, Jakarta Timur - 021-22112226",
+      "total": "7",
+      "angkutan": "1"
+    },
+    {
+      "name": "PT CUAN INTERNATIONAL GROUP",
+      "address": "MENARA KARYA TOWER (LT 21 UNIT G) JL. HR RASUNA SAID BLOK X-5 KAV 1-2, KUNINGAN TIMUR, SETIABUDI, JAKARTA SELATAN RT 01 RW 02 KODE POS 12950 - 085731685265",
+      "total": "7",
+      "angkutan": "1"
+    },
+    {
+      "name": "PT. Difa Pratama Mandiri",
+      "address": "JL RAYA PONDOK GEDE NO 18 E RT 005 RW 008 - 0813-3571-4720",
+      "total": "5",
+      "angkutan": "2"
+    },
+    {
+      "name": "CV. Sembilan Daya Guna",
+      "address": "Kirana Two Office Tower Level 10-A Jl. Boulevard Timur No.88 RT 005/002Kel. Pegangsaan Dua Kec. Kelapa Gading Jakarta Utara - 021 43932227\r\nFax 021 4374428",
+      "total": "3",
+      "angkutan": "1"
+    },
+    {
+      "name": "PT Krisna Sugiharta Jaya",
+      "address": "Jl. Raya Pondok Gede No. 18E, RT.001 RW.018 Kode Pos 13810 - 085283695299",
+      "total": "3",
+      "angkutan": "1"
+    },
+    {
+      "name": "PT. Ganda Mady indotama",
+      "address": "JL.PROF.DR.SOEPOMO SH 178 A, A-6 PERKANTORAN ROYAL PALACE RT 01 RW 015 - 021-8313232",
+      "total": "3",
+      "angkutan": "1"
+    },
+    {
+      "name": "PT. JANSEN PRAMESTHY ABADI",
+      "address": "Gedung Ascom jalan matraman raya no. 57 - 087777989919",
+      "total": "2",
+      "angkutan": "1"
+    },
+    {
+      "name": "CV. BERKAH RESTU MANDIRI",
+      "address": "GEDONG ASEM - 0813-1665-6622",
+      "total": "2",
+      "angkutan": "1"
+    },
+    {
+      "name": "PT. PUTRI ADINDA CAHAYA",
+      "address": "PASAR SEGAR CITRA CENGKARENG KDD 07 JL. UTAN JATI NO. 2 RT 007 RW 012 KELURAHAN PEGADUNGAN KECAMATAN KALIDERES KOTA ADMINISTRASI JAKARTA BARAT\r\n - 083873506813",
+      "total": "2",
+      "angkutan": "1"
+    },
+    {
+      "name": "PT. Pradana Sukses Prima",
+      "address": "Jalan Manunggal Pratama No. 8 RT 011 RW 006 Cipinang Melayu - 021 22099178",
+      "total": "2",
+      "angkutan": "1"
+    },
+    {
+      "name": "PT. Hamuga Mitra Sinergi ",
+      "address": "Jl. Krama Yudha No. 10 Jakarta RT.7/RW.5, Rw. Terate, Kec. Cakung, Kota Jakarta Timur - 081314150047",
+      "total": "2",
+      "angkutan": "1"
+    },
+    {
+      "name": "CV. Sababalik Pratama",
+      "address": "mall Taman Palem lt dasar Blok A no. 82 Jalan Ring Road - 087887547626",
+      "total": "2",
+      "angkutan": "1"
+    },
+    {
+      "name": "PT. Mapanji Kamila Graha",
+      "address": "Rukan Crown Palace Blok B2-3, Jl. Prof. DR. Soepomo, SH No.231 RT. 006/001 Kel. Menteng Dalam Jakarta Selatan - 0811-9120-969",
+      "total": "2",
+      "angkutan": "2"
+    },
+    {
+      "name": "PT. Karia Wijaya Abadi",
+      "address": "Rukan Taman Meruya Blok M Jalan batu mulia No. 35 RT 006 RW 007  - 021 5860776",
+      "total": "1",
+      "angkutan": "1"
+    },
+    {
+      "name": "CV. Indamil Setia Hutama",
+      "address": "Bintaro Park Office Plaza Bintaro Satoe Jl. Bintaro Utama No. 1 - (021)73881347",
+      "total": "1",
+      "angkutan": "1"
+    },
+    {
+      "name": "PT. MALAKA MULIA MANDIRI",
+      "address": "komplek rukan malibu city resort blok I no.11 jl. Kamal raya outer ring road RT. 007 RW. 014 - 087881225757",
+      "total": "1",
+      "angkutan": "1"
+    },
+    {
+      "name": "CV. SAEPUL PUTRA SAWARGI",
+      "address": "Jl. Tanah Merdeka RT.014 RW.004, Ciracas, Ciracas, Jakarta Timur - 081317304411",
+      "total": "0 (belum lapor DLH)",
+      "angkutan": "1"
+    },
+    {
+      "name": "PERUSAHAAN UMUM DAERAH PASAR JAYA",
+      "address": "JL RAYA BOGOR KP TENGAH RT 009 RW 07 KODE POS 13540 - 628998049030",
+      "total": "0 (belum lapor DLH)",
+      "angkutan": "5"
+    },
+    {
+      "name": "PT. Gladi Bersih Lancar",
+      "address": "GD. ASCOM, JL. MATRAMAN RAYA NO.67 RT 005 RW 004 KODE POS 13140 -  0852-1012-7104",
+      "total": "0 (belum lapor DLH)",
+      "angkutan": "1"
+    },
+    {
+      "name": "CV Bumi Baru Berkelanjutan",
+      "address": "QP Office, Perkantoran Tanjung Mas Raya, Blok B1 No. 44 RT.002 RW.001, Tanjung Barat, Jagakarsa, Jakarta Selatan, DKI Jakarta Kode Pos 12530 - 6281280154001",
+      "total": "0 (belum lapor DLH)",
+      "angkutan": "1"
+    },
+    {
+      "name": "CV. Shinsya Maju",
+      "address": "Jl. Intercon Sawah RT. 002 RW. 004 kembangan\r\n - 085714687808",
+      "total": "0 (belum lapor DLH)",
+      "angkutan": "1"
+    },
+    {
+      "name": "PT STELESVIASLAV JAYA MANDIRI",
+      "address": "JL. MASJID AL BARIYAH, DESA/KELURAHAN TENGAH, RT 9 RW 9 KODE POS 13540 - 082113836142",
+      "total": "0 (belum lapor DLH)",
+      "angkutan": "1"
+    },
+    {
+      "name": "PT. METAMORFOSA UNTUK INDONESIA",
+      "address": "GEDUNG ARTHA GRAHA, 26 FLOOR (SCBD) UNIT 2601, RT.005 RW.003, KEL. SENAYAN, KEC. KEBAYORAN BARU, JAKARTA SELATAN KODE POS 12190 - enquiries.mrf@gmail.com",
+      "total": "0 (belum lapor DLH)",
+      "angkutan": "1"
+    },
+    {
+      "name": "METRO KLINA INTRANUSA",
+      "address": "JL. CIPINANG INDAH RAYA NO.1, RT.1/RW.13 RT 001 RW 013 KODE POS 13420 - 0",
+      "total": "0 (belum lapor DLH)",
+      "angkutan": "1"
+    },
+    {
+      "name": "PT Berkah Pelita Muda",
+      "address": "Ruko DMansion Blok A8-A9, Jl. Jatinegara Indah RT.001 RW.009, DKI Jakarta 13930 - +62 812-2036-3534",
+      "total": "0 (belum lapor DLH)",
+      "angkutan": "1"
+    },
+    {
+      "name": "PT BUMI JAGAT LESTARI",
+      "address": "JL. MAYJEN DI PANJAITAN NO. 25 RT.002 RW.007, CIPINANG CEMPEDAK, JATINEGARA, JAKARTA TIMUR, DKI JAKARTA KODE POS 13340 - 6281212123249",
+      "total": "0 (belum lapor DLH)",
+      "angkutan": "1"
+    },
+    {
+      "name": "PT RIZKI INTI CEMERLANG",
+      "address": "GMI BUILDING, JL SRENGSENG SAWAH NO.4 RT.002 RW.007 KEL CIGANJUR, JAGAKARSA, JAKARTA SELATAN KODE POS 12630 - 6287772223204",
+      "total": "0 (belum lapor DLH)",
+      "angkutan": "1"
+    },
+    {
+      "name": "PT JANGJO TEKNOLOGI INDONESIA",
+      "address": "Jl. Peternakan Dalam 3 No 36 A Kapuk RT 009 RW 0 - 0812-8979-9285",
+      "total": "0 (belum lapor DLH)",
+      "angkutan": "0"
+    },
+    {
+      "name": "BLUD Unit Pengelola Sampah Terpadu",
+      "address": "Jakarta Recycle Centre, Jl. Bintaro Puspita Raya H No.10, RT 003 RW 008 - 082211001180",
+      "total": "0 (belum lapor DLH)",
+      "angkutan": "0"
+    },
+    {
+      "name": "PT PUTRA MULYA PRATAMA",
+      "address": "Jl. Raya Pondok Gede No.18E RT.005 RW.008, Kel. Lubang Buaya, Kec. Cipayung, Jakarta Timur, Kode Pos 13810 - 6282260888123",
+      "total": "0 (belum lapor DLH)",
+      "angkutan": "1"
+    },
+    {
+      "name": "PT ARSHAKA KARYA MANDIRI",
+      "address": "Jl. Mampang Prapatan Raya No.73A Lt.3 RT.015 RW.002, Kel. Tegal Parang, Kec. Mampang Prapatan, Jakarta Selatan, Kode Pos 12790 - 6281286214296",
+      "total": "0 (belum lapor DLH)",
+      "angkutan": "1"
+    },
+    {
+      "name": "PT KARTIKA CITRA NUSANTARA",
+      "address": "JL. KESEHATAN RAYA NO.18, BINTARO, PESANGGRAHAN, JAKARTA SELATAN - 02127659989",
+      "total": "0 (belum lapor DLH)",
+      "angkutan": "0"
+    },
+    {
+      "name": "PT. ALFARABI HASMA BATAVIA",
+      "address": "Jl. DR. Ratdjiman Widyoningrat No. 12 RT 006 RW 006 - 085710827448",
+      "total": "0 (belum lapor DLH)",
+      "angkutan": "1"
+    },
+    {
+      "name": "PT. SAMOA BERSAUDARA ABADI",
+      "address": "JL. PRAMUKA RAYA NO. 19 A RT 006 RW 001 - 087765041989",
+      "total": "0 (belum lapor DLH)",
+      "angkutan": "3"
+    },
+    {
+      "name": "PT. MUTIARA FIRDAUS TIURMA ",
+      "address": "Jl. Raya Bekasi KM. 18 No. 26 RT. 008/011 Kel. Jatinegara Kec. Cakung Jakarta Timur - 021 46824360",
+      "total": "0 (belum lapor DLH)",
+      "angkutan": "1"
+    },
+    {
+      "name": "PT. Anyar Indah",
+      "address": "GEDUNG GRAHA MIR LANTAI 06 ZONA A1 JL. PEMUDA NO.9 RT 01 RW 03 - (021) 4896123",
+      "total": "0 (belum lapor DLH)",
+      "angkutan": "1"
+    },
+    {
+      "name": "PT. ARTA MULIA PERSADA",
+      "address": "Jl. Bukit Gading Raya Komplek Gading Bukit Indah Blok SB Kav. 27 Jakarta Utara - 08118704152",
+      "total": "0 (belum lapor DLH)",
+      "angkutan": "5"
+    },
+    {
+      "name": "PT. MITRA KARUNIA INDAH",
+      "address": "Jl. Biak No. 7 Lantai 2 RT 001 RW 006 KODE POS 10150 Cideng Gambir Jakarta Pusat - 021-63851884 Fax 021-6339676",
+      "total": "0 (belum lapor DLH)",
+      "angkutan": "3"
+    },
+    {
+      "name": "PT. ARTAPURA KURNIA ABADI",
+      "address": "Jl. Ende No. 46 B RT. 008 RW. 016 Kel. Tanjung Priok Kec. Tanjung Priok Jakarta Utara - 021-43939321",
+      "total": "0 (belum lapor DLH)",
+      "angkutan": "6"
+    },
+    {
+      "name": "CV. Great Blessing Family",
+      "address": "Ruko Bukit Gading Mediterania Blok A no.1 RW 016 Kel. Kelapa Gading Barat Jakarta Utara - 081288575789",
+      "total": "0 (belum lapor DLH)",
+      "angkutan": "1"
+    },
+    {
+      "name": "CV. Wira Satria Mandiri",
+      "address": "Jl. Kebon Bawang V No. 27 RT.001/006 Kebon Bawang Tanjung Priok Jakarta Utara - 021 22432070 wirasatria.mandiri@gmail.com",
+      "total": "0 (belum lapor DLH)",
+      "angkutan": "2"
+    },
+    {
+      "name": "CV. MARTHA JAYA",
+      "address": "Jl. Lapangan Tembak Ruko Cibubur Indah Blok A No. 29 - 0821256065545",
+      "total": "0 (belum lapor DLH)",
+      "angkutan": "1"
+    },
+    {
+      "name": "PT. PRIMANRU JAYA",
+      "address": "Jalan Mampang Prapatan Raya no. 73 A Kel. Tegal Parang Kec. Mampang Jakarta Selatan - 081310092223",
+      "total": "0 (belum lapor DLH)",
+      "angkutan": "1"
+    },
+    {
+      "name": "PT. JANGJO TEKNOLOGI INDONESIA",
+      "address": "jalan Daan Mogot No. 47 RT.04 RW.05 Duri Kosambi Kec. Cengkareng Jakarta Barat - 087715565466",
+      "total": "0 (belum lapor DLH)",
+      "angkutan": "1"
+    },
+    {
+      "name": "CV. Teguh Abadi Mandiri",
+      "address": "The Vida Office Building Lt. 7 Jln. Raya Perjuangan No.8 Kel. Kebon Jeruk Kec. Kebon Jeruk. Jakarta Barat - 08567016486",
+      "total": "0 (belum lapor DLH)",
+      "angkutan": "1"
+    },
+    {
+      "name": "PT. ARTA MULIA BERKARYA",
+      "address": "Jln. Bukit Gading Raya SB.27 Kel. Kelapa Gading kec. kelapa Gading Jakarta Utara - 081905837330",
+      "total": "0 (belum lapor DLH)",
+      "angkutan": "2"
+    },
+    {
+      "name": "CV. Super Steel Tiga Bersaudara",
+      "address": "Jl. Dr. Radjiman Widyodiningrat No.11 RT. 06 RW. 06 Kel. Rawa Terate Kec. Cakung Jakarta Timur - 02122464258",
+      "total": "0 (belum lapor DLH)",
+      "angkutan": "4"
+    },
+    {
+      "name": "PT. Pintu Madura Kuning",
+      "address": "Jl. Sisi Tol Cakung Cikunir No.1 Rt 008/05 Pulogebang Kec. Cakung Kota Administrasi Jakarta Timur - (021) 4801337",
+      "total": "0 (belum lapor DLH)",
+      "angkutan": "1"
+    },
+    {
+      "name": "PT. Barona Abadi",
+      "address": "Jalan Dermaga Raya No. 38 RT. 001 RW. 008 - 081285135025",
+      "total": "0 (belum lapor DLH)",
+      "angkutan": "1"
+    },
+    {
+      "name": "CV PUJI S",
+      "address": "Jl. Ulujami Raya No. 74 Pesanggrahan Jakarta Selatan - 081318078497",
+      "total": "0 (belum lapor DLH)",
+      "angkutan": "1"
+    },
+    {
+      "name": "PT SOLUSI ASRI LESTARI",
+      "address": "GEDUNG EQUITY TOWER LANTAI 35 UNIT D DAN H, LOT 9 SCBD, Jln. JENDERAL SUDIRMAN KAV. 52-53 RT - RW - 082113356888",
+      "total": "0 (belum lapor DLH)",
+      "angkutan": "1"
+    },
+    {
+      "name": "PT. Sri Mulia utama",
+      "address": "Mall Taman Palem Lt. Semi Basement Blok B no. 60 Jalan Kamal Raya Outer Ring Road RT. 13 RW 10 - 082110173588",
+      "total": "0 (belum lapor DLH)",
+      "angkutan": "1"
+    },
+    {
+      "name": "CV. Al Ihsaniah",
+      "address": "Jalan Kebon Bawang 1 No 35 RT 007 RW 007 - 082122814546",
+      "total": "0 (belum lapor DLH)",
+      "angkutan": "3"
+    },
+    {
+      "name": "PT. Jaya Waste Indonesia",
+      "address": "Jl. Pemuda N0/ 65 RT 008 RW.005 - 081399644401",
+      "total": "0 (belum lapor DLH)",
+      "angkutan": "1"
+    },
+    {
+      "name": "CV. HINO KARYA MANDIRI",
+      "address": "Gedung Jaya Lt. 9 Blok A20 Jl. MH. Thamrin No. 12 Kel Kebon Sirih Kec. Menteng Jakarta Pusat - 021 57949517",
+      "total": "0 (belum lapor DLH)",
+      "angkutan": "1"
+    }
+  ]
+}
