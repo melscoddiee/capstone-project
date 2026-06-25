@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom"
 
 import DashboardIcon from "../../components/layout/DashboardIcon"
 import ProcurementLayout from "../../components/layout/ProcurementLayout"
+import { useRegisterPageSnapshot } from "../../hooks/usePageSnapshot"
 import { getVendorDashboardSummary, getVendorEvaluationRanking, listVendorsPage } from "../../lib/vendorsApi"
 
 const CATEGORY_STYLES = {
@@ -27,6 +28,13 @@ const CATEGORY_CHART_COLORS = {
   Average: { hex: "#f59e0b", bg: "bg-amber-500", text: "text-amber-700" },
   Poor: { hex: "#f43f5e", bg: "bg-rose-500", text: "text-rose-700" },
   "Not Evaluated": { hex: "#94a3b8", bg: "bg-slate-400", text: "text-slate-600" },
+}
+
+const DECISION_STYLES = {
+  teal: "bg-teal-50 text-teal-700 ring-teal-100",
+  amber: "bg-amber-50 text-amber-700 ring-amber-100",
+  emerald: "bg-emerald-50 text-emerald-700 ring-emerald-100",
+  rose: "bg-rose-50 text-rose-700 ring-rose-100",
 }
 
 function formatDate(value) {
@@ -68,6 +76,55 @@ function Badge({ value, type = "category" }) {
   )
 }
 
+function getDecisionCue(row) {
+  if (row.documentStatus === "rejected") {
+    return {
+      tone: "rose",
+      label: "Fix document",
+      detail: "Rejected file blocks approval",
+    }
+  }
+
+  if (["missing", "pending"].includes(row.documentStatus)) {
+    return {
+      tone: "amber",
+      label: row.documentStatus === "missing" ? "Upload needed" : "Verify document",
+      detail: "Complete document review first",
+    }
+  }
+
+  if (row.readyForEvaluation && row.mlPrediction === "Not Evaluated") {
+    return {
+      tone: "teal",
+      label: "Evaluate",
+      detail: "Ready for first KPI review",
+    }
+  }
+
+  const daysSinceLastEvaluation = getDaysSince(row.lastEvaluationDate)
+  if (row.readyForEvaluation && daysSinceLastEvaluation !== null && daysSinceLastEvaluation >= 30) {
+    return {
+      tone: "amber",
+      label: "Monthly review",
+      detail: `${daysSinceLastEvaluation} days since last KPI`,
+    }
+  }
+
+  if (row.mlPrediction === "Poor") {
+    return {
+      tone: "rose",
+      label: "Follow-up",
+      detail: "Performance attention needed",
+    }
+  }
+
+  return {
+    tone: "emerald",
+    label: "Monitor",
+    detail: "No immediate blocker",
+  }
+}
+
 function SummaryCard({ label, value, helper, icon, tone = "teal", trend }) {
   const tones = {
     teal: "bg-teal-50 text-teal-700 ring-teal-100",
@@ -78,116 +135,23 @@ function SummaryCard({ label, value, helper, icon, tone = "teal", trend }) {
   }
 
   return (
-    <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm shadow-slate-200/50">
-      <div className="flex items-start justify-between gap-3">
+    <div className="rounded-lg border border-slate-200/80 bg-white p-4 shadow-sm">
+      <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{label}</p>
-          <p className="mt-3 text-3xl font-semibold tracking-tight text-slate-950">{value}</p>
+          <p className="mt-2 text-2xl font-semibold tracking-tight text-slate-950">{value}</p>
         </div>
-        <div className={`flex h-10 w-10 items-center justify-center rounded-lg ring-1 ${tones[tone] || tones.teal}`}>
-          <DashboardIcon name={icon} className="h-5 w-5" />
+        <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ring-1 ${tones[tone] || tones.teal}`}>
+          <DashboardIcon name={icon} className="h-4 w-4" />
         </div>
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div className="mt-2 flex flex-wrap items-center gap-2">
         {trend ? (
           <span className="rounded-full bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-500 ring-1 ring-slate-100">
             {trend}
           </span>
         ) : null}
-        <p className="text-sm leading-6 text-slate-500">{helper}</p>
-      </div>
-    </div>
-  )
-}
-
-function buildSmoothPath(points) {
-  if (!points.length) {
-    return ""
-  }
-
-  return points.reduce((path, point, index) => {
-    if (index === 0) {
-      return `M ${point.x} ${point.y}`
-    }
-
-    const previous = points[index - 1]
-    const controlX = (previous.x + point.x) / 2
-    return `${path} C ${controlX} ${previous.y}, ${controlX} ${point.y}, ${point.x} ${point.y}`
-  }, "")
-}
-
-function KpiTrendLineChart({ rows }) {
-  const [hoveredPoint, setHoveredPoint] = useState(null)
-
-  if (rows.length < 2) {
-    return (
-      <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center">
-        <DashboardIcon name="activity" className="mx-auto h-6 w-6 text-slate-300" />
-        <p className="mt-3 text-sm font-semibold text-slate-500">
-          {rows.length === 1 ? `Latest KPI average is ${rows[0].average}` : "KPI trend will appear after two evaluation periods."}
-        </p>
-        <p className="mt-1 text-xs text-slate-400">
-          The chart stays compact until enough monthly data exists.
-        </p>
-      </div>
-    )
-  }
-
-  const maxScore = Math.max(...rows.map((row) => row.average), 100)
-  const minScore = Math.min(...rows.map((row) => row.average), 0)
-  const range = Math.max(maxScore - minScore, 1)
-  const points = rows.map((row, index) => {
-    const x = 22 + (index / (rows.length - 1)) * 276
-    const y = 94 - ((row.average - minScore) / range) * 68
-    return { ...row, x, y }
-  })
-  const smoothPath = buildSmoothPath(points)
-  const areaPath = `${smoothPath} L ${points[points.length - 1].x} 106 L ${points[0].x} 106 Z`
-
-  return (
-    <div className="relative">
-      {hoveredPoint ? (
-        <div
-          className="pointer-events-none absolute z-10 rounded-lg border border-slate-100 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-lg"
-          style={{
-            left: `calc(${(hoveredPoint.x / 320) * 100}% - 42px)`,
-            top: `${Math.max(hoveredPoint.y - 36, 0)}px`,
-          }}
-        >
-          <p>{hoveredPoint.label}</p>
-          <p className="mt-1 text-teal-700">Score {hoveredPoint.average}</p>
-        </div>
-      ) : null}
-
-      <svg className="h-36 w-full" viewBox="0 0 320 120" role="img" aria-label="KPI score trend chart">
-        <path d={areaPath} fill="#0f766e" opacity="0.08" />
-        <path d={smoothPath} fill="none" stroke="#0f766e" strokeLinecap="round" strokeWidth="3" />
-        <path d="M22 106H298" stroke="#e2e8f0" strokeWidth="1" />
-        {points.map((point) => (
-          <g key={point.label}>
-            <circle
-              cx={point.x}
-              cy={point.y}
-              fill="#ffffff"
-              r="5"
-              stroke="#0f766e"
-              strokeWidth="2"
-              onMouseEnter={() => setHoveredPoint(point)}
-              onMouseLeave={() => setHoveredPoint(null)}
-              onFocus={() => setHoveredPoint(point)}
-              onBlur={() => setHoveredPoint(null)}
-              tabIndex="0"
-            />
-          </g>
-        ))}
-      </svg>
-      <div className="mt-3 grid gap-2 sm:grid-cols-3">
-        {rows.slice(-3).map((row) => (
-          <div key={row.label} className="rounded-lg bg-slate-50 p-3">
-            <p className="truncate text-xs font-semibold uppercase tracking-wide text-slate-400">{row.label}</p>
-            <p className="mt-1 text-lg font-semibold text-slate-950">{row.average}</p>
-          </div>
-        ))}
+        <p className="text-xs leading-5 text-slate-500">{helper}</p>
       </div>
     </div>
   )
@@ -198,8 +162,8 @@ function DonutChart({ rows, total, selected, onSelect }) {
   let offset = 25
 
   return (
-    <div className="grid gap-5 sm:grid-cols-[150px_1fr] sm:items-center">
-      <div className="relative mx-auto h-36 w-36">
+    <div className="grid gap-4 sm:grid-cols-[120px_1fr] sm:items-center">
+      <div className="relative mx-auto h-28 w-28">
         <svg className="h-full w-full -rotate-90" viewBox="0 0 42 42" role="img" aria-label="Vendor category distribution">
           <circle cx="21" cy="21" r="15.915" fill="none" stroke="#e2e8f0" strokeWidth="6" />
           {safeTotal
@@ -227,7 +191,7 @@ function DonutChart({ rows, total, selected, onSelect }) {
             : null}
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-          <p className="text-2xl font-semibold text-slate-950">{safeTotal}</p>
+          <p className="text-xl font-semibold text-slate-950">{safeTotal}</p>
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">vendors</p>
         </div>
       </div>
@@ -270,7 +234,7 @@ function TopVendorBarChart({ rows }) {
 
   if (!topRows.length) {
     return (
-      <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm text-slate-400">
+      <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-400">
         Top vendor comparison appears after procurement evaluations are submitted.
       </div>
     )
@@ -303,13 +267,13 @@ function TopVendorBarChart({ rows }) {
 
 function VerificationPipelineChart({ rows }) {
   return (
-    <div className="space-y-3">
+    <div className="space-y-2.5">
       {rows.map((row, index) => {
         const percentage = row.total ? Math.round((row.value / row.total) * 100) : 0
         const width = Math.max(percentage, row.value ? 8 : 0)
 
         return (
-          <div key={row.label} className="relative rounded-lg border border-slate-100 bg-slate-50 p-4">
+          <div key={row.label} className="relative rounded-lg border border-slate-100 bg-slate-50 p-3">
             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-3">
                 <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-xs font-semibold text-teal-700 ring-1 ring-slate-100">
@@ -343,14 +307,14 @@ function ProcurementInsightSummary({ topVendor, dominantCategory, poorCount }) {
     : "No evaluated vendor is currently in the Poor category."
 
   return (
-    <div className="rounded-lg border border-teal-100 bg-teal-50 p-5 text-teal-900">
+    <div className="rounded-lg border border-teal-100 bg-teal-50 p-4 text-teal-900">
       <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-white text-teal-700">
-          <DashboardIcon name="info" className="h-5 w-5" />
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-teal-700">
+          <DashboardIcon name="info" className="h-4 w-4" />
         </div>
         <div>
           <p className="font-semibold">Decision support note</p>
-          <p className="mt-1 text-sm leading-6 text-teal-700">
+          <p className="mt-1 text-sm leading-5 text-teal-700">
             {topVendorText} {categoryText} {improvementText}
           </p>
         </div>
@@ -381,19 +345,19 @@ function InsightCard({ icon, title, detail, tone = "teal" }) {
 
 function DashboardSkeleton() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
         {Array.from({ length: 6 }).map((_, index) => (
-          <div key={index} className="rounded-lg border border-slate-100 bg-white p-5 shadow-sm">
+          <div key={index} className="rounded-lg border border-slate-100 bg-white p-4 shadow-sm">
             <div className="h-4 w-24 animate-pulse rounded bg-slate-100" />
-            <div className="mt-4 h-8 w-16 animate-pulse rounded bg-slate-100" />
-            <div className="mt-4 h-4 w-full animate-pulse rounded bg-slate-100" />
+            <div className="mt-3 h-7 w-16 animate-pulse rounded bg-slate-100" />
+            <div className="mt-3 h-4 w-full animate-pulse rounded bg-slate-100" />
           </div>
         ))}
       </div>
-      <div className="rounded-lg border border-slate-100 bg-white p-6 shadow-sm">
+      <div className="rounded-lg border border-slate-100 bg-white p-4 shadow-sm">
         <div className="h-5 w-48 animate-pulse rounded bg-slate-100" />
-        <div className="mt-6 space-y-3">
+        <div className="mt-4 space-y-3">
           {Array.from({ length: 6 }).map((_, index) => (
             <div key={index} className="h-12 animate-pulse rounded bg-slate-100" />
           ))}
@@ -401,24 +365,6 @@ function DashboardSkeleton() {
       </div>
     </div>
   )
-}
-
-function buildTrendRows(rankings) {
-  const grouped = rankings.reduce((accumulator, item) => {
-    const label = item.evaluation_period || formatDate(item.created_at)
-    if (!accumulator[label]) {
-      accumulator[label] = []
-    }
-    accumulator[label].push(Number(item.total_score || 0))
-    return accumulator
-  }, {})
-
-  return Object.entries(grouped)
-    .map(([label, scores]) => ({
-      label,
-      average: Number((scores.reduce((sum, score) => sum + score, 0) / scores.length).toFixed(1)),
-    }))
-    .sort((first, second) => first.label.localeCompare(second.label))
 }
 
 function compareRows(first, second, sortBy) {
@@ -538,11 +484,11 @@ function WorkQueuePanel({ items, onNavigate }) {
   }
 
   return (
-    <section className="rounded-lg border border-slate-100 bg-white p-6 shadow-sm">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+    <section className="rounded-lg border border-slate-100 bg-white p-4 shadow-sm">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <p className="text-xl font-semibold text-slate-950">Work queue</p>
-          <p className="mt-1 text-sm leading-6 text-slate-500">
+          <p className="mt-1 text-sm leading-5 text-slate-500">
             Operational vendor tasks first: review blockers, due evaluations, and follow-up decisions.
           </p>
         </div>
@@ -556,21 +502,21 @@ function WorkQueuePanel({ items, onNavigate }) {
         </button>
       </div>
 
-      <div className="mt-5 space-y-3">
+      <div className="mt-4 space-y-2.5">
         {items.length ? (
           items.map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => onNavigate(item.path)}
-              className="grid w-full gap-3 rounded-lg border border-slate-100 bg-white p-4 text-left transition hover:border-teal-200 hover:bg-teal-50 sm:grid-cols-[44px_minmax(0,1fr)_auto] sm:items-center"
+              className="grid w-full gap-3 rounded-lg border border-slate-100 bg-white p-3 text-left transition hover:border-teal-200 hover:bg-teal-50 sm:grid-cols-[38px_minmax(0,1fr)_auto] sm:items-center"
             >
-              <span className={`flex h-11 w-11 items-center justify-center rounded-lg ${toneStyles[item.tone] || toneStyles.teal}`}>
-                <DashboardIcon name={item.icon} className="h-5 w-5" />
+              <span className={`flex h-9 w-9 items-center justify-center rounded-lg ${toneStyles[item.tone] || toneStyles.teal}`}>
+                <DashboardIcon name={item.icon} className="h-4 w-4" />
               </span>
               <span className="min-w-0">
                 <span className="block font-semibold text-slate-950">{item.title}</span>
-                <span className="mt-1 block text-sm leading-6 text-slate-500">{item.detail}</span>
+                <span className="mt-1 block text-xs leading-5 text-slate-500">{item.detail}</span>
               </span>
               <span className={`inline-flex w-fit rounded-full px-3 py-1 text-xs font-semibold ring-1 ${badgeStyles[item.tone] || badgeStyles.teal}`}>
                 {item.badge}
@@ -578,7 +524,7 @@ function WorkQueuePanel({ items, onNavigate }) {
             </button>
           ))
         ) : (
-          <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm text-slate-400">
+          <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-400">
             No urgent vendor tasks right now.
           </div>
         )}
@@ -589,11 +535,11 @@ function WorkQueuePanel({ items, onNavigate }) {
 
 function RecommendationSnapshot({ topVendor, onNavigate }) {
   return (
-    <section className="rounded-lg border border-slate-100 bg-white p-6 shadow-sm">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+    <section className="rounded-lg border border-slate-100 bg-white p-4 shadow-sm">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <p className="text-xl font-semibold text-slate-950">Recommendation snapshot</p>
-          <p className="mt-1 text-sm leading-6 text-slate-500">
+          <p className="mt-1 text-sm leading-5 text-slate-500">
             Quick shortlist context before opening the full ranking page.
           </p>
         </div>
@@ -607,12 +553,12 @@ function RecommendationSnapshot({ topVendor, onNavigate }) {
         </button>
       </div>
 
-      <div className="mt-5 rounded-lg border border-slate-100 bg-slate-50 p-4">
+      <div className="mt-4 rounded-lg border border-slate-100 bg-slate-50 p-3">
         <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Current strongest vendor</p>
         <p className="mt-2 text-lg font-semibold text-slate-950">
           {topVendor?.vendorName || "No evaluated vendor yet"}
         </p>
-        <p className="mt-2 text-sm leading-6 text-slate-500">
+        <p className="mt-2 text-sm leading-5 text-slate-500">
           {topVendor
             ? `Current score ${topVendor.kpiScore}. Use ranking details before making a shortlist decision.`
             : "Submit evaluations to activate recommendation support."}
@@ -624,7 +570,7 @@ function RecommendationSnapshot({ topVendor, onNavigate }) {
 
 function CategoryHealthPanel({ rows, total, selected, onSelect }) {
   return (
-    <section className="rounded-lg border border-slate-100 bg-white p-6 shadow-sm">
+    <section className="rounded-lg border border-slate-100 bg-white p-4 shadow-sm">
       <div className="flex items-center justify-between gap-3">
         <div>
           <p className="text-xl font-semibold text-slate-950">Category health</p>
@@ -632,7 +578,7 @@ function CategoryHealthPanel({ rows, total, selected, onSelect }) {
         </div>
         <DashboardIcon name="barChart" className="h-5 w-5 text-teal-700" />
       </div>
-      <div className="mt-5">
+      <div className="mt-4">
         <DonutChart rows={rows} total={total} selected={selected} onSelect={onSelect} />
       </div>
     </section>
@@ -754,6 +700,7 @@ export default function ProcurementDashboard() {
       ? Number((rankings.reduce((sum, item) => sum + Number(item.total_score || 0), 0) / rankings.length).toFixed(1))
       : 0
   )
+  const hasEvaluationData = tableRows.some((row) => row.kpiScore !== null && Number.isFinite(Number(row.kpiScore)))
   const fallbackTopVendor = [...tableRows]
     .filter((row) => row.kpiScore !== null)
     .sort((first, second) => Number(second.kpiScore) - Number(first.kpiScore))[0]
@@ -764,7 +711,6 @@ export default function ProcurementDashboard() {
       }
     : fallbackTopVendor
   const needsVerification = vendorSummary.needs_verification ?? vendors.filter((vendor) => vendor.document_status !== "verified" && vendor.status !== "rejected").length
-  const trendRows = useMemo(() => buildTrendRows(rankings), [rankings])
   const dominantCategory = [
     ["Good", goodCount],
     ["Average", averageCount],
@@ -812,6 +758,42 @@ export default function ProcurementDashboard() {
         (daysSinceLastEvaluation !== null && daysSinceLastEvaluation >= 30))
     )
   }).length
+  const procurementBlockers = [
+    needsVerification ? `${needsVerification} vendor(s) need document/profile verification` : "",
+    pendingCount ? `${pendingCount} vendor(s) pending review` : "",
+    evaluationDueCount ? `${evaluationDueCount} vendor evaluation(s) due` : "",
+    !readyCount ? "no vendor ready for evaluation yet" : "",
+  ].filter(Boolean)
+
+  useRegisterPageSnapshot({
+    pageState: {
+      status: loading ? "loading" : error ? "error" : procurementBlockers[0] || "ready",
+    },
+    visibleActions: [
+      "Open Vendor Review",
+      "Open Evaluation",
+      "Open Recommendations",
+      "Refresh dashboard data",
+    ],
+    summaryCards: [
+      { label: "Total Vendors", value: totalVendorCount },
+      { label: "Pending Vendors", value: pendingCount },
+      { label: "Ready Evaluation", value: readyCount },
+      { label: "Due This Month", value: evaluationDueCount },
+      ...(hasEvaluationData ? [{ label: "Average KPI", value: averageScore || "-" }] : []),
+    ],
+    pageData: {
+      readyForEvaluation: readyCount,
+      evaluationDue: evaluationDueCount,
+      averageScore: hasEvaluationData ? averageScore : null,
+      topVendor: hasEvaluationData ? topVendor?.vendorName || "" : "",
+      readinessBlockers: procurementBlockers,
+      filters: { categoryFilter, statusFilter, search: search.trim() },
+      nextRecommendedStep: procurementBlockers[0]
+        ? "Open Vendor Review or Evaluation based on the blocker"
+        : "Use Ranking & Recommendation as decision support",
+    },
+  })
 
   function handleSort(nextSortBy) {
     if (sortBy === nextSortBy) {
@@ -841,26 +823,26 @@ export default function ProcurementDashboard() {
 
   return (
     <ProcurementLayout>
-      <div className="w-full space-y-8">
-        <section className="rounded-lg border border-slate-100 bg-white p-6 shadow-sm lg:p-8">
-          <div className="flex flex-col gap-6 xl:flex-row xl:items-start xl:justify-between">
+      <div className="w-full space-y-5">
+        <section className="rounded-lg border border-slate-100 bg-white p-4 shadow-sm lg:p-5">
+          <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
             <div>
               <p className="text-sm font-semibold uppercase tracking-wide text-teal-600">
                 Procurement Home
               </p>
-              <h1 className="mt-3 text-3xl font-semibold tracking-tight text-slate-950 sm:text-5xl">
+              <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">
                 Daily vendor decision center
               </h1>
-              <p className="mt-4 max-w-3xl text-base leading-7 text-slate-500">
+              <p className="mt-2 max-w-3xl text-sm leading-5 text-slate-500">
                 Prioritize vendor reviews, monthly evaluations, and shortlist decisions before opening deeper analytics.
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-3">
+            <div className="flex flex-wrap gap-2.5">
               <button
                 type="button"
                 onClick={() => navigate("/procurement/vendors")}
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-teal-600 px-4 text-sm font-semibold text-white transition hover:bg-teal-700"
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-teal-600 px-3 text-sm font-semibold text-white transition hover:bg-teal-700"
               >
                 <DashboardIcon name="building" className="h-4 w-4" />
                 Review Vendors
@@ -868,7 +850,7 @@ export default function ProcurementDashboard() {
               <button
                 type="button"
                 onClick={() => navigate("/procurement/evaluation")}
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
               >
                 <DashboardIcon name="clipboard" className="h-4 w-4" />
                 Start Evaluation
@@ -876,7 +858,7 @@ export default function ProcurementDashboard() {
               <button
                 type="button"
                 onClick={() => navigate("/procurement/recommendations")}
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
               >
                 <DashboardIcon name="star" className="h-4 w-4" />
                 Recommendations
@@ -899,12 +881,14 @@ export default function ProcurementDashboard() {
               <SummaryCard label="Pending reviews" value={needsVerification} helper="Document or account checks still blocking procurement flow" icon="shield" tone={needsVerification ? "amber" : "emerald"} trend={`${approvedCount} approved`} />
               <SummaryCard label="Ready evaluation" value={readyCount} helper={`${pendingCount} vendors still waiting for verification`} icon="check" tone="emerald" />
               <SummaryCard label="Due this month" value={evaluationDueCount} helper="Ready vendors that need first or monthly KPI review" icon="clock" tone="sky" />
-              <SummaryCard label="Need follow-up" value={poorCount} helper="Vendors flagged for corrective procurement attention" icon="alert" tone={poorCount ? "rose" : "teal"} />
+              {hasEvaluationData ? (
+                <SummaryCard label="Need follow-up" value={poorCount} helper="Vendors flagged for corrective procurement attention" icon="alert" tone={poorCount ? "rose" : "teal"} />
+              ) : null}
             </div>
 
-            <div className="grid gap-6 xl:grid-cols-[1.08fr_0.92fr]">
+            <div className="grid gap-5 xl:grid-cols-[1.08fr_0.92fr]">
               <WorkQueuePanel items={workQueue} onNavigate={navigate} />
-              <div className="grid gap-6">
+              <div className="grid gap-5">
                 <RecommendationSnapshot topVendor={topVendor} onNavigate={navigate} />
                 <CategoryHealthPanel
                   rows={categoryRows}
@@ -915,67 +899,71 @@ export default function ProcurementDashboard() {
               </div>
             </div>
 
-            <ProcurementInsightSummary
-              topVendor={topVendor}
-              dominantCategory={dominantCategory}
-              poorCount={poorCount}
-            />
+            {hasEvaluationData ? (
+              <ProcurementInsightSummary
+                topVendor={topVendor}
+                dominantCategory={dominantCategory}
+                poorCount={poorCount}
+              />
+            ) : null}
 
-            <div className="grid gap-6 xl:grid-cols-[1fr_1fr]">
-              <section className="rounded-lg border border-slate-100 bg-white p-6 shadow-sm">
+            {hasEvaluationData ? (
+              <div className="grid gap-5 xl:grid-cols-[0.95fr_1.05fr]">
+                <section className="rounded-lg border border-slate-100 bg-white p-4 shadow-sm">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-xl font-semibold text-slate-950">Top vendor comparison</p>
+                      <p className="mt-1 text-sm text-slate-500">Highest KPI scores from latest evaluations.</p>
+                    </div>
+                    <DashboardIcon name="star" className="h-5 w-5 text-teal-700" />
+                  </div>
+                  <div className="mt-4">
+                    <TopVendorBarChart rows={rankingChartRows.length ? rankingChartRows : tableRows} />
+                  </div>
+                </section>
+
+                <section className="rounded-lg border border-slate-100 bg-white p-4 shadow-sm">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-xl font-semibold text-slate-950">Verification pipeline</p>
+                      <p className="mt-1 text-sm text-slate-500">Readiness flow before KPI evaluation.</p>
+                    </div>
+                    <DashboardIcon name="shield" className="h-5 w-5 text-teal-700" />
+                  </div>
+                  <div className="mt-4">
+                    <VerificationPipelineChart rows={pipelineRows} />
+                  </div>
+                </section>
+              </div>
+            ) : null}
+
+            {!hasEvaluationData ? (
+              <section className="rounded-lg border border-slate-100 bg-white p-4 shadow-sm">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <p className="text-xl font-semibold text-slate-950">Evaluation trend</p>
-                    <p className="mt-1 text-sm text-slate-500">
-                      Average weighted score by evaluation period. Current average: {averageScore || "-"}.
-                    </p>
+                    <p className="text-xl font-semibold text-slate-950">Verification pipeline</p>
+                    <p className="mt-1 text-sm text-slate-500">Readiness flow before KPI evaluation.</p>
                   </div>
-                  <DashboardIcon name="activity" className="h-5 w-5 text-teal-700" />
+                  <DashboardIcon name="shield" className="h-5 w-5 text-teal-700" />
                 </div>
-                <div className="mt-5">
-                  <KpiTrendLineChart rows={trendRows} />
+                <div className="mt-4">
+                  <VerificationPipelineChart rows={pipelineRows} />
                 </div>
               </section>
-
-              <section className="rounded-lg border border-slate-100 bg-white p-6 shadow-sm">
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <p className="text-xl font-semibold text-slate-950">Top vendor comparison</p>
-                    <p className="mt-1 text-sm text-slate-500">Highest KPI scores from latest evaluations.</p>
-                  </div>
-                  <DashboardIcon name="star" className="h-5 w-5 text-teal-700" />
-                </div>
-                <div className="mt-5">
-                  <TopVendorBarChart rows={rankingChartRows.length ? rankingChartRows : tableRows} />
-                </div>
-              </section>
-            </div>
-
-            <section className="rounded-lg border border-slate-100 bg-white p-6 shadow-sm">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-xl font-semibold text-slate-950">Verification pipeline</p>
-                  <p className="mt-1 text-sm text-slate-500">Readiness flow before KPI evaluation.</p>
-                </div>
-                <DashboardIcon name="shield" className="h-5 w-5 text-teal-700" />
-              </div>
-              <div className="mt-5">
-                <VerificationPipelineChart rows={pipelineRows} />
-              </div>
-            </section>
+            ) : null}
 
             <section className="overflow-hidden rounded-lg border border-slate-100 bg-white shadow-sm">
-              <div className="border-b border-slate-100 p-5">
-                <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+              <div className="border-b border-slate-100 p-4">
+                <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
                   <div>
                     <p className="text-xl font-semibold text-slate-950">Vendor decision table</p>
                     <p className="mt-1 text-sm text-slate-500">
-                      Compact operational table for score, category, approval status, document state, and latest evaluation timing.
+                      Shortlist-ready view for readiness and next procurement action.
                     </p>
                   </div>
 
-                  <div className="grid gap-3 lg:grid-cols-[minmax(240px,1fr)_180px_190px] xl:w-[720px]">
-                    <div className="flex h-11 items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4">
+                  <div className="grid gap-2.5 lg:grid-cols-[minmax(220px,1fr)_160px_170px] xl:w-[660px]">
+                    <div className="flex h-10 items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3">
                       <DashboardIcon name="search" className="h-4 w-4 text-slate-400" />
                       <input
                         value={search}
@@ -987,7 +975,7 @@ export default function ProcurementDashboard() {
                     <select
                       value={categoryFilter}
                       onChange={(event) => setCategoryFilter(event.target.value)}
-                      className="h-11 rounded-lg border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 outline-none focus:border-teal-500"
+                      className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 outline-none focus:border-teal-500"
                     >
                       <option value="all">All categories</option>
                       <option value="Good">Good</option>
@@ -998,7 +986,7 @@ export default function ProcurementDashboard() {
                     <select
                       value={statusFilter}
                       onChange={(event) => setStatusFilter(event.target.value)}
-                      className="h-11 rounded-lg border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 outline-none focus:border-teal-500"
+                      className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 outline-none focus:border-teal-500"
                     >
                       <option value="all">All approval status</option>
                       <option value="approved">Approved</option>
@@ -1009,50 +997,66 @@ export default function ProcurementDashboard() {
                 </div>
               </div>
 
-              <div className="overflow-auto">
-                <table className="w-full min-w-[980px] text-left">
-                  <thead className="bg-slate-50 text-sm text-slate-500">
+              <div className="max-h-[430px] overflow-auto">
+                <table className="w-full min-w-[860px] text-left">
+                  <thead className="sticky top-0 z-10 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                     <tr>
-                      <th className="px-6 py-4">{renderSortLabel("Vendor Name", "name")}</th>
-                      <th className="px-6 py-4">{renderSortLabel("Evaluation Score", "score")}</th>
-                      <th className="px-6 py-4 font-semibold">Performance Category</th>
-                      <th className="px-6 py-4">{renderSortLabel("Status", "status")}</th>
-                      <th className="px-6 py-4 font-semibold">Document State</th>
-                      <th className="px-6 py-4">{renderSortLabel("Last Evaluation Date", "date")}</th>
+                      <th className="px-4 py-3">{renderSortLabel("Vendor", "name")}</th>
+                      <th className="px-4 py-3">{renderSortLabel("Readiness", "status")}</th>
+                      {hasEvaluationData ? <th className="px-4 py-3">{renderSortLabel("KPI", "score")}</th> : null}
+                      <th className="px-4 py-3 font-semibold">Next action</th>
+                      {hasEvaluationData ? <th className="px-4 py-3">{renderSortLabel("Updated", "date")}</th> : null}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-sm text-slate-700">
                     {filteredRows.length ? (
-                      filteredRows.map((row) => (
-                        <tr key={row.id} className="transition hover:bg-slate-50">
-                          <td className="px-6 py-4">
-                            <p className="font-semibold text-slate-950">{row.vendorName}</p>
-                            <p className="mt-1 max-w-xs truncate text-xs text-slate-400">
-                              {row.capability?.service_type || "Service capability not set"}
-                            </p>
-                          </td>
-                          <td className="px-6 py-4">
-                            <p className="text-lg font-semibold text-slate-950">{row.kpiScore ?? "-"}</p>
-                            <p className="mt-1 text-xs text-slate-400">{row.period || "No period"}</p>
-                          </td>
-                          <td className="px-6 py-4">
-                            <Badge value={row.mlPrediction} />
-                          </td>
-                          <td className="px-6 py-4">
-                            <div className="flex flex-wrap gap-2">
-                              <Badge value={row.vendorStatus} type="status" />
-                              <Badge value={row.readyForEvaluation ? "ready" : "incomplete"} type="status" />
-                            </div>
-                          </td>
-                          <td className="px-6 py-4">
-                            <Badge value={row.documentStatus} type="status" />
-                          </td>
-                          <td className="px-6 py-4">{formatDate(row.lastEvaluationDate)}</td>
-                        </tr>
-                      ))
+                      filteredRows.map((row) => {
+                        const decisionCue = getDecisionCue(row)
+
+                        return (
+                          <tr key={row.id} className="transition hover:bg-slate-50">
+                            <td className="px-4 py-3">
+                              <p className="font-semibold text-slate-950">{row.vendorName}</p>
+                              <p className="mt-1 max-w-xs truncate text-xs text-slate-400">
+                                {row.capability?.service_type || "Service capability not set"}
+                              </p>
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="flex flex-wrap gap-1.5">
+                                <Badge value={row.vendorStatus} type="status" />
+                                <Badge value={row.documentStatus} type="status" />
+                                <Badge value={row.readyForEvaluation ? "ready" : "incomplete"} type="status" />
+                              </div>
+                            </td>
+                            {hasEvaluationData ? (
+                              <td className="px-4 py-3">
+                                <div className="flex items-center gap-3">
+                                  <p className="min-w-10 text-lg font-semibold text-slate-950">{row.kpiScore ?? "-"}</p>
+                                  <Badge value={row.mlPrediction} />
+                                </div>
+                                <p className="mt-1 text-xs text-slate-400">{row.period || "No period"}</p>
+                              </td>
+                            ) : null}
+                            <td className="px-4 py-3">
+                              <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ring-1 ${DECISION_STYLES[decisionCue.tone] || DECISION_STYLES.teal}`}>
+                                {decisionCue.label}
+                              </span>
+                              <p className="mt-1 text-xs text-slate-400">{decisionCue.detail}</p>
+                            </td>
+                            {hasEvaluationData ? (
+                              <td className="px-4 py-3">
+                                <p className="font-semibold text-slate-700">{formatDate(row.lastEvaluationDate)}</p>
+                                <p className="mt-1 text-xs text-slate-400">
+                                  {row.lastEvaluationDate ? "Last KPI" : "No evaluation"}
+                                </p>
+                              </td>
+                            ) : null}
+                          </tr>
+                        )
+                      })
                     ) : (
                       <tr>
-                        <td colSpan="6" className="px-6 py-12 text-center text-slate-400">
+                        <td colSpan={hasEvaluationData ? 5 : 3} className="px-6 py-10 text-center text-slate-400">
                           No vendors match the selected dashboard filters.
                         </td>
                       </tr>

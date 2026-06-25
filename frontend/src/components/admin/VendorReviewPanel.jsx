@@ -2,16 +2,22 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 
 import DashboardIcon from "../layout/DashboardIcon"
+import { usePreferences } from "../../hooks/usePreferences"
 import { createSignedDocumentUrl, openSignedDocument } from "../../lib/storage"
 import { getVendorDocumentLabel, getVendorDocumentRequirementLabel } from "../../lib/vendorDocuments"
 import {
   REQUIRED_VENDOR_DOCUMENTS,
   formatVendorDate,
+  formatVendorRiskLabel,
+  formatVendorSelectionRecommendation,
+  formatVendorStatusLabel,
+  formatVendorValidationIssue,
   getVendorDocumentSummary,
   normalizeVendorDocumentStatus,
 } from "./vendorReviewUtils"
 
 export function VendorStatusBadge({ status }) {
+  const { t } = usePreferences()
   const normalized = normalizeVendorDocumentStatus(status)
   const tones = {
     pending: "bg-amber-50 text-amber-700 ring-amber-200",
@@ -37,7 +43,7 @@ export function VendorStatusBadge({ status }) {
         tones[normalized] || tones.missing
       }`}
     >
-      {String(normalized).replace(/_/g, " ")}
+      {formatVendorStatusLabel(normalized, t)}
     </span>
   )
 }
@@ -52,21 +58,21 @@ export function VendorMetricCard({ label, value, helper, icon, tone = "teal" }) 
   }
 
   return (
-    <div className="rounded-lg border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
-      <div className="flex items-start justify-between gap-3">
+    <div className="rounded-lg border border-slate-200/80 bg-white p-3 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
+      <div className="flex items-start justify-between gap-2">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">{label}</p>
-          <p className="mt-2 text-2xl font-semibold text-slate-950 dark:text-white">{value}</p>
+          <p className="mt-1 text-xl font-semibold text-slate-950 dark:text-white">{value}</p>
         </div>
         <div
-          className={`flex h-9 w-9 items-center justify-center rounded-lg ${
+          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
             tones[tone] || tones.teal
           }`}
         >
-          <DashboardIcon name={icon} className="h-4 w-4" />
+          <DashboardIcon name={icon} className="h-3.5 w-3.5" />
         </div>
       </div>
-      <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">{helper}</p>
+      <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">{helper}</p>
     </div>
   )
 }
@@ -93,11 +99,12 @@ function DetailSection({ title, description, children }) {
 }
 
 function RequirementChecklist({ vendor, uploadedRequiredCount }) {
+  const { t } = usePreferences()
   const checks = [
-    ["Profile completed", vendor.profile_complete],
-    ["Required documents uploaded", uploadedRequiredCount === REQUIRED_VENDOR_DOCUMENTS.length],
-    ["Required documents verified", vendor.documents_approved],
-    ["Ready for selection", vendor.ready_for_selection],
+    [t("vendor.review.profile_completed", "Profile completed"), vendor.profile_complete],
+    [t("vendor.review.required_documents_uploaded", "Required documents uploaded"), uploadedRequiredCount === REQUIRED_VENDOR_DOCUMENTS.length],
+    [t("vendor.review.required_documents_verified", "Required documents verified"), vendor.documents_approved],
+    [t("vendor.review.ready_for_selection", "Ready for selection"), vendor.ready_for_selection],
   ]
 
   return (
@@ -127,6 +134,7 @@ function CloseIcon() {
 }
 
 function DocumentPreviewModal({ previewItem, onClose }) {
+  const { language, t } = usePreferences()
   const [signedUrl, setSignedUrl] = useState("")
 
   useEffect(() => {
@@ -172,17 +180,21 @@ function DocumentPreviewModal({ previewItem, onClose }) {
       >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-sm font-semibold uppercase tracking-wide text-teal-600">Document preview</p>
-            <h2 className="mt-2 text-2xl font-semibold text-slate-950 dark:text-white">{getVendorDocumentLabel(previewItem.document_type)}</h2>
+            <p className="text-sm font-semibold uppercase tracking-wide text-teal-600">
+              {t("vendor.review.document_preview", "Document preview")}
+            </p>
+            <h2 className="mt-2 text-2xl font-semibold text-slate-950 dark:text-white">{getVendorDocumentLabel(previewItem.document_type, t)}</h2>
             <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-              Uploaded {formatVendorDate(previewItem.updated_at || previewItem.created_at)}
+              {t("vendor.review.uploaded_date", "Uploaded {date}", {
+                date: formatVendorDate(previewItem.updated_at || previewItem.created_at, language),
+              })}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="inline-flex h-10 w-10 items-center justify-center rounded-2xl border border-slate-200 text-slate-400 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-600 dark:border-slate-700/80 dark:hover:bg-white/5 dark:hover:text-white"
-            aria-label="Close preview"
+            aria-label={t("vendor.review.close_preview", "Close preview")}
           >
             <CloseIcon />
           </button>
@@ -192,12 +204,14 @@ function DocumentPreviewModal({ previewItem, onClose }) {
           {signedUrl ? (
             <iframe
               src={signedUrl}
-              title={`Preview ${getVendorDocumentLabel(previewItem.document_type)}`}
+              title={t("vendor.review.preview_title", "Preview {document}", {
+                document: getVendorDocumentLabel(previewItem.document_type, t),
+              })}
             className="h-[70vh] w-full bg-white dark:bg-slate-950"
             />
           ) : (
             <div className="px-6 py-16 text-center text-sm text-slate-400 dark:text-slate-500">
-              No uploaded file is available for preview.
+              {t("vendor.review.no_preview_file", "No uploaded file is available for preview.")}
             </div>
           )}
         </div>
@@ -209,7 +223,7 @@ function DocumentPreviewModal({ previewItem, onClose }) {
             className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700 dark:border-slate-700/80 dark:text-slate-200 dark:hover:border-teal-400/50 dark:hover:bg-teal-400/10 dark:hover:text-teal-100"
           >
             <DashboardIcon name="file" className="h-4 w-4" />
-            Open in new tab
+            {t("vendor.review.open_new_tab", "Open in new tab")}
           </button>
         </div>
       </div>
@@ -219,6 +233,7 @@ function DocumentPreviewModal({ previewItem, onClose }) {
 }
 
 function DocumentCommentModal({ commentState, onClose, onSubmit, submitting }) {
+  const { t } = usePreferences()
   const [reason, setReason] = useState(commentState?.defaultReason || "")
 
   if (!commentState) {
@@ -241,7 +256,7 @@ function DocumentCommentModal({ commentState, onClose, onSubmit, submitting }) {
                 commentState.tone === "rose" ? "text-rose-600" : "text-amber-600"
               }`}
             >
-              Document follow-up
+              {t("vendor.review.document_follow_up", "Document follow-up")}
             </p>
             <h2 className="mt-2 text-2xl font-semibold text-slate-950 dark:text-white">{commentState.title}</h2>
             <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">{commentState.description}</p>
@@ -250,7 +265,7 @@ function DocumentCommentModal({ commentState, onClose, onSubmit, submitting }) {
             type="button"
             onClick={onClose}
             className="inline-flex h-10 w-10 items-center justify-center rounded-2xl border border-slate-200 text-slate-400 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-600 dark:border-slate-700/80 dark:hover:bg-white/5 dark:hover:text-white"
-            aria-label="Close request dialog"
+            aria-label={t("vendor.review.close_request_dialog", "Close request dialog")}
           >
             <CloseIcon />
           </button>
@@ -258,18 +273,18 @@ function DocumentCommentModal({ commentState, onClose, onSubmit, submitting }) {
 
         <div className="mt-5">
           <label className="text-sm font-medium text-slate-700 dark:text-slate-200" htmlFor="document-request-reason">
-            Reviewer note
+            {t("vendor.review.reviewer_note", "Reviewer note")}
           </label>
           <textarea
             id="document-request-reason"
             rows={4}
             value={reason}
             onChange={(event) => setReason(event.target.value)}
-            placeholder="Write a specific revision note for this document."
+            placeholder={t("vendor.review.reviewer_note_placeholder", "Write a specific revision note for this document.")}
             className="mt-2 w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-300 focus:ring-2 focus:ring-teal-100 dark:border-slate-700/80 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:ring-teal-400/20"
           />
           <p className="mt-2 text-xs leading-5 text-slate-400 dark:text-slate-500">
-            This note will be used in the vendor hold flow so the vendor knows exactly what to fix.
+            {t("vendor.review.reviewer_note_hint", "This note will be used in the vendor hold flow so the vendor knows exactly what to fix.")}
           </p>
         </div>
 
@@ -279,7 +294,7 @@ function DocumentCommentModal({ commentState, onClose, onSubmit, submitting }) {
             onClick={onClose}
             className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700/80 dark:text-slate-200 dark:hover:bg-white/5"
           >
-            Cancel
+            {t("common.cancel", "Cancel")}
           </button>
           <button
             type="button"
@@ -291,7 +306,7 @@ function DocumentCommentModal({ commentState, onClose, onSubmit, submitting }) {
                 : "border-amber-300 bg-amber-50 text-amber-800 ring-1 ring-amber-200 hover:bg-amber-100 dark:bg-transparent dark:text-amber-100 dark:ring-amber-300/70 dark:hover:bg-amber-400/10"
             }`}
           >
-            {submitting ? "Saving..." : commentState.submitLabel}
+            {submitting ? t("vendor.review.saving", "Saving...") : commentState.submitLabel}
           </button>
         </div>
       </div>
@@ -345,8 +360,9 @@ function buildDocumentRows(vendor) {
 }
 
 function DocumentFileCell({ row, onPreview }) {
+  const { t } = usePreferences()
   if (!row.file_url) {
-    return <span className="text-sm text-slate-400 dark:text-slate-500">No file uploaded yet</span>
+    return <span className="text-sm text-slate-400 dark:text-slate-500">{t("vendor.review.no_file_uploaded", "No file uploaded yet")}</span>
   }
 
   const shortUrl = row.file_url.replace(/^https?:\/\//, "")
@@ -359,7 +375,7 @@ function DocumentFileCell({ row, onPreview }) {
         className="inline-flex items-center gap-2 text-sm font-semibold text-teal-700 hover:text-teal-800 dark:text-teal-200 dark:hover:text-teal-100"
       >
         <DashboardIcon name="file" className="h-4 w-4" />
-        Open uploaded file
+        {t("vendor.review.open_uploaded_file", "Open uploaded file")}
       </button>
       <p className="max-w-[250px] truncate text-xs text-slate-400 dark:text-slate-500" title={row.file_url}>
         {shortUrl}
@@ -369,6 +385,7 @@ function DocumentFileCell({ row, onPreview }) {
 }
 
 function DocumentActionMenu({ row, actionBusy, onVerify, onReject, onSendBack }) {
+  const { t } = usePreferences()
   const [open, setOpen] = useState(false)
   const containerRef = useRef(null)
   const triggerRef = useRef(null)
@@ -449,7 +466,9 @@ function DocumentActionMenu({ row, actionBusy, onVerify, onReject, onSendBack })
         type="button"
         onClick={() => setOpen((current) => !current)}
         className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700 dark:border-slate-700/80 dark:bg-slate-950 dark:text-slate-200 dark:hover:border-teal-400/60 dark:hover:bg-teal-400/10 dark:hover:text-teal-100"
-        aria-label={`Actions for ${getVendorDocumentLabel(row.document_type)}`}
+        aria-label={t("vendor.review.actions_for_document", "Actions for {document}", {
+          document: getVendorDocumentLabel(row.document_type, t),
+        })}
       >
         <DashboardIcon name="more" className="h-5 w-5" />
       </button>
@@ -466,23 +485,29 @@ function DocumentActionMenu({ row, actionBusy, onVerify, onReject, onSendBack })
                   type="button"
                   onClick={() => runAction(() => onVerify(row.document))}
                   disabled={disabled || status === "verified"}
-      title={!row.isUploaded ? "No uploaded file to verify." : status === "verified" ? "Document is already verified." : "Verify document"}
+                  title={
+                    !row.isUploaded
+                      ? t("vendor.review.no_file_to_verify", "No uploaded file to verify.")
+                      : status === "verified"
+                        ? t("vendor.review.document_already_verified", "Document is already verified.")
+                        : t("vendor.review.verify_document", "Verify document")
+                  }
                   className={`block w-full rounded-xl border px-3 py-2.5 text-left text-sm font-medium transition ${
                     disabled || status === "verified"
                       ? "cursor-not-allowed border-transparent text-slate-300 dark:text-slate-600"
                       : "border-transparent text-emerald-700 hover:border-emerald-200 hover:bg-emerald-50 dark:text-emerald-100 dark:hover:border-emerald-300/70 dark:hover:bg-emerald-400/10"
                   }`}
                 >
-                  Verify
+                  {t("vendor.review.verify", "Verify")}
                 </button>
               ) : (
                 <button
                   type="button"
                   disabled
-                  title="No uploaded file to verify."
+                  title={t("vendor.review.no_file_to_verify", "No uploaded file to verify.")}
                   className="block w-full cursor-not-allowed rounded-xl border border-transparent px-3 py-2.5 text-left text-sm font-medium text-slate-300 dark:text-slate-600"
                 >
-                  Verify
+                  {t("vendor.review.verify", "Verify")}
                 </button>
               )}
 
@@ -492,21 +517,21 @@ function DocumentActionMenu({ row, actionBusy, onVerify, onReject, onSendBack })
                 disabled={disabled}
                 className="block w-full rounded-xl border border-transparent px-3 py-2.5 text-left text-sm font-medium text-amber-700 transition hover:border-amber-200 hover:bg-amber-50 disabled:cursor-not-allowed disabled:opacity-60 dark:text-amber-100 dark:hover:border-amber-300/70 dark:hover:bg-amber-400/10"
               >
-                Send Back
+                {t("vendor.review.send_back", "Send Back")}
               </button>
 
               <button
                 type="button"
                 onClick={() => runAction(() => onReject(row))}
                 disabled={disabled || !row.isUploaded}
-                title={!row.isUploaded ? "No uploaded file to reject." : "Reject document"}
+                title={!row.isUploaded ? t("vendor.review.no_file_to_reject", "No uploaded file to reject.") : t("vendor.review.reject_document", "Reject document")}
                 className={`block w-full rounded-xl border px-3 py-2.5 text-left text-sm font-medium transition ${
                   disabled || !row.isUploaded
                     ? "cursor-not-allowed border-transparent text-slate-300 dark:text-slate-600"
                     : "border-transparent text-rose-700 hover:border-rose-200 hover:bg-rose-50 dark:text-rose-100 dark:hover:border-rose-300/70 dark:hover:bg-rose-400/10"
                 }`}
               >
-                Reject
+                {t("vendor.review.reject", "Reject")}
               </button>
             </div>,
             globalThis.document.body
@@ -524,6 +549,7 @@ export default function VendorReviewPanel({
   onRejectDocument,
   onRequestDocumentResubmission,
 }) {
+  const { language, t } = usePreferences()
   const { uploadedRequiredCount } = getVendorDocumentSummary(vendor)
   const [previewDocument, setPreviewDocument] = useState(null)
   const [commentState, setCommentState] = useState(null)
@@ -540,31 +566,37 @@ export default function VendorReviewPanel({
 
 function openSendBackModal(row) {
     const isUploaded = Boolean(row.isUploaded)
+    const documentLabel = getVendorDocumentLabel(row.document_type, t)
     setCommentState({
       mode: "send_back",
       documentType: row.document_type,
-      title: isUploaded ? `Hold ${getVendorDocumentLabel(row.document_type)} for revision` : `Request ${getVendorDocumentLabel(row.document_type)} upload`,
+      title: isUploaded
+        ? t("vendor.review.hold_document_title", "Hold {document} for revision", { document: documentLabel })
+        : t("vendor.review.request_document_title", "Request {document} upload", { document: documentLabel }),
       description: isUploaded
-        ? "Write a clear revision note for this file before holding the vendor submission."
-        : "Explain what needs to be uploaded so the vendor can complete the missing requirement.",
-      submitLabel: isUploaded ? "Send back to vendor" : "Request upload",
+        ? t("vendor.review.hold_document_desc", "Write a clear revision note for this file before holding the vendor submission.")
+        : t("vendor.review.request_document_desc", "Explain what needs to be uploaded so the vendor can complete the missing requirement."),
+      submitLabel: isUploaded ? t("vendor.review.send_back_to_vendor", "Send back to vendor") : t("vendor.review.request_upload", "Request upload"),
       defaultReason: isUploaded
-        ? `Please revise ${getVendorDocumentLabel(row.document_type)} before approval.`
-        : `Please upload the required document ${getVendorDocumentLabel(row.document_type)}.`,
+        ? t("vendor.review.default_revise_document", "Please revise {document} before qualification.", { document: documentLabel })
+        : t("vendor.review.default_upload_document", "Please upload the required document {document}.", { document: documentLabel }),
       tone: "amber",
       documentId: row.id,
     })
   }
 
   function openRejectModal(row) {
+    const documentLabel = getVendorDocumentLabel(row.document_type, t)
     setCommentState({
       mode: "reject",
       documentType: row.document_type,
       documentId: row.id,
-      title: `Reject ${getVendorDocumentLabel(row.document_type)}`,
-      description: "Explain clearly why this uploaded document is rejected so the vendor can understand the issue.",
-      submitLabel: "Reject document",
-      defaultReason: `The uploaded ${getVendorDocumentLabel(row.document_type)} document is rejected and must be resubmitted.`,
+      title: t("vendor.review.reject_document_title", "Reject {document}", { document: documentLabel }),
+      description: t("vendor.review.reject_document_desc", "Explain clearly why this uploaded document is rejected so the vendor can understand the issue."),
+      submitLabel: t("vendor.review.reject_document", "Reject document"),
+      defaultReason: t("vendor.review.default_reject_document", "The uploaded {document} document is rejected and must be resubmitted.", {
+        document: documentLabel,
+      }),
       tone: "rose",
     })
   }
@@ -591,48 +623,62 @@ function openSendBackModal(row) {
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0 space-y-5">
           <div className="rounded-lg border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-              <div>
-                <h3 className="text-xl font-semibold text-slate-950 dark:text-white">Review summary</h3>
-                <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-500 dark:text-slate-400">
-                  Focus on required documents and readiness blockers before publishing the vendor approval decision.
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <VendorStatusBadge status={vendor.status} />
-                <VendorStatusBadge status={vendor.qualification_status || "missing"} />
-                <VendorStatusBadge status={vendor.selection_status || "missing"} />
-              </div>
+            <div>
+              <h3 className="text-xl font-semibold text-slate-950 dark:text-white">{t("vendor.review.summary_title", "Review summary")}</h3>
+              {/* <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-500 dark:text-slate-400">
+                Focus on required documents and readiness blockers before publishing the vendor approval decision.
+              </p> */}
             </div>
 
-            <div className="mt-5 grid gap-3 md:grid-cols-3">
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               <VendorMetricCard
-                label="Required Uploaded"
+                label={t("vendor.review.required_uploaded", "Required Uploaded")}
                 value={`${uploadedRequiredCount}/${REQUIRED_VENDOR_DOCUMENTS.length}`}
-                helper={missingRequiredCount ? `${missingRequiredCount} required file missing.` : "All required files submitted."}
+                helper={missingRequiredCount
+                  ? t("vendor.review.required_missing_count", "{count} required file missing.", { count: missingRequiredCount })
+                  : t("vendor.review.all_required_submitted", "All required files submitted.")}
                 icon="file"
                 tone="teal"
               />
               <VendorMetricCard
-                label="Required Verified"
+                label={t("vendor.review.required_verified", "Required Verified")}
                 value={`${verifiedRequiredCount}/${REQUIRED_VENDOR_DOCUMENTS.length}`}
-                helper={pendingRequiredCount ? `${pendingRequiredCount} uploaded file pending verification.` : "All uploaded required files verified."}
+                helper={pendingRequiredCount
+                  ? t("vendor.review.pending_verification_count", "{count} uploaded file pending verification.", { count: pendingRequiredCount })
+                  : t("vendor.review.all_required_verified", "All uploaded required files verified.")}
                 icon="shield"
                 tone="emerald"
               />
               <VendorMetricCard
-                label="Onboarding Risk"
-                value={vendor.onboarding_risk_label || "-"}
+                label={t("vendor.review.onboarding_risk", "Onboarding Risk")}
+                value={vendor.onboarding_risk_label ? formatVendorRiskLabel(vendor.onboarding_risk_label, t) : "-"}
                 helper={
                   vendor.onboarding_risk_probability != null
-                    ? `${Math.round(Number(vendor.onboarding_risk_probability) * 100)}% probability`
-                    : "Risk score not available yet"
+                    ? t("vendor.review.risk_probability", "{value}% probability", { value: Math.round(Number(vendor.onboarding_risk_probability) * 100) })
+                    : t("vendor.review.risk_not_available", "Risk score not available yet")
                 }
                 icon="alert"
                 tone={
                   vendor.onboarding_risk_label === "high"
                     ? "rose"
                     : vendor.onboarding_risk_label === "medium"
+                      ? "amber"
+                  : "emerald"
+                }
+              />
+              <VendorMetricCard
+                label={t("vendor.review.selection_score", "Selection Score")}
+                value={vendor.selection_score ?? "-"}
+                helper={
+                  vendor.selection_recommendation
+                    ? formatVendorSelectionRecommendation(vendor.selection_recommendation, t)
+                    : t("vendor.review.selection_recommendation_pending", "Selection recommendation pending")
+                }
+                icon="barChart"
+                tone={
+                  normalizeVendorDocumentStatus(vendor.selection_status) === "not_recommended"
+                    ? "rose"
+                    : normalizeVendorDocumentStatus(vendor.selection_status) === "consider_with_caution"
                       ? "amber"
                       : "emerald"
                 }
@@ -641,58 +687,58 @@ function openSendBackModal(row) {
 
             {vendor.review_note ? (
               <div className="mt-4 rounded-lg border border-violet-200 bg-violet-50 px-4 py-3 text-sm leading-6 text-violet-800 dark:border-violet-300/70 dark:bg-transparent dark:text-violet-100">
-                Latest review note: {vendor.review_note}
+                {t("vendor.review.latest_review_note", "Latest review note: {note}", { note: vendor.review_note })}
               </div>
             ) : null}
 
             {vendor.validation_issues?.length ? (
               <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-800 dark:border-amber-300/70 dark:bg-transparent dark:text-amber-100">
-                {vendor.validation_issues.join(" ")}
+                {vendor.validation_issues.map((issue) => formatVendorValidationIssue(issue, t)).join(" ")}
               </div>
             ) : null}
           </div>
 
           <div className="grid gap-5 xl:grid-cols-3">
-            <DetailSection title="Company & Contact" description="Core company identity and procurement contact details.">
+            <DetailSection title={t("vendor.review.company_contact", "Company & Contact")} description={t("vendor.review.company_contact_desc", "Core company identity and procurement contact details.")}>
               <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-1">
-                <DetailField label="Contact Person" value={vendor.contact_person} />
-                <DetailField label="Email" value={vendor.email} />
-                <DetailField label="Phone" value={vendor.phone} />
-                <DetailField label="Business Type" value={vendor.business_type} />
-                <DetailField label="Tax ID / NPWP" value={vendor.tax_number} />
-                <DetailField label="Created At" value={formatVendorDate(vendor.created_at)} />
+                <DetailField label={t("vendor.review.contact_person", "Contact Person")} value={vendor.contact_person} />
+                <DetailField label={t("common.email", "Email")} value={vendor.email} />
+                <DetailField label={t("vendor.review.phone", "Phone")} value={vendor.phone} />
+                <DetailField label={t("vendor.review.business_type", "Business Type")} value={vendor.business_type} />
+                <DetailField label={t("vendor.review.tax_id", "Tax ID / NPWP")} value={vendor.tax_number} />
+                <DetailField label={t("vendor.review.created_at", "Created At")} value={formatVendorDate(vendor.created_at, language)} />
               </div>
               <div className="mt-3">
-                <DetailField label="Address" value={vendor.address} />
+                <DetailField label={t("vendor.review.address", "Address")} value={vendor.address} />
               </div>
             </DetailSection>
 
-            <DetailSection title="Logistics Capability" description="Operational fit used during qualification and selection review.">
+            <DetailSection title={t("vendor.review.logistics_capability", "Logistics Capability")} description={t("vendor.review.logistics_capability_desc", "Operational fit used during qualification and selection review.")}>
               <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-1">
-                <DetailField label="Service Coverage" value={vendor.service_coverage} />
-                <DetailField label="Vehicle Type" value={vendor.capability?.vehicle_type} />
-                <DetailField label="Service Type" value={vendor.capability?.service_type} />
-                <DetailField label="Capacity Unit" value={vendor.capability?.capacity_unit} />
-                <DetailField label="Fleet Count" value={vendor.capability?.fleet_count} />
-                <DetailField label="Backup Unit" value={vendor.backup_unit_available ? "Available" : "Not specified"} />
+                <DetailField label={t("vendor.review.service_coverage", "Service Coverage")} value={vendor.service_coverage} />
+                <DetailField label={t("vendor.review.vehicle_type", "Vehicle Type")} value={vendor.capability?.vehicle_type} />
+                <DetailField label={t("vendor.review.service_type", "Service Type")} value={vendor.capability?.service_type} />
+                <DetailField label={t("vendor.review.capacity_unit", "Capacity Unit")} value={vendor.capability?.capacity_unit} />
+                <DetailField label={t("vendor.review.fleet_count", "Fleet Count")} value={vendor.capability?.fleet_count} />
+                <DetailField label={t("vendor.review.backup_unit", "Backup Unit")} value={vendor.backup_unit_available ? t("status.available", "Available") : t("vendor.review.not_specified", "Not specified")} />
               </div>
             </DetailSection>
 
-            <DetailSection title="Commercial Offer" description="Initial offer data used for selection comparison.">
+            <DetailSection title={t("vendor.review.commercial_offer", "Commercial Offer")} description={t("vendor.review.commercial_offer_desc", "Initial offer data used for selection comparison.")}>
               <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-1">
                 <DetailField
-                  label="Price Range"
+                  label={t("vendor.review.price_range", "Price Range")}
                   value={
                     vendor.price_range_min != null && vendor.price_range_max != null
-                      ? `IDR ${Number(vendor.price_range_min).toLocaleString("id-ID")} - IDR ${Number(vendor.price_range_max).toLocaleString("id-ID")}`
-                      : "Price not set"
+                      ? `IDR ${Number(vendor.price_range_min).toLocaleString(language === "id" ? "id-ID" : "en-US")} - IDR ${Number(vendor.price_range_max).toLocaleString(language === "id" ? "id-ID" : "en-US")}`
+                      : t("vendor.review.price_not_set", "Price not set")
                   }
                 />
-                <DetailField label="Pricing Model" value={vendor.pricing_model} />
-                <DetailField label="Payment Term" value={vendor.payment_term} />
-                <DetailField label="Lead Time Commitment" value={vendor.lead_time_commitment} />
-                <DetailField label="Years in Operation" value={vendor.years_in_operation} />
-                <DetailField label="Project References" value={vendor.project_reference_count} />
+                <DetailField label={t("vendor.review.pricing_model", "Pricing Model")} value={vendor.pricing_model} />
+                <DetailField label={t("vendor.review.payment_term", "Payment Term")} value={vendor.payment_term} />
+                <DetailField label={t("vendor.review.lead_time_commitment", "Lead Time Commitment")} value={vendor.lead_time_commitment} />
+                <DetailField label={t("vendor.review.years_in_operation", "Years in Operation")} value={vendor.years_in_operation} />
+                <DetailField label={t("vendor.review.project_references", "Project References")} value={vendor.project_reference_count} />
               </div>
             </DetailSection>
           </div>
@@ -701,14 +747,20 @@ function openSendBackModal(row) {
             <div className="border-b border-slate-100 px-5 py-4 dark:border-slate-700/70">
               <div className="flex flex-col gap-2 lg:flex-row lg:items-end lg:justify-between">
                 <div>
-                  <h3 className="text-lg font-semibold text-slate-950 dark:text-white">Vendor documents</h3>
+                  <h3 className="text-lg font-semibold text-slate-950 dark:text-white">{t("vendor.review.vendor_documents", "Vendor documents")}</h3>
                   <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                    Required, conditional, and optional documents are listed below, including the ones that have not been uploaded yet.
+                    {t("vendor.review.vendor_documents_desc", "Required, conditional, and optional documents are listed below, including the ones that have not been uploaded yet.")}
                   </p>
                 </div>
                 <div className="text-right text-sm text-slate-500 dark:text-slate-400">
-                  <p>{uploadedRequiredCount}/{REQUIRED_VENDOR_DOCUMENTS.length} required files uploaded</p>
-                  <p>{verifiedRequiredCount}/{REQUIRED_VENDOR_DOCUMENTS.length} required files verified</p>
+                  <p>{t("vendor.review.required_files_uploaded_ratio", "{uploaded}/{total} required files uploaded", {
+                    uploaded: uploadedRequiredCount,
+                    total: REQUIRED_VENDOR_DOCUMENTS.length,
+                  })}</p>
+                  <p>{t("vendor.review.required_files_verified_ratio", "{verified}/{total} required files verified", {
+                    verified: verifiedRequiredCount,
+                    total: REQUIRED_VENDOR_DOCUMENTS.length,
+                  })}</p>
                 </div>
               </div>
             </div>
@@ -717,15 +769,15 @@ function openSendBackModal(row) {
               <table className="min-w-[1100px] w-full text-left">
                 <thead className="bg-slate-50 text-sm text-slate-500 dark:bg-slate-950 dark:text-slate-400">
                   <tr>
-                    <th className="px-5 py-3 font-semibold">Document</th>
-                    <th className="px-5 py-3 font-semibold">Required</th>
-                    <th className="px-5 py-3 font-semibold">Uploaded file</th>
-                    <th className="px-5 py-3 font-semibold">Upload state</th>
-                    <th className="px-5 py-3 font-semibold">Verification</th>
-                    <th className="px-5 py-3 font-semibold">Uploaded at</th>
-                    <th className="px-5 py-3 font-semibold">Expiry</th>
+                    <th className="px-5 py-3 font-semibold">{t("vendor.review.document", "Document")}</th>
+                    <th className="px-5 py-3 font-semibold">{t("vendor.review.required", "Required")}</th>
+                    <th className="px-5 py-3 font-semibold">{t("vendor.review.uploaded_file", "Uploaded file")}</th>
+                    <th className="px-5 py-3 font-semibold">{t("vendor.review.upload_state", "Upload state")}</th>
+                    <th className="px-5 py-3 font-semibold">{t("vendor.review.verification", "Verification")}</th>
+                    <th className="px-5 py-3 font-semibold">{t("vendor.review.uploaded_at", "Uploaded at")}</th>
+                    <th className="px-5 py-3 font-semibold">{t("vendor.review.expiry", "Expiry")}</th>
                     <th className="sticky right-0 z-10 bg-slate-50 px-5 py-3 font-semibold shadow-[-12px_0_18px_-18px_rgba(15,23,42,0.35)] dark:bg-slate-950 dark:shadow-[-12px_0_18px_-18px_rgba(0,0,0,0.8)]">
-                      Action
+                      {t("common.actions", "Actions")}
                     </th>
                   </tr>
                 </thead>
@@ -733,14 +785,14 @@ function openSendBackModal(row) {
                   {documentRows.map((row) => (
                     <tr key={row.rowKey}>
                       <td className="px-5 py-4">
-                        <p className="font-semibold text-slate-900 dark:text-white">{getVendorDocumentLabel(row.document_type)}</p>
+                        <p className="font-semibold text-slate-900 dark:text-white">{getVendorDocumentLabel(row.document_type, t)}</p>
                         <p className="mt-1 text-xs uppercase tracking-wide text-slate-400 dark:text-slate-500">
-                          {getVendorDocumentRequirementLabel(row.document_type)}
+                          {getVendorDocumentRequirementLabel(row.document_type, t)}
                         </p>
                       </td>
                       <td className="px-5 py-4">
                         <span className="text-sm font-medium text-slate-700 dark:text-slate-200">
-                          {getVendorDocumentRequirementLabel(row.document_type)}
+                          {getVendorDocumentRequirementLabel(row.document_type, t)}
                         </span>
                       </td>
                       <td className="px-5 py-4">
@@ -750,15 +802,17 @@ function openSendBackModal(row) {
                         <div className="space-y-1">
                           <VendorStatusBadge status={row.isUploaded ? "complete" : "missing"} />
                           <p className="text-xs text-slate-500 dark:text-slate-400">
-                            {row.isUploaded ? "File uploaded by vendor" : "Waiting for vendor upload"}
+                            {row.isUploaded
+                              ? t("vendor.review.file_uploaded_by_vendor", "File uploaded by vendor")
+                              : t("vendor.review.waiting_vendor_upload", "Waiting for vendor upload")}
                           </p>
                         </div>
                       </td>
                       <td className="px-5 py-4">
                         <VendorStatusBadge status={row.status} />
                       </td>
-                      <td className="px-5 py-4">{formatVendorDate(row.updated_at)}</td>
-                      <td className="px-5 py-4">{formatVendorDate(row.expiry_date)}</td>
+                      <td className="px-5 py-4">{formatVendorDate(row.updated_at, language)}</td>
+                      <td className="px-5 py-4">{formatVendorDate(row.expiry_date, language)}</td>
                       <td className="sticky right-0 z-10 bg-white px-5 py-4 shadow-[-12px_0_18px_-18px_rgba(15,23,42,0.35)] dark:bg-slate-950 dark:shadow-[-12px_0_18px_-18px_rgba(0,0,0,0.8)]">
                         <DocumentActionMenu
                           row={row}
@@ -782,19 +836,10 @@ function openSendBackModal(row) {
           <div className="rounded-lg border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
             <div className="flex items-center gap-3">
               <DashboardIcon name="shield" className="h-5 w-5 text-teal-700 dark:text-teal-200" />
-              <h3 className="text-lg font-semibold text-slate-950 dark:text-white">Review checklist</h3>
+              <h3 className="text-lg font-semibold text-slate-950 dark:text-white">{t("vendor.review.checklist_title", "Review checklist")}</h3>
             </div>
             <div className="mt-4">
               <RequirementChecklist vendor={vendor} uploadedRequiredCount={uploadedRequiredCount} />
-            </div>
-            <div className="mt-4 rounded-lg border border-slate-200/80 bg-slate-50 px-4 py-3 dark:border-slate-700/70 dark:bg-slate-950">
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">Selection snapshot</p>
-              <p className="mt-2 text-sm font-semibold text-slate-900 dark:text-white">
-                {vendor.selection_recommendation || "Selection recommendation pending"}
-              </p>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                Score {vendor.selection_score ?? "-"} • Risk {vendor.onboarding_risk_label || "-"}
-              </p>
             </div>
           </div>
         </aside>

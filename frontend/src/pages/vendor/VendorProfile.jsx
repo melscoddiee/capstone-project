@@ -1036,11 +1036,7 @@ export default function VendorProfile() {
     <div className="vendor-mobile-profile">
       {!isMobileSectionDetail ? (
         <>
-          <header className="vendor-mobile-profile-hero">
-            <div>
-              <h1>Profil</h1>
-              <p>Kelola data operasional dan akun Anda.</p>
-            </div>
+          <div className="vendor-mobile-profile-actions">
             <button
               type="button"
               className="vendor-mobile-profile-logout"
@@ -1049,7 +1045,7 @@ export default function VendorProfile() {
               <DashboardIcon name="logout" />
               Logout
             </button>
-          </header>
+          </div>
 
           {feedback.message ? (
             <NoticeBanner
@@ -1216,7 +1212,7 @@ export default function VendorProfile() {
         accountLabel="Vendor Profile"
         menu={VENDOR_MENU}
         mobileTitle="Profil"
-        mobileSubtitle={vendor?.company_name || user?.company_name || user?.full_name || "Vendor"}
+        mobileSubtitle="Kelola data akun"
       >
         {pageContent}
       </PortalLayout>

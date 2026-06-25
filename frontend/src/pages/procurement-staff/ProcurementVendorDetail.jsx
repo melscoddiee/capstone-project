@@ -10,6 +10,7 @@ import {
   getVendorName,
 } from "../../components/admin/vendorReviewUtils"
 import ProcurementLayout from "../../components/layout/ProcurementLayout"
+import { usePreferences } from "../../hooks/usePreferences"
 import {
   getVendorDetail,
   reviewVendor,
@@ -17,17 +18,8 @@ import {
   rejectVendorDocument,
 } from "../../lib/vendorsApi"
 
-const VENDOR_ACTION_LABELS = {
-  accept: "Approve",
-  send_back: "Send Back",
-  reject: "Reject",
-  sendBackReason: "Reason for send back",
-  rejectReason: "Reason for reject",
-  reasonPlaceholder: "Write the message that will be shared with the vendor",
-  save: "Save Message",
-}
-
 export default function ProcurementVendorDetail() {
+  const { t } = usePreferences()
   const navigate = useNavigate()
   const { vendorId } = useParams()
   const [vendor, setVendor] = useState(null)
@@ -82,7 +74,7 @@ export default function ProcurementVendorDetail() {
       if (reason) {
         await reviewVendor(targetVendorId, {
           action: "hold",
-          reason: `${getVendorDocumentLabel(documentType) || "Document"}: ${reason}`,
+          reason: `${getVendorDocumentLabel(documentType, t) || t("vendor.review.document", "Document")}: ${reason}`,
         })
       }
       await loadVendor()
@@ -121,7 +113,9 @@ export default function ProcurementVendorDetail() {
         action: "hold",
         reason:
           reason ||
-          `Required document ${getVendorDocumentLabel(documentType)} must be uploaded or revised before procurement approval.`,
+          t("procurement.vendor_detail.default_resubmission_reason", "Required document {document} must be uploaded or revised before vendor qualification.", {
+            document: getVendorDocumentLabel(documentType, t),
+          }),
       })
       await loadVendor()
     } catch (nextError) {
@@ -138,23 +132,23 @@ export default function ProcurementVendorDetail() {
           <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
             <div className="min-w-0">
               <p className="text-sm font-semibold uppercase tracking-wide text-teal-600 dark:text-teal-300">
-                Vendor Review
+                {t("procurement.vendor_detail.eyebrow", "Vendor Review")}
               </p>
-              <div className="mt-3 flex flex-wrap items-center gap-3">
+              <div className="mt-3">
                 <h1 className="text-2xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-3xl">
-                  {vendor ? getVendorName(vendor) : "Vendor detail"}
+                  {vendor ? getVendorName(vendor, t("vendor.review.unnamed_vendor", "Unnamed Vendor")) : t("procurement.vendor_detail.title", "Vendor detail")}
                 </h1>
                 {vendor ? (
-                  <>
+                  <div className="mt-3 flex flex-wrap items-center gap-3">
                     <VendorStatusBadge status={vendor.status} />
                     <VendorStatusBadge status={vendor.qualification_status || "missing"} />
                     <VendorStatusBadge status={vendor.selection_status || "missing"} />
-                  </>
+                  </div>
                 ) : null}
               </div>
-              <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-500 dark:text-slate-400">
+              {/* <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-500 dark:text-slate-400">
                 Review profile readiness, required documents, and final approval decision from one focused page.
-              </p>
+              </p> */}
             </div>
 
             <div className="flex flex-wrap items-center gap-3 xl:justify-end">
@@ -166,15 +160,15 @@ export default function ProcurementVendorDetail() {
                 }`}
               >
                 {approvalReadiness?.isReadyForApproval
-                  ? "Ready for approval"
-                  : "Waiting for complete package"}
+                  ? t("procurement.vendor_detail.ready_for_approval", "Ready to qualify")
+                  : t("procurement.vendor_detail.waiting_complete_package", "Waiting for complete package")}
               </div>
               <button
                 type="button"
                 onClick={() => navigate("/procurement/vendors")}
                 className="inline-flex h-10 items-center justify-center rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700/80 dark:text-slate-200 dark:hover:bg-white/5"
               >
-                Back to List
+                {t("procurement.vendor_detail.back_to_list", "Back to List")}
               </button>
               <button
                 type="button"
@@ -182,7 +176,7 @@ export default function ProcurementVendorDetail() {
                 disabled={loading}
                 className="inline-flex h-10 items-center justify-center rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700/80 dark:text-slate-200 dark:hover:border-teal-400/50 dark:hover:bg-teal-400/10 dark:hover:text-teal-100"
               >
-                Refresh
+                {t("common.refresh", "Refresh")}
               </button>
             </div>
           </div>
@@ -192,7 +186,7 @@ export default function ProcurementVendorDetail() {
 
         {loading ? (
           <div className="rounded-2xl border border-slate-200/80 bg-white px-6 py-16 text-center text-sm text-slate-400 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:text-slate-500 dark:shadow-none">
-            Loading vendor review detail...
+            {t("procurement.vendor_detail.loading", "Loading vendor review detail...")}
           </div>
         ) : vendor ? (
           <VendorReviewPanel
@@ -200,12 +194,23 @@ export default function ProcurementVendorDetail() {
             actionBusy={actionBusy}
             reviewActions={
               <ApprovalDecisionBar
-                title="Decision"
-                description="Choose one action after reviewing blockers."
+                title={t("procurement.vendor_detail.decision", "Decision")}
+                description={t("procurement.vendor_detail.decision_desc", "Decide whether this vendor is qualified for the selection shortlist. Document revision stays in this review flow.")}
                 disabled={!vendor || actionBusy.startsWith(`${vendorId}:`)}
                 acceptDisabled={!approvalReadiness?.isReadyForApproval}
-                acceptHelper="Approve is available after profile, required uploads, and verification are complete."
-                labels={VENDOR_ACTION_LABELS}
+                acceptHelper={t("procurement.vendor_detail.approve_helper", "Qualify is available after profile, required uploads, and verification are complete. Use Qualified with Note only for conditional cases.")}
+                labels={{
+                  accept: t("procurement.vendor_detail.approve", "Qualify"),
+                  acceptWithNote: t("procurement.vendor_detail.qualify_with_note", "Qualify with Note"),
+                  send_back: t("procurement.vendor_detail.send_back", "Send Back"),
+                  reject: t("procurement.vendor_detail.reject", "Disqualify"),
+                  acceptWithNoteReason: t("procurement.vendor_detail.qualify_note_reason", "Qualification note"),
+                  sendBackReason: t("procurement.vendor_detail.send_back_reason", "Reason for send back"),
+                  rejectReason: t("procurement.vendor_detail.reject_reason", "Reason for disqualification"),
+                  reasonPlaceholder: t("procurement.vendor_detail.reason_placeholder", "Write the message that will be shared with the vendor"),
+                  save: t("procurement.vendor_detail.save_message", "Save Message"),
+                  fieldLabel: t("procurement.vendor_detail.message", "Message"),
+                }}
                 layout="stacked"
                 onAction={handleReviewVendor}
               />
@@ -216,7 +221,7 @@ export default function ProcurementVendorDetail() {
           />
         ) : (
           <div className="rounded-2xl border border-slate-200/80 bg-white px-6 py-16 text-center text-sm text-slate-400 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:text-slate-500 dark:shadow-none">
-            Vendor detail not found.
+            {t("procurement.vendor_detail.not_found", "Vendor detail not found.")}
           </div>
         )}
       </div>

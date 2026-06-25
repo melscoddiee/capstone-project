@@ -304,5 +304,10 @@ class VendorProfileDecisionResponse(BaseModel):
 
 
 class VendorProfileDecisionRequest(BaseModel):
-    action: Literal["accept", "hold", "reject"]
+    action: Literal["accept", "accept_with_note", "hold", "reject"]
+    reason: str | None = Field(default=None, max_length=2000)
+
+
+class VendorSelectionDecisionRequest(BaseModel):
+    selection_status: VendorSelectionStatus
     reason: str | None = Field(default=None, max_length=2000)

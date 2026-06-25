@@ -4,8 +4,9 @@ import { useNavigate } from "react-router-dom"
 import { ApprovalPagination } from "../../components/admin/ApprovalWorkspace"
 import DashboardIcon from "../../components/layout/DashboardIcon"
 import ProcurementLayout from "../../components/layout/ProcurementLayout"
+import { useRegisterPageSnapshot } from "../../hooks/usePageSnapshot"
 import { formatQualificationLabel, formatSelectionLabel } from "../../components/admin/vendorReviewUtils"
-import { getVendorDashboardSummary, listVendorsPage } from "../../lib/vendorsApi"
+import { decideVendorSelection, getVendorDashboardSummary, listVendorsPage } from "../../lib/vendorsApi"
 
 function Badge({ value, tone = "slate" }) {
   const tones = {
@@ -35,6 +36,12 @@ function getSelectionTone(status) {
   return "slate"
 }
 
+function getSelectionActionLabel(status) {
+  if (status === "preferred") return "Select Vendor"
+  if (status === "consider_with_caution") return "Set as Backup"
+  return "Not Selected"
+}
+
 function getRiskTone(label) {
   if (label === "low") return "emerald"
   if (label === "medium") return "amber"
@@ -49,6 +56,7 @@ export default function VendorRecommendations() {
   const [pageData, setPageData] = useState(null)
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
+  const [selectionBusy, setSelectionBusy] = useState("")
   const [error, setError] = useState("")
 
   useEffect(() => {
@@ -101,14 +109,68 @@ export default function VendorRecommendations() {
   }, [])
 
   const tableVendors = useMemo(
-    () => vendors.filter((vendor) => vendor.qualification_status !== "not_qualified"),
+    () => vendors.filter((vendor) => (
+      vendor.status === "approved" &&
+      ["qualified", "qualified_with_note"].includes(vendor.qualification_status)
+    )),
     [vendors]
   )
   const selectionSummary = summaryData?.selection || {}
   const qualifiedCount = selectionSummary.qualified_candidates ?? 0
-  const preferredCount = selectionSummary.preferred ?? 0
+  const selectedCount = selectionSummary.preferred ?? 0
   const cautionCount = selectionSummary.consider_with_caution ?? 0
   const topVendor = selectionSummary.top_candidate
+  const selectionBlockers = [
+    !qualifiedCount ? "no qualified vendors ready for recommendation" : "",
+    !selectedCount && qualifiedCount ? "qualified vendors exist but no selected vendor yet" : "",
+  ].filter(Boolean)
+
+  useRegisterPageSnapshot({
+    pageState: {
+      status: loading ? "loading" : error ? "error" : selectionBlockers[0] || "ready",
+    },
+    visibleActions: [
+      "Review vendor detail",
+      "Compare qualified candidates",
+      "Open procurement vendor review",
+    ],
+    summaryCards: [
+      { label: "Qualified Candidates", value: qualifiedCount },
+      { label: "Selected Vendors", value: selectedCount },
+      { label: "Backup Vendors", value: cautionCount },
+      { label: "Top Candidate", value: topVendor?.name || "-" },
+    ],
+    pageData: {
+      qualifiedCandidates: qualifiedCount,
+      selectedVendors: selectedCount,
+      backupVendors: cautionCount,
+      topCandidate: topVendor?.name || "",
+      readinessBlockers: selectionBlockers,
+      nextRecommendedStep: qualifiedCount
+        ? "Review candidate details before shortlisting; recommendation is decision support"
+        : "Complete vendor qualification before using recommendations",
+    },
+  })
+
+  async function handleSelectionDecision(vendorId, selectionStatus) {
+    setSelectionBusy(`${vendorId}:${selectionStatus}`)
+    setError("")
+
+    try {
+      await decideVendorSelection(vendorId, {
+        selection_status: selectionStatus,
+      })
+      const data = await listVendorsPage({ page, pageSize: 20 })
+      setPageData(data)
+      setVendors(data.items || [])
+      const nextSummary = await getVendorDashboardSummary({ force: true })
+      setSummaryData(nextSummary)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to save vendor selection decision.")
+    } finally {
+      setSelectionBusy("")
+    }
+  }
 
   return (
     <ProcurementLayout>
@@ -116,7 +178,7 @@ export default function VendorRecommendations() {
         <section className="rounded-[32px] border border-slate-200/80 bg-white p-8 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
           <h1 className="text-3xl font-semibold text-slate-900 dark:text-white">Ranking & Recommendation</h1>
           <p className="mt-3 max-w-3xl text-slate-500 dark:text-slate-400">
-            Compare qualified vendor candidates using approval status, evaluation score, onboarding risk, and recommendation output before deciding who should be shortlisted.
+            Compare vendors that already passed Vendor Review. Use the score, risk, and recommendation output to select the main vendor, set a backup, or mark a qualified vendor as not selected.
           </p>
         </section>
 
@@ -126,11 +188,11 @@ export default function VendorRecommendations() {
             <p className="mt-2 text-3xl font-semibold text-slate-900 dark:text-white">{qualifiedCount}</p>
           </div>
           <div className="rounded-[28px] border border-slate-200/80 bg-white p-5 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
-            <p className="text-sm text-slate-400">Preferred Vendors</p>
-            <p className="mt-2 text-3xl font-semibold text-emerald-700">{preferredCount}</p>
+            <p className="text-sm text-slate-400">Selected Vendors</p>
+            <p className="mt-2 text-3xl font-semibold text-emerald-700">{selectedCount}</p>
           </div>
           <div className="rounded-[28px] border border-slate-200/80 bg-white p-5 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
-            <p className="text-sm text-slate-400">Need Caution</p>
+            <p className="text-sm text-slate-400">Backup Vendors</p>
             <p className="mt-2 text-3xl font-semibold text-amber-700">{cautionCount}</p>
           </div>
           <div className="rounded-[28px] border border-slate-200/80 bg-white p-5 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
@@ -170,7 +232,7 @@ export default function VendorRecommendations() {
                 {!loading && tableVendors.length === 0 ? (
                   <tr>
                     <td className="px-6 py-8 text-sm text-slate-500" colSpan={9}>
-                      No qualified vendors are ready for selection recommendation yet.
+                      No qualified vendors are ready for selection yet. Complete Vendor Review first.
                     </td>
                   </tr>
                 ) : null}
@@ -209,14 +271,31 @@ export default function VendorRecommendations() {
                       <Badge value={formatSelectionLabel(item.selection_status)} tone={getSelectionTone(item.selection_status)} />
                     </td>
                     <td className="px-6 py-4">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {["preferred", "consider_with_caution", "not_recommended"].map((status) => (
+                          <button
+                            key={status}
+                            type="button"
+                            onClick={() => void handleSelectionDecision(item.id, status)}
+                            disabled={Boolean(selectionBusy)}
+                            className={`inline-flex items-center rounded-lg border px-3 py-2 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${
+                              item.selection_status === status
+                                ? "border-teal-300 bg-teal-50 text-teal-700"
+                                : "border-slate-200 text-slate-600 hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
+                            }`}
+                          >
+                            {selectionBusy === `${item.id}:${status}` ? "Saving..." : getSelectionActionLabel(status)}
+                          </button>
+                        ))}
                       <button
                         type="button"
                         onClick={() => navigate(`/procurement/vendors/${item.id}`)}
                         className="inline-flex items-center gap-2 rounded-lg border border-teal-200 px-3 py-2 text-sm font-semibold text-teal-700 transition hover:bg-teal-50 dark:border-teal-300/70 dark:text-teal-100 dark:hover:bg-teal-400/10"
                       >
                         <DashboardIcon name="clipboard" className="h-4 w-4" />
-                        Review
+                        Buka Review Vendor
                       </button>
+                      </div>
                     </td>
                   </tr>
                 ))}

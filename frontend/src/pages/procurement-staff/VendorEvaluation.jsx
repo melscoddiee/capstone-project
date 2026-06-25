@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { ApprovalPagination } from "../../components/admin/ApprovalWorkspace"
 import DashboardIcon from "../../components/layout/DashboardIcon"
 import ProcurementLayout from "../../components/layout/ProcurementLayout"
+import { useRegisterPageSnapshot } from "../../hooks/usePageSnapshot"
 import {
   createVendorEvaluation,
   getEvaluationCriteria,
@@ -924,6 +925,51 @@ export default function VendorEvaluation() {
       setPage(totalPages)
     }
   }, [page, totalPages])
+
+  const evaluationSummary = summary?.evaluations || {}
+  const vendorSummary = summary?.vendors || {}
+  const readyCount = vendorSummary.ready_for_evaluation ?? allVendors.filter((vendor) => vendor.ready_for_evaluation).length
+  const pendingCount = vendorSummary.pending ?? allVendors.filter((vendor) => vendor.status === "pending").length
+  const evaluatedCount = evaluationSummary.evaluated_count ?? rankings.length
+  const averageScore = evaluationSummary.average_score ?? (
+    rankings.length
+      ? Number((rankings.reduce((sum, item) => sum + Number(item.total_score || 0), 0) / rankings.length).toFixed(1))
+      : 0
+  )
+  const evaluationBlockers = [
+    !readyCount ? "no vendor ready for evaluation" : "",
+    pendingCount ? `${pendingCount} vendor(s) pending verification` : "",
+    activeVendor && !activeVendor.ready_for_evaluation ? "active vendor is not ready for evaluation" : "",
+  ].filter(Boolean)
+
+  useRegisterPageSnapshot({
+    pageState: {
+      status: loading ? "loading" : error ? "error" : activeVendor ? "evaluation drawer open" : evaluationBlockers[0] || "ready",
+    },
+    visibleActions: [
+      "Search logistics vendor",
+      "Filter readiness",
+      activeVendor ? "Submit evaluation" : "",
+      activeVendor ? "Close evaluation drawer" : "",
+    ].filter(Boolean),
+    summaryCards: [
+      { label: "Ready Logistics Vendors", value: readyCount },
+      { label: "Evaluated", value: evaluatedCount },
+      { label: "Average Logistics KPI", value: averageScore || "-" },
+      { label: "Pending Verification", value: pendingCount },
+    ],
+    pageData: {
+      readyForEvaluation: readyCount,
+      averageScore,
+      activeVendor: activeVendor?.company_name || activeVendor?.name || "",
+      evaluationDrawer: activeVendor ? "open" : "closed",
+      filters: { search: search.trim(), readinessFilter },
+      readinessBlockers: evaluationBlockers,
+      nextRecommendedStep: activeVendor
+        ? activeVendor.ready_for_evaluation ? "Complete KPI scores and submit evaluation" : "Resolve vendor readiness blockers before evaluation"
+        : readyCount ? "Open a ready vendor evaluation drawer" : "Complete vendor review and document approval first",
+    },
+  })
 
   useEffect(() => {
     if (!activeVendor?.id) {

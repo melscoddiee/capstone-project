@@ -1,5 +1,6 @@
 @media (max-width: 767px) {
-  .vendor-role-mobile-shell {
+  .vendor-role-mobile-shell,
+  .vendor-mobile-profile {
     --vendor-mobile-bg: #0b1222;
     --vendor-mobile-surface: rgba(18, 27, 43, 0.88);
     --vendor-mobile-surface-strong: #121b2d;
@@ -13,7 +14,8 @@
     --vendor-mobile-success: #20d39b;
   }
 
-  html:not(.dark) .vendor-role-mobile-shell {
+  html:not(.dark) .vendor-role-mobile-shell,
+  html:not(.dark) .vendor-mobile-profile {
     --vendor-mobile-bg: #f3f8fb;
     --vendor-mobile-surface: rgba(255, 255, 255, 0.95);
     --vendor-mobile-surface-strong: #ffffff;
@@ -54,7 +56,8 @@
   .vendor-mobile-profile {
     display: block;
     min-height: 100%;
-    padding: 0.15rem 0 0;
+    background: var(--vendor-mobile-bg);
+    padding: 0.15rem 0 6.4rem;
     color: var(--vendor-mobile-text);
   }
 
@@ -484,10 +487,6 @@
 
   .vendor-document-target > * {
     border-color: color-mix(in srgb, var(--vendor-mobile-accent) 70%, transparent) !important;
-  }
-
-  .vendor-role-mobile-shell .floating-chatbot {
-    display: none !important;
   }
 
   .vendor-notifications-page {
@@ -1060,5 +1059,90 @@
 @media (min-width: 768px) {
   .vendor-mobile-profile {
     display: none !important;
+  }
+}
+
+@media (max-width: 767px) {
+  .vendor-mobile-profile-actions,
+  .vendor-notifications-action-header {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 0.75rem;
+  }
+
+  .vendor-notifications-action-header {
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  .vendor-performance-page {
+    padding-top: 0 !important;
+  }
+
+  .vendor-performance-summary {
+    gap: 0.85rem !important;
+  }
+
+  .vendor-performance-qualification-card,
+  .vendor-performance-period-row {
+    border: 1px solid rgba(15, 118, 110, 0.12) !important;
+    border-radius: 1.25rem !important;
+    background: rgba(255, 255, 255, 0.92) !important;
+    box-shadow: 0 14px 32px rgba(15, 23, 42, 0.08) !important;
+  }
+
+  html.dark .vendor-performance-qualification-card,
+  html.dark .vendor-performance-period-row {
+    background: rgba(15, 23, 42, 0.86) !important;
+  }
+
+  .vendor-performance-qualification-card {
+    padding: 1rem !important;
+  }
+
+  .vendor-performance-qualification-card h2 {
+    margin-top: 0.15rem !important;
+    color: var(--vendor-mobile-text) !important;
+    font-size: 1.3rem !important;
+  }
+
+  .vendor-performance-qualification-card span {
+    margin-top: 0.1rem !important;
+    color: var(--vendor-mobile-muted) !important;
+    font-size: 0.9rem !important;
+    line-height: 1.45 !important;
+  }
+
+  .vendor-performance-period-row {
+    display: block !important;
+    padding: 1rem !important;
+  }
+
+  .vendor-performance-period-row h2 {
+    color: var(--vendor-mobile-text) !important;
+    font-size: 1.2rem !important;
+  }
+
+  .vendor-performance-period-select {
+    min-height: 2.5rem !important;
+    border-color: rgba(15, 118, 110, 0.16) !important;
+    background: rgba(241, 245, 249, 0.9) !important;
+    padding: 0 0.85rem !important;
+  }
+
+  .vendor-performance-period-select select {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 100% !important;
+    opacity: 0 !important;
+  }
+
+  .vendor-performance-period-select span {
+    color: var(--vendor-mobile-text) !important;
+    font-weight: 850 !important;
   }
 }
