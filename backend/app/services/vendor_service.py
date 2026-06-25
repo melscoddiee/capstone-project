@@ -30,7 +30,11 @@ except Exception:  # pragma: no cover
 
 
 REQUIRED_DOCUMENT_TYPES = ("NIB_OSS", "NPWP", "COMPANY_PROFILE", "LOGISTICS_CAPABILITY")
-CONDITIONAL_DOCUMENT_TYPES = ("OPERATIONAL_TRANSPORT_DOCS",)
+CONDITIONAL_DOCUMENT_TYPES = (
+    "OPERATIONAL_TRANSPORT_DOCS",
+    "IZIN_ANGKUT_SAMPAH_DLH",
+    "SERTIFIKASI_PENGELOLAAN_LIMBAH",
+)
 OPTIONAL_DOCUMENT_TYPES = ("PROJECT_REFERENCE", "CERTIFICATION", "SUPPORTING")
 DOCUMENT_TYPE_ORDER = REQUIRED_DOCUMENT_TYPES + CONDITIONAL_DOCUMENT_TYPES + OPTIONAL_DOCUMENT_TYPES
 VERIFIED_DOCUMENT_STATUSES = {"verified", "approved"}
@@ -40,6 +44,8 @@ DOCUMENT_TYPE_LABELS = {
     "COMPANY_PROFILE": "Company Profile",
     "LOGISTICS_CAPABILITY": "Logistics Capability",
     "OPERATIONAL_TRANSPORT_DOCS": "Operational Transport Docs",
+    "IZIN_ANGKUT_SAMPAH_DLH": "Waste Hauling Permit (DLH)",
+    "SERTIFIKASI_PENGELOLAAN_LIMBAH": "Waste Management Certification",
     "PROJECT_REFERENCE": "Project Reference",
     "CERTIFICATION": "Certification",
     "SUPPORTING": "Supporting Document",
@@ -767,6 +773,10 @@ def _serialize_vendor(vendor: Vendor) -> dict:
         "documents": [_serialize_document(document) for document in sorted_documents],
         "current_journey_step": _current_journey_step(vendor, validation_state),
         "review_history": [],
+        "qualification_score": compute_qualification_score(vendor),
+        "revision_count": int(getattr(vendor, "revision_count", 0) or 0),
+        "last_send_back_reason": getattr(vendor, "last_send_back_reason", None),
+        "last_send_back_at": getattr(vendor, "last_send_back_at", None),
         **validation_state,
     }
 
@@ -1284,68 +1294,208 @@ def reject_vendor_document(db: Session, vendor_id: str, document_id: str, review
     return _serialize_document(document)
 
 
-def approve_vendor_profile(db: Session, vendor_id: str) -> dict:
-    vendor = _get_vendor_by_id(db, vendor_id)
+def approve_vendor_profile(db: Session, vendor_id: str, reviewer_user_id: str | None = None) -> dict:
+    # Thin wrapper kept for backward compatibility with the legacy /approve endpoint.
+    # All approval logic lives in review_vendor_profile so there is a single decision pipeline.
+    payload = VendorProfileDecisionRequest(action="accept", reason=None)
+    return review_vendor_profile(db, vendor_id, payload, reviewer_user_id or "")
+
+
+def reject_vendor_profile(db: Session, vendor_id: str, reviewer_user_id: str | None = None) -> dict:
+    # Thin wrapper kept for backward compatibility with the legacy /reject endpoint.
+    payload = VendorProfileDecisionRequest(
+        action="reject",
+        reason="Vendor profile rejected during procurement review.",
+    )
+    return review_vendor_profile(db, vendor_id, payload, reviewer_user_id or "")
+
+
+def _clear_selection_state(vendor: Vendor) -> None:
+    # Invariant: a vendor that is no longer qualified cannot retain a selection
+    # decision. Without this, badges stay stale and the ranking page may show a
+    # vendor as Preferred even after procurement holds or rejects them.
+    vendor.selection_status = None
+    vendor.selection_score = None
+    vendor.selection_recommendation = None
+
+
+MAX_VENDOR_REVISIONS = 3
+
+
+def _reset_rejected_required_documents(vendor: Vendor) -> int:
+    # When procurement sends the vendor back for revision, only the rejected
+    # documents move back to "pending" so the vendor knows exactly what to
+    # re-upload. Already-verified docs keep their status so procurement does
+    # not have to re-verify everything after each round.
+    reset_count = 0
+    for document in vendor.documents:
+        if document.status == "rejected":
+            document.status = "pending"
+            reset_count += 1
+    return reset_count
+
+
+WASTE_SERVICE_KEYWORDS = ("rwm", "waste", "sampah")
+HAZARDOUS_SERVICE_KEYWORDS = ("b3", "residu", "limbah")
+
+
+def _vendor_service_keyword_match(vendor: Vendor, keywords: tuple[str, ...]) -> bool:
+    if not vendor.capability:
+        return False
+    service_type = (vendor.capability.service_type or "").lower()
+    return any(keyword in service_type for keyword in keywords)
+
+
+def get_required_documents_for_vendor(vendor: Vendor) -> tuple[str, ...]:
+    # Base required documents apply to every vendor. Domain-specific compliance
+    # documents are added when the declared service type implies a regulated
+    # activity:
+    #   - waste hauling (RWM)   -> Izin Angkut Sampah DLH (UU No. 18/2008)
+    #   - hazardous waste / B3  -> Sertifikasi Pengelolaan Limbah
+    documents = list(REQUIRED_DOCUMENT_TYPES)
+    if _vendor_service_keyword_match(vendor, WASTE_SERVICE_KEYWORDS):
+        documents.append("IZIN_ANGKUT_SAMPAH_DLH")
+    if _vendor_service_keyword_match(vendor, HAZARDOUS_SERVICE_KEYWORDS):
+        documents.append("SERTIFIKASI_PENGELOLAAN_LIMBAH")
+    return tuple(documents)
+
+
+def compute_qualification_score(vendor: Vendor) -> dict:
+    # AHP-style qualification scoring (0-100) used as decision support at the
+    # Vendor Review stage. No ML is involved here on purpose — qualification is
+    # a deterministic compliance gate. The three weights mirror the AHP
+    # hierarchy: documents (50%) > profile (30%) > compliance signals (20%).
+    documents_by_type = {document.document_type: document for document in vendor.documents}
+    required_documents = get_required_documents_for_vendor(vendor)
+    total_required = len(required_documents) or 1
+    verified_required = sum(
+        1
+        for document_type in required_documents
+        if document_type in documents_by_type
+        and documents_by_type[document_type].status in VERIFIED_DOCUMENT_STATUSES
+    )
+
+    document_score = round((verified_required / total_required) * 50, 1)
+
     validation_state = get_vendor_validation_state(vendor)
-    if not validation_state["is_vendor_valid"]:
+    profile_score = 30.0 if validation_state["profile_complete"] else 0.0
+
+    compliance_score = 0.0
+    compliance_items: list[dict] = []
+
+    has_tax = bool((vendor.tax_number or "").strip())
+    compliance_score += 5.0 if has_tax else 0.0
+    compliance_items.append({
+        "label": "Tax number on file",
+        "earned": 5.0 if has_tax else 0.0,
+        "max": 5.0,
+        "passed": has_tax,
+    })
+
+    nib_document = documents_by_type.get("NIB_OSS")
+    nib_verified = bool(nib_document and nib_document.status in VERIFIED_DOCUMENT_STATUSES)
+    compliance_score += 5.0 if nib_verified else 0.0
+    compliance_items.append({
+        "label": "Business License (NIB/OSS) verified",
+        "earned": 5.0 if nib_verified else 0.0,
+        "max": 5.0,
+        "passed": nib_verified,
+    })
+
+    handles_waste = _vendor_service_keyword_match(vendor, WASTE_SERVICE_KEYWORDS)
+    if handles_waste:
+        dlh_document = documents_by_type.get("IZIN_ANGKUT_SAMPAH_DLH")
+        dlh_verified = bool(dlh_document and dlh_document.status in VERIFIED_DOCUMENT_STATUSES)
+        compliance_score += 10.0 if dlh_verified else 0.0
+        compliance_items.append({
+            "label": "DLH waste hauling permit verified (regulated activity)",
+            "earned": 10.0 if dlh_verified else 0.0,
+            "max": 10.0,
+            "passed": dlh_verified,
+        })
+    else:
+        years = vendor.years_in_operation or 0
+        has_cert = bool((vendor.certification_details or "").strip())
+        track_record_score = 10.0 if years >= 2 else (5.0 if has_cert else 0.0)
+        compliance_score += track_record_score
+        compliance_items.append({
+            "label": "Operating track record or certification on file",
+            "earned": track_record_score,
+            "max": 10.0,
+            "passed": track_record_score >= 10.0,
+        })
+
+    compliance_score = min(round(compliance_score, 1), 20.0)
+    total = round(document_score + profile_score + compliance_score, 1)
+
+    if total >= 85:
+        recommendation = "Ready to qualify"
+    elif total >= 70:
+        recommendation = "Qualify with note"
+    elif total >= 50:
+        recommendation = "Needs improvement before qualification"
+    else:
+        recommendation = "Significant gaps — send back or hold"
+
+    return {
+        "total": total,
+        "breakdown": {
+            "document_completeness": {
+                "score": document_score,
+                "max": 50,
+                "weight": 0.50,
+                "detail": f"{verified_required}/{total_required} required documents verified",
+            },
+            "profile_completeness": {
+                "score": profile_score,
+                "max": 30,
+                "weight": 0.30,
+                "detail": "All essential profile fields complete"
+                if validation_state["profile_complete"]
+                else "Profile is missing essential fields",
+            },
+            "compliance_check": {
+                "score": compliance_score,
+                "max": 20,
+                "weight": 0.20,
+                "items": compliance_items,
+            },
+        },
+        "recommendation": recommendation,
+    }
+
+
+def _check_conditional_compliance(vendor: Vendor, strict: bool) -> None:
+    # Qualification gate for domain-specific compliance documents (DLH permit,
+    # waste management certification). Strict mode requires both uploaded and
+    # verified; lenient mode (used for "qualified with note") only requires
+    # uploaded and not rejected.
+    conditional_required = [
+        document_type
+        for document_type in get_required_documents_for_vendor(vendor)
+        if document_type not in REQUIRED_DOCUMENT_TYPES
+    ]
+    if not conditional_required:
+        return
+
+    documents_by_type = {document.document_type: document for document in vendor.documents}
+    issues: list[str] = []
+    for document_type in conditional_required:
+        label = _document_label(document_type)
+        document = documents_by_type.get(document_type)
+        if document is None:
+            issues.append(f"Missing compliance document: {label}.")
+            continue
+        if document.status == "rejected":
+            issues.append(f"Compliance document was rejected and must be re-uploaded: {label}.")
+        elif strict and document.status not in VERIFIED_DOCUMENT_STATUSES:
+            issues.append(f"Compliance document not yet verified: {label}.")
+
+    if issues:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Vendor is not valid for qualification. " + " ".join(validation_state["validation_issues"]),
+            detail="Domain compliance check failed. " + " ".join(issues),
         )
-
-    previous_status = vendor.status
-    vendor.status = "approved"
-    vendor.is_active = True
-    vendor.qualification_status = validation_state["qualification_status"]
-    vendor.operational_status = vendor.operational_status or "inactive"
-    vendor.review_note = "Vendor profile approved after unified validation."
-    vendor.reviewed_at = datetime.utcnow()
-    _log_review_event(
-        db,
-        vendor_id=str(vendor.id),
-        entity_type="profile",
-        entity_id=str(vendor.id),
-        action="approved",
-        from_status=previous_status,
-        to_status=vendor.status,
-        review_note=vendor.review_note,
-    )
-    db.commit()
-    vendor = _get_vendor_by_id(db, vendor_id)
-
-    if vendor.user_id:
-        _sync_profile_status(vendor.user_id, "approved")
-
-    return _serialize_vendor(vendor)
-
-
-def reject_vendor_profile(db: Session, vendor_id: str) -> dict:
-    vendor = _get_vendor_by_id(db, vendor_id)
-    previous_status = vendor.status
-    vendor.status = "rejected"
-    vendor.is_active = False
-    vendor.qualification_status = "not_qualified"
-    vendor.operational_status = "inactive"
-    vendor.review_note = "Vendor profile rejected during unified review."
-    vendor.reviewed_at = datetime.utcnow()
-    _log_review_event(
-        db,
-        vendor_id=str(vendor.id),
-        entity_type="profile",
-        entity_id=str(vendor.id),
-        action="rejected",
-        from_status=previous_status,
-        to_status=vendor.status,
-        review_note=vendor.review_note,
-        reject_reason=vendor.review_note,
-    )
-    db.commit()
-    vendor = _get_vendor_by_id(db, vendor_id)
-
-    if vendor.user_id:
-        _sync_profile_status(vendor.user_id, "rejected")
-
-    return _serialize_vendor(vendor)
 
 
 def review_vendor_profile(
@@ -1357,10 +1507,10 @@ def review_vendor_profile(
     vendor = _get_vendor_by_id(db, vendor_id)
     reason = (payload.reason or "").strip() or None
 
-    if payload.action in {"accept_with_note", "hold", "reject"} and not reason:
+    if payload.action in {"accept_with_note", "hold", "reject", "send_back"} and not reason:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Reason is required for qualified with note, hold, or reject action.",
+            detail="Reason is required for qualified with note, hold, reject, or send back action.",
         )
 
     previous_status = vendor.status
@@ -1371,6 +1521,7 @@ def review_vendor_profile(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Vendor is not valid for qualification. " + " ".join(validation_state["validation_issues"]),
             )
+        _check_conditional_compliance(vendor, strict=True)
         vendor.status = "approved"
         vendor.is_active = True
         vendor.qualification_status = validation_state["qualification_status"]
@@ -1383,6 +1534,7 @@ def review_vendor_profile(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Vendor cannot be qualified with note until the profile is complete and required documents are uploaded without rejected required documents.",
             )
+        _check_conditional_compliance(vendor, strict=False)
         vendor.status = "approved"
         vendor.is_active = True
         vendor.qualification_status = "qualified_with_note"
@@ -1392,13 +1544,36 @@ def review_vendor_profile(
         vendor.status = "on_hold"
         vendor.is_active = False
         vendor.qualification_status = "not_qualified"
+        vendor.operational_status = "inactive"
         vendor.review_note = reason
+        _clear_selection_state(vendor)
+    elif payload.action == "send_back":
+        current_revisions = int(getattr(vendor, "revision_count", 0) or 0)
+        if current_revisions >= MAX_VENDOR_REVISIONS:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=(
+                    f"Vendor has already exhausted the maximum {MAX_VENDOR_REVISIONS} revision rounds. "
+                    "The only remaining decisions are Qualify or Disqualify."
+                ),
+            )
+        vendor.status = "revision_requested"
+        vendor.is_active = False
+        vendor.qualification_status = "not_qualified"
+        vendor.operational_status = "inactive"
+        vendor.review_note = reason
+        vendor.revision_count = current_revisions + 1
+        vendor.last_send_back_reason = reason
+        vendor.last_send_back_at = datetime.utcnow()
+        _reset_rejected_required_documents(vendor)
+        _clear_selection_state(vendor)
     else:
         vendor.status = "rejected"
         vendor.is_active = False
         vendor.qualification_status = "not_qualified"
         vendor.operational_status = "inactive"
         vendor.review_note = reason
+        _clear_selection_state(vendor)
     vendor.reviewed_by = reviewer_user_id
     vendor.reviewed_at = datetime.utcnow()
 
@@ -1412,7 +1587,7 @@ def review_vendor_profile(
         to_status=vendor.status,
         reviewer_id=reviewer_user_id,
         review_note=vendor.review_note,
-        reject_reason=reason if payload.action in {"hold", "reject"} else None,
+        reject_reason=reason if payload.action in {"hold", "reject", "send_back"} else None,
     )
 
     db.commit()

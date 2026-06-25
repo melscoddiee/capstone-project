@@ -238,7 +238,7 @@ def approve_vendor_route(
     db: Session = Depends(get_db),
     current_user=Depends(reviewer_only),
 ):
-    return approve_vendor_profile(db, vendor_id)
+    return approve_vendor_profile(db, vendor_id, current_user["id"])
 
 
 @router.patch("/{vendor_id}/reject", response_model=VendorProfileDecisionResponse)
@@ -247,7 +247,7 @@ def reject_vendor_route(
     db: Session = Depends(get_db),
     current_user=Depends(reviewer_only),
 ):
-    return reject_vendor_profile(db, vendor_id)
+    return reject_vendor_profile(db, vendor_id, current_user["id"])
 
 
 @router.patch("/{vendor_id}/decision", response_model=VendorProfileDecisionResponse)

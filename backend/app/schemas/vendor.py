@@ -53,7 +53,7 @@ class VendorLoginResponse(BaseModel):
     token_type: str = "bearer"
 
 
-VendorStatus = Literal["pending", "approved", "rejected", "on_hold"]
+VendorStatus = Literal["pending", "approved", "rejected", "on_hold", "revision_requested"]
 VendorQualificationStatus = Literal["not_qualified", "qualified_with_note", "qualified"]
 VendorSelectionStatus = Literal["not_recommended", "consider_with_caution", "preferred"]
 VendorDocumentType = Literal[
@@ -62,6 +62,8 @@ VendorDocumentType = Literal[
     "COMPANY_PROFILE",
     "LOGISTICS_CAPABILITY",
     "OPERATIONAL_TRANSPORT_DOCS",
+    "IZIN_ANGKUT_SAMPAH_DLH",
+    "SERTIFIKASI_PENGELOLAAN_LIMBAH",
     "PROJECT_REFERENCE",
     "CERTIFICATION",
     "SUPPORTING",
@@ -221,6 +223,10 @@ class VendorProfileResponse(BaseModel):
     review_history: list[VendorReviewLogResponse] = Field(default_factory=list)
     latest_evaluation: VendorEvaluationSummaryResponse | None = None
     evaluation_history: list[VendorEvaluationSummaryResponse] = Field(default_factory=list)
+    qualification_score: dict | None = None
+    revision_count: int = 0
+    last_send_back_reason: str | None = None
+    last_send_back_at: datetime | None = None
 
     class Config:
         from_attributes = True
@@ -304,7 +310,7 @@ class VendorProfileDecisionResponse(BaseModel):
 
 
 class VendorProfileDecisionRequest(BaseModel):
-    action: Literal["accept", "accept_with_note", "hold", "reject"]
+    action: Literal["accept", "accept_with_note", "hold", "reject", "send_back"]
     reason: str | None = Field(default=None, max_length=2000)
 
 
