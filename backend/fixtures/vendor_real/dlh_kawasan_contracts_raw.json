@@ -1,0 +1,2574 @@
+{
+  "recordsTotal": 321,
+  "recordsFiltered": 321,
+  "data": [
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "KRAMAT JATI",
+      "nama_gedung": "Apartemen Menara Cawang (PT. Mitramas Jangkar Laksana)",
+      "alamat": "Jalan SMA 14, RT.9/RW.9, Cawang, Kramatjati",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. KUSUMA ABADI"
+    },
+    {
+      "nama_wilayah": "JAKARTA UTARA",
+      "nama_kecamatan": "TANJUNG PRIOK",
+      "nama_gedung": "PT Astra Honda Motor",
+      "alamat": "Jl. Laksda Yos Sudarso, Sunter 1, RT.2/RW.9",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "SETIABUDI",
+      "nama_gedung": "Menara Bank Danamon ",
+      "alamat": "10, Jl. H. R. Rasuna Said No.C No.10, RT.3/RW.1, ",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "CIRACAS",
+      "nama_gedung": "Cibubur Junction",
+      "alamat": "Jl. Jambore No.1, Cibubur, Ciracas, East Jakarta City, Special Capital Region of Jakarta 13720",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV. Kencana Agung"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "TANAH ABANG",
+      "nama_gedung": "GKBI",
+      "alamat": "Jl. Jendral Sudirman Kecamatan Tanah Abang",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Astro Niaga Jaya"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "MENTENG",
+      "nama_gedung": "Grand Indonesia",
+      "alamat": "jl. M.H. Thamrin No.1",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV. Indamil Setia Hutama"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "GAMBIR",
+      "nama_gedung": "Grand Mercure Jakarta Harmoni",
+      "alamat": "Jl. Hayam Wuruk No.37",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT CUAN INTERNATIONAL GROUP"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "TANAH ABANG",
+      "nama_gedung": "Intiland Tower",
+      "alamat": "Jl. Jendral Sudirman Kav. 32, Karet Tengsin",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV PANDAWA MANDIRI"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "MAMPANG PRAPATAN",
+      "nama_gedung": "Kemang Club Villas",
+      "alamat": " Jl. Kemang Selatan I, RT.5/RW.2",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Reksa Wijaya Mandiri"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "SENEN",
+      "nama_gedung": "Kenari Mas Plaza",
+      "alamat": "Jl.Kramat Raya No.101",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Reksa Wijaya Mandiri"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "MAMPANG PRAPATAN",
+      "nama_gedung": "Kintamani Kondominium",
+      "alamat": "Jl. Prapanca Raya, RT.10/RW.11, Pela Mampang",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Reksa Wijaya Mandiri"
+    },
+    {
+      "nama_wilayah": "JAKARTA UTARA",
+      "nama_kecamatan": "KELAPA GADING",
+      "nama_gedung": "MALL ARTHA GADING",
+      "alamat": "Jl. Artha Gading Selatan No. 1,",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA BARAT",
+      "nama_kecamatan": "KALIDERES",
+      "nama_gedung": "MALL MATAHARI PURI - DAAN MOGOT BARU",
+      "alamat": "Jalan Daan Mogot KM. 16, Daan Mogot, Kalideres",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Fino Jaya Mandiri"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "SETIABUDI",
+      "nama_gedung": "Hotel Manhattan",
+      "alamat": "Jl. Prof. Dr. Satrio no.1 Casablanca Kuningan JAKARTA 12950, RT.7/RW.4, Karet Kuningan,",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV PANDAWA MANDIRI"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "MENTENG",
+      "nama_gedung": "Menara Thamrin",
+      "alamat": "Jl. M.H. Thamrin No.3",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Reksa Wijaya Mandiri"
+    },
+    {
+      "nama_wilayah": "JAKARTA BARAT",
+      "nama_kecamatan": "TAMAN SARI",
+      "nama_gedung": "Mercure Jakarta",
+      "alamat": "Jl. Hayam Wuruk 123",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV PANDAWA MANDIRI"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "MENTENG",
+      "nama_gedung": "Hotel Morrissey - PT Icon Menara Samudera",
+      "alamat": "Jl. KH Wahid Hasyim No. 70 RT 07 / RW 05",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT CUAN INTERNATIONAL GROUP"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "PANCORAN",
+      "nama_gedung": "Mulia Business Park (PT. Five Pillars Indonesia Office Park)",
+      "alamat": " Jl. Letjen. M.T. Haryono Kav. 58-60",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Astro Niaga Jaya"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "MAMPANG PRAPATAN",
+      "nama_gedung": "Wisma Mulia 1",
+      "alamat": "Jl. Jend. Gatot Subroto No.42",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Astro Niaga Jaya"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "KEBAYORAN BARU",
+      "nama_gedung": "Pacific Place",
+      "alamat": " Jl. Jend Sudirman Kav. 52-53, RT.5/RW.3",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV. Kencana Agung"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "KEBAYORAN BARU",
+      "nama_gedung": "Pakubuwono Residence",
+      "alamat": "Jalan Pakubuwono VI No.68",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV PANDAWA MANDIRI"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "SETIABUDI",
+      "nama_gedung": "Park Avenue ",
+      "alamat": " JL Gandaria 1 No. 10 ",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV PANDAWA MANDIRI"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "SETIABUDI",
+      "nama_gedung": "Patra Jasa Office Tower",
+      "alamat": " Jl. Gatot Subroto, RT.6/RW.3",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT CUAN INTERNATIONAL GROUP"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "PASAR REBO",
+      "nama_gedung": "PT. ACTAVIS INDONESIA",
+      "alamat": "Jl. Raya Bogor Km. 28, RT.6/RW.7",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA BARAT",
+      "nama_kecamatan": "CENGKARENG",
+      "nama_gedung": "PT. BASF Indonesia",
+      "alamat": "Daan Mogot KM 14 Duri Kosambi",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA UTARA",
+      "nama_kecamatan": "CILINCING",
+      "nama_gedung": "PT. BOGASARI (Bogasari Flour Mills)",
+      "alamat": "Jl. Raya Cilincing No.1, Tanjung Priok, RW.11, Kali Baru, Cilincing, Kota Jkt Utara",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. MITRA BARU BERSIH"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "JATINEGARA",
+      "nama_gedung": "PT. Brantas Abipraya",
+      "alamat": "Jl. DI. Panjaitan No.14, RT.1/RW.11",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. KUSUMA ABADI"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "CAKUNG",
+      "nama_gedung": "PT. Dankos Farma",
+      "alamat": "Jl. Rawa Gatel Blok III S Kav. 37-38 Kawasan Industri Pulo Gadung",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "CIRACAS",
+      "nama_gedung": "PT. Eka Bogainti/ Hokben",
+      "alamat": "Jl. Poncol Raya No. 2, Ciracas",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT CUAN INTERNATIONAL GROUP"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "SETIABUDI",
+      "nama_gedung": "PT Sampoerna Land (Sampoerna Strategic Square)",
+      "alamat": "Jl. Jend. Sudirman No.Kav. 45 - 46, RW.4",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Reksa Wijaya Mandiri"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "JATINEGARA",
+      "nama_gedung": "PT. Yodya Karya",
+      "alamat": "Kav 8 Jalan Mayjend. D.I. Panjaitan 13340",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. KUSUMA ABADI"
+    },
+    {
+      "nama_wilayah": "JAKARTA BARAT",
+      "nama_kecamatan": "KEMBANGAN",
+      "nama_gedung": "Puri Indah Mall 1 (PT. Antilope Madju Puri Indah)",
+      "alamat": "Jl. Puri Agung",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "GAMBIR",
+      "nama_gedung": "RS Budi Kemuliaan",
+      "alamat": "Jl. Budi kemulian  No.25, RT.2/RW.3, Gambir, Kota Jakarta Pusat",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Reksa Wijaya Mandiri"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "KEBAYORAN BARU",
+      "nama_gedung": "Apartemen Senopati 1",
+      "alamat": "Jl. Senopati",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Reksa Wijaya Mandiri"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "TANAH ABANG",
+      "nama_gedung": "Sudirman Park",
+      "alamat": "Jl. K.H. Mas Mansyur Kav. 35",
+      "nama_status_pkm": "Belum Mandiri",
+      "penyedia_jasa_perorangan": "PT. Reksa Wijaya Mandiri"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "SETIABUDI",
+      "nama_gedung": "The Bellagio Mansion",
+      "alamat": "JL. Prof. Dr. Satrio, Kavling E6",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV. Arindo Mandiri Sejahtera"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "GAMBIR",
+      "nama_gedung": "Trinity Tower ",
+      "alamat": "Jl. Pembangunan III No. 4",
+      "nama_status_pkm": "Belum Mandiri",
+      "penyedia_jasa_perorangan": "PT. Reksa Wijaya Mandiri"
+    },
+    {
+      "nama_wilayah": "JAKARTA BARAT",
+      "nama_kecamatan": "GROGOL PETAMBURAN",
+      "nama_gedung": "STIE Trisakti",
+      "alamat": "Jl. Kyai Tapa No.1",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "KEBAYORAN BARU",
+      "nama_gedung": "VERANDA HOTELS",
+      "alamat": "Jl. Kyai Maja No. 63, Kebayoran Baru",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV PANDAWA MANDIRI"
+    },
+    {
+      "nama_wilayah": "JAKARTA BARAT",
+      "nama_kecamatan": "PALMERAH",
+      "nama_gedung": "Wisma 77",
+      "alamat": "Jl. Letjen. S. Parman",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV PANDAWA MANDIRI"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "GAMBIR",
+      "nama_gedung": "WISMA ALIA",
+      "alamat": "Jalan M Ikhwan Ridwan Rais",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "TANAH ABANG",
+      "nama_gedung": "The City Tower",
+      "alamat": "The City Tower Lantai Basement 4, JL MH.Thamrin, Kavling 23 No. 81",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "SETIABUDI",
+      "nama_gedung": "Menara BRIPens",
+      "alamat": "Jl. Jend. Gatot Subroto Kav 9-11",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Astro Niaga Jaya"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "SETIABUDI",
+      "nama_gedung": "MENARA IMPERIUM (PERHIMPUNAN PEMILIK DAN PENGHUNI MENARA IMPERIUM (PPPMI))",
+      "alamat": "Jl. H. R. Rasuna Said Kav. No 1, Kuningan Jakarta 12980",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "PANCORAN",
+      "nama_gedung": "Graha Menara Hijau",
+      "alamat": "Jalan Letnan Jendral M.T. Haryono No.Kav 33, RT.3/RW.2, Cikoko, Pancoran",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Ganda Mady indotama"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "SETIABUDI",
+      "nama_gedung": "Noble House",
+      "alamat": "Jalan Dr. Ide Anak Agung Gde Agung Kav. E4.2 No.2, RT.5/RW.2, Kuningan Tim., Kota Jakarta Selatan, Daerah Khusus Ibukota Jakarta 12950\r\n",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "CEMPAKA PUTIH",
+      "nama_gedung": "RSIA Evasari",
+      "alamat": "Jalan Rawamangun No. 47, RT.7/RW.3",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. KUSUMA ABADI"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "SETIABUDI",
+      "nama_gedung": "Plaza Kuningan",
+      "alamat": "Jl. H.R. Rasuna Said Kav. C 11-14",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Astro Niaga Jaya"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "SETIABUDI",
+      "nama_gedung": "PT. Bumi Mulia Perkasa Development (Atrium Mulia)",
+      "alamat": "Jl. H.R Rasuna Said Kav. B 10-11",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Astro Niaga Jaya"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "KRAMAT JATI",
+      "nama_gedung": "PUSAT GROSIR CILILITAN (PGC)",
+      "alamat": "JL.MAYJEN SUTOYO RT001/013",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Pradana Sukses Prima"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "PULOGADUNG",
+      "nama_gedung": "Rumah Sakit Umum Antam Medika",
+      "alamat": "Jln. Pemuda Raya No.1A Pulogadung",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. KUSUMA ABADI"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "CIRACAS",
+      "nama_gedung": "PT. NOVA CHEMIE UTAMA",
+      "alamat": "Jl.Suci, Jl. Raya Bogor No.Km.24, RT.9/RW.4, Susukan, Kec. Ciracas, Kota Jakarta Timur",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV. SIDO MULYO"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "TANAH ABANG",
+      "nama_gedung": "PT. BRINGIN KARYA SEJAHTERA",
+      "alamat": "jl. Jen. Sudirman Kav 44-46 No. 29a",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "KEBAYORAN LAMA",
+      "nama_gedung": "PPPSRS The Pakubuwono View",
+      "alamat": "Jl. Sultan Iskandar Muda No.12\r\nKby. Lama Sel., Kby. Lama, Kota Jakarta Selatan, 12240 ",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Fino Jaya Mandiri"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "KEBAYORAN BARU",
+      "nama_gedung": "The Pakubuwono View",
+      "alamat": "Jl. Sultan Iskandar Muda No.12, RT.7/RW.1",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV PANDAWA MANDIRI"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "PASAR MINGGU",
+      "nama_gedung": "RSIA Kemang Medical Care",
+      "alamat": "Jalan Ampera Raya No.34, Cilandak Timur, Pasar Minggu, RT.2/RW.9, Ragunan, Ps. Minggu, Kota Jakarta Selatan",
+      "nama_status_pkm": "Belum Mandiri",
+      "penyedia_jasa_perorangan": "PT Krisna Sugiharta Jaya"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "KEBAYORAN BARU",
+      "nama_gedung": "Rumah Sakit Jantung dan Pembuluh Darah Heartology",
+      "alamat": "Jl. Birah III No.45, RT.5/RW.6",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Putra Mulya Berseri"
+    },
+    {
+      "nama_wilayah": "JAKARTA BARAT",
+      "nama_kecamatan": "GROGOL PETAMBURAN",
+      "nama_gedung": "APL Tower-Central Park (PT. Central Prima Kelola)",
+      "alamat": "Jl. Letjend S. Parman Kav. 28",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV. Kencana Agung"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "CAKUNG",
+      "nama_gedung": "PT. Krama Yudha Ratu Motor",
+      "alamat": "Jl. Raya Bekasi Km.21-22 Kel. Rawaterate Kec. Cakung Jakarta Timur",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Hamuga Mitra Sinergi "
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "TEBET",
+      "nama_gedung": "Synthesis Square",
+      "alamat": "Jl. Jend. Gatot Subroto Kav. 64 No. 177A",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "CIRACAS",
+      "nama_gedung": "PT. Frisian Flag Indonesia",
+      "alamat": "Jl. Raya Bogor KM 26",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV. Sembilan Daya Guna"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "KEBAYORAN LAMA",
+      "nama_gedung": "Apartemen Bukit Golf",
+      "alamat": "Jl. Metro Kencana IV No.4",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "SENEN",
+      "nama_gedung": "PPPRS Capitol Park Residences",
+      "alamat": "Jalan Salemba Raya 16",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Reksa Wijaya Mandiri"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "KEBAYORAN BARU",
+      "nama_gedung": "Sudirman Mansion",
+      "alamat": "Jl. Jend. Sudirman No.Kav. 59",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Reksa Wijaya Mandiri"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "SETIABUDI",
+      "nama_gedung": "PT. Permata Birama Sakti/Gd. Millenium Centeniall Centre",
+      "alamat": "Jalan Jendral Sudirman Kav. 25 Jakarta Selatan",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV. Arindo Mandiri Sejahtera"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "TEBET",
+      "nama_gedung": "Tower Soho Pancoran",
+      "alamat": "Jl. Letjen M.T. Haryono No.Kav. 2-3",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "SETIABUDI",
+      "nama_gedung": "Tamansari Semanggi Apartment",
+      "alamat": "Jl. Akri No. 134",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "SETIABUDI",
+      "nama_gedung": "PT. Plaza 89",
+      "alamat": "Jl. H. R. Rasuna Said No.6",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Astro Niaga Jaya"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "SETIABUDI",
+      "nama_gedung": "PT. Mulia Karyagemilang (Wisma Mulia 2)",
+      "alamat": "Jl. Gatot Subroto No. 40",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Astro Niaga Jaya"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "KEMAYORAN",
+      "nama_gedung": "Hermina Tower (PT. Pembangun Pengelola Pemilik Menara Proteksi Indonesia)",
+      "alamat": "Kav Blok B/ 10 Kemayoran, Jl. HBR Motik No.4",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "SETIABUDI",
+      "nama_gedung": "PT. Insan Asia Nusantara (Sudirman Plaza)",
+      "alamat": " Jl. Jend Sudirman Kav. 76-78 Setiabudi ",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Pradana Sukses Prima"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "JATINEGARA",
+      "nama_gedung": "PT. Wika Realty (Taman Sari Hive Apartement)",
+      "alamat": "Jl. DI. Panjaitan No.Kav. 3-4, RT.7/RW.11",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "JATINEGARA",
+      "nama_gedung": "PT. Wika Realty (Tamansari Hive Office)",
+      "alamat": "Jl. DI. Panjaitan No.Kav. 3-4, RT.7/RW.11",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "CAKUNG",
+      "nama_gedung": "PT. Sari Melati Kencana",
+      "alamat": "Jl. Rawa Terate III, RW.9",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. KUSUMA ABADI"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "TEBET",
+      "nama_gedung": "Signature Park Apartment",
+      "alamat": "Jl. Letjen M.T. Haryono No.kav 22-23",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "PASAR MINGGU",
+      "nama_gedung": "GKM Green Tower ( PT. Lestari Kirana Persada)",
+      "alamat": "l. TB Simatupang No.Kav. 89G, RW.2",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "PASAR MINGGU",
+      "nama_gedung": "Menara 165 (PT. Graha Satu Enam Lima)",
+      "alamat": "Jl. TB Simatupang",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV. Arindo Mandiri Sejahtera II"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "GAMBIR",
+      "nama_gedung": "Bank Indonesia - Fasos - Andrawina Food Court",
+      "alamat": "Jl. Kebon Sirih No.87",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "DUREN SAWIT",
+      "nama_gedung": "RS Yadika",
+      "alamat": "Jl. Pahlawan Revolusi No.47",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Reksa Wijaya Mandiri"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "CIRACAS",
+      "nama_gedung": "PT. Sarana Kata Grafika",
+      "alamat": "Jl. Suci, RT.9/RW.3",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV. SIDO MULYO"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "CIRACAS",
+      "nama_gedung": "PT. Pangansari Utama Food Resources",
+      "alamat": " Jl. Raya Poncol No.24",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV. SIDO MULYO"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "CIRACAS",
+      "nama_gedung": "PT. Monde Mahkota Biscuits",
+      "alamat": "Jl. Raya Ciracas No. 25",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV. SIDO MULYO"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "KEBAYORAN LAMA",
+      "nama_gedung": "Botanica Apartemen",
+      "alamat": "Jl. Teuku Nyak Arief No. 08 RT. 005 RW. 003",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV PANDAWA MANDIRI"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "CAKUNG",
+      "nama_gedung": "PT. PAMAPERSADA NUSANTARA",
+      "alamat": "Jl. Rawagelam I No.9, Jatinegara, Kec. Cakung, Kota Jakarta Timur, Daerah Khusus Ibukota Jakarta 13930",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "PASAR REBO",
+      "nama_gedung": "PT Kahar Duta Sarana",
+      "alamat": "Jl. Raya Poncol Susukan No.10, RT.1/RW.7",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV. SIDO MULYO"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "MENTENG",
+      "nama_gedung": "Kedutaan Besar Perancis",
+      "alamat": "Jl. MH Thamrin No. 20, Gondangdia, Menteng, Jakarta Pusat",
+      "nama_status_pkm": "Pengelolaan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "PASAR MINGGU",
+      "nama_gedung": "Premier Oil Natuna Sea BV",
+      "alamat": "CIBIS Business Park 19th Floor Jl. TB Simatupang No. 2, Jakarta",
+      "nama_status_pkm": "Pengelolaan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "GAMBIR",
+      "nama_gedung": "PT Bank DBS Indonesia",
+      "alamat": "1 Jl. Insinyur, Jl. Ir. H. Juanda No.23 1, RT.1/RW.3",
+      "nama_status_pkm": "Pengelolaan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA BARAT",
+      "nama_kecamatan": "PALMERAH",
+      "nama_gedung": "PT Griya Idola",
+      "alamat": "Wisma Barito Pacific Lt. M Jl. Let. Jend. S. Parman Kav. 62-63, Slipi, Palmerah",
+      "nama_status_pkm": "Pengelolaan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "SETIABUDI",
+      "nama_gedung": "Kedutaan Besar Irlandia",
+      "alamat": "World Trade Center I, Jl. Jend. Sudirman, RT.8/RW.3",
+      "nama_status_pkm": "Pengelolaan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA BARAT",
+      "nama_kecamatan": "KEBON JERUK",
+      "nama_gedung": "Rumah Sakit Siloam (Kebon Jeruk)",
+      "alamat": "Jl. Perjuangan No.8, RT.14/RW.10",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "CIRACAS",
+      "nama_gedung": "PT. Khong Guan Biscuit Factory Indonesia (Ltd)",
+      "alamat": "Jalan Raya Jakarta - Bogor No.Km 28 ",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV. SIDO MULYO"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "PULOGADUNG",
+      "nama_gedung": "RS Khusus Mata SMEC",
+      "alamat": "Jl. Pemuda No.36, RT.10/RW.3",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "KEBAYORAN BARU",
+      "nama_gedung": "Gedung Plaza Asia",
+      "alamat": "Gedung Plaza Asia \r\nJl. Jend. Sudirman No. Kav 59, Senayan, Kebayoran Baru",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Reksa Wijaya Mandiri"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "MENTENG",
+      "nama_gedung": "The Hermitage Tribut Portoflio Hotel",
+      "alamat": "Jl. Cilacap No 1 Menteng",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Reksa Wijaya Mandiri"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "SETIABUDI",
+      "nama_gedung": "K-Link Tower",
+      "alamat": "Jl. Gatot Subroto No.6, RT.1/RW.4",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Reksa Wijaya Mandiri"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "MAKASAR",
+      "nama_gedung": "RS TK. II Moh Ridwan Meuraksa",
+      "alamat": "Jl. Taman Mini I No.4, RW.2, Pinang Ranti, Kec. Makasar",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Reksa Wijaya Mandiri"
+    },
+    {
+      "nama_wilayah": "JAKARTA UTARA",
+      "nama_kecamatan": "TANJUNG PRIOK",
+      "nama_gedung": "Green Lake Sunter",
+      "alamat": "Apartemen green lake",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Reksa Wijaya Mandiri"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "PASAR MINGGU",
+      "nama_gedung": "PT. Bobobox (PT Bangun Sarana Dewata)",
+      "alamat": "GKM Tower lantai 10, Jl. TB Simatupang No. 10, RT.10/RW.2, Kebagusan, Pasar Minggu , South Jakarta City. Jakarta 12520",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "GAMBIR",
+      "nama_gedung": "ITC Roxy Mas (PT. Binapratama Sakotajaya)",
+      "alamat": "Jl. KH. Hasyim Ashari No.12A, RW.8, Cideng, Kecamatan Gambir, Kota Jakarta Pusat, Daerah Khusus Ibukota Jakarta 10150,",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "MAMPANG PRAPATAN",
+      "nama_gedung": "Assegaf Hamzah &amp; Partners",
+      "alamat": "Jl. Jend. Gatot Subroto No.Kav 18, RT.6/RW.1, Kuningan Barat, Mampang Prapatan, RT.6/RW.1",
+      "nama_status_pkm": "Pengelolaan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "SETIABUDI",
+      "nama_gedung": "KEDUTAAN NORWEGIA",
+      "alamat": "Kawasan Mega Kuningan, Menara Rajawali Building",
+      "nama_status_pkm": "Pengelolaan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "SETIABUDI",
+      "nama_gedung": "PT ERM INDONESIA",
+      "alamat": " Centennial Tower, 40th Floor Jakarta, RT.2/RW.2",
+      "nama_status_pkm": "Pengelolaan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA BARAT",
+      "nama_kecamatan": "KEMBANGAN",
+      "nama_gedung": "PT BERCA SCHINDLER LIFTS",
+      "alamat": "Jl. Puri Lkr. Luar No.1, RT.1/RW.1",
+      "nama_status_pkm": "Pengelolaan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "KEBAYORAN BARU",
+      "nama_gedung": "International Committee Of The Red Cross (ICRC)",
+      "alamat": "Jl. Iskandarsyah I No.14-16, RT.3/RW.4, Melawai, Kec. Kby. Baru, Kota Jakarta Selatan, Daerah Khusus Ibukota Jakarta 12160",
+      "nama_status_pkm": "Pengelolaan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "SETIABUDI",
+      "nama_gedung": "KEDUTAAN FINLANDIA",
+      "alamat": "Jl. Mega Kuningan Timur I No.E.1,2, RT.5/RW.2",
+      "nama_status_pkm": "Pengelolaan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "CAKUNG",
+      "nama_gedung": "PT. Enseval Putera Megatrading, Tbk",
+      "alamat": "Kw. Industri Pulogadung, Jl. Pulo Lentut No.10, RW.3",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "CAKUNG",
+      "nama_gedung": "MCD SEDAYU (REKSO NASIONAL FOOD, PT)",
+      "alamat": "Jl. Sedayu Boulevard Utara Kav. Bigbox No. 30-32",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. SAMHANA INDAH "
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "KEBAYORAN BARU",
+      "nama_gedung": "MCD BLOK M (REKSO NASIONAL FOOD, PT )",
+      "alamat": "Jl. Sultan Hasanudin No.53-54, RW.2",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. SAMHANA INDAH "
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "PASAR MINGGU",
+      "nama_gedung": "MCD JATI PADANG (REKSO NASIONAL FOOD, PT )",
+      "alamat": " Jl. Karang Pola II No.1, RW.9",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. SAMHANA INDAH "
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "CAKUNG",
+      "nama_gedung": "MCD JAKARTA GARDEN CITY (REKSO NASIONAL FOOD, PT )",
+      "alamat": "Komplek Garden City, Jl. Cakung Cilincing Raya Cacing Raya No.KM, RW.5",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. SAMHANA INDAH "
+    },
+    {
+      "nama_wilayah": "JAKARTA UTARA",
+      "nama_kecamatan": "KELAPA GADING",
+      "nama_gedung": "MCD ARTHA GADING (REKSO NASIONAL FOOD, PT )",
+      "alamat": "Jl. Boulevard Artha Gading Jalan Kav No.01, RT.18/RW.8",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. SAMHANA INDAH "
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "MENTENG",
+      "nama_gedung": "MCD RADEN SALEH (REKSO NASIONAL FOOD, PT )",
+      "alamat": "Jl. Raden Saleh Raya No.25, RT.2/RW.2",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. SAMHANA INDAH "
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "CILANDAK",
+      "nama_gedung": "MCD FATMAWATI (REKSO NASIONAL FOOD, PT )",
+      "alamat": "Jl. RS. Fatmawati Raya No.25, RW.4",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. SAMHANA INDAH "
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "DUREN SAWIT",
+      "nama_gedung": "MCD DUREN SAWIT (REKSO NASIONAL FOOD, PT )",
+      "alamat": "Jl. Raden Inten II No.3, RT.3/RW.2",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. SAMHANA INDAH "
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "GAMBIR",
+      "nama_gedung": "MCD HAYAM WURUK (REKSO NASIONAL FOOD, PT )",
+      "alamat": "Jl. Hayam Wuruk No.34A, RW.1",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. SAMHANA INDAH "
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "TEBET",
+      "nama_gedung": "MCD TEBET SHOPHOUSES (REKSO NASIONAL FOOD, PT )",
+      "alamat": "Tebet Shophouse, Jl. Prof. DR. Soepomo No.55, RT.3/RW.3",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. SAMHANA INDAH "
+    },
+    {
+      "nama_wilayah": "JAKARTA UTARA",
+      "nama_kecamatan": "TANJUNG PRIOK",
+      "nama_gedung": "MCD DANAU SUNTER (REKSO NASIONAL FOOD, PT )",
+      "alamat": "Jl. Danau Sunter Utara Blok O2 No.1",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. SAMHANA INDAH "
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "SENEN",
+      "nama_gedung": "MCD SALEMBA RAYA (REKSO NASIONAL FOOD, PT )",
+      "alamat": "Jl. Salemba Raya No.Kav. 31, RW.5",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. SAMHANA INDAH "
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "JAGAKARSA",
+      "nama_gedung": "MCD TB SIMATUPANG (REKSO NASIONAL FOOD, PT )",
+      "alamat": "Jl. T.B. Simatupang No.54-56, RT.6/RW.5, Tj. Bar., Jagakarsa, Kota Jakarta Selatan, Daerah Khusus Ibukota Jakarta 12530",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. SAMHANA INDAH "
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "MAMPANG PRAPATAN",
+      "nama_gedung": "MCD KEMANG (REKSO NASIONAL FOOD, PT )",
+      "alamat": "Jalan Kemang Raya No.10, RT.9/RW.1, Bangka, Mampang Prapatan, Kota Jakarta Selatan, 12730",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. SAMHANA INDAH "
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "CIPAYUNG",
+      "nama_gedung": "MCD CIPAYUNG (REKSO NASIONAL FOOD, PT )",
+      "alamat": "Jalan Bina Marga No.1, Cipayung, Jakarta Timur, Daerah Khusus Ibukota Jakarta 13840",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. SAMHANA INDAH "
+    },
+    {
+      "nama_wilayah": "JAKARTA BARAT",
+      "nama_kecamatan": "KEBON JERUK",
+      "nama_gedung": "MCD JL. PANJANG (REKSO NASIONAL FOOD, PT )",
+      "alamat": "Jalan Panjang No.16, RT.1/RW.2, Kebon Jeruk, Kota Jakarta Barat, Daerah Khusus Ibukota Jakarta 11530",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. SAMHANA INDAH "
+    },
+    {
+      "nama_wilayah": "JAKARTA BARAT",
+      "nama_kecamatan": "KEMBANGAN",
+      "nama_gedung": "MCD JOGLO TAMAN ALFA (REKSO NASIONAL FOOD, PT )",
+      "alamat": "Jalan Joglo Raya, RT.4/RW.3, Joglo, Kembangan, RT.4/RW.3, Joglo, Kembangan, Kota Jakarta Barat, Daerah Khusus Ibukota Jakarta 11640",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. SAMHANA INDAH "
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "GAMBIR",
+      "nama_gedung": "MCD CIDENG (REKSO NASIONAL FOOD, PT )",
+      "alamat": "Jalan Cideng Barat No.56, RT.14/RW.2, Cideng, Gambir, RT.14/RW.2, Kota Jakarta Pusat, 10150",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. SAMHANA INDAH "
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "KEBAYORAN LAMA",
+      "nama_gedung": "Apartemen Permata Hijau Residences",
+      "alamat": "Jl. Kalimaya No.48, RT.6/RW.9",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA BARAT",
+      "nama_kecamatan": "PALMERAH",
+      "nama_gedung": "Wisma Asia 1",
+      "alamat": "Jl. S. Parman Kav. 79, RT.4/RW.9",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA BARAT",
+      "nama_kecamatan": "PALMERAH",
+      "nama_gedung": "Wisma Asia 2",
+      "alamat": "Jl. Tol S. Parman No.Kav. 79, RT.4/RW.9",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "KEBAYORAN LAMA",
+      "nama_gedung": "Wisma BCA Pondok Indah",
+      "alamat": "Jl. Metro Pondok Indah No.10, RT.1/RW.17",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "KEBAYORAN LAMA",
+      "nama_gedung": "Jasmine Tower (PT. Metropolitan Kentjana)",
+      "alamat": "Jalan Metro Duta Niaga B5",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "CIRACAS",
+      "nama_gedung": "PT. Super Sinar Abadi",
+      "alamat": "Jl. Suci Jl. Industri No.25, RT.9/RW.3",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV. SIDO MULYO"
+    },
+    {
+      "nama_wilayah": "JAKARTA UTARA",
+      "nama_kecamatan": "TANJUNG PRIOK",
+      "nama_gedung": "Apartemen Sunter Park View",
+      "alamat": "Jakarta Utara, RT.3/RW.11",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV. Kencana Agung"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "KEBAYORAN LAMA",
+      "nama_gedung": "PT. Abbott Indonesia",
+      "alamat": "Jl. Sultan Iskandar Muda No.8, RW.3",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA BARAT",
+      "nama_kecamatan": "GROGOL PETAMBURAN",
+      "nama_gedung": "PT. CAREFASTINDO",
+      "alamat": "Komplek Perkantoran Grogol Permai, Jl. Prof. Dr. Latumeten No.Raya, RT.1/RW.7",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "SAWAH BESAR",
+      "nama_gedung": "Kementerian Keuangan Republik Indonesia (DJPK)",
+      "alamat": "Gedung Djuanda I, Jl. Dr. Wahidin Raya No.1",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "SAWAH BESAR",
+      "nama_gedung": "Kementerian Keuangan Republik Indonesia (badan kebijakan Fiskal)",
+      "alamat": "Gedung Frans Seda, Jl. Dr. Wahidin Raya No.1",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA UTARA",
+      "nama_kecamatan": "KELAPA GADING",
+      "nama_gedung": "PT. Astra Otoparts Tbk",
+      "alamat": "RT.1, Jl. Pegangsaan Dua KM.2,2, RW.3",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "CEMPAKA PUTIH",
+      "nama_gedung": "Kalbe Farma",
+      "alamat": "Jl. Letjen Suprapto No.Kav 4, RW.7",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Ganda Mady indotama"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "CILANDAK",
+      "nama_gedung": "Metropolitan Tower ",
+      "alamat": "Jalan R.A. Kartini TB Simatupang Kav. 14 Cilandak RT.10, RT.10/RW.4",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Mapanji Kamila Graha"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "TANAH ABANG",
+      "nama_gedung": "Apartemen The Archies Sudirman",
+      "alamat": "Jl. Penjernihan No. 1 Bendungan Hilir",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV. Kencana Agung"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "PASAR MINGGU",
+      "nama_gedung": "Arkadia Green Park &amp; De Entrance (PT. Loka Mampang Indah Realty)",
+      "alamat": "Jl. TB Simatupang No.Kav. 88, RT.1/RW.1",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA UTARA",
+      "nama_kecamatan": "PENJARINGAN",
+      "nama_gedung": "SWISSOTEL PIK AVENUE ",
+      "alamat": "Jl. Pantai Indah Kapuk Boulevard",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Fino Jaya Mandiri"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "TANAH ABANG",
+      "nama_gedung": "Apartemen Casa Domaine",
+      "alamat": " Jl. K.H. Mas Mansyur Blok 1, RT.6/RW.8",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Reksa Wijaya Mandiri"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "MAKASAR",
+      "nama_gedung": "Rs. Harum Sisma Medika",
+      "alamat": "Cipinang Melayu",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Reksa Wijaya Mandiri"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "GAMBIR",
+      "nama_gedung": "Kedutaan Besar Amerika Serikat",
+      "alamat": "Jl. Medan Merdeka Selatan",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. SAMHANA INDAH "
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "SETIABUDI",
+      "nama_gedung": "Menara PNM",
+      "alamat": "Jl. Kuningan Mulia, RT.3/RW.1",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "TANAH ABANG",
+      "nama_gedung": "Apartment GP Plaza",
+      "alamat": "Jl. Palmerah Utara No.1, RT.1/RW.1",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "CILANDAK",
+      "nama_gedung": "PT ROYAL HASKONING INDONESIA",
+      "alamat": "Gedung Ventura, Jl. R.A. Kartini No.26, RT.12/RW.6",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "PASAR REBO",
+      "nama_gedung": "PT. Integrated Healthcare Indonesia",
+      "alamat": "Jl. Raya Jakarta-Bogor No.28, RT.2/RW.7",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV. SIDO MULYO"
+    },
+    {
+      "nama_wilayah": "JAKARTA BARAT",
+      "nama_kecamatan": "CENGKARENG",
+      "nama_gedung": "Puri Orchard Apartment",
+      "alamat": "Samping Gedung OT Jalan Raya Adicipta, Jl. Lkr. Luar Barat No.Kav.8, RT.2/RW.3, Rw. Buaya",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV PANDAWA MANDIRI"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "TANAH ABANG",
+      "nama_gedung": "Liberty Hotel Thamrin",
+      "alamat": " Jl. Sungai Gerong, RT.10/RW.20",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "MAMPANG PRAPATAN",
+      "nama_gedung": "The Mansion at Kemang",
+      "alamat": "Jl. Kemang Raya No.3-5, RT.1/RW.7",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "CAKUNG",
+      "nama_gedung": "PT. Topjaya antariksa electronic",
+      "alamat": "Jl. Raya Bekasi No.km 26, RT.6/RW.1",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV. Sembilan Daya Guna"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "MAMPANG PRAPATAN",
+      "nama_gedung": "Badan Pengatur Hilir Minyak Dan Gas Bumi",
+      "alamat": "Jl. Kapten Tendean No.28, RT.2/RW.2",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "MAMPANG PRAPATAN",
+      "nama_gedung": "City Plaza",
+      "alamat": "Jl. Gatot Subroto No.42, RT.1/RW.1",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Astro Niaga Jaya"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "PASAR REBO",
+      "nama_gedung": "PT. Meiyume Manufacturing Indonesia",
+      "alamat": "Jl. Raya Jakarta-Bogor No.KM. 28, RT.4/RW.7",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV. SIDO MULYO"
+    },
+    {
+      "nama_wilayah": "JAKARTA UTARA",
+      "nama_kecamatan": "KELAPA GADING",
+      "nama_gedung": "PT Belefina Sarana Medika",
+      "alamat": "Kirana Boutique Office Blok D2 No.5-6, Jl. Boulevard Raya",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Difa Pratama Mandiri"
+    },
+    {
+      "nama_wilayah": "JAKARTA UTARA",
+      "nama_kecamatan": "TANJUNG PRIOK",
+      "nama_gedung": "PT Biro Klasifikasi Indonesia",
+      "alamat": "Jl. Yos Sudarso 38-40, Tanjung Priok, Jakarta Utara",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA BARAT",
+      "nama_kecamatan": "CENGKARENG",
+      "nama_gedung": "PT Arjuna Pabadwipa",
+      "alamat": "Jl. Lingkar Luar Barat Kav. 35-36 Rawa Buaya, Cengkareng, Jakarta Barat",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. MALAKA MULIA MANDIRI"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "CIRACAS",
+      "nama_gedung": "PT Central Mega Kencana",
+      "alamat": "Jl. Suci No.8 RT.02 RW.04, Susukan, Ciracas, Jakarta Timur",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Difa Pratama Mandiri"
+    },
+    {
+      "nama_wilayah": "JAKARTA UTARA",
+      "nama_kecamatan": "TANJUNG PRIOK",
+      "nama_gedung": "PT Royal Progress (RS Royal Progress)",
+      "alamat": "Jl. Paradise Raya I, RT.06 RW.12, Sunter Agung, Tanjung Priok, Jakarta Utara",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Reksa Wijaya Mandiri"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "MATRAMAN",
+      "nama_gedung": "Eva Hotel Management Group (Hotel New Idola)",
+      "alamat": "Jl. Pramuka Raya No.26, Jakarta Timur",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Reksa Wijaya Mandiri"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "TANAH ABANG",
+      "nama_gedung": "Thamrin Executive Residence",
+      "alamat": "RT.3/RW.9, Kb. Melati, Kecamatan Tanah Abang, Kota Jakarta Pusat",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Reksa Wijaya Mandiri"
+    },
+    {
+      "nama_wilayah": "JAKARTA UTARA",
+      "nama_kecamatan": "PENJARINGAN",
+      "nama_gedung": "Pelabuhan Ikan Muara Baru",
+      "alamat": "Jl. Muara Baru Ujung, Jakarta Utara",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. MITRA BARU BERSIH"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "GAMBIR",
+      "nama_gedung": "Kementrian ESDM RI",
+      "alamat": "Jl. Medan Merdeka Sel. No.18, RT.11 RW.02, Gambir, Gambir, Jakarta Pusat",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "SETIABUDI",
+      "nama_gedung": "PT Bahanasemesta Citrabuana",
+      "alamat": "Jl. Mega Kuningan No.18 RT.05 RW.04, Kuningan, Karet Kuningan, Setiabudi, Jakarta Selatan",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "TANAH ABANG",
+      "nama_gedung": "PT Bank UOB Indonesia",
+      "alamat": "RW.01, Kebon Melati, Tanah Abang, Jakarta Pusat",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "CILANDAK",
+      "nama_gedung": "PT CBRE Consultancy Services",
+      "alamat": "Jl. R.A. Kartini RT.10 RW.04, Cilandak Barat, Cilandak, Jakarta Selatan",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "CILANDAK",
+      "nama_gedung": "PT Erakencana Tunggal",
+      "alamat": "Jl. RS. Fatmawati Raya, RT.04 RW.04, Cilandak Barat, Cilandak, Jakarta Selatan",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "KEBAYORAN BARU",
+      "nama_gedung": "PT Grahaniaga Tatautama",
+      "alamat": "Jl. Jenderal Sudirman No. Kav 58 RT.05 RW.03, Senayan, Kebayoran Baru, Jakarta Selatan",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "SETIABUDI",
+      "nama_gedung": "PT Indika Energy Tbk",
+      "alamat": "Graha Mitra Lt.2,3,11,12, Jl. Gatot Subroto No.Kav.21 RT.02 RW.02",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "SETIABUDI",
+      "nama_gedung": "PT Indika Indonesia Resources",
+      "alamat": "Graha Mitra, Jl. Gatot Subroto No.Kav.21, Karet Semanggi, Setiabudi, Jakarta Selatan",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "TANAH ABANG",
+      "nama_gedung": "PT IQVIA Solutions Indonesia",
+      "alamat": "Jl. Jenderal Sudirman o.11, RT.10 RW.11, Karet Tengsin, Tanah Abang, Jakarta Pusat",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA UTARA",
+      "nama_kecamatan": "CILINCING",
+      "nama_gedung": "PT Jimmulya",
+      "alamat": "Kawasan Berikat Nusantara, Jl. Marunda No.1 RT.02 RW.04, Marunda, Cilincing, Jakarta Utara",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "MENTENG",
+      "nama_gedung": "PT Jones Lang LaSalle (Asean Residence)",
+      "alamat": "Jl. Teuku Umar No.51 RT.05 RW.05, Menteng, Menteng, Jakarta Pusat",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "MAMPANG PRAPATAN",
+      "nama_gedung": "PT Penjaminan Infrastruktur Indonesia (Persero)",
+      "alamat": "Capital Place Building, 7th Floor, Jl. Jenderal Gatot Subroto, Kav.18 RT.06 RW.01, Kuningan Barat, Mampang Prapatan, Jakarta Selatan",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "TANAH ABANG",
+      "nama_gedung": "TCC Batavia Tower One - PT. Langgeng Gemilang Sejahtera",
+      "alamat": "Karet Tengsin, Tanah Abang, Jakarta Pusat",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "SETIABUDI",
+      "nama_gedung": "Lippo Kuningan - PT. Mitra Wijaya Wisesa",
+      "alamat": "Karet Kuningan, Setiabudi, Jakarta Selatan",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "MENTENG",
+      "nama_gedung": "Lippo Thamrin  - PT. Suryatama Dayacipta Pratama",
+      "alamat": "Gondangdia, Menteng, Jakarta Pusat",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "TANAH ABANG",
+      "nama_gedung": "Wisma Nugra Santana - PT. Pura Selokamas",
+      "alamat": "Karet Tengsin, Tanah Abang, Jakarta Pusat",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "SETIABUDI",
+      "nama_gedung": "Cyber 2 Tower - Perhimpunan Pemilik Penghuni Satuan Rumah Susun Bukan Hunian Cyber 2 Tower",
+      "alamat": "Kuningan Timur, Setiabudi, Jakarta Selatan",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "SETIABUDI",
+      "nama_gedung": "Mangkuluhur City Office Tower One - PT. Integritas Selaras Abadi",
+      "alamat": "Karet Semanggi, Setiabudi, Jakarta Selatan",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "TEBET",
+      "nama_gedung": "RS Tebet - Rumah Sakit Tebet",
+      "alamat": "Tebet Barat, Tebet, Jakarta Selatan",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "CILANDAK",
+      "nama_gedung": "Townsquare Cilandak (CiTos) - PT. Graha Megaria Raya",
+      "alamat": "Cilandak Barat, Cilandak, Jakarta Selatan",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "TANAH ABANG",
+      "nama_gedung": "Apartemen Batavia - PPRS Hunian Batavia",
+      "alamat": "Karet Tengsin, Tanah Abang, Jakarta Pusat",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "TANAH ABANG",
+      "nama_gedung": "Atria Sudirman - PT. Budiman Sejahtera Development",
+      "alamat": "Karet Tengsin, Tanah Abang, Jakarta Pusat",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "TEBET",
+      "nama_gedung": "Casablanca Mansion Residence - Perhimpunan Pemilik Dan Penghuni Satuan",
+      "alamat": "Menteng Dalam, Tebet, Jakarta Selatan",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "MAMPANG PRAPATAN",
+      "nama_gedung": "Four Seasons Hotel - PT. Greenland Rajawali Utama",
+      "alamat": "Kuningan Barat, Mampang Prapatan, Jakarta Selatan",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "SETIABUDI",
+      "nama_gedung": "Gedung Oakwood - PT. Intermustika Mutiara",
+      "alamat": "Kuningan Timur, Setiabudi, Jakarta Selatan",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "MENTENG",
+      "nama_gedung": "Graha Mandiri - PT. Bumi Daya Plaza",
+      "alamat": "Menteng, Menteng, Jakarta Pusat",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "CILANDAK",
+      "nama_gedung": "Hero Lebak Bulus - PT. Binamandiri Majugemilang",
+      "alamat": "Lebak Bulus, Cilandak, Jakarta Selatan",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "JOHAR BARU",
+      "nama_gedung": "Kantor BPOM - Badan Pengawas Obat dan Makanan",
+      "alamat": "Johar Baru, Johar Baru, Jakarta Pusat",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA UTARA",
+      "nama_kecamatan": "KELAPA GADING",
+      "nama_gedung": "Kirana Two - PT. Kirana Indah Abadi",
+      "alamat": "Kelapa Gading Timur, Kelapa Gading, Jakarta Utara",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA UTARA",
+      "nama_kecamatan": "KELAPA GADING",
+      "nama_gedung": "Mall Bella Terra - PT. Kirana Indah Abadi",
+      "alamat": "Kelapa Gading Timur, Kelapa Gading, Jakarta Utara",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA UTARA",
+      "nama_kecamatan": "KOJA",
+      "nama_gedung": "Pelindo Tower (Menara Maritim Indonesia) - PT. Carefastindo",
+      "alamat": "Rawabadak Utara, Koja, Jakarta Utara",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "SETIABUDI",
+      "nama_gedung": "Plaza BP Jamsostek - PT Sinergi Investasi Properti",
+      "alamat": "Karet Kuningan, Setiabudi, Jakarta Selatan",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "KEBAYORAN LAMA",
+      "nama_gedung": "Pondok Indah Mall 1 &amp; Pondok Indah Plaza 6  - PT. Metropolitan Kentjana Tbk",
+      "alamat": "Pondok Pinang, Kebayoran Lama, Jakarta Selatan",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "SETIABUDI",
+      "nama_gedung": "Prudential Tower - PT. ISS Indonesia",
+      "alamat": "Kuningan Timur, Setiabudi, Jakarta Selatan",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "PULOGADUNG",
+      "nama_gedung": "PT Tunggal Idaman Abdi - PT. Tunggal Idaman Abdi",
+      "alamat": "Pisangan Timur, Pulo Gadung, Jakarta Timur",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA BARAT",
+      "nama_kecamatan": "KEMBANGAN",
+      "nama_gedung": "Puri Indah Mall 2 - PT. Antilope Madju Puri Indah",
+      "alamat": "Kembangan Selatan, Kembangan, Jakarta Barat",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "CILANDAK",
+      "nama_gedung": "RS Khusus Mata Nusantara (KMN EyeCare) - PT. ANJ Healthcare",
+      "alamat": "Lebak Bulus, Cilandak, Jakarta Selatan",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "KEBAYORAN LAMA",
+      "nama_gedung": "RSPI Pondok Indah - PT. Binara Guna Mediktama",
+      "alamat": "Pondok Pinang, Kebayoran Lama, Jakarta Selatan",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA UTARA",
+      "nama_kecamatan": "TANJUNG PRIOK",
+      "nama_gedung": "SAMUDERA Kirana (Graha Kirana) - PT. Samudera Pelabuhan Indonesia",
+      "alamat": "Sunter Jaya, Tanjung Priok, Jakarta Utara",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "TANAH ABANG",
+      "nama_gedung": "Senayan Golf Club - PT. Sinar Kemala Intermetro Golf",
+      "alamat": "Gelora, Tanah Abang, Jakarta Pusat",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA BARAT",
+      "nama_kecamatan": "KEMBANGAN",
+      "nama_gedung": "Sentra Niaga Puri - PT. Antilope Madju Puri Indah",
+      "alamat": "Kembangan Selatan, Kembangan, Jakarta Barat",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "KRAMAT JATI",
+      "nama_gedung": "Signature Park Grande - PPPSRS Sementara Signature Park Grande ",
+      "alamat": "Cawang, Kramat Jati, Jakarta Timur",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "PASAR MINGGU",
+      "nama_gedung": "The Park Pejaten - PT. Pejaten Semesta Raya",
+      "alamat": "Jati Padang, Pasar Minggu, Jakarta Selatan",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Reksa Wijaya Mandiri"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "CEMPAKA PUTIH",
+      "nama_gedung": "RS Islam Jakarta Cempaka Putih - RS Islam Jakarta Cempaka Putih",
+      "alamat": "Cempaka Putih, Cempaka Putih, Jakarta Pusat",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "PULOGADUNG",
+      "nama_gedung": "Palazzo - PT Delta Unindo",
+      "alamat": "Jl. Pisangan Lama Raya No.77, Ruko Pisangan Lama A/6, Jakarta Timur",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Reksa Wijaya Mandiri"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "SETIABUDI",
+      "nama_gedung": "Apartemen Ciputra World 2 Jakarta - PPPSRSKCS Ciputra World 2 Jakarta",
+      "alamat": "Karet Semanggi, Setiabudi, Jakarta Selatan",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "KRAMAT JATI",
+      "nama_gedung": "BPHN Cililitan",
+      "alamat": "Jl. May. Jen. Soetoyo No.10, Cililitan, Kramat Jati, Jakarta Timur",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Reksa Wijaya Mandiri"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "KEBAYORAN LAMA",
+      "nama_gedung": "Hotel Owner - PT Artisan Wahyu",
+      "alamat": "Jl. Sultan Iskandar Muda, Kebayoran Lama Utara, Kebayoran Lama, Jakarta Selatan ",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Putra Mulya Berseri"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "CAKUNG",
+      "nama_gedung": "PT Inkenas Agung",
+      "alamat": "Jl. Pulokambing II No.20, Kawasan Industri Pulogadung, Jatinegara, Cakung, Jakarta Timur",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Difa Pratama Mandiri"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "CILANDAK",
+      "nama_gedung": "Fatmawati City Center - PT Kencana Agung Makmur",
+      "alamat": "Jl. Fatmawati Raya No.2, RT.4/RW.9, Cilandak Bar., Kec. Cilandak, Kota Jakarta Selatan, Daerah Khusus Ibukota Jakarta 12430",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV. Arindo Mandiri Sejahtera"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "TANAH ABANG",
+      "nama_gedung": "PPPSRSKBH Sahid Sudirman Center",
+      "alamat": "Gedung Sahid Sudirman Center Lantai P7, Jl. Jendral Sudirman No.86, Kelurahan Karet Tengsing, Kecamatan Tanah Abang, Jakarta Pusat",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV. Arindo Mandiri Sejahtera"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "KEMAYORAN",
+      "nama_gedung": "PPPSRSKBHS Citra Tower Kemayoran",
+      "alamat": "Gedung Citra Tower Kemayoran Lantai B2, Kav.A6, Jl. Benyamin Suaeb, Kemayoran, Jakarta Pusat",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV. Arindo Mandiri Sejahtera"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "MAMPANG PRAPATAN",
+      "nama_gedung": "Gedung Plaza Mandiri - PT Gedung Bank Exim",
+      "alamat": "Gedung Graha Mampang, Jl. Mampang Prapatan No.100",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV. Arindo Mandiri Sejahtera"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "PANCORAN",
+      "nama_gedung": "Apartemen Wisma Indah",
+      "alamat": "Jl. Raya Pasar Minggu No.14, RT.4/RW.7",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV. Arindo Mandiri Sejahtera"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "SETIABUDI",
+      "nama_gedung": "SOPO DEL TOWER",
+      "alamat": "Jalan Mega Kuningan Barat III Lot 10.1-6, RT.3/RW.03",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV. Arindo Mandiri Sejahtera"
+    },
+    {
+      "nama_wilayah": "JAKARTA UTARA",
+      "nama_kecamatan": "PADEMANGAN",
+      "nama_gedung": "Maspion Plaza",
+      "alamat": "West Pademangan, Pademangan, North Jakarta City, Jakarta",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV. Arindo Mandiri Sejahtera"
+    },
+    {
+      "nama_wilayah": "JAKARTA BARAT",
+      "nama_kecamatan": "CENGKARENG",
+      "nama_gedung": "THE CITY RESORT RESIDENCES",
+      "alamat": "Jl. Boulevard Raya No.7, RT.7/RW.14, Cengkareng Tim., Kecamatan Cengkareng, Kota Jakarta Barat",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV. Arindo Mandiri Sejahtera"
+    },
+    {
+      "nama_wilayah": "JAKARTA UTARA",
+      "nama_kecamatan": "PADEMANGAN",
+      "nama_gedung": "Menara Jakarta",
+      "alamat": "Jl. HBR Motik No.Kav. 1, RW.10, East Pademangan, Pademangan, North Jakarta",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV. Arindo Mandiri Sejahtera"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "CAKUNG",
+      "nama_gedung": "PT. DIC Graphics",
+      "alamat": " Jl. Rawagelam III Kav. 8-9 RW.9",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Hamuga Mitra Sinergi "
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "KEBAYORAN LAMA",
+      "nama_gedung": "APARTEMEN FOUR WINDS",
+      "alamat": "Jl. Permata Hijau No.1 7, RT.7/RW.9",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV. Arindo Mandiri Sejahtera"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "TEBET",
+      "nama_gedung": "PT Sunindo Pratama Tbk",
+      "alamat": "Jl. Prof. DR. Soepomo No.48 5 1, RT.5/RW.1, Menteng Dalam, Kecamatan Tebet, Kota Jakarta Selatan",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "BLUD UNIT PENGELOLA SAMPAH TERPADU"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "TEBET",
+      "nama_gedung": "PT Uniteknindo Inti Sarana",
+      "alamat": "Jl. Dr. Saharjo No. 111 RT 001 RW 01, Tebet Barat, Kecamatan Tebet, Kota Jakarta Selatan",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "BLUD UNIT PENGELOLA SAMPAH TERPADU"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "PESANGGRAHAN",
+      "nama_gedung": "PT Graha Sarana Duta (Telkom STO Bintaro)",
+      "alamat": "Jl. Puspita Raya, RT.10/RW.8, Pesanggrahan, RT.9/RW.2, Pesanggrahan, Jakarta Selatan, Kota Jakarta Selatan",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "BLUD UNIT PENGELOLA SAMPAH TERPADU"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "PESANGGRAHAN",
+      "nama_gedung": "PT Bquik Otomotif Indonesia",
+      "alamat": "Jl. RC. Veteran Raya No.9A, Bintaro, Kecamatan Pesanggrahan, Kota Jakarta Selatan",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "BLUD UNIT PENGELOLA SAMPAH TERPADU"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "JATINEGARA",
+      "nama_gedung": "PT Fast Food Indonesia (KFC OTISTA)",
+      "alamat": "Jl. Otto Iskandardinata No.125-127, RT.7/RW.8, Kp. Melayu, Kecamatan Jatinegara, Kota Jakarta Timur",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "BLUD UNIT PENGELOLA SAMPAH TERPADU"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "JATINEGARA",
+      "nama_gedung": "PT Ratna Sentani Gemilang",
+      "alamat": "Jl. Otto Iskandardinata No.82a 1, RT.1/RW.6, Bidara Cina, Kecamatan Jatinegara, Kota Jakarta Timur",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "BLUD UNIT PENGELOLA SAMPAH TERPADU"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "JATINEGARA",
+      "nama_gedung": "PT Nalendra Raya Bhakti",
+      "alamat": "Jl. Kebon Nanas No.70, Cipinang Besar Selatan, Jatinegara, RT.10/RW.2, Cipinang Besar Selatan, Kecamatan Jatinegara, Kota Jakarta Timur",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "BLUD UNIT PENGELOLA SAMPAH TERPADU"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "JATINEGARA",
+      "nama_gedung": "PT Serenity Sarana Prima (Hotel Zodiak)",
+      "alamat": "Jl. Otista Raya No.60 11, RT.11/RW.12, Bidara Cina, Kecamatan Jatinegara, Kota Jakarta Timur",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "BLUD UNIT PENGELOLA SAMPAH TERPADU"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "JATINEGARA",
+      "nama_gedung": "PT Sukses Karya Perdana (MTH Square)",
+      "alamat": "Jl. Letjen M.T. Haryono No.6 6, RT.6/RW.12, Bidara Cina, Kecamatan Jatinegara, Kota Jakarta Timur",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "BLUD UNIT PENGELOLA SAMPAH TERPADU"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "JATINEGARA",
+      "nama_gedung": "PT Fidusia Graha Sejahtera - Hotel Fudicia Otista",
+      "alamat": "Jl. Otto Iskandardinata No.153, RT.4/RW.8, Bidara Cina, Kecamatan Jatinegara, Kota Jakarta Timur",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "BLUD UNIT PENGELOLA SAMPAH TERPADU"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "PESANGGRAHAN",
+      "nama_gedung": "PT Berca Buana Sakti",
+      "alamat": "Jl. RC. Veteran Raya No.4, Bintaro, RT.1/RW.1, Bintaro, Kecamatan Pesanggrahan, Kota Jakarta Selatan",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "BLUD UNIT PENGELOLA SAMPAH TERPADU"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "CIRACAS",
+      "nama_gedung": "PT Lima Selaras Utama Abadi - 34.137.03",
+      "alamat": "Jl. Raya Ciracas No.107, RT.5/RW.6, Kelapa Dua Wetan, Kecamatan Ciracas, Kota Jakarta Timur",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "BLUD UNIT PENGELOLA SAMPAH TERPADU"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "PESANGGRAHAN",
+      "nama_gedung": "PT Shopcomm Solusi Indonesia",
+      "alamat": "Graha Adhi Media, Jl. Deplu Raya No.6, Bintaro, Kec. Pesanggrahan, Kota Jakarta Selatan",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "BLUD UNIT PENGELOLA SAMPAH TERPADU"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "PANCORAN",
+      "nama_gedung": "PT Loka Mampang Indah Realty ",
+      "alamat": "jalan loka indah Kav I ",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Difa Pratama Mandiri"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "PESANGGRAHAN",
+      "nama_gedung": "HOTEL AROSA JAKARTA",
+      "alamat": "Jl. RC. Veteran Raya No. 3, Jakarta Salatan",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV PANDAWA MANDIRI"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "KEBAYORAN BARU",
+      "nama_gedung": "Residence 8 Senopati",
+      "alamat": "Jl. Senopati No.8, RT.8/RW.3",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "CIRACAS",
+      "nama_gedung": "PT. Niterra Mobility Indonesia",
+      "alamat": "Jl. Raya Jakarta-Bogor No.KM 26.6, RT.10/RW.4",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV. SIDO MULYO"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "SETIABUDI",
+      "nama_gedung": "Badan Pengatur Hilir Minyak dan Gas Bumi",
+      "alamat": "Jl. Taman Setia Budi I No.10, RT.4/RW.7",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "KEBAYORAN BARU",
+      "nama_gedung": "Embassy of Ireland Ambassador House",
+      "alamat": "Jl. Sriwijaya Raya No.32, RT.4/RW.1",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "SAWAH BESAR",
+      "nama_gedung": "Kementerian Keuangan Republik Indonesia",
+      "alamat": "Gedung Radius Prawiro, Jl. Dr. Wahidin Raya No.1\r\nIbukota Jakarta",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "SETIABUDI",
+      "nama_gedung": "PT. Asianet Media Teknologi",
+      "alamat": "Menara Utara, Plaza Kuningan, lantai 7, Jl. H. R. Rasuna Said No.11-14 Kav C",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA UTARA",
+      "nama_kecamatan": "KELAPA GADING",
+      "nama_gedung": "PT Astra Honda Motor",
+      "alamat": "stra Honda Motor Plant 2, Jalan Raya Pengangsaan KM.2,2\r\nNo.2, RW.3",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "CAKUNG",
+      "nama_gedung": "PT Astra Honda Motor",
+      "alamat": "RT.8/RW.13",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA UTARA",
+      "nama_kecamatan": "TANJUNG PRIOK",
+      "nama_gedung": "PT Astra International Tbk",
+      "alamat": "Jl. Gaya Motor Raya No.8, RW.8, Sungai Bambu, Kec. Tj. Priok, Jkt Utara",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA UTARA",
+      "nama_kecamatan": "TANJUNG PRIOK",
+      "nama_gedung": "PT Astra International Tbk - Isuzu Sales Operation",
+      "alamat": "Jl. Danau Sunter Utara Blok O-3 Kav. 30, Sunter Jakarta",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "KEBAYORAN BARU",
+      "nama_gedung": "The Embassy Of Sweden",
+      "alamat": "Jl. Sriwijaya Raya No.3, RT.1/RW.2, Selong, Kec. Kby. Baru, Kota Jakarta Selatan, Daerah Khusus Ibukota Jakarta 12110",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "SETIABUDI",
+      "nama_gedung": "The Embassy Of Sweden",
+      "alamat": "Menara Rajawali, Jl. DR. Ide Anak Agung Gde Agung, RT.5/RW.2, Kuningan, Kuningan Tim., Kecamatan Setiabudi, Kota Jakarta Selatan, Daerah Khusus Ibukota Jakarta 12950",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "CAKUNG",
+      "nama_gedung": "PT Rumah Mebel Nusantara (JGC)",
+      "alamat": "Jl. TB Simatupang No.7B, Cilandak Bar., Kec. Cilandak, Jakarta,",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "PASAR REBO",
+      "nama_gedung": "PT Merck Tbk",
+      "alamat": "Jl. TB Simatupang No.8, RT.3/RW.11, Gedong, Kec. Ps. Rebo, Kota Jakarta Timur, Daerah Khusus Ibukota Jakarta 13760",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "MAMPANG PRAPATAN",
+      "nama_gedung": "PT JONES LANG LASALLE (HSBC Indonesia)",
+      "alamat": "Jl. Kemang Raya No.14, RW.1",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "SETIABUDI",
+      "nama_gedung": "PT JONES LANG LASALLE (British Embassy)",
+      "alamat": "Jalan Patra Kuningan Raya L5 6 6 4, RT.6/RW.4, Kuningan Tim., Kecamatan Setiabudi, Kota Jakarta Selatan, Daerah Khusus Ibukota Jakarta 12950",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "MENTENG",
+      "nama_gedung": "PT Jones Lang LaSalle - Asean Residence",
+      "alamat": "Jl. Teuku Umar No.51, RT.5/RW.5, Menteng, Kec. Menteng, Kota Jakarta Pusat, Daerah Khusus Ibukota Jakarta 10310",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "TANAH ABANG",
+      "nama_gedung": "PT Jones Lang LaSalle",
+      "alamat": "Jl. Pejompongan Raya No.16, RT.1/RW.5",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "GAMBIR",
+      "nama_gedung": "PT Indosat Tbk.",
+      "alamat": "Jl Medan Merdeka Barat No. 21, Jakarta Pusat, Jakarta 10110",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA BARAT",
+      "nama_kecamatan": "KEBON JERUK",
+      "nama_gedung": "PT Indocater",
+      "alamat": "Kompleks Delta Kedoya Gedung Indocater Lt. 2 Jl. Pilar Mas Raya, Jl. Kav. B. R I No.Kel, RT.7/RW.3",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA BARAT",
+      "nama_kecamatan": "PALMERAH",
+      "nama_gedung": "PT Griya Idola - Barito II",
+      "alamat": "Tomang, Jl. Letjen S. Parman No.Kav. 60, RT.3/RW.8, Slipi, Palmerah, Jakarta Barat",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "KEBAYORAN BARU",
+      "nama_gedung": "PT Gojek Tokopedia Tbk",
+      "alamat": "Gedung Pasaraya Blok M, Gedung B, Lt 6 &amp; 7, Jln. Iskandar Syah II, No.2",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "PANCORAN",
+      "nama_gedung": "PT Geo Dipa Energi (Persero)",
+      "alamat": "Jl. Buncit Raya No.75, RT.12/RW.7",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA UTARA",
+      "nama_kecamatan": "CILINCING",
+      "nama_gedung": "PT FMC Santana Petroleum",
+      "alamat": "Equipment Indonesia, Jl. Raya Cakung Cilincing Km. 2.5, Semper Timur, Cilincing, Jakarta Utara",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "CAKUNG",
+      "nama_gedung": "PT Etana Biotechnologies Indonesia",
+      "alamat": "Industri Pulo Gadung, Jl. Rw. Gelam V Blok L Kav. 11-13, RW.9, Rw. Terate, RW.9",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "SETIABUDI",
+      "nama_gedung": "The Raffles Jakarta",
+      "alamat": "Prof. Dr. Satrio 3-5, Kel. Karet Kuningan, Kec. Setiabudi, Kota Jakarta Selatan 12940",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Fino Jaya Mandiri"
+    },
+    {
+      "nama_wilayah": "JAKARTA BARAT",
+      "nama_kecamatan": "GROGOL PETAMBURAN",
+      "nama_gedung": "Mandiri Digital Tower - PT Gedung Bank Exim",
+      "alamat": "Jl. Letjen S. Parman, RT.12/RW.6",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV. Arindo Mandiri Sejahtera"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "SETIABUDI",
+      "nama_gedung": "Menara Global - PT Sari Graha Arthatama",
+      "alamat": "Jl. Gatot Subroto No.Kav. 27, RT.3/RW.3",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV. Arindo Mandiri Sejahtera"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "TEBET",
+      "nama_gedung": "PPPSRS Menara MTH",
+      "alamat": "Tebet Timur, Tebet, Jakarta Selatan",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "KEBAYORAN LAMA",
+      "nama_gedung": "Hotel Intercontinental Jakarta Pondok Indah - PT. Pondok Indah Hotel",
+      "alamat": "Pondok Pinang, Kebayoran Lama, Jakarta Selatan",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "DUREN SAWIT",
+      "nama_gedung": "RSKD Duren Sawit",
+      "alamat": "Pondok Bambu, Duren Sawit, Jakarta Timur",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "GAMBIR",
+      "nama_gedung": "RSUD Tarakan",
+      "alamat": "Cideng, Gambir, Jakarta Pusat",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "CAKUNG",
+      "nama_gedung": "PT. KEMANG FOOD INDUSTRIES",
+      "alamat": "Kw. Industri Pulogadung, Jl. Pulokambing Raya No.11, RW.9",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Ganda Mady indotama"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "MENTENG",
+      "nama_gedung": "Artotel Thamrin",
+      "alamat": "Jl. Sunda No.3 6, 7, 7A, 8, 8A, RT.8/RW.4",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Karia Wijaya Abadi"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "PASAR MINGGU",
+      "nama_gedung": "PT Farmel Cipta Mandiri",
+      "alamat": "Jl. TB Simatupang, Cilandak Tim., Ps. Minggu, Kota Jakarta Selatan, Daerah Khusus Ibukota Jakarta",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "BLUD UNIT PENGELOLA SAMPAH TERPADU"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "PASAR REBO",
+      "nama_gedung": "PT Asaba Utama Corporatama",
+      "alamat": "Jl. Raya Lapangan Tembak Cibubur, Pekayon, Pasar Rebo, Jakarta Timur",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Difa Pratama Mandiri"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "PULOGADUNG",
+      "nama_gedung": "Apartemen Gading Icon",
+      "alamat": "Jl. Perintis Kemerdekaan No.Kav. 99, RT.1/RW.1",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "MENTENG",
+      "nama_gedung": "PT. Surya Raya Capital",
+      "alamat": "JL. KEBON SIRIH NO. 45",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "DUREN SAWIT",
+      "nama_gedung": "Pasar Bulak",
+      "alamat": "Jl. Bulak Raya No.RT.4 4, RT.2/RW.6",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "BLUD UNIT PENGELOLA SAMPAH TERPADU"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "SETIABUDI",
+      "nama_gedung": "Menara Mega Syariah - Bank Mega Syariah",
+      "alamat": "Jl. H. R. Rasuna Said No.Kav. 19A, RT.8/RW.4",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV. BERKAH RESTU MANDIRI"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "CEMPAKA PUTIH",
+      "nama_gedung": "Gedung Transmart Cempaka Putih",
+      "alamat": "Jendral Ahmad Yani No.83",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV. BERKAH RESTU MANDIRI"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "PULOGADUNG",
+      "nama_gedung": "PT Summarecon Agung Tbk",
+      "alamat": "Plaza Summarecon, Jl. Perintis Kemerdekaan No.42 ",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV. Sababalik Pratama"
+    },
+    {
+      "nama_wilayah": "JAKARTA BARAT",
+      "nama_kecamatan": "GROGOL PETAMBURAN",
+      "nama_gedung": "PT Ciputra Sentra (Mal Ciputra)",
+      "alamat": "Mal Ciputra, Jl. Arteri S. Parman",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV. Sababalik Pratama"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "PULOGADUNG",
+      "nama_gedung": "ARION MALL - PT Arta Madyafam",
+      "alamat": "Jl. Pemuda No.Kav.3, RW.007",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Mapanji Kamila Graha"
+    },
+    {
+      "nama_wilayah": "JAKARTA UTARA",
+      "nama_kecamatan": "PENJARINGAN",
+      "nama_gedung": "PT Duta Wisata Loka - Pluit Village Mall",
+      "alamat": "Jl. Pluit Indah Raya, Jakarta Utara 14450",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. JANSEN PRAMESTHY ABADI"
+    },
+    {
+      "nama_wilayah": "JAKARTA UTARA",
+      "nama_kecamatan": "TANJUNG PRIOK",
+      "nama_gedung": "PPPSRS Apartemen Metro Sunter",
+      "alamat": "Jl. Metro Kencana Raya RT.001 RW.011",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. JANSEN PRAMESTHY ABADI"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "GAMBIR",
+      "nama_gedung": "HOTEL ARYADUTA MENTENG JAKARTA",
+      "alamat": "Jl. Prajurit KKO Usman dan Harun No.44-48, RT.007 RW.001, Jakarta 10110",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. PUTRI ADINDA CAHAYA"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "JAGAKARSA",
+      "nama_gedung": "Rumah Sakit Ali Sibroh Malisi",
+      "alamat": "Jl. Wr. Sila Jl. Gudang Baru No.1, RT.8/RW.5, Cipedak, Kec. Jagakarsa, Kota Jakarta Selatan.",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT Krisna Sugiharta Jaya"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "SENEN",
+      "nama_gedung": "Mall Atrium Senen",
+      "alamat": "Jl. Senen Raya No.135, Senen, Kec. Senen, Kota Jakarta Pusat.",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT Krisna Sugiharta Jaya"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "MENTENG",
+      "nama_gedung": "Mandarin Oriental Hotel Jakarta - PT Pituku Cordova International",
+      "alamat": "Jl. Imam Bonjol, Menteng, Kec. Menteng, Kota Jakarta Pusat, Daerah Khusus Ibukota Jakarta 10310",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT CUAN INTERNATIONAL GROUP"
+    },
+    {
+      "nama_wilayah": "JAKARTA BARAT",
+      "nama_kecamatan": "KALIDERES",
+      "nama_gedung": "SKY TERRACE LAGOON CONDO",
+      "alamat": "l. Tanah Lot Jl. Daan Mogot Baru No.Perum, RT.7/RW.17",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Fino Jaya Mandiri"
+    },
+    {
+      "nama_wilayah": "JAKARTA BARAT",
+      "nama_kecamatan": "KALIDERES",
+      "nama_gedung": "The Bale Daan Mogot",
+      "alamat": "Jl. Tanah Lot No.3 2, RT.2/RW.12",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Fino Jaya Mandiri"
+    },
+    {
+      "nama_wilayah": "JAKARTA BARAT",
+      "nama_kecamatan": "KEMBANGAN",
+      "nama_gedung": "Hypermart - Puri Indah",
+      "alamat": "Jl. Puri Permai No.82 blok w, RT.2/RW.2, Kembangan Sel. Kec. Kembangan, Kota Jakarta Barat",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV. Arindo Mandiri Sejahtera"
+    },
+    {
+      "nama_wilayah": "JAKARTA BARAT",
+      "nama_kecamatan": "CENGKARENG",
+      "nama_gedung": "PT Prima Jaya Teguh Persada",
+      "alamat": "Jl. Pesing Poglar Ex.Pool PPD No.11, Prima Centre, Kedaung Kali Angke, Cengkareng, Jakarta Barat, DKI Jakarta 11710",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. PUTRI ADINDA CAHAYA"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "CILANDAK",
+      "nama_gedung": "Kamboja Residence",
+      "alamat": "l. Poncol Buntu No.5, RT.7/RW.5",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "CILANDAK",
+      "nama_gedung": "PT. Atlas Copco Indonesia",
+      "alamat": "Cibis Park. 203, Jl. TB Simatupang No.2, RT.13/RW.5",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "SETIABUDI",
+      "nama_gedung": "PT Bukalapak",
+      "alamat": "Treasury Tower Lantai 65, District 8 SCBD, Jl. Jendral Sudirman Kav. 52 - 53",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "KEBAYORAN BARU",
+      "nama_gedung": "PT Cushman &amp; Wakefield Indonesia",
+      "alamat": "Jl. Jenderal Sudirman No.5 Tower 2 16th Floo",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "KEBAYORAN BARU",
+      "nama_gedung": "PT Danayasa Arthatama",
+      "alamat": "Artha Graha Building Jl. Jendral Sudirman kav 52-53",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "CAKUNG",
+      "nama_gedung": "PT Global Onkolab Farma",
+      "alamat": "Jl Rw Gatel Kav IIIs, RT.No.36/RW.9",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Wasteforchange Alam Indonesia"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "CEMPAKA PUTIH",
+      "nama_gedung": "PT Cipta Swadaya Resik",
+      "alamat": "Jl. Jend. A. Yani Kav.49, Rawasari, Cempaka Putih, Jakarta Pusat",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Fino Jaya Mandiri"
+    },
+    {
+      "nama_wilayah": "JAKARTA UTARA",
+      "nama_kecamatan": "PENJARINGAN",
+      "nama_gedung": "Mercure Jakarta Pantai Indah Kapuk",
+      "alamat": "Jl. Pantai Indah Kapuk",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. Fino Jaya Mandiri"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "SENEN",
+      "nama_gedung": "PPSC ST. Carolus Vereeniging",
+      "alamat": "Jalan Salemba Raya No. 41 Jakarta Pusat",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT CUAN INTERNATIONAL GROUP"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "KEBAYORAN BARU",
+      "nama_gedung": "PT. upbox environmental solutions",
+      "alamat": "Jln. Jendral Sudirman Kav 52-53 ",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT CUAN INTERNATIONAL GROUP"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "PULOGADUNG",
+      "nama_gedung": "Hotel 1O1 URBAN Jakarta ",
+      "alamat": "l. Pemuda Asli 1 No.9 1, RT.1/RW.3, Rawamangun",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. KUSUMA ABADI"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "KEMAYORAN",
+      "nama_gedung": "K Mall at Menara Jakarta",
+      "alamat": "Jl. Kota Baru Bandar Kemayoran No.C8",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA UTARA",
+      "nama_kecamatan": "CILINCING",
+      "nama_gedung": "PT. Alfa Karsa Persada",
+      "alamat": "Jalan Semarang Blok B3 No. 1",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "KRAMAT JATI",
+      "nama_gedung": "Kantor Pusat Badan Kepegawaian Negara",
+      "alamat": "Jl. Mayor Jendral Sutoyo No.12, RT.4/RW.14",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA UTARA",
+      "nama_kecamatan": "PADEMANGAN",
+      "nama_gedung": "PT. Charoen Pokphand Indonesia, Tbk.",
+      "alamat": "Jl. Ancol Barat VII No.1",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA UTARA",
+      "nama_kecamatan": "PADEMANGAN",
+      "nama_gedung": "PT. Nugen Bioscience Indonesia",
+      "alamat": "Jl. Ancol Barat VI No.1",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "CIPAYUNG",
+      "nama_gedung": "RSUD Cipayung",
+      "alamat": "Jl. Mini III, RT.4/RW.3",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "PT. ARIE KARYA UTAMA"
+    },
+    {
+      "nama_wilayah": "JAKARTA TIMUR",
+      "nama_kecamatan": "CIPAYUNG",
+      "nama_gedung": "PT Orcalindo Lamtama",
+      "alamat": "Jl. Raya Hankam No. 7, RT 004/002, Bambu Apus, Cipayung, Jakarta Timur",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "BLUD UNIT PENGELOLA SAMPAH TERPADU"
+    },
+    {
+      "nama_wilayah": "JAKARTA PUSAT",
+      "nama_kecamatan": "TANAH ABANG",
+      "nama_gedung": "PAM JAYA - IPA Pejompongan",
+      "alamat": "Jl. Penjernihan II, Bendungan Hilir Tanah Abang, Kota Adm Jakarta Pusat, DKI Jakarta 10210",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "BLUD UNIT PENGELOLA SAMPAH TERPADU"
+    },
+    {
+      "nama_wilayah": "JAKARTA UTARA",
+      "nama_kecamatan": "CILINCING",
+      "nama_gedung": "PAM JAYA - CILINCING",
+      "alamat": "RWXQ+XQM, RT.1/RW.2, Cakung Timur, Cilincing, Jakarta Utara, DKI Jakarta 14140",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "BLUD UNIT PENGELOLA SAMPAH TERPADU"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "CILANDAK",
+      "nama_gedung": "CV Tri Mutiara Kirana-Shell TB Simatupang",
+      "alamat": "Jl. TB Simatupang No.10, Cilandak Bar., Kec. Cilandak, Kota Jakarta Selatan, Daerah Khusus Ibukota Jakarta 12430",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "BLUD UNIT PENGELOLA SAMPAH TERPADU"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "CILANDAK",
+      "nama_gedung": "PT Graha Simatupang Propertindo Hotel Swiss-Belinn Simatupang",
+      "alamat": "Jl. R.A. Kartini No.32, RT.7/RW.7, Lb. Bulus, Kec. Cilandak, Kota Jakarta Selatan, Daerah Khusus Ibukota Jakarta 12440",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "BLUD UNIT PENGELOLA SAMPAH TERPADU"
+    },
+    {
+      "nama_wilayah": "JAKARTA BARAT",
+      "nama_kecamatan": "KEBON JERUK",
+      "nama_gedung": "PT AKR CORPORINDO, Tbk",
+      "alamat": "AKR Tower Lantai 26, Jl. Panjang No.5, Kebon Jeruk, Jakarta Barat 11530",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV. Sembilan Daya Guna"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "KEBAYORAN BARU",
+      "nama_gedung": "The Pakubuwono Signature",
+      "alamat": "Jl. Pakubuwono VI No.72 4, RT.4/RW.7",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV PANDAWA MANDIRI"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "KEBAYORAN BARU",
+      "nama_gedung": "1 Park Residences",
+      "alamat": "Jl. Gandaria 1, RT.1/RW.10",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV PANDAWA MANDIRI"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "KEBAYORAN LAMA",
+      "nama_gedung": "PERMATA HIJAU SUITES TOWER",
+      "alamat": "Jl. Bang Pitung No.55, RT.8/RW.11",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV. Kencana Agung"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "MAMPANG PRAPATAN",
+      "nama_gedung": "Menara Tendean",
+      "alamat": "Jl. Kapten Tendean No.20C, RT.4/RW.3",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV. Kencana Agung"
+    },
+    {
+      "nama_wilayah": "JAKARTA SELATAN",
+      "nama_kecamatan": "SETIABUDI",
+      "nama_gedung": "RDTX SQUARE",
+      "alamat": "Jl. Prof. DR. Satrio No.164, RT.4/RW.4",
+      "nama_status_pkm": "Pengangkutan Sampah",
+      "penyedia_jasa_perorangan": "CV. Kencana Agung"
+    }
+  ]
+}
