@@ -174,6 +174,77 @@ def _clean_optional_text(value: str | None) -> str | None:
     return normalized or None
 
 
+_PRICING_BENCHMARK_CACHE: dict = {"value": None, "computed_at": None}
+_PRICING_BENCHMARK_TTL_SECONDS = 300  # 5 minutes
+
+
+def _get_pricing_benchmark(vendor: Vendor) -> float | None:
+    # Median mid-price across all qualified vendors with quotes. Used by the
+    # cost competitiveness scoring so a vendor with a low quote scores higher
+    # than one above the market median. Cached for 5 minutes to avoid a query
+    # per vendor when serializing large lists.
+    from sqlalchemy.orm import object_session
+
+    now = datetime.utcnow()
+    cache = _PRICING_BENCHMARK_CACHE
+    if (
+        cache["value"] is not None
+        and cache["computed_at"] is not None
+        and (now - cache["computed_at"]).total_seconds() < _PRICING_BENCHMARK_TTL_SECONDS
+    ):
+        return cache["value"]
+
+    session = object_session(vendor)
+    if session is None:
+        return cache["value"]
+
+    rows = (
+        session.query(Vendor.price_range_min, Vendor.price_range_max)
+        .filter(
+            Vendor.qualification_status.in_(("qualified", "qualified_with_note")),
+            Vendor.price_range_min.isnot(None),
+            Vendor.price_range_max.isnot(None),
+        )
+        .all()
+    )
+    mid_prices = sorted(
+        (min_p + max_p) / 2.0
+        for min_p, max_p in rows
+        if min_p is not None and max_p is not None
+    )
+    if not mid_prices:
+        return cache["value"]
+    benchmark = float(mid_prices[len(mid_prices) // 2])
+    cache["value"] = benchmark
+    cache["computed_at"] = now
+    return benchmark
+
+
+def _cost_score_comparative(vendor: Vendor) -> float:
+    # Comparative score (0-100) instead of a binary 80/55 indicator. The score
+    # rises when the vendor's mid-price is below the market median and falls
+    # when it is materially above. Returns a neutral 55 when no quote exists
+    # so the binary fallback behavior is preserved for incomplete profiles.
+    if vendor.price_range_min is None or vendor.price_range_max is None:
+        return 55.0
+    mid_price = (float(vendor.price_range_min) + float(vendor.price_range_max)) / 2.0
+    benchmark = _get_pricing_benchmark(vendor)
+    if not benchmark or benchmark <= 0:
+        return 75.0
+    ratio = mid_price / benchmark
+    if ratio <= 0.70:
+        return 95.0
+    if ratio <= 0.85:
+        return 88.0
+    if ratio <= 1.00:
+        return 78.0
+    if ratio <= 1.15:
+        return 68.0
+    if ratio <= 1.30:
+        return 55.0
+    return 42.0
+
+
 def _selection_feature_scores(vendor: Vendor, validation_state: dict) -> dict[str, float]:
     qualification_status = _derive_qualification_status(vendor, validation_state)
     required_docs_uploaded_count = sum(1 for document_type in REQUIRED_DOCUMENT_TYPES if any(document.document_type == document_type for document in vendor.documents))
@@ -194,7 +265,7 @@ def _selection_feature_scores(vendor: Vendor, validation_state: dict) -> dict[st
         else 35.0
     )
     capability_score = 82.0 if vendor.capability and (vendor.capability.capacity_unit or "").strip() else 58.0
-    cost_score = 80.0 if vendor.price_range_min is not None and vendor.price_range_max is not None else 55.0
+    cost_score = _cost_score_comparative(vendor)
     fit_score = 82.0 if (vendor.service_coverage or "").strip() else 58.0
     experience_score = float(
         min(
@@ -1094,10 +1165,20 @@ def list_vendor_profiles(
     ready_filter: bool | None = None,
     page: int = 1,
     page_size: int = 20,
+    qualified_only: bool = False,
 ) -> dict:
     query = _vendor_query(db)
     if status_filter:
         query = query.filter(Vendor.status == status_filter)
+
+    if qualified_only:
+        # Used by the Ranking & Recommendation page so it does not paginate
+        # vendors that have not passed qualification yet. Matches the boundary
+        # between Stage 1 (Review) and Stage 2 (Selection).
+        query = query.filter(
+            Vendor.status == "approved",
+            Vendor.qualification_status.in_(("qualified", "qualified_with_note")),
+        )
 
     normalized_search = (search or "").strip().lower()
     if normalized_search:

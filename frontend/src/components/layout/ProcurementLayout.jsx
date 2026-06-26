@@ -15,18 +15,6 @@ const MENU = [
     icon: "clipboard",
     match: ["/procurement/evaluation", "/procurement/evaluations"],
   },
-  {
-    title: "Analytics",
-    path: "/procurement/analytics",
-    icon: "barChart",
-    match: ["/procurement/analytics", "/procurement/history"],
-  },
-  {
-    title: "Criteria",
-    path: "/procurement/evaluation-criteria",
-    icon: "shield",
-    match: ["/procurement/evaluation-criteria"],
-  },
   { title: "Profile", path: "/procurement/profile", icon: "user", match: ["/procurement/profile"] },
 ]
 

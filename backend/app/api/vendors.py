@@ -207,12 +207,15 @@ def list_vendor_profiles_route(
     status_filter: str | None = Query(default=None, alias="status"),
     search: str | None = Query(default=None, alias="q"),
     ready: bool | None = Query(default=None),
+    qualified_only: bool = Query(default=False, alias="qualified_only"),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
     db: Session = Depends(get_db),
     current_user=Depends(admin_or_procurement),
 ):
-    return list_vendor_profiles(db, status_filter, search, ready, page, page_size)
+    return list_vendor_profiles(
+        db, status_filter, search, ready, page, page_size, qualified_only=qualified_only
+    )
 
 
 @router.get("/dashboard-summary")

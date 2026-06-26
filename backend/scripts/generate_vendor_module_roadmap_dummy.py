@@ -24,12 +24,43 @@ SELECTION_VENDOR_COUNT = 1000
 # not yet available. Disable by leaving the env var unset to fall back to the
 # original generator behaviour.
 USE_HYBRID = os.getenv("USE_HYBRID_GENERATOR", "false").strip().lower() in {"1", "true", "yes"}
+# HYBRID_SOURCE picks which real-data file backs the hybrid identities:
+#   "excel" -> anonymized Excel client data (vendors_real.csv, ~1163 rows)
+#   "dlh"   -> DLH Jakarta licensed vendors (dlh_vendor_enriched.csv, 65 rows)
+HYBRID_SOURCE = os.getenv("HYBRID_SOURCE", "excel").strip().lower()
 REAL_DATA_DIR = ROOT / "fixtures" / "vendor_real"
 REAL_IDENTITIES_PATH = REAL_DATA_DIR / "vendors_real.csv"
+DLH_VENDORS_PATH = REAL_DATA_DIR / "dlh_vendor_enriched.csv"
 TIER1_DISTRIBUTION_PATH = REAL_DATA_DIR / "tier1_distribution_summary.json"
 
 
+def _normalize_dlh_row(row: dict, fallback_index: int) -> dict:
+    # Convert DLH enriched schema into the {vendor_code, city, ...} shape the
+    # main loop expects. The original company name becomes vendor_code so the
+    # dataset stays verifiable against the public UPST DLH registry.
+    import re as _re
+    name = (row.get("vendor_name") or "").strip()
+    code_safe = _re.sub(r"[^A-Za-z0-9]+", "_", name).strip("_")[:48]
+    vendor_code = code_safe or f"DLH-{fallback_index:04d}"
+    coverage = [part.strip() for part in (row.get("coverage_areas") or "").split("|") if part.strip()]
+    city = coverage[0].title() if coverage else "Jakarta"
+    return {
+        "vendor_code": vendor_code,
+        "display_name": name,
+        "city": city,
+        "tier": (row.get("tier") or "low").strip(),
+        "has_dlh_permit": (row.get("has_dlh_permit") or "").strip().lower() == "true",
+    }
+
+
 def _load_real_identities() -> list[dict]:
+    if HYBRID_SOURCE == "dlh":
+        if not DLH_VENDORS_PATH.exists():
+            return []
+        with DLH_VENDORS_PATH.open(newline="", encoding="utf-8") as fh:
+            raw = list(csv.DictReader(fh))
+        return [_normalize_dlh_row(row, idx + 1) for idx, row in enumerate(raw)]
+
     if not REAL_IDENTITIES_PATH.exists():
         return []
     with REAL_IDENTITIES_PATH.open(newline="", encoding="utf-8") as fh:
@@ -50,8 +81,11 @@ if USE_HYBRID and (not REAL_IDENTITIES or not TIER1_DISTRIBUTION):
     # producing a half-real dataset that would be impossible to defend.
     raise RuntimeError(
         "Hybrid generator requested but real-data inputs are missing. "
-        f"Expected: {REAL_IDENTITIES_PATH} and {TIER1_DISTRIBUTION_PATH}. "
-        "Run extract_tier1_anchor.py and clean_real_vendor_data.py first."
+        f"Source={HYBRID_SOURCE!r} — expected "
+        f"{(DLH_VENDORS_PATH if HYBRID_SOURCE == 'dlh' else REAL_IDENTITIES_PATH)} "
+        f"and {TIER1_DISTRIBUTION_PATH}. "
+        "Run fetch_dlh_data.py + enrich_dlh_vendor_data.py (for dlh) or "
+        "extract_tier1_anchor.py + clean_real_vendor_data.py (for excel) first."
     )
 
 
@@ -530,6 +564,11 @@ def _capability_strength_from_anchor(capabilities: dict[str, bool]) -> float:
 
 
 def build_initial_selection_tables(total_vendors: int = SELECTION_VENDOR_COUNT) -> tuple[list[dict], list[dict]]:
+    # Tracks vendor IDs already emitted so we can disambiguate collisions when
+    # two real-data rows sanitize to the same identifier (e.g. similar company
+    # names). Synthetic IDs are inherently unique so they never collide.
+    global _SEEN_VENDOR_IDS
+    _SEEN_VENDOR_IDS = set()
     cities = [
         "Jakarta",
         "Bekasi",
@@ -590,16 +629,23 @@ def build_initial_selection_tables(total_vendors: int = SELECTION_VENDOR_COUNT) 
     for index in range(1, total_vendors + 1):
         # ── Identity & capability: hybrid mode draws from real data + anchor distribution ──
         real_row = REAL_IDENTITIES[index - 1] if (USE_HYBRID and index - 1 < len(REAL_IDENTITIES)) else None
-        if USE_HYBRID and real_row:
-            vendor_id = real_row.get("vendor_code") or f"SELV-{index:04d}"
-            # City: prefer real value when present, else fall back to the cyclic list
-            city = real_row.get("city") or cities[(index - 1) % len(cities)]
-            # Service mix follows the Tier 1 distribution and maps to generator's labels
+        if USE_HYBRID:
+            # Identity: real when available, synthetic otherwise. Dedupe synthetic
+            # vs real collisions by appending the row index when needed.
+            if real_row:
+                base_id = real_row.get("vendor_code") or f"SELV-{index:04d}"
+                vendor_id = base_id if base_id not in _SEEN_VENDOR_IDS else f"{base_id}-{index:04d}"
+                city = real_row.get("city") or cities[(index - 1) % len(cities)]
+            else:
+                vendor_id = f"SELV-{index:04d}"
+                city = cities[(index - 1) % len(cities)]
+            _SEEN_VENDOR_IDS.add(vendor_id)
+            # Service & capability sampling runs for every vendor in hybrid mode so
+            # synthetic rows still follow the anchor distribution rather than a
+            # uniform round-robin.
             anchor_service = _sample_anchor_service_type()
             service_type = HYBRID_SERVICE_TYPE_MAP.get(anchor_service, service_types[(index - 1) % len(service_types)])
-            # Capability flags sampled conditional on the anchor service type
             anchor_caps = _sample_anchor_capabilities(anchor_service)
-            # Pick a primary vehicle from the sampled capability set
             present_caps = [key for key, present in anchor_caps.items() if present]
             if present_caps:
                 primary_cap = RNG.choice(present_caps)
@@ -783,7 +829,14 @@ def build_initial_selection_tables(total_vendors: int = SELECTION_VENDOR_COUNT) 
                 "submission_batch": f"BATCH-{(index - 1) // 100 + 1:02d}",
                 "submission_period": submission_period,
                 "created_at": iso_timestamp(created_at),
-                "company_name": f"PT Kandidat Vendor Logistik {index:04d}",
+                # Real DLH vendors keep their authentic company name so the
+                # dataset is verifiable against the public UPST DLH registry.
+                # Synthetic supplement uses a neutral numbered label.
+                "company_name": (
+                    (real_row.get("display_name") or "").strip()
+                    if real_row and (real_row.get("display_name") or "").strip()
+                    else f"PT Vendor Logistik {index:04d}"
+                ),
                 "contact_person": f"Contact Vendor {index:04d}",
                 "email": f"selection.vendor{index:04d}@example.com",
                 "phone": f"+62812{index:07d}",
@@ -1516,10 +1569,11 @@ def main() -> None:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
     if USE_HYBRID:
+        identity_path = DLH_VENDORS_PATH if HYBRID_SOURCE == "dlh" else REAL_IDENTITIES_PATH
         print(
-            f"Hybrid mode ON — using {len(REAL_IDENTITIES)} real identities from "
-            f"{REAL_IDENTITIES_PATH.name} and anchor distribution (n={TIER1_DISTRIBUTION.get('n_vendors', 0)}) "
-            f"from {TIER1_DISTRIBUTION_PATH.name}."
+            f"Hybrid mode ON (source={HYBRID_SOURCE!r}) — using {len(REAL_IDENTITIES)} "
+            f"real identities from {identity_path.name} and anchor distribution "
+            f"(n={TIER1_DISTRIBUTION.get('n_vendors', 0)}) from {TIER1_DISTRIBUTION_PATH.name}."
         )
     else:
         print("Hybrid mode OFF — using fully synthetic identities (legacy behaviour).")

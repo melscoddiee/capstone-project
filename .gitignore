@@ -40,3 +40,11 @@ __pycache__/
 osrm-data/
 
 n8n-data/
+
+# Vendor real data — anonymization mappings are PRIVATE
+backend/fixtures/vendor_real/anonymization_map.csv
+backend/fixtures/vendor_real/tier1_evidence_map.csv
+
+
+# Local DB backups (vendor tables, etc) — never commit
+backend/backups/
