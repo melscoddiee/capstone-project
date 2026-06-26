@@ -7,34 +7,34 @@ import { useRegisterPageSnapshot } from "../../hooks/usePageSnapshot"
 import { getVendorDashboardSummary, getVendorEvaluationRanking, listVendorsPage } from "../../lib/vendorsApi"
 
 const CATEGORY_STYLES = {
-  Good: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-  Average: "bg-amber-50 text-amber-700 ring-amber-200",
-  Poor: "bg-rose-50 text-rose-700 ring-rose-200",
-  "Not Evaluated": "bg-slate-50 text-slate-600 ring-slate-200",
+  Good: "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-400/10 dark:text-emerald-100 dark:ring-emerald-300/30",
+  Average: "bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-400/10 dark:text-amber-100 dark:ring-amber-300/30",
+  Poor: "bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-400/10 dark:text-rose-100 dark:ring-rose-300/30",
+  "Not Evaluated": "bg-slate-50 text-slate-600 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700",
 }
 
 const STATUS_STYLES = {
-  approved: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-  pending: "bg-amber-50 text-amber-700 ring-amber-200",
-  rejected: "bg-rose-50 text-rose-700 ring-rose-200",
-  ready: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-  incomplete: "bg-slate-50 text-slate-600 ring-slate-200",
-  verified: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-  missing: "bg-slate-50 text-slate-600 ring-slate-200",
+  approved: "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-400/10 dark:text-emerald-100 dark:ring-emerald-300/30",
+  pending: "bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-400/10 dark:text-amber-100 dark:ring-amber-300/30",
+  rejected: "bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-400/10 dark:text-rose-100 dark:ring-rose-300/30",
+  ready: "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-400/10 dark:text-emerald-100 dark:ring-emerald-300/30",
+  incomplete: "bg-slate-50 text-slate-600 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700",
+  verified: "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-400/10 dark:text-emerald-100 dark:ring-emerald-300/30",
+  missing: "bg-slate-50 text-slate-600 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700",
 }
 
 const CATEGORY_CHART_COLORS = {
-  Good: { hex: "#10b981", bg: "bg-emerald-500", text: "text-emerald-700" },
-  Average: { hex: "#f59e0b", bg: "bg-amber-500", text: "text-amber-700" },
-  Poor: { hex: "#f43f5e", bg: "bg-rose-500", text: "text-rose-700" },
-  "Not Evaluated": { hex: "#94a3b8", bg: "bg-slate-400", text: "text-slate-600" },
+  Good: { hex: "#10b981", bg: "bg-emerald-500", text: "text-emerald-700 dark:text-emerald-300" },
+  Average: { hex: "#f59e0b", bg: "bg-amber-500", text: "text-amber-700 dark:text-amber-300" },
+  Poor: { hex: "#f43f5e", bg: "bg-rose-500", text: "text-rose-700 dark:text-rose-300" },
+  "Not Evaluated": { hex: "#94a3b8", bg: "bg-slate-400", text: "text-slate-600 dark:text-slate-400" },
 }
 
 const DECISION_STYLES = {
-  teal: "bg-teal-50 text-teal-700 ring-teal-100",
-  amber: "bg-amber-50 text-amber-700 ring-amber-100",
-  emerald: "bg-emerald-50 text-emerald-700 ring-emerald-100",
-  rose: "bg-rose-50 text-rose-700 ring-rose-100",
+  teal: "bg-teal-50 text-teal-700 ring-teal-100 dark:bg-teal-400/10 dark:text-teal-100 dark:ring-teal-300/30",
+  amber: "bg-amber-50 text-amber-700 ring-amber-100 dark:bg-amber-400/10 dark:text-amber-100 dark:ring-amber-300/30",
+  emerald: "bg-emerald-50 text-emerald-700 ring-emerald-100 dark:bg-emerald-400/10 dark:text-emerald-100 dark:ring-emerald-300/30",
+  rose: "bg-rose-50 text-rose-700 ring-rose-100 dark:bg-rose-400/10 dark:text-rose-100 dark:ring-rose-300/30",
 }
 
 function formatDate(value) {
@@ -70,7 +70,7 @@ function Badge({ value, type = "category" }) {
   const styles = type === "status" ? STATUS_STYLES : CATEGORY_STYLES
 
   return (
-    <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold capitalize ring-1 ${styles[normalized] || "bg-slate-50 text-slate-600 ring-slate-200"}`}>
+    <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold capitalize ring-1 ${styles[normalized] || "bg-slate-50 text-slate-600 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700"}`}>
       {normalized}
     </span>
   )
@@ -125,33 +125,36 @@ function getDecisionCue(row) {
   }
 }
 
-function SummaryCard({ label, value, helper, icon, tone = "teal", trend }) {
+function SummaryCard({ label, value, helper, icon, tone = "teal", trend, index = 0 }) {
   const tones = {
-    teal: "bg-teal-50 text-teal-700 ring-teal-100",
-    amber: "bg-amber-50 text-amber-700 ring-amber-100",
-    emerald: "bg-emerald-50 text-emerald-700 ring-emerald-100",
-    rose: "bg-rose-50 text-rose-700 ring-rose-100",
-    sky: "bg-sky-50 text-sky-700 ring-sky-100",
+    teal: "bg-teal-50 text-teal-700 ring-teal-100 dark:bg-teal-400/10 dark:text-teal-100 dark:ring-teal-300/30",
+    amber: "bg-amber-50 text-amber-700 ring-amber-100 dark:bg-amber-400/10 dark:text-amber-100 dark:ring-amber-300/30",
+    emerald: "bg-emerald-50 text-emerald-700 ring-emerald-100 dark:bg-emerald-400/10 dark:text-emerald-100 dark:ring-emerald-300/30",
+    rose: "bg-rose-50 text-rose-700 ring-rose-100 dark:bg-rose-400/10 dark:text-rose-100 dark:ring-rose-300/30",
+    sky: "bg-sky-50 text-sky-700 ring-sky-100 dark:bg-sky-400/10 dark:text-sky-100 dark:ring-sky-300/30",
   }
 
   return (
-    <div className="rounded-lg border border-slate-200/80 bg-white p-4 shadow-sm">
+    <div
+      className="group rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-teal-200 hover:shadow-lg hover:shadow-teal-500/10 dark:border-slate-700/70 dark:bg-slate-950 dark:hover:border-teal-400/40 dark:hover:shadow-teal-400/5 motion-safe:animate-[procurement-fade-in-up_400ms_ease-out_backwards]"
+      style={{ animationDelay: `${index * 60}ms` }}
+    >
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{label}</p>
-          <p className="mt-2 text-2xl font-semibold tracking-tight text-slate-950">{value}</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">{label}</p>
+          <p className="mt-2 text-3xl font-semibold tracking-tight text-slate-950 transition-colors group-hover:text-teal-700 dark:text-white dark:group-hover:text-teal-200">{value}</p>
         </div>
-        <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ring-1 ${tones[tone] || tones.teal}`}>
+        <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1 transition-transform duration-300 group-hover:scale-110 ${tones[tone] || tones.teal}`}>
           <DashboardIcon name={icon} className="h-4 w-4" />
         </div>
       </div>
-      <div className="mt-2 flex flex-wrap items-center gap-2">
+      <div className="mt-3 flex flex-wrap items-center gap-2">
         {trend ? (
-          <span className="rounded-full bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-500 ring-1 ring-slate-100">
+          <span className="rounded-full bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-500 ring-1 ring-slate-100 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700">
             {trend}
           </span>
         ) : null}
-        <p className="text-xs leading-5 text-slate-500">{helper}</p>
+        <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">{helper}</p>
       </div>
     </div>
   )
@@ -163,9 +166,9 @@ function DonutChart({ rows, total, selected, onSelect }) {
 
   return (
     <div className="grid gap-4 sm:grid-cols-[120px_1fr] sm:items-center">
-      <div className="relative mx-auto h-28 w-28">
+      <div className="relative mx-auto h-28 w-28 motion-safe:animate-[procurement-fade-in_600ms_ease-out_200ms_backwards]">
         <svg className="h-full w-full -rotate-90" viewBox="0 0 42 42" role="img" aria-label="Vendor category distribution">
-          <circle cx="21" cy="21" r="15.915" fill="none" stroke="#e2e8f0" strokeWidth="6" />
+          <circle cx="21" cy="21" r="15.915" fill="none" stroke="currentColor" strokeWidth="6" className="text-slate-200 dark:text-slate-800" />
           {safeTotal
             ? rows.map((row) => {
                 const share = (row.value / safeTotal) * 100
@@ -185,19 +188,20 @@ function DonutChart({ rows, total, selected, onSelect }) {
                     strokeDashoffset={currentOffset}
                     strokeLinecap="round"
                     strokeWidth="6"
+                    style={{ transition: "stroke-dasharray 600ms ease-out, stroke-dashoffset 600ms ease-out" }}
                   />
                 )
               })
             : null}
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-          <p className="text-xl font-semibold text-slate-950">{safeTotal}</p>
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">vendors</p>
+          <p className="text-2xl font-semibold text-slate-950 dark:text-white">{safeTotal}</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">vendors</p>
         </div>
       </div>
 
       <div className="space-y-2">
-        {rows.map((row) => {
+        {rows.map((row, idx) => {
           const percentage = safeTotal ? Math.round((row.value / safeTotal) * 100) : 0
           const active = selected === row.label
 
@@ -206,15 +210,18 @@ function DonutChart({ rows, total, selected, onSelect }) {
               key={row.label}
               type="button"
               onClick={() => onSelect(selected === row.label ? "all" : row.label)}
-              className={`flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-left transition ${
-                active ? "border-teal-300 bg-teal-50" : "border-slate-100 bg-slate-50 hover:bg-white"
+              className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left transition-all duration-200 motion-safe:animate-[procurement-fade-in-up_400ms_ease-out_backwards] ${
+                active
+                  ? "border-teal-300 bg-teal-50 dark:border-teal-400/50 dark:bg-teal-400/10"
+                  : "border-slate-100 bg-slate-50 hover:-translate-y-0.5 hover:border-teal-200 hover:bg-white dark:border-slate-800 dark:bg-slate-900 dark:hover:border-teal-400/40 dark:hover:bg-slate-900/60"
               }`}
+              style={{ animationDelay: `${300 + idx * 60}ms` }}
             >
               <span className="flex min-w-0 items-center gap-2">
                 <span className={`h-3 w-3 shrink-0 rounded-full ${row.bg}`} />
-                <span className="truncate text-sm font-semibold text-slate-700">{row.label}</span>
+                <span className="truncate text-sm font-semibold text-slate-700 dark:text-slate-200">{row.label}</span>
               </span>
-              <span className="text-xs font-semibold text-slate-500">
+              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                 {row.value} · {percentage}%
               </span>
             </button>
@@ -247,16 +254,23 @@ function TopVendorBarChart({ rows }) {
         const width = Math.max((score / maxScore) * 100, 8)
 
         return (
-          <div key={row.id} className="rounded-lg bg-slate-50 p-3">
+          <div
+            key={row.id}
+            className="rounded-xl bg-gradient-to-r from-slate-50 to-slate-50/40 p-3.5 transition-all duration-200 hover:from-teal-50 hover:to-teal-50/40 dark:from-slate-900 dark:to-slate-900/40 dark:hover:from-teal-400/10 dark:hover:to-teal-400/5 motion-safe:animate-[procurement-fade-in-up_400ms_ease-out_backwards]"
+            style={{ animationDelay: `${index * 80}ms` }}
+          >
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-slate-800">{row.vendorName}</p>
-                <p className="mt-1 text-xs text-slate-400">Rank {index + 1}</p>
+                <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{row.vendorName}</p>
+                <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">Rank {index + 1}</p>
               </div>
-              <p className="text-sm font-semibold text-slate-950">{score}</p>
+              <p className="text-base font-semibold text-slate-950 dark:text-white">{score}</p>
             </div>
-            <div className="mt-3 h-2 rounded-full bg-white">
-              <div className="h-2 rounded-full bg-teal-600" style={{ width: `${width}%` }} />
+            <div className="mt-3 h-2 overflow-hidden rounded-full bg-white dark:bg-slate-800">
+              <div
+                className="h-2 rounded-full bg-gradient-to-r from-teal-500 to-teal-600 motion-safe:animate-[procurement-grow-x_700ms_ease-out_backwards]"
+                style={{ width: `${width}%`, animationDelay: `${100 + index * 80}ms` }}
+              />
             </div>
           </div>
         )
@@ -273,20 +287,27 @@ function VerificationPipelineChart({ rows }) {
         const width = Math.max(percentage, row.value ? 8 : 0)
 
         return (
-          <div key={row.label} className="relative rounded-lg border border-slate-100 bg-slate-50 p-3">
+          <div
+            key={row.label}
+            className="relative rounded-xl border border-slate-100 bg-slate-50 p-3.5 transition-all duration-200 hover:border-teal-300 hover:bg-white dark:border-slate-800 dark:bg-slate-900 dark:hover:border-teal-400/50 dark:hover:bg-slate-900/40 motion-safe:animate-[procurement-fade-in-up_400ms_ease-out_backwards]"
+            style={{ animationDelay: `${index * 80}ms` }}
+          >
             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-3">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-xs font-semibold text-teal-700 ring-1 ring-slate-100">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white text-xs font-semibold text-teal-700 ring-1 ring-slate-100 dark:bg-slate-800 dark:text-teal-200 dark:ring-slate-700">
                   {index + 1}
                 </div>
-                <p className="truncate text-sm font-semibold text-slate-800">{row.label}</p>
+                <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{row.label}</p>
               </div>
-              <p className="text-xs font-semibold text-slate-500">
+              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                 {row.value}/{row.total} · {percentage}%
               </p>
             </div>
-            <div className="mt-3 h-2 rounded-full bg-white">
-              <div className="h-2 rounded-full bg-teal-600" style={{ width: `${width}%` }} />
+            <div className="mt-3 h-2 overflow-hidden rounded-full bg-white dark:bg-slate-800">
+              <div
+                className="h-2 rounded-full bg-gradient-to-r from-teal-500 to-teal-600 motion-safe:animate-[procurement-grow-x_700ms_ease-out_backwards]"
+                style={{ width: `${width}%`, animationDelay: `${150 + index * 80}ms` }}
+              />
             </div>
           </div>
         )
@@ -307,14 +328,15 @@ function ProcurementInsightSummary({ topVendor, dominantCategory, poorCount }) {
     : "No evaluated vendor is currently in the Poor category."
 
   return (
-    <div className="rounded-lg border border-teal-100 bg-teal-50 p-4 text-teal-900">
-      <div className="flex items-center gap-3">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-teal-700">
-          <DashboardIcon name="info" className="h-4 w-4" />
+    <div className="relative overflow-hidden rounded-2xl border border-teal-200 bg-gradient-to-br from-teal-50 to-teal-100/50 p-5 text-teal-900 shadow-sm dark:border-teal-400/30 dark:from-teal-950/40 dark:to-teal-900/20 dark:text-teal-100 motion-safe:animate-[procurement-fade-in_500ms_ease-out_350ms_backwards]">
+      <div className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-teal-300/20 blur-2xl dark:bg-teal-400/10" aria-hidden="true" />
+      <div className="relative flex items-center gap-3">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-teal-700 shadow-sm dark:bg-teal-400/10 dark:text-teal-200">
+          <DashboardIcon name="info" className="h-5 w-5" />
         </div>
         <div>
           <p className="font-semibold">Decision support note</p>
-          <p className="mt-1 text-sm leading-5 text-teal-700">
+          <p className="mt-1 text-sm leading-5 text-teal-700 dark:text-teal-200">
             {topVendorText} {categoryText} {improvementText}
           </p>
         </div>
@@ -346,20 +368,39 @@ function InsightCard({ icon, title, detail, tone = "teal" }) {
 function DashboardSkeleton() {
   return (
     <div className="space-y-5">
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
-        {Array.from({ length: 6 }).map((_, index) => (
-          <div key={index} className="rounded-lg border border-slate-100 bg-white p-4 shadow-sm">
-            <div className="h-4 w-24 animate-pulse rounded bg-slate-100" />
-            <div className="mt-3 h-7 w-16 animate-pulse rounded bg-slate-100" />
-            <div className="mt-3 h-4 w-full animate-pulse rounded bg-slate-100" />
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        {Array.from({ length: 4 }).map((_, index) => (
+          <div
+            key={index}
+            className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-700/70 dark:bg-slate-950"
+            style={{ animationDelay: `${index * 60}ms` }}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div className="space-y-2">
+                <div className="h-3 w-24 animate-pulse rounded-full bg-slate-100 dark:bg-slate-800" />
+                <div className="h-8 w-16 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
+              </div>
+              <div className="h-10 w-10 animate-pulse rounded-xl bg-slate-100 dark:bg-slate-800" />
+            </div>
+            <div className="mt-3 h-3 w-full animate-pulse rounded-full bg-slate-100 dark:bg-slate-800" />
           </div>
         ))}
       </div>
-      <div className="rounded-lg border border-slate-100 bg-white p-4 shadow-sm">
-        <div className="h-5 w-48 animate-pulse rounded bg-slate-100" />
-        <div className="mt-4 space-y-3">
-          {Array.from({ length: 6 }).map((_, index) => (
-            <div key={index} className="h-12 animate-pulse rounded bg-slate-100" />
+      <div className="grid gap-5 xl:grid-cols-[1.08fr_0.92fr]">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-700/70 dark:bg-slate-950">
+          <div className="h-5 w-40 animate-pulse rounded-full bg-slate-100 dark:bg-slate-800" />
+          <div className="mt-4 space-y-2.5">
+            {Array.from({ length: 4 }).map((_, index) => (
+              <div key={index} className="h-14 animate-pulse rounded-xl bg-slate-100 dark:bg-slate-800" />
+            ))}
+          </div>
+        </div>
+        <div className="space-y-5">
+          {Array.from({ length: 2 }).map((_, index) => (
+            <div key={index} className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-700/70 dark:bg-slate-950">
+              <div className="h-5 w-32 animate-pulse rounded-full bg-slate-100 dark:bg-slate-800" />
+              <div className="mt-4 h-20 animate-pulse rounded-xl bg-slate-100 dark:bg-slate-800" />
+            </div>
           ))}
         </div>
       </div>
@@ -471,31 +512,31 @@ function buildWorkQueue(rows) {
 
 function WorkQueuePanel({ items, onNavigate }) {
   const toneStyles = {
-    rose: "bg-rose-50 text-rose-700",
-    amber: "bg-amber-50 text-amber-700",
-    teal: "bg-teal-50 text-teal-700",
-    emerald: "bg-emerald-50 text-emerald-700",
+    rose: "bg-rose-50 text-rose-700 dark:bg-rose-400/10 dark:text-rose-100",
+    amber: "bg-amber-50 text-amber-700 dark:bg-amber-400/10 dark:text-amber-100",
+    teal: "bg-teal-50 text-teal-700 dark:bg-teal-400/10 dark:text-teal-100",
+    emerald: "bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-100",
   }
   const badgeStyles = {
-    rose: "bg-rose-50 text-rose-700 ring-rose-100",
-    amber: "bg-amber-50 text-amber-700 ring-amber-100",
-    teal: "bg-teal-50 text-teal-700 ring-teal-100",
-    emerald: "bg-emerald-50 text-emerald-700 ring-emerald-100",
+    rose: "bg-rose-50 text-rose-700 ring-rose-100 dark:bg-rose-400/10 dark:text-rose-100 dark:ring-rose-300/30",
+    amber: "bg-amber-50 text-amber-700 ring-amber-100 dark:bg-amber-400/10 dark:text-amber-100 dark:ring-amber-300/30",
+    teal: "bg-teal-50 text-teal-700 ring-teal-100 dark:bg-teal-400/10 dark:text-teal-100 dark:ring-teal-300/30",
+    emerald: "bg-emerald-50 text-emerald-700 ring-emerald-100 dark:bg-emerald-400/10 dark:text-emerald-100 dark:ring-emerald-300/30",
   }
 
   return (
-    <section className="rounded-lg border border-slate-100 bg-white p-4 shadow-sm">
+    <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 motion-safe:animate-[procurement-fade-in-up_500ms_ease-out_200ms_backwards]">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <p className="text-xl font-semibold text-slate-950">Work queue</p>
-          <p className="mt-1 text-sm leading-5 text-slate-500">
+          <p className="text-xl font-semibold text-slate-950 dark:text-white">Work queue</p>
+          <p className="mt-1 text-sm leading-5 text-slate-500 dark:text-slate-400">
             Operational vendor tasks first: review blockers, due evaluations, and follow-up decisions.
           </p>
         </div>
         <button
           type="button"
           onClick={() => onNavigate("/procurement/vendors")}
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 transition-all hover:border-teal-300 hover:bg-teal-50 hover:text-teal-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-teal-400/50 dark:hover:bg-teal-400/10 dark:hover:text-teal-100"
         >
           <DashboardIcon name="building" className="h-4 w-4" />
           View All
@@ -504,19 +545,20 @@ function WorkQueuePanel({ items, onNavigate }) {
 
       <div className="mt-4 space-y-2.5">
         {items.length ? (
-          items.map((item) => (
+          items.map((item, idx) => (
             <button
               key={item.id}
               type="button"
               onClick={() => onNavigate(item.path)}
-              className="grid w-full gap-3 rounded-lg border border-slate-100 bg-white p-3 text-left transition hover:border-teal-200 hover:bg-teal-50 sm:grid-cols-[38px_minmax(0,1fr)_auto] sm:items-center"
+              className="grid w-full gap-3 rounded-xl border border-slate-100 bg-white p-3.5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-teal-300 hover:bg-teal-50/60 hover:shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:hover:border-teal-400/50 dark:hover:bg-teal-400/5 sm:grid-cols-[40px_minmax(0,1fr)_auto] sm:items-center motion-safe:animate-[procurement-fade-in-up_400ms_ease-out_backwards]"
+              style={{ animationDelay: `${300 + idx * 80}ms` }}
             >
-              <span className={`flex h-9 w-9 items-center justify-center rounded-lg ${toneStyles[item.tone] || toneStyles.teal}`}>
+              <span className={`flex h-9 w-9 items-center justify-center rounded-xl transition-transform duration-200 hover:scale-110 ${toneStyles[item.tone] || toneStyles.teal}`}>
                 <DashboardIcon name={item.icon} className="h-4 w-4" />
               </span>
               <span className="min-w-0">
-                <span className="block font-semibold text-slate-950">{item.title}</span>
-                <span className="mt-1 block text-xs leading-5 text-slate-500">{item.detail}</span>
+                <span className="block font-semibold text-slate-950 dark:text-white">{item.title}</span>
+                <span className="mt-1 block text-xs leading-5 text-slate-500 dark:text-slate-400">{item.detail}</span>
               </span>
               <span className={`inline-flex w-fit rounded-full px-3 py-1 text-xs font-semibold ring-1 ${badgeStyles[item.tone] || badgeStyles.teal}`}>
                 {item.badge}
@@ -524,7 +566,7 @@ function WorkQueuePanel({ items, onNavigate }) {
             </button>
           ))
         ) : (
-          <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-400">
+          <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-500">
             No urgent vendor tasks right now.
           </div>
         )}
@@ -535,30 +577,30 @@ function WorkQueuePanel({ items, onNavigate }) {
 
 function RecommendationSnapshot({ topVendor, onNavigate }) {
   return (
-    <section className="rounded-lg border border-slate-100 bg-white p-4 shadow-sm">
+    <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 motion-safe:animate-[procurement-fade-in-up_500ms_ease-out_250ms_backwards]">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <p className="text-xl font-semibold text-slate-950">Recommendation snapshot</p>
-          <p className="mt-1 text-sm leading-5 text-slate-500">
+          <p className="text-xl font-semibold text-slate-950 dark:text-white">Recommendation snapshot</p>
+          <p className="mt-1 text-sm leading-5 text-slate-500 dark:text-slate-400">
             Quick shortlist context before opening the full ranking page.
           </p>
         </div>
         <button
           type="button"
           onClick={() => onNavigate("/procurement/recommendations")}
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 transition-all hover:border-teal-300 hover:bg-teal-50 hover:text-teal-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-teal-400/50 dark:hover:bg-teal-400/10 dark:hover:text-teal-100"
         >
           <DashboardIcon name="star" className="h-4 w-4" />
           Open
         </button>
       </div>
 
-      <div className="mt-4 rounded-lg border border-slate-100 bg-slate-50 p-3">
-        <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Current strongest vendor</p>
-        <p className="mt-2 text-lg font-semibold text-slate-950">
+      <div className="mt-4 rounded-xl border border-slate-100 bg-gradient-to-br from-slate-50 to-teal-50/40 p-4 dark:border-slate-800 dark:from-slate-900 dark:to-teal-950/30">
+        <p className="text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">Current strongest vendor</p>
+        <p className="mt-2 text-lg font-semibold text-slate-950 dark:text-white">
           {topVendor?.vendorName || "No evaluated vendor yet"}
         </p>
-        <p className="mt-2 text-sm leading-5 text-slate-500">
+        <p className="mt-2 text-sm leading-5 text-slate-500 dark:text-slate-400">
           {topVendor
             ? `Current score ${topVendor.kpiScore}. Use ranking details before making a shortlist decision.`
             : "Submit evaluations to activate recommendation support."}
@@ -570,13 +612,13 @@ function RecommendationSnapshot({ topVendor, onNavigate }) {
 
 function CategoryHealthPanel({ rows, total, selected, onSelect }) {
   return (
-    <section className="rounded-lg border border-slate-100 bg-white p-4 shadow-sm">
+    <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 motion-safe:animate-[procurement-fade-in-up_500ms_ease-out_300ms_backwards]">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <p className="text-xl font-semibold text-slate-950">Category health</p>
-          <p className="mt-1 text-sm text-slate-500">Decision support category mix.</p>
+          <p className="text-xl font-semibold text-slate-950 dark:text-white">Category health</p>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Decision support category mix.</p>
         </div>
-        <DashboardIcon name="barChart" className="h-5 w-5 text-teal-700" />
+        <DashboardIcon name="barChart" className="h-5 w-5 text-teal-700 dark:text-teal-300" />
       </div>
       <div className="mt-4">
         <DonutChart rows={rows} total={total} selected={selected} onSelect={onSelect} />
@@ -823,18 +865,34 @@ export default function ProcurementDashboard() {
 
   return (
     <ProcurementLayout>
-      <div className="w-full space-y-5">
-        <section className="rounded-lg border border-slate-100 bg-white p-4 shadow-sm lg:p-5">
-          <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+      <style>{`
+        @keyframes procurement-fade-in-up {
+          from { opacity: 0; transform: translateY(12px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes procurement-fade-in {
+          from { opacity: 0; }
+          to { opacity: 1; }
+        }
+        @keyframes procurement-grow-x {
+          from { transform: scaleX(0); transform-origin: left; }
+          to { transform: scaleX(1); transform-origin: left; }
+        }
+      `}</style>
+      <div className="w-full space-y-6">
+        <section className="relative overflow-hidden rounded-3xl border border-slate-200/80 bg-gradient-to-br from-white via-white to-teal-50/40 p-6 shadow-sm dark:border-slate-700/70 dark:from-slate-950 dark:via-slate-950 dark:to-teal-950/30 lg:p-8 motion-safe:animate-[procurement-fade-in-up_500ms_ease-out_backwards]">
+          <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-teal-400/10 blur-3xl dark:bg-teal-400/20" aria-hidden="true" />
+          <div className="pointer-events-none absolute -bottom-16 -left-12 h-48 w-48 rounded-full bg-sky-400/10 blur-3xl dark:bg-sky-400/10" aria-hidden="true" />
+          <div className="relative flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
             <div>
-              <p className="text-sm font-semibold uppercase tracking-wide text-teal-600">
+              <p className="text-sm font-semibold uppercase tracking-wide text-teal-600 dark:text-teal-300">
                 Procurement Home
               </p>
-              <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">
+              <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-4xl">
                 Daily vendor decision center
               </h1>
-              <p className="mt-2 max-w-3xl text-sm leading-5 text-slate-500">
-                Prioritize vendor reviews, monthly evaluations, and shortlist decisions before opening deeper analytics.
+              <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-500 dark:text-slate-400">
+                Prioritize vendor reviews, monthly evaluations, and shortlist decisions — all signals on one page.
               </p>
             </div>
 
@@ -842,25 +900,25 @@ export default function ProcurementDashboard() {
               <button
                 type="button"
                 onClick={() => navigate("/procurement/vendors")}
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-teal-600 px-3 text-sm font-semibold text-white transition hover:bg-teal-700"
+                className="group inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-teal-600 px-4 text-sm font-semibold text-white shadow-sm shadow-teal-500/20 transition-all duration-200 hover:-translate-y-0.5 hover:bg-teal-700 hover:shadow-md hover:shadow-teal-500/30"
               >
-                <DashboardIcon name="building" className="h-4 w-4" />
+                <DashboardIcon name="building" className="h-4 w-4 transition-transform group-hover:scale-110" />
                 Review Vendors
               </button>
               <button
                 type="button"
                 onClick={() => navigate("/procurement/evaluation")}
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
+                className="group inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition-all duration-200 hover:-translate-y-0.5 hover:border-teal-300 hover:bg-teal-50 hover:text-teal-700 hover:shadow-md dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-teal-400/50 dark:hover:bg-teal-400/10 dark:hover:text-teal-100"
               >
-                <DashboardIcon name="clipboard" className="h-4 w-4" />
+                <DashboardIcon name="clipboard" className="h-4 w-4 transition-transform group-hover:scale-110" />
                 Start Evaluation
               </button>
               <button
                 type="button"
                 onClick={() => navigate("/procurement/recommendations")}
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
+                className="group inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition-all duration-200 hover:-translate-y-0.5 hover:border-teal-300 hover:bg-teal-50 hover:text-teal-700 hover:shadow-md dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-teal-400/50 dark:hover:bg-teal-400/10 dark:hover:text-teal-100"
               >
-                <DashboardIcon name="star" className="h-4 w-4" />
+                <DashboardIcon name="star" className="h-4 w-4 transition-transform group-hover:scale-110" />
                 Recommendations
               </button>
             </div>
@@ -878,11 +936,11 @@ export default function ProcurementDashboard() {
         ) : (
           <>
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-              <SummaryCard label="Pending reviews" value={needsVerification} helper="Document or account checks still blocking procurement flow" icon="shield" tone={needsVerification ? "amber" : "emerald"} trend={`${approvedCount} approved`} />
-              <SummaryCard label="Ready evaluation" value={readyCount} helper={`${pendingCount} vendors still waiting for verification`} icon="check" tone="emerald" />
-              <SummaryCard label="Due this month" value={evaluationDueCount} helper="Ready vendors that need first or monthly KPI review" icon="clock" tone="sky" />
+              <SummaryCard index={0} label="Pending reviews" value={needsVerification} helper="Document or account checks still blocking procurement flow" icon="shield" tone={needsVerification ? "amber" : "emerald"} trend={`${approvedCount} approved`} />
+              <SummaryCard index={1} label="Ready evaluation" value={readyCount} helper={`${pendingCount} vendors still waiting for verification`} icon="check" tone="emerald" />
+              <SummaryCard index={2} label="Due this month" value={evaluationDueCount} helper="Ready vendors that need first or monthly KPI review" icon="clock" tone="sky" />
               {hasEvaluationData ? (
-                <SummaryCard label="Need follow-up" value={poorCount} helper="Vendors flagged for corrective procurement attention" icon="alert" tone={poorCount ? "rose" : "teal"} />
+                <SummaryCard index={3} label="Need follow-up" value={poorCount} helper="Vendors flagged for corrective procurement attention" icon="alert" tone={poorCount ? "rose" : "teal"} />
               ) : null}
             </div>
 
@@ -909,26 +967,26 @@ export default function ProcurementDashboard() {
 
             {hasEvaluationData ? (
               <div className="grid gap-5 xl:grid-cols-[0.95fr_1.05fr]">
-                <section className="rounded-lg border border-slate-100 bg-white p-4 shadow-sm">
+                <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 motion-safe:animate-[procurement-fade-in-up_500ms_ease-out_400ms_backwards]">
                   <div className="flex items-center justify-between gap-3">
                     <div>
-                      <p className="text-xl font-semibold text-slate-950">Top vendor comparison</p>
-                      <p className="mt-1 text-sm text-slate-500">Highest KPI scores from latest evaluations.</p>
+                      <p className="text-xl font-semibold text-slate-950 dark:text-white">Top vendor comparison</p>
+                      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Highest KPI scores from latest evaluations.</p>
                     </div>
-                    <DashboardIcon name="star" className="h-5 w-5 text-teal-700" />
+                    <DashboardIcon name="star" className="h-5 w-5 text-teal-700 dark:text-teal-300" />
                   </div>
                   <div className="mt-4">
                     <TopVendorBarChart rows={rankingChartRows.length ? rankingChartRows : tableRows} />
                   </div>
                 </section>
 
-                <section className="rounded-lg border border-slate-100 bg-white p-4 shadow-sm">
+                <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 motion-safe:animate-[procurement-fade-in-up_500ms_ease-out_450ms_backwards]">
                   <div className="flex items-center justify-between gap-3">
                     <div>
-                      <p className="text-xl font-semibold text-slate-950">Verification pipeline</p>
-                      <p className="mt-1 text-sm text-slate-500">Readiness flow before KPI evaluation.</p>
+                      <p className="text-xl font-semibold text-slate-950 dark:text-white">Verification pipeline</p>
+                      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Readiness flow before KPI evaluation.</p>
                     </div>
-                    <DashboardIcon name="shield" className="h-5 w-5 text-teal-700" />
+                    <DashboardIcon name="shield" className="h-5 w-5 text-teal-700 dark:text-teal-300" />
                   </div>
                   <div className="mt-4">
                     <VerificationPipelineChart rows={pipelineRows} />
@@ -938,13 +996,13 @@ export default function ProcurementDashboard() {
             ) : null}
 
             {!hasEvaluationData ? (
-              <section className="rounded-lg border border-slate-100 bg-white p-4 shadow-sm">
+              <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 motion-safe:animate-[procurement-fade-in-up_500ms_ease-out_400ms_backwards]">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <p className="text-xl font-semibold text-slate-950">Verification pipeline</p>
-                    <p className="mt-1 text-sm text-slate-500">Readiness flow before KPI evaluation.</p>
+                    <p className="text-xl font-semibold text-slate-950 dark:text-white">Verification pipeline</p>
+                    <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Readiness flow before KPI evaluation.</p>
                   </div>
-                  <DashboardIcon name="shield" className="h-5 w-5 text-teal-700" />
+                  <DashboardIcon name="shield" className="h-5 w-5 text-teal-700 dark:text-teal-300" />
                 </div>
                 <div className="mt-4">
                   <VerificationPipelineChart rows={pipelineRows} />
@@ -952,30 +1010,30 @@ export default function ProcurementDashboard() {
               </section>
             ) : null}
 
-            <section className="overflow-hidden rounded-lg border border-slate-100 bg-white shadow-sm">
-              <div className="border-b border-slate-100 p-4">
+            <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-700/70 dark:bg-slate-950 motion-safe:animate-[procurement-fade-in-up_500ms_ease-out_500ms_backwards]">
+              <div className="border-b border-slate-100 p-5 dark:border-slate-800">
                 <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
                   <div>
-                    <p className="text-xl font-semibold text-slate-950">Vendor decision table</p>
-                    <p className="mt-1 text-sm text-slate-500">
+                    <p className="text-xl font-semibold text-slate-950 dark:text-white">Vendor decision table</p>
+                    <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                       Shortlist-ready view for readiness and next procurement action.
                     </p>
                   </div>
 
                   <div className="grid gap-2.5 lg:grid-cols-[minmax(220px,1fr)_160px_170px] xl:w-[660px]">
-                    <div className="flex h-10 items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3">
-                      <DashboardIcon name="search" className="h-4 w-4 text-slate-400" />
+                    <div className="flex h-10 items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 transition focus-within:border-teal-400 focus-within:bg-white focus-within:ring-1 focus-within:ring-teal-400 dark:border-slate-700 dark:bg-slate-900 dark:focus-within:bg-slate-900 dark:focus-within:ring-teal-400/50">
+                      <DashboardIcon name="search" className="h-4 w-4 text-slate-400 dark:text-slate-500" />
                       <input
                         value={search}
                         onChange={(event) => setSearch(event.target.value)}
                         placeholder="Search vendor or service"
-                        className="w-full bg-transparent text-sm text-slate-700 outline-none placeholder:text-slate-400"
+                        className="w-full bg-transparent text-sm text-slate-700 outline-none placeholder:text-slate-400 dark:text-slate-200 dark:placeholder:text-slate-500"
                       />
                     </div>
                     <select
                       value={categoryFilter}
                       onChange={(event) => setCategoryFilter(event.target.value)}
-                      className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 outline-none focus:border-teal-500"
+                      className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 outline-none transition focus:border-teal-400 focus:ring-1 focus:ring-teal-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:focus:border-teal-400/70"
                     >
                       <option value="all">All categories</option>
                       <option value="Good">Good</option>
@@ -986,7 +1044,7 @@ export default function ProcurementDashboard() {
                     <select
                       value={statusFilter}
                       onChange={(event) => setStatusFilter(event.target.value)}
-                      className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 outline-none focus:border-teal-500"
+                      className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 outline-none transition focus:border-teal-400 focus:ring-1 focus:ring-teal-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:focus:border-teal-400/70"
                     >
                       <option value="all">All approval status</option>
                       <option value="approved">Approved</option>
@@ -999,7 +1057,7 @@ export default function ProcurementDashboard() {
 
               <div className="max-h-[430px] overflow-auto">
                 <table className="w-full min-w-[860px] text-left">
-                  <thead className="sticky top-0 z-10 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                  <thead className="sticky top-0 z-10 bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-900 dark:text-slate-400">
                     <tr>
                       <th className="px-4 py-3">{renderSortLabel("Vendor", "name")}</th>
                       <th className="px-4 py-3">{renderSortLabel("Readiness", "status")}</th>
@@ -1008,20 +1066,20 @@ export default function ProcurementDashboard() {
                       {hasEvaluationData ? <th className="px-4 py-3">{renderSortLabel("Updated", "date")}</th> : null}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 text-sm text-slate-700">
+                  <tbody className="divide-y divide-slate-100 text-sm text-slate-700 dark:divide-slate-800 dark:text-slate-300">
                     {filteredRows.length ? (
                       filteredRows.map((row) => {
                         const decisionCue = getDecisionCue(row)
 
                         return (
-                          <tr key={row.id} className="transition hover:bg-slate-50">
-                            <td className="px-4 py-3">
-                              <p className="font-semibold text-slate-950">{row.vendorName}</p>
-                              <p className="mt-1 max-w-xs truncate text-xs text-slate-400">
+                          <tr key={row.id} className="transition-colors hover:bg-teal-50/40 dark:hover:bg-teal-400/5">
+                            <td className="px-4 py-3.5">
+                              <p className="font-semibold text-slate-950 dark:text-white">{row.vendorName}</p>
+                              <p className="mt-1 max-w-xs truncate text-xs text-slate-400 dark:text-slate-500">
                                 {row.capability?.service_type || "Service capability not set"}
                               </p>
                             </td>
-                            <td className="px-4 py-3">
+                            <td className="px-4 py-3.5">
                               <div className="flex flex-wrap gap-1.5">
                                 <Badge value={row.vendorStatus} type="status" />
                                 <Badge value={row.documentStatus} type="status" />
@@ -1029,24 +1087,24 @@ export default function ProcurementDashboard() {
                               </div>
                             </td>
                             {hasEvaluationData ? (
-                              <td className="px-4 py-3">
+                              <td className="px-4 py-3.5">
                                 <div className="flex items-center gap-3">
-                                  <p className="min-w-10 text-lg font-semibold text-slate-950">{row.kpiScore ?? "-"}</p>
+                                  <p className="min-w-10 text-lg font-semibold text-slate-950 dark:text-white">{row.kpiScore ?? "-"}</p>
                                   <Badge value={row.mlPrediction} />
                                 </div>
-                                <p className="mt-1 text-xs text-slate-400">{row.period || "No period"}</p>
+                                <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">{row.period || "No period"}</p>
                               </td>
                             ) : null}
-                            <td className="px-4 py-3">
+                            <td className="px-4 py-3.5">
                               <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ring-1 ${DECISION_STYLES[decisionCue.tone] || DECISION_STYLES.teal}`}>
                                 {decisionCue.label}
                               </span>
-                              <p className="mt-1 text-xs text-slate-400">{decisionCue.detail}</p>
+                              <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">{decisionCue.detail}</p>
                             </td>
                             {hasEvaluationData ? (
-                              <td className="px-4 py-3">
-                                <p className="font-semibold text-slate-700">{formatDate(row.lastEvaluationDate)}</p>
-                                <p className="mt-1 text-xs text-slate-400">
+                              <td className="px-4 py-3.5">
+                                <p className="font-semibold text-slate-700 dark:text-slate-200">{formatDate(row.lastEvaluationDate)}</p>
+                                <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
                                   {row.lastEvaluationDate ? "Last KPI" : "No evaluation"}
                                 </p>
                               </td>
@@ -1056,8 +1114,12 @@ export default function ProcurementDashboard() {
                       })
                     ) : (
                       <tr>
-                        <td colSpan={hasEvaluationData ? 5 : 3} className="px-6 py-10 text-center text-slate-400">
-                          No vendors match the selected dashboard filters.
+                        <td colSpan={hasEvaluationData ? 5 : 3} className="px-6 py-12 text-center text-slate-400 dark:text-slate-500">
+                          <div className="mx-auto max-w-md space-y-2">
+                            <DashboardIcon name="building" className="mx-auto h-8 w-8 text-slate-300 dark:text-slate-600" />
+                            <p className="text-base font-semibold text-slate-600 dark:text-slate-300">No vendors match the filters</p>
+                            <p className="text-xs text-slate-500 dark:text-slate-500">Try changing the search query or filter combination.</p>
+                          </div>
                         </td>
                       </tr>
                     )}

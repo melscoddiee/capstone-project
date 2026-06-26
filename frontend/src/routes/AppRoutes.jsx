@@ -47,12 +47,10 @@ const DriverDashboard = lazy(() => import("../pages/driver/DriverDasboard"))
 const ProcurementDashboard = lazy(() => import("../pages/procurement-staff/ProcurementDashboard"))
 const VendorManagement = lazy(() => import("../pages/procurement-staff/VendorManagement"))
 const ProcurementVendorDetail = lazy(() => import("../pages/procurement-staff/ProcurementVendorDetail"))
-const EvaluationCriteria = lazy(() => import("../pages/procurement-staff/EvaluationCriteria"))
 const VendorEvaluation = lazy(() => import("../pages/procurement-staff/VendorEvaluation"))
 const VendorRecommendations = lazy(() => import("../pages/procurement-staff/VendorRecommendations"))
 const VendorPerformanceHistory = lazy(() => import("../pages/procurement-staff/VendorPerformanceHistory"))
 const VendorRanking = lazy(() => import("../pages/procurement-staff/VendorRanking"))
-const ProcurementAnalytics = lazy(() => import("../pages/procurement-staff/ProcurementAnalytics"))
 const ProcurementProfile = lazy(() => import("../pages/procurement-staff/ProcurementProfile"))
 
 const VendorDashboard = lazy(() => import("../pages/vendor/VendorDashboard"))
@@ -532,14 +530,6 @@ export default function AppRoutes() {
             }
           />
           <Route
-            path="/procurement/evaluation-criteria"
-            element={
-              <ProtectedRoute user={user} loading={loading} allowedRoles={procurementRoles}>
-                <EvaluationCriteria />
-              </ProtectedRoute>
-            }
-          />
-          <Route
             path="/procurement/evaluations"
             element={
               <ProtectedRoute user={user} loading={loading} allowedRoles={procurementRoles}>
@@ -568,14 +558,6 @@ export default function AppRoutes() {
             element={
               <ProtectedRoute user={user} loading={loading} allowedRoles={procurementRoles}>
                 <VendorRanking />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/procurement/analytics"
-            element={
-              <ProtectedRoute user={user} loading={loading} allowedRoles={procurementRoles}>
-                <ProcurementAnalytics />
               </ProtectedRoute>
             }
           />

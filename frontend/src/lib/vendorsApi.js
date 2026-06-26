@@ -48,6 +48,7 @@ export async function listVendorsPage(params = {}) {
       status: params.status,
       q: params.search,
       ready: params.ready,
+      qualified_only: params.qualifiedOnly ? true : undefined,
       page: params.page,
       page_size: params.pageSize,
     },
