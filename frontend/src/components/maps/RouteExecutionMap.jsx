@@ -68,6 +68,68 @@ function toLatLng(point) {
   return [point.latitude, point.longitude]
 }
 
+function offsetCoordinate(latitude, longitude, eastMeters, northMeters) {
+  const latitudeOffset = northMeters / 111_320
+  const longitudeScale = 111_320 * Math.cos(latitude * (Math.PI / 180))
+  const longitudeOffset = longitudeScale ? eastMeters / longitudeScale : 0
+
+  return {
+    latitude: latitude + latitudeOffset,
+    longitude: longitude + longitudeOffset,
+  }
+}
+
+function spreadOverlappingStops(stops) {
+  const collisionDistanceMeters = 280
+  const clusters = []
+
+  stops.forEach((stop) => {
+    const cluster = clusters.find((item) =>
+      item.some((clusterStop) =>
+        approximateDistanceMeters(stop.latitude, stop.longitude, clusterStop.latitude, clusterStop.longitude) <= collisionDistanceMeters
+      )
+    )
+
+    if (cluster) {
+      cluster.push(stop)
+    } else {
+      clusters.push([stop])
+    }
+  })
+
+  return clusters.flatMap((cluster) => {
+    if (cluster.length === 1) {
+      const [stop] = cluster
+      return [{ ...stop, displayLatitude: stop.latitude, displayLongitude: stop.longitude, visuallyOffset: false }]
+    }
+
+    const centerLatitude = cluster.reduce((sum, stop) => sum + stop.latitude, 0) / cluster.length
+    const centerLongitude = cluster.reduce((sum, stop) => sum + stop.longitude, 0) / cluster.length
+    const offsetRadiusMeters = Math.min(145, 86 + cluster.length * 12)
+    const startAngle = -Math.PI / 2
+
+    return cluster
+      .slice()
+      .sort((left, right) => Number(left.stop_order || 0) - Number(right.stop_order || 0))
+      .map((stop, index) => {
+        const angle = startAngle + (2 * Math.PI * index) / cluster.length
+        const displayPoint = offsetCoordinate(
+          centerLatitude,
+          centerLongitude,
+          Math.cos(angle) * offsetRadiusMeters,
+          Math.sin(angle) * offsetRadiusMeters
+        )
+
+        return {
+          ...stop,
+          displayLatitude: displayPoint.latitude,
+          displayLongitude: displayPoint.longitude,
+          visuallyOffset: true,
+        }
+      })
+  })
+}
+
 function buildRouteSegment(routePath, fromPoint, toPoint) {
   if (!hasValidCoordinates(fromPoint?.latitude, fromPoint?.longitude) || !hasValidCoordinates(toPoint?.latitude, toPoint?.longitude)) {
     return []
@@ -96,13 +158,17 @@ export default function RouteExecutionMap({ routeDetail, compact = false, progre
   const stops = (routeDetail?.stops || []).filter((stop) =>
     hasValidCoordinates(stop.latitude, stop.longitude)
   )
+  const visualStops = spreadOverlappingStops(stops)
   const depotPoint = hasValidCoordinates(routeDetail?.depot?.latitude, routeDetail?.depot?.longitude)
     ? routeDetail.depot
     : routePath.find((point) => point.type === "depot")
   const polylinePoints = routePath.map((point) => [point.latitude, point.longitude])
-  const stopConnectors = stops
+  const stopConnectors = visualStops
     .map((stop) => {
-      const nearestRoutePoint = findNearestRoutePoint(stop, routePath)
+      const nearestRoutePoint = findNearestRoutePoint(
+        { latitude: stop.displayLatitude, longitude: stop.displayLongitude },
+        routePath
+      )
       if (!nearestRoutePoint) return null
 
       return {
@@ -256,13 +322,13 @@ export default function RouteExecutionMap({ routeDetail, compact = false, progre
                 key={`connector-${connector.key}`}
                 positions={[
                   [connector.routePoint.latitude, connector.routePoint.longitude],
-                  [connector.stop.latitude, connector.stop.longitude],
+                  [connector.stop.displayLatitude, connector.stop.displayLongitude],
                 ]}
                 pathOptions={{
-                  color: "#475569",
-                  weight: 2.5,
-                  opacity: 0.52,
-                  dashArray: "4 8",
+                  color: connector.stop.visuallyOffset ? "#0f766e" : "#475569",
+                  weight: connector.stop.visuallyOffset ? 2 : 2.5,
+                  opacity: connector.stop.visuallyOffset ? 0.42 : 0.52,
+                  dashArray: connector.stop.visuallyOffset ? "3 7" : "4 8",
                   lineCap: "round",
                   lineJoin: "round",
                 }}
@@ -271,12 +337,12 @@ export default function RouteExecutionMap({ routeDetail, compact = false, progre
           </Pane>
         ) : null}
 
-        {stops.map((stop) => (
+        {visualStops.map((stop) => (
           <Marker
             key={`${stop.job_code}-${stop.stop_order}`}
-            position={[stop.latitude, stop.longitude]}
+            position={[stop.displayLatitude, stop.displayLongitude]}
             icon={createPinIcon(String(stop.stop_order), MAP_COLORS[0], 40)}
-            zIndexOffset={1200}
+            zIndexOffset={1200 + Number(stop.stop_order || 0)}
           >
             <Popup>
               <div className="space-y-1">
@@ -289,11 +355,11 @@ export default function RouteExecutionMap({ routeDetail, compact = false, progre
           </Marker>
         ))}
 
-        {stops.map((stop) => (
+        {visualStops.map((stop) => (
           <Pane key={`halo-pane-${stop.job_code}-${stop.stop_order}`} name={`halo-pane-${stop.job_code}-${stop.stop_order}`} style={{ zIndex: 330 }}>
             <CircleMarker
               key={`halo-${stop.job_code}-${stop.stop_order}`}
-              center={[stop.latitude, stop.longitude]}
+              center={[stop.displayLatitude, stop.displayLongitude]}
               radius={15}
               pathOptions={{
                 color: MAP_COLORS[0],

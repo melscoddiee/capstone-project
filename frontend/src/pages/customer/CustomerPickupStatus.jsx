@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom"
 import DashboardIcon from "../../components/layout/DashboardIcon"
 import DriverLayout from "../../components/layout/DriverLayout"
 import NoticeBanner from "../../components/ui/NoticeBanner"
+import { useRegisterPageSnapshot } from "../../hooks/usePageSnapshot"
 import { createCustomerServicePayment, getCustomerServiceOverview } from "../../lib/serviceRegistrationApi"
 import { customerMenu } from "./customerNavigation"
 
@@ -353,6 +354,45 @@ export default function CustomerPickupStatus() {
 
     return { registered, approved, paid, active, scheduled }
   }, [application, nextPickup])
+  const readinessBlockers = useMemo(() => [
+    !readiness.registered ? "service application missing" : "",
+    readiness.registered && !readiness.approved ? "application not approved" : "",
+    readiness.approved && !readiness.paid ? "payment not paid" : "",
+    readiness.paid && !readiness.active ? "subscription not active" : "",
+    readiness.active && !readiness.scheduled ? "next pickup or operational job not generated yet" : "",
+  ].filter(Boolean), [readiness])
+
+  useRegisterPageSnapshot({
+    pageState: {
+      status: loading ? "loading" : error ? "error" : readiness.scheduled ? "scheduled" : readinessBlockers[0] || "not scheduled",
+    },
+    visibleActions: [
+      "Refresh",
+      canPay ? "Pay Now" : "",
+      !application ? "Register Service" : "",
+      application ? "Contact support for schedule changes" : "",
+    ].filter(Boolean),
+    summaryCards: [
+      { label: "Next pickup", value: nextCopy.label },
+      { label: "Payment", value: application?.payment_status || "missing" },
+      { label: "Subscription", value: application?.subscription_status || "missing" },
+      { label: "Schedule visible", value: readiness.scheduled ? "yes" : "no" },
+    ],
+    pageData: {
+      applicationStatus: application?.status || "missing",
+      paymentStatus: application?.payment_status || "missing",
+      subscriptionStatus: application?.subscription_status || "missing",
+      nextPickup: nextPickup?.service_date || "",
+      pickupSource: nextPickup?.source || "",
+      readiness,
+      readinessBlockers,
+      nextRecommendedStep: !application
+        ? "Register service"
+        : canPay
+          ? "Complete payment"
+          : readinessBlockers[0] || "Review pickup schedule details",
+    },
+  })
 
   async function continuePayment() {
     if (!application) return

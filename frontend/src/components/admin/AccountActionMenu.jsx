@@ -142,8 +142,8 @@ export default function AccountActionMenu({
         onClick={() => setOpen((prev) => !prev)}
         className={`flex h-11 w-11 items-center justify-center rounded-xl border text-lg font-bold shadow-sm transition ${
           disabled
-            ? "cursor-not-allowed border-slate-800 bg-slate-900 text-slate-600"
-            : "border-teal-300/70 bg-slate-950 text-teal-100 hover:border-teal-200 hover:bg-teal-300/10"
+            ? "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-600"
+            : "border-teal-200 bg-white text-teal-700 hover:border-teal-300 hover:bg-teal-50 dark:border-teal-300/70 dark:bg-slate-950 dark:text-teal-100 dark:hover:border-teal-200 dark:hover:bg-teal-300/10"
         }`}
         aria-label="Account actions"
       >
@@ -155,7 +155,7 @@ export default function AccountActionMenu({
             <div
               ref={menuRef}
               style={menuStyle}
-              className="rounded-2xl border border-slate-800 bg-slate-950 p-2 shadow-xl"
+              className="rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-800 dark:bg-slate-950"
             >
               <button
                 type="button"
@@ -169,26 +169,26 @@ export default function AccountActionMenu({
                 title={acceptDisabled ? acceptHelper : labels.accept}
                 className={`block w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium ${
                   acceptDisabled
-                    ? "cursor-not-allowed text-slate-600"
-                    : "text-slate-200 hover:bg-slate-900"
+                    ? "cursor-not-allowed text-slate-400 dark:text-slate-600"
+                    : "text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-900"
                 }`}
               >
                 {labels.accept}
               </button>
               {acceptDisabled && acceptHelper ? (
-                <p className="px-3 pb-2 pt-1 text-xs leading-5 text-slate-400">{acceptHelper}</p>
+                <p className="px-3 pb-2 pt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">{acceptHelper}</p>
               ) : null}
               <button
                 type="button"
                 onClick={() => openReasonDialog("hold")}
-                className="block w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-amber-100 hover:bg-amber-300/10"
+                className="block w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-amber-700 hover:bg-amber-50 dark:text-amber-100 dark:hover:bg-amber-300/10"
               >
                 {labels.hold}
               </button>
               <button
                 type="button"
                 onClick={() => openReasonDialog("reject")}
-                className="block w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-rose-100 hover:bg-rose-300/10"
+                className="block w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-rose-700 hover:bg-rose-50 dark:text-rose-100 dark:hover:bg-rose-300/10"
               >
                 {labels.reject}
               </button>

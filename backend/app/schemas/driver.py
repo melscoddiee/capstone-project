@@ -17,7 +17,6 @@ class DriverProfileUpdateRequest(BaseModel):
     address_detail: Optional[str] = Field(default=None, min_length=5, max_length=255)
     emergency_contact_name: Optional[str] = Field(default=None, min_length=3, max_length=100)
     emergency_contact_phone: Optional[str] = Field(default=None, min_length=6, max_length=30)
-    vehicle_name: Optional[str] = Field(default=None, min_length=2, max_length=100)
     plate: Optional[str] = Field(default=None, min_length=3, max_length=30)
     vehicle_type: Optional[str] = Field(default=None, min_length=2, max_length=80)
     fuel_type: Optional[str] = Field(default=None, min_length=2, max_length=50)

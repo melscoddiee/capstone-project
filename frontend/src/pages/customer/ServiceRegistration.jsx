@@ -4,6 +4,7 @@ import logoImage from "../../assets/images/logo.jpg"
 import DriverLayout from "../../components/layout/DriverLayout"
 import Select from "../../components/ui/Select"
 import { useAuth } from "../../hooks/useAuth"
+import { useRegisterPageSnapshot } from "../../hooks/usePageSnapshot"
 import {
   createCustomerServicePayment,
   getCustomerServiceOverview,
@@ -676,6 +677,52 @@ export default function ServiceRegistration() {
   const existingPickupDays = Array.isArray(existingApplication?.pickup_day_preferences) && existingApplication.pickup_day_preferences.length
     ? existingApplication.pickup_day_preferences
     : [existingApplication?.pickup_day].filter(Boolean)
+  const formBlockers = [
+    !form.customer_name.trim() ? "customer name missing" : "",
+    !form.email.trim() ? "email missing" : "",
+    !form.phone.trim() ? "phone missing" : "",
+    !form.address.trim() ? "address missing" : "",
+    !locationCaptured ? "valid Bali coordinates missing" : "",
+    selectedPickupDays.length !== requiredPickupDays ? "pickup day count does not match frequency" : "",
+    customDurationInvalid || subscriptionMonths < 6 || subscriptionMonths > 36 ? "subscription duration must be 6-36 months" : "",
+    selectedPackages.length === 0 ? "no package selected" : "",
+    form.customer_type === "business" && !form.business_name.trim() ? "business name missing" : "",
+    form.tax_invoice_required && !form.tax_information.trim() ? "tax information missing" : "",
+  ].filter(Boolean)
+  useRegisterPageSnapshot({
+    pageState: {
+      status: overviewLoading ? "loading existing registration" : hasExistingApplication ? existingApplication?.subscription_status || "existing application" : canSubmit ? "ready for payment" : "incomplete form",
+    },
+    visibleActions: [
+      hasExistingApplication && existingPaymentPending ? "Pay Now" : "",
+      hasExistingApplication ? "Go to Dashboard" : "",
+      !hasExistingApplication ? "Use current location" : "",
+      !hasExistingApplication && canUseTestLocation ? "Use Bali test location" : "",
+      !hasExistingApplication ? submitButtonLabel : "",
+    ].filter(Boolean),
+    summaryCards: [
+      { label: "Form readiness", value: canSubmit ? "ready" : "blocked" },
+      { label: "Selected packages", value: selectedPackages.length || 0 },
+      { label: "Pickup days", value: `${selectedPickupDays.length}/${requiredPickupDays}` },
+      { label: "Payment total", value: paymentTotal },
+    ],
+    pageData: {
+      applicationStatus: existingApplication?.status || "new application",
+      paymentStatus: existingApplication?.payment_status || "not created",
+      subscriptionStatus: existingApplication?.subscription_status || "not created",
+      readiness: {
+        formComplete: Boolean(canSubmit),
+        locationCaptured,
+        packageSelected: selectedPackages.length > 0,
+        pickupDaysMatchFrequency: selectedPickupDays.length === requiredPickupDays,
+        durationValid: subscriptionMonths >= 6 && subscriptionMonths <= 36 && !customDurationInvalid,
+      },
+      readinessBlockers: formBlockers,
+      nextRecommendedStep: hasExistingApplication
+        ? existingPaymentPending ? "Continue existing payment" : "Review existing service application"
+        : formBlockers[0] || "Continue to payment",
+    },
+  })
   const supportSubject = encodeURIComponent(`Question about plan ${existingApplication?.application_code || ""}`)
   const supportBody = encodeURIComponent(
     `Hi, I have a question about my current waste collection plan.\n\nApplication: ${existingApplication?.application_code || "-"}\nCurrent plan: ${existingPlanNames.join(", ") || "-"}\n`

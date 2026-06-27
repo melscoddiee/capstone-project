@@ -50,6 +50,8 @@ export default function AccountActionDialog({
   const content = copy[mode] || copy.hold
   const submitLabel = labels.submitLabel || content.submitLabel
   const fieldLabel = labels.fieldLabel || "Message"
+  const cancelLabel = labels.cancelLabel || "Cancel"
+  const closeLabel = labels.closeLabel || "Close action dialog"
 
   return createPortal(
     <div
@@ -72,7 +74,7 @@ export default function AccountActionDialog({
             type="button"
             onClick={onClose}
             className="inline-flex h-10 w-10 items-center justify-center rounded-2xl border border-slate-200 text-slate-400 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-600 dark:border-slate-700/80 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-white"
-            aria-label="Close action dialog"
+            aria-label={closeLabel}
           >
             <DashboardIcon name="x" className="h-5 w-5" />
           </button>
@@ -99,7 +101,7 @@ export default function AccountActionDialog({
             onClick={onClose}
             className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700/80 dark:text-slate-200 dark:hover:bg-white/5"
           >
-            Cancel
+            {cancelLabel}
           </button>
           <Button className={`px-4 py-3 text-sm ${content.buttonClassName}`} onClick={onSubmit} loading={loading}>
             {submitLabel}

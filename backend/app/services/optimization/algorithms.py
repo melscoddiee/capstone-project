@@ -755,9 +755,11 @@ def run_ga_routing(cluster_jobs: list[dict], depot: dict, seed_value: str):
             break
 
     best_sequence, best_cost = _two_opt_improve_sequence(best_sequence, objective_matrix)
+    ga_sequence = best_sequence[:]
+    ga_cost = best_cost
 
     selected_method = "ga_plus_2opt"
-    if nn_cost < best_cost:
+    if nn_cost + 1e-9 < best_cost:
         best_sequence = base_sequence[:]
         best_cost = nn_cost
         selected_method = "nearest_neighbor_2opt_fallback"
@@ -779,8 +781,13 @@ def run_ga_routing(cluster_jobs: list[dict], depot: dict, seed_value: str):
         "duration_matrix": duration_matrix,
         "job_sequence": best_sequence,
         "selected_method": selected_method,
+        "selected_objective_cost": best_cost,
+        "nn_objective_cost": nn_cost,
+        "ga_objective_cost": ga_cost,
         "nn_distance_km": _route_cost_for_sequence(base_sequence, distance_matrix),
         "nn_duration_min": _route_cost_for_sequence(base_sequence, duration_matrix),
+        "ga_distance_km": _route_cost_for_sequence(ga_sequence, distance_matrix),
+        "ga_duration_min": _route_cost_for_sequence(ga_sequence, duration_matrix),
         "travel_matrix_source": travel_matrices.get("source", "haversine"),
         "objective_metric": travel_matrices.get("objective", "distance_km"),
         "coordinate_index_by_job_id": {

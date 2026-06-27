@@ -71,6 +71,38 @@ function StatCard({ label, value, helper, compact = false }) {
   )
 }
 
+function formatEvidenceMethod(value) {
+  const labels = {
+    ga_plus_2opt: "GA + 2-Opt",
+    nearest_neighbor_2opt: "Nearest Neighbor + 2-Opt",
+    nearest_neighbor_2opt_fallback: "Nearest Neighbor + 2-Opt",
+  }
+  return labels[value] || String(value || "-").replaceAll("_", " ")
+}
+
+function formatEvidenceSource(value) {
+  const labels = {
+    osrm_table: "OSRM Table",
+    osrm_route: "OSRM Route",
+    osrm: "OSRM Route",
+    haversine: "Haversine",
+    mock_straight_line: "Straight-line fallback",
+  }
+  return labels[value] || String(value || "-").replaceAll("_", " ")
+}
+
+function formatObjective(value) {
+  const labels = {
+    distance_km: "Distance",
+    duration_min: "Duration",
+  }
+  return labels[value] || String(value || "-").replaceAll("_", " ")
+}
+
+function formatPercent(value) {
+  return Number.isFinite(Number(value)) ? `${Number(value).toFixed(2)}%` : "-"
+}
+
 export default function RouteDetailPage() {
   const { t, language } = usePreferences()
   const navigate = useNavigate()
@@ -220,6 +252,27 @@ export default function RouteDetailPage() {
       totalTravelTime,
     }
   }, [routeDetail])
+
+  const optimizationEvidence = routeDetail?.optimization_evidence || null
+  const evidenceSummary = useMemo(() => {
+    if (!optimizationEvidence) {
+      return {
+        method: "-",
+        source: "-",
+        objective: "-",
+        improvement: "-",
+        available: false,
+      }
+    }
+
+    return {
+      method: formatEvidenceMethod(optimizationEvidence.selected_method),
+      source: formatEvidenceSource(optimizationEvidence.travel_matrix_source),
+      objective: formatObjective(optimizationEvidence.objective_metric),
+      improvement: formatPercent(optimizationEvidence.distance_improvement_pct),
+      available: true,
+    }
+  }, [optimizationEvidence])
 
   const currentRouteIndex = useMemo(() => {
     if (!routeDetail?.route_id || !runRoutes.length) return -1
@@ -405,6 +458,42 @@ export default function RouteDetailPage() {
             <StatCard compact label={t("route_detail.estimated_duration", "Estimated Duration")} value={minutesToText(routeDetail?.estimated_duration_min, language)} />
             <StatCard compact label={t("route_detail.estimated_fuel", "Estimated Fuel")} value={routeDetail ? `${routeDetail.estimated_fuel_l} L` : "-"} />
             <StatCard compact label={t("route_detail.route_status", "Route Status")} value={<StatusBadge value={routeDetail?.route_status || "pending"} />} />
+          </div>
+        </div>
+
+        <div className="rounded-3xl border border-teal-200/80 bg-teal-50/70 p-5 shadow-sm dark:border-teal-400/40 dark:bg-slate-950">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div>
+              <p className="text-sm font-semibold uppercase tracking-[0.16em] text-teal-700 dark:text-teal-300">
+                Optimization Evidence
+              </p>
+              <h2 className="mt-2 text-xl font-semibold text-slate-900 dark:text-white">
+                Route efficiency proof
+              </h2>
+              <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600 dark:text-slate-400">
+                Review how the selected route compares against the nearest-neighbor baseline using the same travel matrix.
+              </p>
+            </div>
+            <div className="w-full sm:w-auto">
+              <Button
+                onClick={() => navigate(`/admin/route/${routeDetail?.route_id || routeId}/evidence${backSearch ? `?${backSearch}` : ""}`)}
+                disabled={!routeDetail?.route_id}
+                className="w-full px-5 text-sm font-semibold sm:w-auto"
+              >
+                View Optimization Evidence
+              </Button>
+            </div>
+          </div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard compact label="Selected Method" value={evidenceSummary.method} />
+            <StatCard compact label="Matrix Source" value={evidenceSummary.source} />
+            <StatCard compact label="Objective" value={evidenceSummary.objective} />
+            <StatCard
+              compact
+              label="Distance Improvement"
+              value={evidenceSummary.improvement}
+              helper={evidenceSummary.available ? "Compared with NN + 2-Opt baseline" : "Available after the route is generated with evidence metadata"}
+            />
           </div>
         </div>
 

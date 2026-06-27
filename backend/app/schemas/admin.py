@@ -50,7 +50,6 @@ class AdminUpdateProfileRequest(BaseModel):
     address_detail: Optional[str] = None
     emergency_contact_name: Optional[str] = None
     emergency_contact_phone: Optional[str] = None
-    vehicle_name: Optional[str] = None
     plate: Optional[str] = None
     vehicle_type: Optional[str] = None
     fuel_type: Optional[str] = None

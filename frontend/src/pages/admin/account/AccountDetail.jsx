@@ -132,7 +132,6 @@ export default function AccountDetail({
         address_detail: data.address_detail || "",
         emergency_contact_name: data.emergency_contact_name || "",
         emergency_contact_phone: data.emergency_contact_phone || "",
-        vehicle_name: data.vehicle_name || "",
         plate: data.plate || "",
         vehicle_type: data.vehicle_type || "",
         fuel_type: data.fuel_type || "",
@@ -266,7 +265,6 @@ export default function AccountDetail({
   const extraFields =
     role === "driver"
       ? [
-          // { key: "vehicle_name", label: "Vehicle Name" },
           { key: "plate", label: "Plate Number" },
           { key: "vehicle_type", label: "Vehicle Type" },
           { key: "fuel_type", label: "Fuel Type" },

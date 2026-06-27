@@ -56,6 +56,76 @@ def _get_run(run_id: str):
     return run
 
 
+def _percentage_improvement(baseline: float | int | None, selected: float | int | None):
+    baseline_value = _safe_float(baseline)
+    selected_value = _safe_float(selected)
+    if baseline_value <= 0:
+        return None
+    return round(((baseline_value - selected_value) / baseline_value) * 100, 2)
+
+
+def _build_route_optimization_evidence(
+    routing_result: dict,
+    route_geometry: dict,
+    drive_distance_km: float,
+    estimated_duration_min: int,
+    estimated_fuel_l: float,
+    service_minutes: int,
+):
+    selected_method = routing_result.get("selected_method") or "ga_plus_2opt"
+    nn_distance_km = routing_result.get("nn_distance_km")
+    ga_distance_km = routing_result.get("ga_distance_km")
+    nn_duration_min = (
+        _safe_float(routing_result.get("nn_duration_min")) + service_minutes
+        if routing_result.get("nn_duration_min") is not None
+        else None
+    )
+    ga_duration_min = (
+        _safe_float(routing_result.get("ga_duration_min")) + service_minutes
+        if routing_result.get("ga_duration_min") is not None
+        else None
+    )
+    selected_matrix_distance_km = routing_result.get("total_distance_km")
+    selected_matrix_duration_min = (
+        _safe_float(routing_result.get("total_duration_min")) + service_minutes
+        if routing_result.get("total_duration_min") is not None
+        else None
+    )
+    objective_metric = routing_result.get("objective_metric") or "distance_km"
+    baseline_objective_cost = routing_result.get("nn_objective_cost")
+    ga_objective_cost = routing_result.get("ga_objective_cost")
+    selected_objective_cost = routing_result.get("selected_objective_cost")
+
+    return {
+        "selected_method": selected_method,
+        "baseline_method": "nearest_neighbor_2opt",
+        "compared_method": "ga_plus_2opt",
+        "travel_matrix_source": routing_result.get("travel_matrix_source") or "haversine",
+        "objective_metric": objective_metric,
+        "route_geometry_source": route_geometry.get("source") or "mock_straight_line",
+        "optimized_distance_km": round(_safe_float(selected_matrix_distance_km), 2) if selected_matrix_distance_km is not None else round(_safe_float(drive_distance_km), 2),
+        "optimized_duration_min": _safe_int(selected_matrix_duration_min) if selected_matrix_duration_min is not None else _safe_int(estimated_duration_min),
+        "operational_distance_km": round(_safe_float(drive_distance_km), 2),
+        "operational_duration_min": _safe_int(estimated_duration_min),
+        "estimated_fuel_l": round(_safe_float(estimated_fuel_l), 2),
+        "nn_distance_km": round(_safe_float(nn_distance_km), 2) if nn_distance_km is not None else None,
+        "nn_duration_min": _safe_int(nn_duration_min) if nn_duration_min is not None else None,
+        "nn_objective_cost": round(_safe_float(baseline_objective_cost), 4) if baseline_objective_cost is not None else None,
+        "ga_distance_km": round(_safe_float(ga_distance_km), 2) if ga_distance_km is not None else None,
+        "ga_duration_min": _safe_int(ga_duration_min) if ga_duration_min is not None else None,
+        "ga_objective_cost": round(_safe_float(ga_objective_cost), 4) if ga_objective_cost is not None else None,
+        "selected_objective_cost": round(_safe_float(selected_objective_cost), 4) if selected_objective_cost is not None else None,
+        "distance_improvement_pct": _percentage_improvement(nn_distance_km, selected_matrix_distance_km),
+        "duration_improvement_pct": _percentage_improvement(nn_duration_min, selected_matrix_duration_min),
+        "supports_candidate_comparison": nn_distance_km is not None and selected_method is not None,
+        "selection_reason": (
+            "nearest_neighbor_candidate_has_lower_objective_cost"
+            if selected_method == "nearest_neighbor_2opt_fallback"
+            else "ga_candidate_has_lower_or_equal_objective_cost"
+        ),
+    }
+
+
 def get_optimization_status():
     status = deepcopy(_OPTIMIZATION_STATUS)
     status["pending_jobs"] = _calculate_pending_jobs()
@@ -393,6 +463,18 @@ def _optimize_run_sync(run_id: str):
         service_minutes = total_jobs * STOP_SERVICE_MINUTES
         estimated_duration_min = int(round(drive_minutes + service_minutes))
         estimated_fuel_l = round(drive_distance_km / FUEL_EFFICIENCY_KMPL, 2) if FUEL_EFFICIENCY_KMPL else 0.0
+        optimization_evidence = _build_route_optimization_evidence(
+            routing_result,
+            route_geometry,
+            drive_distance_km,
+            estimated_duration_min,
+            estimated_fuel_l,
+            service_minutes,
+        )
+        route_geometry = {
+            **route_geometry,
+            "optimization_evidence": optimization_evidence,
+        }
         route_status = "optimized" if cluster["cluster_status"] != "adjusted" else "pending_driver_confirmation"
         cluster["jobs"] = jobs
 
@@ -431,6 +513,7 @@ def _optimize_run_sync(run_id: str):
                 "estimated_duration_min": estimated_duration_min,
                 "estimated_fuel_l": estimated_fuel_l,
                 "route_geometry": route_geometry,
+                "optimization_evidence": optimization_evidence,
                 "distance_matrix": routing_result.get("distance_matrix") or [],
                 "duration_matrix": routing_result.get("duration_matrix") or [],
                 "coordinate_index_by_job_id": routing_result.get("coordinate_index_by_job_id") or {},
@@ -540,6 +623,7 @@ def _optimize_run_sync(run_id: str):
             "route_status": payload["route_status"],
             "routing_method": payload["routing_method"],
             "route_geometry": payload["route_geometry"],
+            "optimization_evidence": payload.get("optimization_evidence"),
         }
         routes.append(route_summary)
 
@@ -580,6 +664,7 @@ def _optimize_run_sync(run_id: str):
             ],
             "route_geometry": payload["route_geometry"],
             "route_geometry_source": payload["route_geometry"].get("source"),
+            "optimization_evidence": payload.get("optimization_evidence"),
             "route_navigation_url": build_navigation_url(
                 payload["jobs"][0].get("latitude") if payload["jobs"] else None,
                 payload["jobs"][0].get("longitude") if payload["jobs"] else None,
@@ -640,7 +725,7 @@ def _optimize_run_sync(run_id: str):
         "total_distance_km": round(sum(route["total_distance_km"] for route in routes), 1),
         "total_estimated_duration_min": sum(route["estimated_duration_min"] for route in routes),
         "total_estimated_fuel_l": round(sum(route["estimated_fuel_l"] for route in routes), 2),
-        "nn_fallback_routes": sum(1 for route in routes if route.get("routing_method") == "nearest_neighbor_fallback"),
+        "nn_fallback_routes": sum(1 for route in routes if route.get("routing_method") in {"nearest_neighbor_fallback", "nearest_neighbor_2opt_fallback"}),
     }
     clear_run_task(db_run_id)
     return deepcopy(run)
@@ -988,7 +1073,7 @@ def _load_optimization_run_from_db(run_id: str):
         "total_distance_km": round(sum(route["total_distance_km"] for route in routes), 1),
         "total_estimated_duration_min": sum(route["estimated_duration_min"] for route in routes),
         "total_estimated_fuel_l": round(sum(route["estimated_fuel_l"] for route in routes), 2),
-        "nn_fallback_routes": sum(1 for route in routes if route.get("routing_method") == "nearest_neighbor_fallback"),
+        "nn_fallback_routes": sum(1 for route in routes if route.get("routing_method") in {"nearest_neighbor_fallback", "nearest_neighbor_2opt_fallback"}),
     }
     clustering_summary = {
         "method": "kmeans",
@@ -1548,6 +1633,7 @@ def get_route_detail(route_id: str):
         "route_path": rendered_route_path,
         "route_geometry": route_geometry,
         "route_geometry_source": route_record.get("route_geometry_source") or route_geometry.get("source") or "mock_straight_line",
+        "optimization_evidence": route_geometry.get("optimization_evidence"),
         "route_navigation_url": route_record.get("route_navigation_url"),
         "tracking": {
             "latest_location": latest_location,

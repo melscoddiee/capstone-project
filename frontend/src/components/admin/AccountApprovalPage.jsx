@@ -184,11 +184,13 @@ export default function AccountApprovalPage({
       (acc, user) => {
         acc.total += 1
         if (user.status === "submitted") acc.submitted += 1
+        if (user.status === "send_back") acc.sendBack += 1
         if (user.status === "approved") acc.approved += 1
+        if (user.status === "on_hold") acc.onHold += 1
         if (user.status === "draft") acc.draft += 1
         return acc
       },
-      { total: 0, submitted: 0, approved: 0, draft: 0 }
+      { total: 0, submitted: 0, sendBack: 0, approved: 0, onHold: 0, draft: 0 }
     )
   }, [users])
 
@@ -288,7 +290,7 @@ export default function AccountApprovalPage({
               <button
                 type="button"
                 onClick={fetchUsers}
-                className="rounded-xl border border-slate-700 px-4 py-3 text-sm font-semibold text-slate-200 transition hover:border-teal-300 hover:bg-teal-300/10 hover:text-teal-100"
+                className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700 dark:border-slate-700 dark:text-slate-200 dark:hover:border-teal-300 dark:hover:bg-teal-300/10 dark:hover:text-teal-100"
               >
                 Refresh Data
               </button>
@@ -296,11 +298,17 @@ export default function AccountApprovalPage({
           }
         />
 
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div className={`grid gap-4 md:grid-cols-2 ${requestedRole === "driver" ? "xl:grid-cols-6" : "xl:grid-cols-4"}`}>
           <ApprovalMetricCard label="Total Requests" value={summary.total} helper="All approval records for this role" icon="users" tone="teal" />
-          <ApprovalMetricCard label="Submitted" value={summary.submitted} helper="Waiting for review decision" icon="clock" tone="amber" />
-          <ApprovalMetricCard label="Approved" value={summary.approved} helper="Already approved accounts" icon="check" tone="emerald" />
           <ApprovalMetricCard label="Draft" value={summary.draft} helper="Still incomplete or not submitted" icon="file" tone="slate" />
+          <ApprovalMetricCard label="Submitted" value={summary.submitted} helper="Waiting for review decision" icon="clock" tone="amber" />
+          {requestedRole === "driver" ? (
+            <ApprovalMetricCard label="Send Back" value={summary.sendBack} helper="Returned for driver revision" icon="shield" tone="amber" />
+          ) : null}
+          <ApprovalMetricCard label="Approved" value={summary.approved} helper="Already approved accounts" icon="check" tone="emerald" />
+          {requestedRole === "driver" ? (
+            <ApprovalMetricCard label="On Hold" value={summary.onHold} helper="Paused for admin follow-up" icon="shield" tone="violet" />
+          ) : null}
         </div>
 
         <ApprovalFiltersCard>
@@ -312,9 +320,9 @@ export default function AccountApprovalPage({
                   placeholder={`Search ${roleLabel.toLowerCase()} by name, ID, email, phone, site, role, or status`}
                   value={filters.search}
                   onChange={(e) => handleFilterChange("search", e.target.value)}
-                  className="w-full rounded-[28px] border-slate-700 bg-slate-950 py-4 pl-6 pr-16 text-base text-slate-100 placeholder:text-slate-500 focus:border-teal-300 focus:ring-4 focus:ring-teal-300/10"
+                  className="w-full rounded-[28px] border-slate-200 bg-slate-50 py-4 pl-6 pr-16 text-base text-slate-700 placeholder:text-slate-400 focus:border-teal-500 focus:ring-4 focus:ring-teal-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-teal-300 dark:focus:ring-teal-300/10"
                 />
-                <span className="pointer-events-none absolute inset-y-0 right-5 flex items-center text-teal-300">
+                <span className="pointer-events-none absolute inset-y-0 right-5 flex items-center text-teal-600 dark:text-teal-300">
                   <DashboardIcon name="search" className="h-5 w-5" />
                 </span>
               </label>
@@ -328,16 +336,16 @@ export default function AccountApprovalPage({
               >
                 <DashboardIcon name="filter" className="h-5 w-5" />
                 {activeFilterCount > 0 && (
-                  <span className="absolute -right-1 -top-1 inline-flex h-6 min-w-[24px] items-center justify-center rounded-full bg-slate-950 px-1.5 text-xs font-semibold text-white ring-1 ring-slate-700">
+                  <span className="absolute -right-1 -top-1 inline-flex h-6 min-w-[24px] items-center justify-center rounded-full bg-slate-950 px-1.5 text-xs font-semibold text-white ring-1 ring-slate-700 dark:bg-slate-50 dark:text-slate-950 dark:ring-slate-700">
                     {activeFilterCount}
                   </span>
                 )}
               </button>
             </div>
 
-            <div className="text-sm text-slate-400 lg:text-right">
-              Showing <span className="font-semibold text-slate-200">{filteredUsers.length}</span> of{" "}
-              <span className="font-semibold text-slate-200">{users.length}</span> rows
+            <div className="text-sm text-slate-500 dark:text-slate-400 lg:text-right">
+              Showing <span className="font-semibold text-slate-700 dark:text-slate-200">{filteredUsers.length}</span> of{" "}
+              <span className="font-semibold text-slate-700 dark:text-slate-200">{users.length}</span> rows
             </div>
           </div>
         </ApprovalFiltersCard>
@@ -347,7 +355,7 @@ export default function AccountApprovalPage({
         <ApprovalTableCard>
           <div className="relative max-h-[560px] overflow-auto">
             <table className="min-w-[1140px] w-full text-left">
-              <thead className="sticky top-0 z-30 bg-slate-950 text-sm text-slate-400 shadow-[inset_0_-1px_0_0_rgba(148,163,184,0.22)]">
+              <thead className="sticky top-0 z-30 bg-slate-50 text-sm text-slate-500 shadow-[inset_0_-1px_0_0_rgb(226,232,240)] dark:bg-slate-950 dark:text-slate-400 dark:shadow-[inset_0_-1px_0_0_rgba(148,163,184,0.22)]">
                 <tr>
                   <th className="px-5 py-4 font-semibold">Name</th>
                   <th className="px-5 py-4 font-semibold">{requestedRole === "driver" ? "Driver ID" : "ID"}</th>
@@ -358,16 +366,16 @@ export default function AccountApprovalPage({
                   <th className="px-5 py-4 font-semibold">Role</th>
                   <th className="px-5 py-4 font-semibold">Created At</th>
                   <th className="px-5 py-4 font-semibold">Status</th>
-                  <th className="sticky right-0 top-0 z-40 border-l border-slate-800 bg-slate-950 px-5 py-4 font-semibold shadow-[-8px_0_16px_-12px_rgba(0,0,0,0.6)]">
+                  <th className="sticky right-0 top-0 z-40 border-l border-slate-200 bg-slate-50 px-5 py-4 font-semibold shadow-[-8px_0_16px_-12px_rgba(15,23,42,0.2)] dark:border-slate-800 dark:bg-slate-950 dark:shadow-[-8px_0_16px_-12px_rgba(0,0,0,0.6)]">
                     Action
                   </th>
                 </tr>
               </thead>
 
-              <tbody className="divide-y divide-slate-800 text-sm text-slate-300">
+              <tbody className="divide-y divide-slate-100 text-sm text-slate-700 dark:divide-slate-800 dark:text-slate-300">
                 {loading && (
                   <tr>
-                    <td colSpan="10" className="px-5 py-12 text-center text-slate-500">
+                    <td colSpan="10" className="px-5 py-12 text-center text-slate-500 dark:text-slate-500">
                       Loading account requests...
                     </td>
                   </tr>
@@ -375,7 +383,7 @@ export default function AccountApprovalPage({
 
                 {!loading && filteredUsers.length === 0 && (
                   <tr>
-                    <td colSpan="10" className="px-5 py-12 text-center text-slate-500">
+                    <td colSpan="10" className="px-5 py-12 text-center text-slate-500 dark:text-slate-500">
                       No account data found for this filter.
                     </td>
                   </tr>
@@ -383,11 +391,11 @@ export default function AccountApprovalPage({
 
                 {!loading &&
                   filteredUsers.map((user) => (
-                    <tr key={user.id}>
-                      <td className="px-5 py-4 font-semibold text-slate-50">
+                    <tr key={user.id} className="bg-white dark:bg-slate-950">
+                      <td className="px-5 py-4 font-semibold text-slate-950 dark:text-slate-50">
                         {user.full_name || "-"}
                       </td>
-                      <td className={requestedRole === "driver" ? "px-5 py-4 font-semibold text-slate-50" : "px-5 py-4 text-xs text-slate-500"}>
+                      <td className={requestedRole === "driver" ? "px-5 py-4 font-semibold text-slate-950 dark:text-slate-50" : "px-5 py-4 text-xs text-slate-500"}>
                         {requestedRole === "driver" ? getDriverDisplayId(user) : user.id || "-"}
                       </td>
                       <td className="px-5 py-4">{user.username || "-"}</td>
@@ -403,20 +411,22 @@ export default function AccountApprovalPage({
                       <td className="px-5 py-4">
                         <StatusBadge status={user.status} />
                       </td>
-                      <td className="sticky right-0 z-20 border-l border-slate-800 bg-slate-950 px-5 py-4 shadow-[-8px_0_16px_-12px_rgba(0,0,0,0.6)]">
+                      <td className="sticky right-0 z-20 border-l border-slate-100 bg-white px-5 py-4 shadow-[-8px_0_16px_-12px_rgba(15,23,42,0.16)] dark:border-slate-800 dark:bg-slate-950 dark:shadow-[-8px_0_16px_-12px_rgba(0,0,0,0.6)]">
                         <div className="flex items-center gap-2">
                           <button
                             type="button"
                             onClick={() => handleOpenDetail(user.id)}
-                            className="rounded-lg border border-teal-300/70 px-3 py-2 text-sm font-medium text-teal-100 transition hover:bg-teal-300/10"
+                            className="rounded-lg border border-teal-200 px-3 py-2 text-sm font-medium text-teal-700 transition hover:bg-teal-50 dark:border-teal-300/70 dark:text-teal-100 dark:hover:bg-teal-300/10"
                           >
                             View Detail
                           </button>
-                          <AccountActionMenu
-                            disabled={actionLoadingId === user.id}
-                            role={requestedRole}
-                            onAction={(payload) => handleAction(user.id, payload)}
-                          />
+                          {requestedRole !== "driver" ? (
+                            <AccountActionMenu
+                              disabled={actionLoadingId === user.id}
+                              role={requestedRole}
+                              onAction={(payload) => handleAction(user.id, payload)}
+                            />
+                          ) : null}
                         </div>
                       </td>
                     </tr>

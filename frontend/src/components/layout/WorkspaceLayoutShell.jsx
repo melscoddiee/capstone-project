@@ -330,7 +330,7 @@ function WorkspaceActions({ homePath, sidebarCollapsed, onToggleSidebar, extraAc
 
   return (
     <>
-      <div className={`${isMapHeavyRoute ? "relative" : "sticky top-4 z-30"} mb-6 py-1`}>
+      <div className={`workspace-actions-bar ${isMapHeavyRoute ? "relative" : "sticky top-4 z-30"} mb-6 py-1`}>
         <div className="flex items-start justify-between gap-3">
           <div className="hidden lg:flex pt-1">
             <WorkspaceSidebarToggleButton
