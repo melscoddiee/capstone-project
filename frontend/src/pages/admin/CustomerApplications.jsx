@@ -224,6 +224,9 @@ export default function CustomerApplications() {
     selectedRow.status === "auto_approved" &&
     selectedRow.subscription_status === "pending_payment" &&
     selectedRow.payment_status !== "paid"
+  const hasAdminActions = Boolean(canApprove || canReject || canConfirmManualPayment || canRetryInvoice)
+  const isActivePaidApplication =
+    selectedRow?.payment_status === "paid" && selectedRow?.subscription_status === "active"
 
   async function runAdminAction(actionKey, actionFn, successMessage) {
     if (!selectedRow?.id) return
@@ -404,69 +407,89 @@ export default function CustomerApplications() {
                 </div>
 
                 <div className="rounded-2xl border border-slate-100 p-4 dark:border-white/10">
-                  <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Admin Actions</h3>
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                    {hasAdminActions ? "Admin Actions" : "Application Status"}
+                  </h3>
                   {actionMessage ? (
                     <p className="mt-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-200">
                       {actionMessage}
                     </p>
                   ) : null}
-                  <textarea
-                    value={actionNote}
-                    onChange={(event) => setActionNote(event.target.value)}
-                    rows={3}
-                    placeholder="Audit note for approval, rejection, or manual payment"
-                    className="mt-3 w-full resize-none rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-teal-500 focus:ring-2 focus:ring-teal-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-teal-400/20"
-                  />
-                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                    <Button
-                      onClick={() =>
-                        runAdminAction("approve", approveAdminServiceApplication, "Application approved and prepared for payment.")
-                      }
-                      loading={actionLoading === "approve"}
-                      disabled={!canApprove || Boolean(actionLoading)}
-                      className="rounded-2xl py-2.5 text-sm"
-                    >
-                      Approve
-                    </Button>
-                    <Button
-                      onClick={() =>
-                        runAdminAction("reject", rejectAdminServiceApplication, "Application rejected.")
-                      }
-                      loading={actionLoading === "reject"}
-                      disabled={!canReject || Boolean(actionLoading)}
-                      className="rounded-2xl bg-rose-600 py-2.5 text-sm hover:bg-rose-700"
-                    >
-                      Reject
-                    </Button>
-                    <Button
-                      onClick={() =>
-                        runAdminAction(
-                          "manual-payment",
-                          confirmAdminServiceApplicationManualPayment,
-                          "Manual payment confirmed and pickup schedule activated."
-                        )
-                      }
-                      loading={actionLoading === "manual-payment"}
-                      disabled={!canConfirmManualPayment || Boolean(actionLoading)}
-                      className="rounded-2xl bg-emerald-600 py-2.5 text-sm hover:bg-emerald-700"
-                    >
-                      Confirm Manual Payment
-                    </Button>
-                    <Button
-                      onClick={() =>
-                        runAdminAction(
-                          "retry-invoice",
-                          (applicationId) => retryAdminServiceApplicationMayarInvoice(applicationId),
-                          "Mayar invoice recreated."
-                        )
-                      }
-                      loading={actionLoading === "retry-invoice"}
-                      disabled={!canRetryInvoice || Boolean(actionLoading)}
-                      className="rounded-2xl bg-slate-800 py-2.5 text-sm hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600"
-                    >
-                      Retry Mayar Invoice
-                    </Button>
-                  </div>
+                  {hasAdminActions ? (
+                    <>
+                      <textarea
+                        value={actionNote}
+                        onChange={(event) => setActionNote(event.target.value)}
+                        rows={3}
+                        placeholder="Audit note for approval, rejection, or manual payment"
+                        className="mt-3 w-full resize-none rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-teal-500 focus:ring-2 focus:ring-teal-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-teal-400/20"
+                      />
+                      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                        {canApprove ? (
+                          <Button
+                            onClick={() =>
+                              runAdminAction("approve", approveAdminServiceApplication, "Application approved and prepared for payment.")
+                            }
+                            loading={actionLoading === "approve"}
+                            disabled={Boolean(actionLoading)}
+                            className="rounded-2xl py-2.5 text-sm"
+                          >
+                            Approve
+                          </Button>
+                        ) : null}
+                        {canReject ? (
+                          <Button
+                            onClick={() =>
+                              runAdminAction("reject", rejectAdminServiceApplication, "Application rejected.")
+                            }
+                            loading={actionLoading === "reject"}
+                            disabled={Boolean(actionLoading)}
+                            className="rounded-2xl bg-rose-600 py-2.5 text-sm hover:bg-rose-700"
+                          >
+                            Reject
+                          </Button>
+                        ) : null}
+                        {canConfirmManualPayment ? (
+                          <Button
+                            onClick={() =>
+                              runAdminAction(
+                                "manual-payment",
+                                confirmAdminServiceApplicationManualPayment,
+                                "Manual payment confirmed and pickup schedule activated."
+                              )
+                            }
+                            loading={actionLoading === "manual-payment"}
+                            disabled={Boolean(actionLoading)}
+                            className="rounded-2xl bg-emerald-600 py-2.5 text-sm hover:bg-emerald-700"
+                          >
+                            Confirm Manual Payment
+                          </Button>
+                        ) : null}
+                        {canRetryInvoice ? (
+                          <Button
+                            onClick={() =>
+                              runAdminAction(
+                                "retry-invoice",
+                                (applicationId) => retryAdminServiceApplicationMayarInvoice(applicationId),
+                                "Mayar invoice recreated."
+                              )
+                            }
+                            loading={actionLoading === "retry-invoice"}
+                            disabled={Boolean(actionLoading)}
+                            className="rounded-2xl bg-slate-800 py-2.5 text-sm hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600"
+                          >
+                            Retry Mayar Invoice
+                          </Button>
+                        ) : null}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="mt-3 rounded-2xl bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-600 dark:bg-white/6 dark:text-slate-300">
+                      {isActivePaidApplication
+                        ? "This application is already paid and active. No admin action is required; continue to pickup schedules or pickup data for operational follow-up."
+                        : "No manual admin action is available for the current application status."}
+                    </div>
+                  )}
                 </div>
 
                 <dl className="rounded-2xl border border-slate-100 px-4 dark:border-white/10">

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import AdminLayout from "../../components/layout/AdminLayout"
 import Button from "../../components/ui/Button"
+import DatePicker from "../../components/ui/DatePicker"
 import ErrorAlert from "../../components/ui/ErrorAlert"
 import Input from "../../components/ui/Input"
 import NoticeBanner from "../../components/ui/NoticeBanner"
@@ -545,23 +546,24 @@ export default function RouteMonitoringPage() {
                 {t("monitoring.subtitle_short", "Prioritize routes that need action.")}
               </p>
             </div>
-            <div className="grid gap-3 sm:grid-cols-[220px_150px]">
+            <div className="grid gap-3 sm:grid-cols-[260px_110px_190px]">
               <div>
                 <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">
                   {t("monitoring.service_date", "Service Date")}
                 </label>
-                <Select
+                <DatePicker
                   value={selectedServiceDate}
                   onChange={(event) => setSelectedServiceDate(event.target.value)}
                   className="h-11 w-full rounded-xl px-4 text-sm"
+                />
+              </div>
+              <div className="flex items-end">
+                <Button
+                  onClick={() => setSelectedServiceDate("")}
+                  className="h-11 whitespace-nowrap bg-slate-700 px-4 py-0 text-sm font-semibold hover:bg-slate-800"
                 >
-                  <option value="">{t("monitoring.all_dates", "All Available Dates")}</option>
-                  {availableServiceDates.map((serviceDate) => (
-                    <option key={serviceDate} value={serviceDate}>
-                      {serviceDate}
-                    </option>
-                  ))}
-                </Select>
+                  All Dates
+                </Button>
               </div>
               <div className="flex items-end">
                 <Button onClick={() => loadMonitoring({ silent: true })} loading={refreshing} className="h-11 py-0 text-sm font-semibold">

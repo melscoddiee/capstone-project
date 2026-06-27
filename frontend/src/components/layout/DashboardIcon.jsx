@@ -170,6 +170,14 @@ const ICONS = {
       <path d="m15 6 6-3v15.5l-6 2.5V6Z" />
     </>
   ),
+  maximize: (
+    <>
+      <path d="M8 3H5a2 2 0 0 0-2 2v3" />
+      <path d="M16 3h3a2 2 0 0 1 2 2v3" />
+      <path d="M21 16v3a2 2 0 0 1-2 2h-3" />
+      <path d="M8 21H5a2 2 0 0 1-2-2v-3" />
+    </>
+  ),
   more: (
     <>
       <circle cx="12" cy="5" r="1.5" fill="currentColor" stroke="none" />

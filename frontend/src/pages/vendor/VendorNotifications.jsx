@@ -263,14 +263,10 @@ export default function VendorNotifications() {
       accountLabel="Notifications"
       menu={VENDOR_MENU}
       mobileTitle="Notifikasi"
-      mobileSubtitle={vendor?.company_name || user?.company_name || "Vendor"}
+      mobileSubtitle={unreadCount > 0 ? `${unreadCount} belum dibaca` : `${notifications.length} update`}
     >
       <div className="vendor-notifications-page">
-        <header className="vendor-notifications-compact-header">
-          <div>
-            <h1>Notifikasi</h1>
-            <p>{unreadCount > 0 ? `${unreadCount} belum dibaca` : `${notifications.length} update`}</p>
-          </div>
+        <header className="vendor-notifications-compact-header vendor-notifications-action-header">
           <button type="button" onClick={markAllRead} className="vendor-notifications-mark-read">
             <DashboardIcon name="check" className="h-4 w-4" />
             Tandai dibaca

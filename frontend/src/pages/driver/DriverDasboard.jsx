@@ -12,6 +12,7 @@ import {
   getCachedDriverDashboard,
   getDriverDashboard,
   interruptAssignedRoute,
+  pushDriverLocation,
   rejectAssignedRoute,
   refreshDriverDashboard,
   startAssignedRoute,
@@ -45,6 +46,26 @@ const PICKUP_CONDITIONS = [
   { value: "issue", label: "Other Issue", icon: "alert" },
 ]
 
+const DRIVER_LOCATION_SEND_INTERVAL_MS = 16_000
+
+function toOptionalNumber(value) {
+  return Number.isFinite(value) ? value : null
+}
+
+function buildDriverLocationPayload(position) {
+  const coords = position?.coords || {}
+  const heading = toOptionalNumber(coords.heading)
+  const speedMetersPerSecond = toOptionalNumber(coords.speed)
+
+  return {
+    latitude: coords.latitude,
+    longitude: coords.longitude,
+    heading: heading == null ? null : Math.min(360, Math.max(0, heading)),
+    speed_kph: speedMetersPerSecond == null ? null : Math.max(0, Math.round(speedMetersPerSecond * 36) / 10),
+    source: "driver_device",
+  }
+}
+
 function ContentCard({ children, className = "" }) {
   return (
     <section className={`rounded-[28px] border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none sm:p-6 ${className}`}>
@@ -75,6 +96,42 @@ function formatServiceDate(value, language) {
     day: "2-digit",
     month: "short",
     year: "numeric",
+  })
+}
+
+function toUtcDate(value) {
+  if (!value) return null
+  const [year, month, day] = String(value).split("-").map(Number)
+  if (!year || !month || !day) return null
+  return new Date(Date.UTC(year, month - 1, day))
+}
+
+function toIsoDate(date) {
+  if (!date) return ""
+  return [
+    date.getUTCFullYear(),
+    String(date.getUTCMonth() + 1).padStart(2, "0"),
+    String(date.getUTCDate()).padStart(2, "0"),
+  ].join("-")
+}
+
+function startOfMonth(date) {
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1))
+}
+
+function addMonths(date, amount) {
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + amount, 1))
+}
+
+function buildCalendarDays(monthDate) {
+  const firstDay = startOfMonth(monthDate)
+  const startOffset = firstDay.getUTCDay()
+  const startDate = new Date(Date.UTC(firstDay.getUTCFullYear(), firstDay.getUTCMonth(), 1 - startOffset))
+
+  return Array.from({ length: 42 }, (_, index) => {
+    const day = new Date(startDate)
+    day.setUTCDate(startDate.getUTCDate() + index)
+    return day
   })
 }
 
@@ -727,6 +784,115 @@ function MissionEmptyState({ driverName, onGoHistory }) {
   )
 }
 
+function LocationSharingOverlay({
+  activeRoute,
+  locationTracking,
+  open,
+  onEnable,
+  onDisable,
+  onDismiss,
+}) {
+  const { t } = usePreferences()
+  const routeIsInProgress = activeRoute?.route_status === "in_progress"
+  const trackingActive = locationTracking.status === "active"
+  const requesting = locationTracking.status === "requesting"
+  const canEnable = routeIsInProgress && !requesting
+  const hasStatusPill = ["error", "denied", "unsupported"].includes(locationTracking.status)
+  const statusTone = trackingActive || requesting
+    ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+    : "border-rose-200 bg-rose-50 text-rose-800"
+
+  if (open) {
+    return (
+      <div className="fixed inset-x-0 top-0 z-[1900] flex justify-center px-4 pt-[max(0.75rem,env(safe-area-inset-top))]">
+        <div className="w-full max-w-sm rounded-2xl border border-white/80 bg-white/95 p-3 shadow-2xl backdrop-blur dark:border-slate-700 dark:bg-slate-950/95">
+          <div className="flex items-center gap-3">
+            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700 ring-1 ring-sky-100 dark:bg-sky-500/10 dark:text-sky-200 dark:ring-sky-300/40">
+              <DashboardIcon name="pin" className="h-4 w-4" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-sky-700">
+                {t("driver.live_location", "Live Location")}
+              </p>
+              <h3 className="truncate text-sm font-semibold text-slate-950 dark:text-white">
+                {t("driver.location_prompt_title", "Allow location for route monitoring?")}
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={onDismiss}
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+              aria-label="Close location prompt"
+            >
+              <DashboardIcon name="x" className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={onDismiss}
+              className="min-h-10 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-white/5"
+            >
+              {t("common.later", "Later")}
+            </button>
+            <button
+              type="button"
+              onClick={onEnable}
+              disabled={!canEnable}
+              className="min-h-10 rounded-xl bg-sky-700 px-3 py-2 text-xs font-semibold text-white transition hover:bg-sky-800 disabled:cursor-not-allowed disabled:bg-slate-300"
+            >
+              {requesting
+                ? t("driver.location_requesting", "Requesting...")
+                : t("driver.allow_location", "Allow Location")}
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (!hasStatusPill) {
+    return null
+  }
+
+  return (
+    <div className="fixed left-4 right-20 top-[max(4.25rem,calc(env(safe-area-inset-top)+4rem))] z-[1500] md:left-auto md:right-6 md:w-full md:max-w-xs">
+      <div className="rounded-xl border border-white/80 bg-white/95 px-3 py-2 shadow-lg backdrop-blur dark:border-slate-700 dark:bg-slate-950/95">
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <span className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold ${statusTone}`}>
+              {locationTracking.label}
+            </span>
+            <p className="mt-0.5 truncate text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+              {locationTracking.lastSentAt
+                ? `${t("driver.last_location_update", "Last update")}: ${formatDateTime(locationTracking.lastSentAt)}`
+                : locationTracking.message || t("driver.location_tracking_status", "Driver location monitoring")}
+            </p>
+          </div>
+          {locationTracking.enabled ? (
+            <button
+              type="button"
+              onClick={onDisable}
+              className="shrink-0 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-white/5"
+            >
+              {t("driver.stop_location", "Stop")}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onEnable}
+              disabled={!canEnable}
+              className="shrink-0 rounded-lg bg-sky-700 px-2.5 py-1.5 text-[10px] font-semibold text-white transition hover:bg-sky-800 disabled:cursor-not-allowed disabled:bg-slate-300"
+            >
+              {t("driver.allow_location", "Allow")}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function AssignmentPreparationCard({ route, nextStop, progressPercent, completedStops, totalStops, onOpenRoute, onStart, onReject, starting, canReject }) {
   const { t } = usePreferences()
 
@@ -805,6 +971,7 @@ function ActiveMissionCard({
   completedStops,
   remainingStops,
   progressPercent,
+  mapProgressMode = "manual",
   onNavigate,
   onArrive,
   onOpenRoute,
@@ -900,7 +1067,7 @@ function ActiveMissionCard({
       <div className="space-y-4">
         <ContentCard className="p-0 overflow-hidden">
           <div className="h-[280px]">
-            <RouteExecutionMap routeDetail={activeRoute} compact progressMode="manual" />
+            <RouteExecutionMap routeDetail={activeRoute} compact progressMode={mapProgressMode} />
           </div>
         </ContentCard>
 
@@ -930,8 +1097,10 @@ function MobileDashboardHome({
   primaryLabel,
   primaryDisabled,
   primaryLoading,
+  showStickyAction = true,
 }) {
   const { t } = usePreferences()
+  const isPendingAssignment = activeRoute?.route_status === "pending_driver_confirmation"
   const totalStops = routeStops.length
   const nextStopOrder = nextStop?.stop_order || Math.min(completedStops + 1, totalStops || 1)
   const progressLabel = t("driver.progress_hint", "{done}/{total} stops completed", {
@@ -942,15 +1111,25 @@ function MobileDashboardHome({
   return (
     <div className="driver-mobile-home md:hidden">
       <div className="flex items-center justify-between gap-3">
-        <h2>{t("driver.today_route", "Today's Route")}</h2>
+        <h2>
+          {isPendingAssignment
+            ? t("driver.new_assignment", "New Assignment")
+            : t("driver.today_route", "Today's Route")}
+        </h2>
         <StatusPill value={activeRoute?.route_status} />
       </div>
 
       <section className="driver-mobile-progress-card">
         <div className="flex items-center justify-between gap-4">
-          <span>{t("driver.route_progress", "Route Progress")}</span>
+          <span>
+            {isPendingAssignment
+              ? t("driver.assignment_status", "Assignment Status")
+              : t("driver.route_progress", "Route Progress")}
+          </span>
           <strong>
-            {progressLabel} ({progressPercent}%)
+            {isPendingAssignment
+              ? t("driver.waiting_to_start", "Waiting to start")
+              : `${progressLabel} (${progressPercent}%)`}
           </strong>
         </div>
         <div className="mt-4 h-3 rounded-full bg-slate-200/80 dark:bg-slate-800">
@@ -959,14 +1138,20 @@ function MobileDashboardHome({
       </section>
 
       <section className="driver-mobile-section">
-        <p className="driver-mobile-section-title">{t("driver.next_task", "Next Task")}</p>
+        <p className="driver-mobile-section-title">
+          {isPendingAssignment
+            ? t("driver.first_stop", "First Stop")
+            : t("driver.next_task", "Next Task")}
+        </p>
         <div className="driver-mobile-next-card">
           <div className="flex items-center gap-3">
             <span className="driver-mobile-next-icon">
               <DashboardIcon name="chevronRight" />
             </span>
             <span className="driver-mobile-next-label">
-              {t("driver.go_to_stop", "Go to Stop")} #{nextStopOrder}
+              {isPendingAssignment
+                ? t("driver.review_before_start", "Review before start")
+                : `${t("driver.go_to_stop", "Go to Stop")} #${nextStopOrder}`}
             </span>
           </div>
 
@@ -1001,12 +1186,14 @@ function MobileDashboardHome({
         </div>
       </section>
 
-      <div className="driver-mobile-sticky-action">
-        <button type="button" onClick={onPrimary} disabled={primaryDisabled || primaryLoading}>
-          <DashboardIcon name="route" className="w-5 h-5" />
-          {primaryLoading ? t("common.processing", "Processing...") : primaryLabel}
-        </button>
-      </div>
+      {showStickyAction ? (
+        <div className="driver-mobile-sticky-action">
+          <button type="button" onClick={onPrimary} disabled={primaryDisabled || primaryLoading}>
+            <DashboardIcon name="route" className="w-5 h-5" />
+            {primaryLoading ? t("common.processing", "Processing...") : primaryLabel}
+          </button>
+        </div>
+      ) : null}
     </div>
   )
 }
@@ -1018,10 +1205,44 @@ function MobileRoutePanel({
   completedStops,
   remainingStops,
   submitting,
+  mapProgressMode = "manual",
   onArrive,
 }) {
   const { t } = usePreferences()
+  const [mapExpanded, setMapExpanded] = useState(false)
+  const currentStopCardRef = useRef(null)
+  const timelineCardRef = useRef(null)
+  const currentStopRef = useRef(null)
   const nextDistance = nextStop?.distance_from_prev_km ?? activeRoute?.remaining_distance_km ?? activeRoute?.total_distance_km ?? 0
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      currentStopCardRef.current?.scrollIntoView({ block: "start", behavior: "smooth" })
+    })
+
+    return () => window.cancelAnimationFrame(frame)
+  }, [activeRoute?.route_id])
+
+  useEffect(() => {
+    const card = timelineCardRef.current
+    const item = currentStopRef.current
+    if (!card || !item) return
+
+    const frame = window.requestAnimationFrame(() => {
+      const nextTop = item.offsetTop - card.offsetTop - (card.clientHeight / 2) + (item.clientHeight / 2)
+      card.scrollTo({ top: Math.max(0, nextTop), behavior: "smooth" })
+    })
+
+    return () => window.cancelAnimationFrame(frame)
+  }, [nextStop?.stop_id, routeStops.length])
+
+  useEffect(() => {
+    document.body.classList.toggle("driver-mobile-map-expanded", mapExpanded)
+
+    return () => {
+      document.body.classList.remove("driver-mobile-map-expanded")
+    }
+  }, [mapExpanded])
 
   return (
     <div className="driver-mobile-route md:hidden">
@@ -1040,7 +1261,7 @@ function MobileRoutePanel({
         </div>
       </section>
 
-      <section className="driver-mobile-current-stop relative">
+      <section ref={currentStopCardRef} className="driver-mobile-current-stop relative">
         <div className="mb-3">
           <span className="driver-mobile-current-badge whitespace-nowrap">
             {t("driver.current_stop", "Current Stop")}
@@ -1051,8 +1272,16 @@ function MobileRoutePanel({
         <p>{nextStop?.location || t("driver.route_clear", "Current route is clear")}</p>
 
         <div className="driver-mobile-route-map-area">
-          <div className="driver-mobile-map-frame relative">
-            <RouteExecutionMap routeDetail={activeRoute} compact progressMode="manual" />
+          <div className={`driver-mobile-map-frame relative${mapExpanded ? " expanded" : ""}`}>
+            <RouteExecutionMap routeDetail={activeRoute} compact progressMode={mapProgressMode} />
+            <button
+              type="button"
+              onClick={() => setMapExpanded((current) => !current)}
+              className="driver-mobile-map-expand-button"
+              aria-label={mapExpanded ? "Tutup peta besar" : "Perbesar peta"}
+            >
+              <DashboardIcon name={mapExpanded ? "x" : "maximize"} />
+            </button>
           </div>
 
           <div className="driver-mobile-route-actions">
@@ -1083,14 +1312,15 @@ function MobileRoutePanel({
 
       <section className="driver-mobile-timeline-section">
         <p className="driver-mobile-section-title">{t("driver.stop_timeline", "Stop Timeline")}</p>
-        <div className="driver-mobile-timeline-card">
-          {routeStops.slice(0, 3).map((stop, index) => {
+        <div ref={timelineCardRef} className="driver-mobile-timeline-card">
+          {routeStops.map((stop, index) => {
             const completed = stop.stop_status === "completed"
             const active = nextStop?.stop_id === stop.stop_id
 
             return (
               <div
                 key={stop.stop_id || `${stop.job_code}-${stop.stop_order}`}
+                ref={active ? currentStopRef : null}
                 className={`driver-mobile-timeline-item${completed ? " completed" : ""}${active ? " current" : ""}`}
               >
                 <span className={completed ? "done" : active ? "active" : ""}>
@@ -1110,6 +1340,97 @@ function MobileRoutePanel({
   )
 }
 
+function MobileHistoryCalendarModal({ value, onChange, onClose, language }) {
+  const selectedDate = useMemo(() => toUtcDate(value), [value])
+  const today = useMemo(() => new Date(), [])
+  const [visibleMonth, setVisibleMonth] = useState(() => startOfMonth(selectedDate || today))
+  const days = useMemo(() => buildCalendarDays(visibleMonth), [visibleMonth])
+  const locale = language === "id" ? "id-ID" : "en-US"
+  const monthOptions = useMemo(
+    () =>
+      Array.from({ length: 12 }, (_, index) => ({
+        value: index,
+        label: new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2026, index, 1))),
+      })),
+    [locale]
+  )
+  const yearOptions = useMemo(() => {
+    const anchorYear = (selectedDate || today).getUTCFullYear()
+    return Array.from({ length: 9 }, (_, index) => anchorYear - 4 + index)
+  }, [selectedDate, today])
+  const monthTitle = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(visibleMonth)
+  const dayLabels = language === "id" ? ["Mg", "Sn", "Sl", "Rb", "Km", "Jm", "Sb"] : ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]
+
+  useEffect(() => {
+    document.body.classList.add("driver-mobile-datepicker-open")
+
+    return () => {
+      document.body.classList.remove("driver-mobile-datepicker-open")
+    }
+  }, [])
+
+  function selectDate(day) {
+    onChange?.({ target: { value: toIsoDate(day) } })
+    onClose()
+  }
+
+  return (
+    <div className="driver-mobile-history-calendar-overlay" role="dialog" aria-modal="true">
+      <button type="button" className="driver-mobile-history-calendar-backdrop" onClick={onClose} aria-label="Close calendar" />
+      <div className="driver-mobile-history-calendar-panel">
+        <div className="driver-mobile-history-calendar-controls">
+          <button type="button" onClick={() => setVisibleMonth((current) => addMonths(current, -1))} aria-label="Previous month">
+            <DashboardIcon name="arrowLeft" />
+          </button>
+          <select
+            value={visibleMonth.getUTCMonth()}
+            onChange={(event) => setVisibleMonth(new Date(Date.UTC(visibleMonth.getUTCFullYear(), Number(event.target.value), 1)))}
+          >
+            {monthOptions.map((month) => (
+              <option key={month.value} value={month.value}>{month.label}</option>
+            ))}
+          </select>
+          <select
+            value={visibleMonth.getUTCFullYear()}
+            onChange={(event) => setVisibleMonth(new Date(Date.UTC(Number(event.target.value), visibleMonth.getUTCMonth(), 1)))}
+          >
+            {yearOptions.map((year) => (
+              <option key={year} value={year}>{year}</option>
+            ))}
+          </select>
+          <button type="button" onClick={() => setVisibleMonth((current) => addMonths(current, 1))} aria-label="Next month">
+            <DashboardIcon name="arrowRight" />
+          </button>
+        </div>
+
+        <p className="driver-mobile-history-calendar-title">{monthTitle}</p>
+
+        <div className="driver-mobile-history-calendar-grid">
+          {dayLabels.map((label) => (
+            <span key={label}>{label}</span>
+          ))}
+          {days.map((day) => {
+            const iso = toIsoDate(day)
+            const inMonth = day.getUTCMonth() === visibleMonth.getUTCMonth()
+            const selected = value === iso
+
+            return (
+              <button
+                key={iso}
+                type="button"
+                onClick={() => selectDate(day)}
+                className={`${inMonth ? "in-month" : ""}${selected ? " selected" : ""}`}
+              >
+                {day.getUTCDate()}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function MobileHistoryPanel({
   routeHistoryGroups,
   selectedServiceDate,
@@ -1121,13 +1442,11 @@ function MobileHistoryPanel({
   language,
   t,
 }) {
+  const [calendarOpen, setCalendarOpen] = useState(false)
   const routes = routeHistoryGroups.flatMap((group) => group.routes || [])
   const visibleRoutes = selectedServiceDate
     ? routes.filter((route) => route.service_date === selectedServiceDate)
     : routes
-  const monthLabel = selectedServiceDate
-    ? new Date(selectedServiceDate).toLocaleDateString(language === "id" ? "id-ID" : "en-US", { month: "long", year: "numeric" })
-    : "Mei 2026"
   const firstRoute = visibleRoutes[0] || null
 
   return (
@@ -1140,20 +1459,26 @@ function MobileHistoryPanel({
               type="button"
               onClick={() => firstRoute && onOpenSelectedDate(firstRoute)}
               disabled={!firstRoute || openingRouteId === "__date__"}
-              className="driver-mobile-history-date-trigger"
+              className={`driver-mobile-history-date-trigger${openingRouteId === "__date__" ? " loading" : ""}`}
             >
-              {openingRouteId === "__date__"
-                ? t("driver.loading_route", "Membuka rute...")
-                : (selectedServiceDate ? formatServiceDate(selectedServiceDate, language) : t("driver.all_history", "Semua History"))}
+              {openingRouteId === "__date__" ? (
+                <>
+                  <span className="driver-mobile-loading-spinner" aria-hidden="true" />
+                  {t("driver.loading_route", "Membuka rute...")}
+                </>
+              ) : (
+                selectedServiceDate ? formatServiceDate(selectedServiceDate, language) : t("driver.all_history", "Semua History")
+              )}
             </button>
             <div className="driver-mobile-history-picker-shell">
-              <DatePicker
-                value={selectedServiceDate}
-                onChange={onDateChange}
-                containerClassName="driver-mobile-history-picker"
-                className="driver-mobile-history-picker-control"
-                placeholder={`${t("driver.this_month", "This Month")}: ${monthLabel}`}
-              />
+              <button
+                type="button"
+                onClick={() => setCalendarOpen(true)}
+                className="driver-mobile-history-picker-button"
+                aria-label={t("driver.pick_date", "Pick Date")}
+              >
+                <DashboardIcon name="calendar" />
+              </button>
             </div>
           </div>
           {selectedServiceDate ? (
@@ -1169,6 +1494,14 @@ function MobileHistoryPanel({
       </section>
 
       <p className="driver-mobile-section-title">{t("driver.route_history", "Route History")}</p>
+      {calendarOpen ? (
+        <MobileHistoryCalendarModal
+          value={selectedServiceDate}
+          onChange={onDateChange}
+          onClose={() => setCalendarOpen(false)}
+          language={language}
+        />
+      ) : null}
       <div className="driver-mobile-history-list">
         {visibleRoutes.length ? visibleRoutes.map((route) => (
           <button
@@ -1176,14 +1509,22 @@ function MobileHistoryPanel({
             type="button"
             onClick={() => onOpenRoute(route)}
             disabled={openingRouteId === route.route_id}
-            className={route.route_status === "completed" ? "" : "muted"}
+            className={`${route.route_status === "completed" ? "" : "muted"}${openingRouteId === route.route_id ? " loading" : ""}`}
           >
             <div>
               <h3>{route.route_code || route.run_code || "-"}</h3>
-              <p>{route.total_stops ?? 0} Stops • {route.total_distance_km ?? 0} km • {route.vehicle_code || "-"}</p>
+              <p>
+                {openingRouteId === route.route_id
+                  ? t("driver.loading_route", "Membuka rute...")
+                  : `${route.total_stops ?? 0} Stops • ${route.total_distance_km ?? 0} km • ${route.vehicle_code || "-"}`}
+              </p>
             </div>
               <span>
-                <DashboardIcon name={openingRouteId === route.route_id ? "clock" : route.route_status === "completed" ? "check" : "clipboard"} />
+                {openingRouteId === route.route_id ? (
+                  <span className="driver-mobile-loading-spinner" aria-hidden="true" />
+                ) : (
+                  <DashboardIcon name={route.route_status === "completed" ? "check" : "clipboard"} />
+                )}
               </span>
           </button>
         )) : (
@@ -1263,6 +1604,7 @@ function RouteExecutionPanel({
   remainingStops,
   progressPercent,
   submitting,
+  mapProgressMode = "manual",
   onStart,
   onNavigate,
   onArrive,
@@ -1379,7 +1721,7 @@ function RouteExecutionPanel({
 
         <ContentCard className="p-0 overflow-hidden">
           <div className="h-[280px]">
-            <RouteExecutionMap routeDetail={activeRoute} compact progressMode="manual" />
+            <RouteExecutionMap routeDetail={activeRoute} compact progressMode={mapProgressMode} />
           </div>
         </ContentCard>
 
@@ -1427,8 +1769,18 @@ function DriverDashboardContent({ currentLocation }) {
   const [issueMode, setIssueMode] = useState("")
   const [completionOpen, setCompletionOpen] = useState(false)
   const [dismissedAssignmentRouteId, setDismissedAssignmentRouteId] = useState("")
+  const [dismissedLocationPromptRouteId, setDismissedLocationPromptRouteId] = useState("")
   const [historyOpeningRouteId, setHistoryOpeningRouteId] = useState("")
   const [historyRoutePreview, setHistoryRoutePreview] = useState(null)
+  const [locationTrackingEnabled, setLocationTrackingEnabled] = useState(false)
+  const [locationTrackingState, setLocationTrackingState] = useState({
+    status: "idle",
+    message: "",
+    lastSentAt: "",
+    speedKph: null,
+  })
+  const locationWatchIdRef = useRef(null)
+  const lastLocationSentAtRef = useRef(0)
   const location = currentLocation
 
   const activePanel = useMemo(() => {
@@ -1520,6 +1872,33 @@ function DriverDashboardContent({ currentLocation }) {
   const progressPercent = routeStops.length ? Math.round((completedStops / routeStops.length) * 100) : 0
   const canReject = Boolean(activeRoute && activeRoute.route_status !== "in_progress" && activeRoute.route_status !== "completed")
   const canInterrupt = Boolean(activeRoute && activeRoute.route_status === "in_progress")
+  const routeCanShareLocation = Boolean(activeRoute?.route_id && activeRoute.route_status === "in_progress")
+  const locationTracking = useMemo(() => {
+    const labels = {
+      idle: t("driver.location_idle", "Location not shared"),
+      requesting: t("driver.location_requesting", "Requesting location permission"),
+      active: t("driver.location_active_badge", "Live location active"),
+      waiting: t("driver.location_waiting", "Waiting for active route"),
+      denied: t("driver.location_denied", "Location permission denied"),
+      unsupported: t("driver.location_unsupported", "Location unavailable"),
+      error: t("driver.location_error", "Location update issue"),
+    }
+
+    return {
+      ...locationTrackingState,
+      enabled: locationTrackingEnabled,
+      label: labels[locationTrackingState.status] || labels.idle,
+    }
+  }, [locationTrackingEnabled, locationTrackingState, t])
+  const mapProgressMode = locationTracking.status === "active" ? "live" : "manual"
+  const showLocationPrompt = Boolean(
+    activeRoute &&
+      ["dashboard", "route"].includes(activePanel) &&
+      routeCanShareLocation &&
+      !locationTracking.enabled &&
+      !["requesting", "active", "denied", "unsupported", "error"].includes(locationTracking.status) &&
+      dismissedLocationPromptRouteId !== activeRoute.route_id
+  )
   const driverProfile = dashboard?.driver || {}
   const driverName = driverProfile.full_name || user?.full_name || user?.username || t("role.driver", "Driver")
   const driverSiteLabel = formatSiteLabel(driverProfile.site || user?.site)
@@ -1630,12 +2009,202 @@ function DriverDashboardContent({ currentLocation }) {
     }
   }, [activeRoute?.route_id, activeRoute?.route_status])
 
+  useEffect(() => {
+    if (!activeRoute?.route_id || activeRoute.route_status !== "in_progress") {
+      setDismissedLocationPromptRouteId("")
+    }
+  }, [activeRoute?.route_id, activeRoute?.route_status])
+
   const refreshDashboardData = useCallback(async () => {
     const refreshed = await refreshDriverDashboard(selectedServiceDate)
     setDashboard(refreshed)
     dashboardRef.current = refreshed
     loadedServiceDateRef.current = selectedServiceDate || refreshed?.selected_service_date || ""
   }, [selectedServiceDate])
+
+  const updateDashboardLatestLocation = useCallback((routeId, locationPayload) => {
+    if (!routeId || !locationPayload) return
+
+    setDashboard((current) => {
+      if (!current?.active_route || current.active_route.route_id !== routeId) {
+        return current
+      }
+
+      const nextDashboard = {
+        ...current,
+        active_route: {
+          ...current.active_route,
+          tracking: {
+            ...(current.active_route.tracking || {}),
+            latest_location: locationPayload,
+          },
+        },
+      }
+
+      dashboardRef.current = nextDashboard
+      return nextDashboard
+    })
+  }, [])
+
+  const handleEnableLocationTracking = useCallback(() => {
+    if (!routeCanShareLocation) {
+      setLocationTrackingState({
+        status: "waiting",
+        message: t("driver.location_start_route_first", "Start the route before sharing live location."),
+        lastSentAt: "",
+        speedKph: null,
+      })
+      return
+    }
+
+    if (!navigator.geolocation) {
+      setLocationTrackingState({
+        status: "unsupported",
+        message: t("driver.location_browser_unsupported", "This browser or device does not support GPS location sharing."),
+        lastSentAt: "",
+        speedKph: null,
+      })
+      return
+    }
+
+    setLocationTrackingEnabled(true)
+    setDismissedLocationPromptRouteId(activeRoute?.route_id || "")
+    setLocationTrackingState((current) => ({
+      ...current,
+      status: "requesting",
+      message: t("driver.location_permission_prompt", "Allow location access when the browser asks for permission."),
+    }))
+  }, [activeRoute?.route_id, routeCanShareLocation, t])
+
+  const handleDismissLocationPrompt = useCallback(() => {
+    setDismissedLocationPromptRouteId(activeRoute?.route_id || "")
+  }, [activeRoute?.route_id])
+
+  const handleDisableLocationTracking = useCallback(() => {
+    setLocationTrackingEnabled(false)
+    setLocationTrackingState((current) => ({
+      ...current,
+      status: "idle",
+      message: t("driver.location_stopped", "Live location sharing is stopped."),
+    }))
+  }, [t])
+
+  useEffect(() => {
+    if (!locationTrackingEnabled) {
+      if (locationWatchIdRef.current != null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(locationWatchIdRef.current)
+        locationWatchIdRef.current = null
+      }
+      lastLocationSentAtRef.current = 0
+      return undefined
+    }
+
+    if (!routeCanShareLocation || !activeRoute?.route_id) {
+      setLocationTrackingState((current) => ({
+        ...current,
+        status: "waiting",
+        message: t("driver.location_wait_for_active_route", "Live location will start after this route is in progress."),
+      }))
+      return undefined
+    }
+
+    if (!navigator.geolocation) {
+      setLocationTrackingState((current) => ({
+        ...current,
+        status: "unsupported",
+        message: t("driver.location_browser_unsupported", "This browser or device does not support GPS location sharing."),
+      }))
+      setLocationTrackingEnabled(false)
+      return undefined
+    }
+
+    let cancelled = false
+    const routeId = activeRoute.route_id
+    setLocationTrackingState((current) => ({
+      ...current,
+      status: "requesting",
+      message: t("driver.location_waiting_signal", "Waiting for GPS signal from this device."),
+    }))
+
+    const sendLocation = async (position) => {
+      const now = Date.now()
+      if (now - lastLocationSentAtRef.current < DRIVER_LOCATION_SEND_INTERVAL_MS) {
+        return
+      }
+
+      const payload = buildDriverLocationPayload(position)
+      if (!Number.isFinite(payload.latitude) || !Number.isFinite(payload.longitude)) {
+        return
+      }
+
+      lastLocationSentAtRef.current = now
+
+      try {
+        const savedLocation = await pushDriverLocation(routeId, payload)
+        if (cancelled) return
+
+        const latestLocation = savedLocation || {
+          route_id: routeId,
+          ...payload,
+          recorded_at: new Date().toISOString(),
+        }
+        updateDashboardLatestLocation(routeId, latestLocation)
+        setLocationTrackingState({
+          status: "active",
+          message: t("driver.location_sent", "Your latest position is available for admin monitoring."),
+          lastSentAt: latestLocation.recorded_at || latestLocation.updated_at || new Date().toISOString(),
+          speedKph: latestLocation.speed_kph ?? payload.speed_kph,
+        })
+      } catch (err) {
+        if (cancelled) return
+        setLocationTrackingState((current) => ({
+          ...current,
+          status: "error",
+          message: err.message || t("driver.location_send_failed", "Failed to send the latest driver location."),
+        }))
+      }
+    }
+
+    const handleLocationError = (geoError) => {
+      if (cancelled) return
+      const permissionDenied = geoError?.code === 1
+      if (permissionDenied) {
+        setLocationTrackingEnabled(false)
+      }
+      setLocationTrackingState((current) => ({
+        ...current,
+        status: permissionDenied ? "denied" : "error",
+        message: permissionDenied
+          ? t("driver.location_permission_denied", "Location permission was denied. Enable location access in the browser to share live position.")
+          : geoError?.message || t("driver.location_signal_failed", "Unable to read GPS signal from this device."),
+      }))
+    }
+
+    const watchId = navigator.geolocation.watchPosition(
+      sendLocation,
+      handleLocationError,
+      {
+        enableHighAccuracy: true,
+        maximumAge: 10_000,
+        timeout: 20_000,
+      }
+    )
+    locationWatchIdRef.current = watchId
+
+    return () => {
+      cancelled = true
+      if (locationWatchIdRef.current != null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(locationWatchIdRef.current)
+        locationWatchIdRef.current = null
+      }
+    }
+  }, [
+    activeRoute?.route_id,
+    locationTrackingEnabled,
+    routeCanShareLocation,
+    t,
+    updateDashboardLatestLocation,
+  ])
 
   const uploadRouteEvidence = useCallback(async ({ files, category, stopId = "general" }) => {
     if (!activeRoute?.route_id || !files?.length) {
@@ -2056,6 +2625,7 @@ function DriverDashboardContent({ currentLocation }) {
               primaryLabel={t("driver.accept_and_start", "Accept & Start Route")}
               primaryDisabled={!activeRoute || activeRoute.route_status === "completed"}
               primaryLoading={submitting === "start"}
+              showStickyAction={false}
             />
             <div className="hidden md:block">
               <AssignmentPreparationCard
@@ -2098,6 +2668,7 @@ function DriverDashboardContent({ currentLocation }) {
               completedStops={completedStops}
               remainingStops={remainingStops}
               progressPercent={progressPercent}
+              mapProgressMode={mapProgressMode}
               onNavigate={() => openStopNavigation(nextStop)}
               onArrive={() => setCompletionOpen(true)}
               onOpenRoute={() => navigate("/driver/route")}
@@ -2120,6 +2691,7 @@ function DriverDashboardContent({ currentLocation }) {
           completedStops={completedStops}
           remainingStops={remainingStops}
           submitting={submitting}
+          mapProgressMode={mapProgressMode}
           onArrive={() => setCompletionOpen(true)}
         />
         <div className="hidden md:block">
@@ -2131,6 +2703,7 @@ function DriverDashboardContent({ currentLocation }) {
             remainingStops={remainingStops}
             progressPercent={progressPercent}
             submitting={submitting}
+            mapProgressMode={mapProgressMode}
             onStart={handleStartRoute}
             onNavigate={openStopNavigation}
             onArrive={() => setCompletionOpen(true)}
@@ -2204,6 +2777,17 @@ function DriverDashboardContent({ currentLocation }) {
           loading={submitting === "confirm"}
           onClose={() => setCompletionOpen(false)}
           onSubmit={handleConfirmPickup}
+        />
+      ) : null}
+
+      {activeRoute && ["dashboard", "route"].includes(activePanel) ? (
+        <LocationSharingOverlay
+          activeRoute={activeRoute}
+          locationTracking={locationTracking}
+          open={showLocationPrompt}
+          onEnable={handleEnableLocationTracking}
+          onDisable={handleDisableLocationTracking}
+          onDismiss={handleDismissLocationPrompt}
         />
       ) : null}
 

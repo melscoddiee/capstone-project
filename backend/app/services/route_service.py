@@ -16,6 +16,7 @@ from app.services.resource_service import sync_driver_master_records
 
 
 ACTIVE_ROUTE_STATUSES = {"pending_driver_confirmation", "confirmed", "in_progress"}
+ASSIGNMENT_BLOCKING_ROUTE_STATUSES = {"confirmed", "in_progress"}
 OPERATIONAL_TIMEZONE = os.getenv("APP_OPERATIONAL_TIMEZONE", "Asia/Jakarta")
 LOCATION_UPDATE_MIN_INTERVAL_SECONDS = max(1, int(os.getenv("DRIVER_LOCATION_MIN_INTERVAL_SECONDS", "15")))
 INTERNAL_STORAGE_BUCKETS = {"documents", "vendor-docs"}
@@ -299,7 +300,7 @@ def _ensure_driver_has_no_other_active_route(driver_id: str, excluded_route_id: 
         "routes",
         filters=[
             ("eq", "driver_id", driver_id),
-            ("in", "route_status", list(ACTIVE_ROUTE_STATUSES)),
+            ("in", "route_status", list(ASSIGNMENT_BLOCKING_ROUTE_STATUSES)),
             ("neq", "id", excluded_route_id),
         ],
         select_query="id,route_code,route_status",
@@ -307,7 +308,7 @@ def _ensure_driver_has_no_other_active_route(driver_id: str, excluded_route_id: 
     if rows:
         raise HTTPException(
             status_code=409,
-            detail=f"Driver already has an active route ({rows[0].get('route_code')}). Finish or reassign it first.",
+            detail=f"Driver already has a confirmed or in-progress route ({rows[0].get('route_code')}). Finish or reassign it first.",
         )
 
 
@@ -507,7 +508,7 @@ def get_route_driver_recommendations(route_id: str):
 
     active_routes = _fetch_rows(
         "routes",
-        filters=[("in", "route_status", list(ACTIVE_ROUTE_STATUSES))],
+        filters=[("in", "route_status", list(ASSIGNMENT_BLOCKING_ROUTE_STATUSES))],
         select_query="id,route_code,driver_id,route_status",
     )
     active_route_by_driver = {

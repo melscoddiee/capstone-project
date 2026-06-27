@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { ApprovalPagination } from "../../components/admin/ApprovalWorkspace"
 import DashboardIcon from "../../components/layout/DashboardIcon"
 import ProcurementLayout from "../../components/layout/ProcurementLayout"
+import { useRegisterPageSnapshot } from "../../hooks/usePageSnapshot"
 import {
   createVendorEvaluation,
   getEvaluationCriteria,
@@ -862,6 +863,7 @@ export default function VendorEvaluation() {
           page: targetPage,
           pageSize: MONTHLY_PAGE_SIZE,
           search: search.trim() || undefined,
+          selectedOnly: true,
           ready:
             readinessFilter === "ready"
               ? true
@@ -924,6 +926,51 @@ export default function VendorEvaluation() {
       setPage(totalPages)
     }
   }, [page, totalPages])
+
+  const evaluationSummary = summary?.evaluations || {}
+  const vendorSummary = summary?.vendors || {}
+  const readyCount = vendorSummary.ready_for_evaluation ?? allVendors.filter((vendor) => vendor.ready_for_evaluation).length
+  const pendingCount = vendorSummary.pending ?? allVendors.filter((vendor) => vendor.status === "pending").length
+  const evaluatedCount = evaluationSummary.evaluated_count ?? rankings.length
+  const averageScore = evaluationSummary.average_score ?? (
+    rankings.length
+      ? Number((rankings.reduce((sum, item) => sum + Number(item.total_score || 0), 0) / rankings.length).toFixed(1))
+      : 0
+  )
+  const evaluationBlockers = [
+    !readyCount ? "no vendor ready for evaluation" : "",
+    pendingCount ? `${pendingCount} vendor(s) pending verification` : "",
+    activeVendor && !activeVendor.ready_for_evaluation ? "active vendor is not ready for evaluation" : "",
+  ].filter(Boolean)
+
+  useRegisterPageSnapshot({
+    pageState: {
+      status: loading ? "loading" : error ? "error" : activeVendor ? "evaluation drawer open" : evaluationBlockers[0] || "ready",
+    },
+    visibleActions: [
+      "Search logistics vendor",
+      "Filter readiness",
+      activeVendor ? "Submit evaluation" : "",
+      activeVendor ? "Close evaluation drawer" : "",
+    ].filter(Boolean),
+    summaryCards: [
+      { label: "Ready Logistics Vendors", value: readyCount },
+      { label: "Evaluated", value: evaluatedCount },
+      { label: "Average Logistics KPI", value: averageScore || "-" },
+      { label: "Pending Verification", value: pendingCount },
+    ],
+    pageData: {
+      readyForEvaluation: readyCount,
+      averageScore,
+      activeVendor: activeVendor?.company_name || activeVendor?.name || "",
+      evaluationDrawer: activeVendor ? "open" : "closed",
+      filters: { search: search.trim(), readinessFilter },
+      readinessBlockers: evaluationBlockers,
+      nextRecommendedStep: activeVendor
+        ? activeVendor.ready_for_evaluation ? "Complete KPI scores and submit evaluation" : "Resolve vendor readiness blockers before evaluation"
+        : readyCount ? "Open a ready vendor evaluation drawer" : "Complete vendor review and document approval first",
+    },
+  })
 
   useEffect(() => {
     if (!activeVendor?.id) {
@@ -1030,6 +1077,7 @@ export default function VendorEvaluation() {
           page,
           pageSize: MONTHLY_PAGE_SIZE,
           search: search.trim() || undefined,
+          selectedOnly: true,
           ready:
             readinessFilter === "ready"
               ? true
@@ -1088,9 +1136,9 @@ export default function VendorEvaluation() {
           <div className="border-b border-slate-100 p-5">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
               <div>
-                <p className="text-xl font-semibold text-slate-950">Vendor evaluation queue</p>
+                <p className="text-xl font-semibold text-slate-950">Vendor evaluation queue — operational vendors only</p>
                 <p className="mt-1 text-sm text-slate-500">
-                  Latest logistics KPI score and performance category are shown after a route partner has been evaluated.
+                  Monthly KPI assessment for vendors currently selected or kept as backup. Vendors that are not yet selected do not appear here — visit Ranking &amp; Recommendation to select vendors first.
                 </p>
               </div>
 
@@ -1125,7 +1173,7 @@ export default function VendorEvaluation() {
                   <th className="px-6 py-4 font-semibold">Vendor Name</th>
                   <th className="px-6 py-4 font-semibold">Status</th>
                   <th className="px-6 py-4 font-semibold">Latest Score</th>
-                  <th className="px-6 py-4 font-semibold">ML Prediction</th>
+                  <th className="px-6 py-4 font-semibold">Next-Period Risk</th>
                   <th className="px-6 py-4 font-semibold">Latest Evaluation</th>
                   <th className="px-6 py-4 text-right font-semibold">Action</th>
                 </tr>

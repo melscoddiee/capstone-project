@@ -1,0 +1,109 @@
+{
+  "source": "UPST DLH DKI Jakarta - https://upstdlh.id/wastemanagement/data",
+  "generated_at": "2026-06-25T15:30:16.520991+00:00",
+  "total_vendors": 65,
+  "total_contracts": 321,
+  "vendor_tier_distribution": {
+    "high": {
+      "count": 4,
+      "proportion": 0.0615
+    },
+    "mid": {
+      "count": 14,
+      "proportion": 0.2154
+    },
+    "low": {
+      "count": 45,
+      "proportion": 0.6923
+    },
+    "unverified": {
+      "count": 2,
+      "proportion": 0.0308
+    }
+  },
+  "armada_distribution": {
+    "count": 65,
+    "min": 0,
+    "max": 13,
+    "mean": 1.75,
+    "median": 1,
+    "p25": 1,
+    "p75": 1
+  },
+  "kontrak_distribution": {
+    "count": 65,
+    "min": 0,
+    "max": 75,
+    "mean": 4.98,
+    "median": 0,
+    "p25": 0,
+    "p75": 3
+  },
+  "coverage_area_per_vendor": {
+    "count": 65,
+    "min": 0,
+    "max": 5,
+    "mean": 1.11,
+    "median": 0,
+    "p25": 0,
+    "p75": 2
+  },
+  "wilayah_vendor_presence": {
+    "JAKARTA PUSAT": {
+      "vendor_count": 18,
+      "proportion": 0.2769
+    },
+    "JAKARTA SELATAN": {
+      "vendor_count": 17,
+      "proportion": 0.2615
+    },
+    "JAKARTA TIMUR": {
+      "vendor_count": 16,
+      "proportion": 0.2462
+    },
+    "JAKARTA BARAT": {
+      "vendor_count": 11,
+      "proportion": 0.1692
+    },
+    "JAKARTA UTARA": {
+      "vendor_count": 10,
+      "proportion": 0.1538
+    }
+  },
+  "wilayah_contract_demand": {
+    "JAKARTA SELATAN": {
+      "contract_count": 131,
+      "proportion": 0.4081
+    },
+    "JAKARTA TIMUR": {
+      "contract_count": 66,
+      "proportion": 0.2056
+    },
+    "JAKARTA PUSAT": {
+      "contract_count": 64,
+      "proportion": 0.1994
+    },
+    "JAKARTA UTARA": {
+      "contract_count": 31,
+      "proportion": 0.0966
+    },
+    "JAKARTA BARAT": {
+      "contract_count": 29,
+      "proportion": 0.0903
+    }
+  },
+  "service_type_distribution": {
+    "Pengangkutan Sampah": {
+      "count": 307,
+      "proportion": 0.9564
+    },
+    "Pengelolaan Sampah": {
+      "count": 11,
+      "proportion": 0.0343
+    },
+    "Belum Mandiri": {
+      "count": 3,
+      "proportion": 0.0093
+    }
+  }
+}

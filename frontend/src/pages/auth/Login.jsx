@@ -315,36 +315,34 @@ export default function Login() {
 
       <div className="pointer-events-none absolute -left-16 -top-20 h-60 w-60 rounded-full bg-teal-200/40 blur-3xl dark:bg-teal-500/10" />
       <div className="pointer-events-none absolute -bottom-20 right-0 h-72 w-72 rounded-full bg-cyan-200/30 blur-3xl dark:bg-cyan-400/10" />
-
-      <div className="relative mx-auto max-w-7xl overflow-hidden rounded-[2rem] border border-white/80 bg-white/84 shadow-[0_24px_80px_rgba(42,124,136,0.14)] backdrop-blur transition-colors duration-500 dark:border-white/10 dark:bg-slate-900/62 dark:shadow-[0_28px_90px_rgba(0,0,0,0.38)]">
-        <div className="pointer-events-none absolute -left-20 -top-24 h-72 w-72 rounded-full bg-teal-100/70 dark:bg-teal-500/10" />
-        <div className="pointer-events-none absolute left-10 top-72 grid grid-cols-5 gap-3 opacity-45 dark:opacity-30">
-          {Array.from({ length: 20 }).map((_, index) => (
-            <span key={index} className="h-1.5 w-1.5 rounded-full bg-teal-300" />
-          ))}
-        </div>
+      <div className="relative mx-auto flex min-h-[calc(100vh-3rem)] w-full max-w-[92rem] items-center justify-center sm:min-h-[calc(100vh-4rem)]">
         <button
                 type="button"
                 onClick={handleBack}
-                className="fixed left-5 top-5 z-30 inline-flex min-h-11 items-center gap-2 rounded-2xl border-teal-400/55 bg-slate-950/82 px-4 py-2 text-sm font-semibold text-teal-100 shadow-none transition hover:border-teal-300 hover:bg-teal-400/10"
+                className="fixed left-4 top-4 z-30 inline-flex min-h-10 items-center gap-2 rounded-full px-3 py-2 text-sm font-semibold text-teal-700 transition hover:bg-teal-600/10 dark:text-teal-100 dark:hover:bg-white/8 sm:left-6 sm:top-6"
                 aria-label="Back"
               >
                 <DashboardIcon name="arrowLeft" className="h-4 w-4" />
                 <span>Back</span>
               </button>
 
-        <div className="relative grid md:min-h-[700px] md:grid-cols-[1.08fr_0.92fr]">
-          <div className="flex flex-col justify-center px-5 pb-8 pt-4 sm:px-8 sm:pb-10 md:px-14">
+        <div className="relative grid w-full min-w-0 items-center gap-8 py-14 sm:py-16 md:min-h-[660px] md:grid-cols-[minmax(0,1.12fr)_minmax(22rem,0.88fr)] md:gap-8 lg:gap-12 xl:gap-16">
+          <div className="relative flex min-w-0 flex-col justify-center px-2 text-center sm:px-6 md:px-4 lg:px-8">
+            <div className="pointer-events-none absolute left-20 bottom-76 hidden grid-cols-5 gap-3 opacity-50 dark:opacity-35 md:grid">
+              {Array.from({ length: 20 }).map((_, index) => (
+                <span key={index} className="h-1.5 w-1.5 rounded-full bg-teal-300" />
+              ))}
+            </div>
             <div className="text-center">
-              <h1 className="max-w-full whitespace-nowrap text-[clamp(1.05rem,2.85vw,2.85rem)] font-extrabold leading-none text-teal-600 drop-shadow-sm dark:text-teal-300">
+              <h1 className="mx-auto max-w-[15rem] text-[clamp(2rem,8vw,3.9rem)] font-extrabold leading-[0.98] text-teal-600 drop-shadow-sm dark:text-teal-300 sm:max-w-none md:text-[clamp(2.25rem,3.55vw,3.35rem)] xl:whitespace-nowrap xl:text-[clamp(3rem,3.45vw,3.85rem)]">
                 Logistics Management System
               </h1>
             </div>
 
             <div className="mx-auto mt-5 h-1 w-28 rounded-full bg-gradient-to-r from-transparent via-teal-400 to-transparent opacity-80" />
 
-            <div className="relative mx-auto mt-8 flex w-full max-w-[600px] flex-col items-center gap-8">
-              <div className="absolute inset-x-8 bottom-10 h-24 rounded-full bg-teal-300/18 blur-3xl dark:bg-teal-300/14" />
+            <div className="relative mx-auto mt-7 flex w-full max-w-[560px] flex-col items-center gap-6 sm:mt-8 sm:gap-8">
+              <div className="absolute inset-x-8 bottom-8 h-28 rounded-full bg-teal-300/18 blur-3xl dark:bg-teal-300/16" />
               <img
                 src={logoImage}
                 alt="Waste4Change"
@@ -354,18 +352,18 @@ export default function Login() {
               <img
                 src={truckImage}
                 alt="Logistics Illustration"
-                className="relative z-10 w-full max-w-[500px] object-contain mix-blend-multiply transition duration-500 dark:brightness-[1.28] dark:contrast-[1.08] dark:mix-blend-multiply dark:saturate-[1.25]"
+                className="relative z-10 w-full max-w-[460px] object-contain mix-blend-multiply transition duration-500 dark:mix-blend-normal dark:brightness-[1.48] dark:contrast-[1.12] dark:saturate-[1.35] sm:max-w-[540px]"
               />
             </div>
           </div>
 
-          <div className="flex items-center justify-center px-5 pb-10 pt-4 sm:px-8 sm:pb-12 md:px-12">
-            <div className="w-full max-w-md animate-[fadeSlideUp_0.75s_0.12s_ease-out_both] rounded-[28px] border border-white/80 bg-white/88 p-6 shadow-[0_22px_70px_rgba(15,23,42,0.08)] backdrop-blur transition-colors duration-500 dark:border-white/10 dark:bg-slate-950/28 dark:shadow-[0_22px_70px_rgba(0,0,0,0.24)] sm:p-8">
-              <h2 className="text-2xl font-bold text-slate-800 dark:text-white sm:text-3xl">
+          <div className="flex min-w-0 items-center justify-center px-2 sm:px-6 md:px-4 lg:px-8">
+            <div className="w-full max-w-md animate-[fadeSlideUp_0.75s_0.12s_ease-out_both]">
+              <h2 className="text-3xl font-bold text-slate-800 dark:text-white sm:text-4xl">
                 {roleCopy.title}
               </h2>
 
-              <p className="mt-2 text-base text-slate-500 dark:text-slate-300 sm:text-lg">
+              <p className="mt-3 text-base text-slate-500 dark:text-slate-300 sm:text-lg">
                 {roleCopy.subtitle}
               </p>
 

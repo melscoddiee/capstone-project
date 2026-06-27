@@ -4,11 +4,46 @@ Use this guide after importing the updated workflow and re-ingesting the knowled
 
 ## Quick Test Setup
 
-1. Open the target page in the app.
-2. Open the floating chatbot on that page.
-3. Send one of the prompts below exactly as written.
-4. Check whether the answer follows the current page workflow first.
-5. If the answer ignores the page, verify that the webhook payload includes `pageScope`, `pageLabel`, and `pageHint`.
+1. Import the latest exported code-based chat workflow from `n8n/workflows/chatbot-chat-visual-branches-2026-05-27.json`.
+2. Re-ingest `docs/chatbot-knowledge/*.md` if an ingest workflow is available and the knowledge docs changed.
+3. Open the target page in the app.
+4. Open the floating chatbot on that page.
+5. Send one of the prompts below exactly as written.
+6. Check whether the answer follows the current page workflow first.
+7. If the answer ignores the page, verify that the webhook payload includes `pageScope`, `pageLabel`, `pageHint`, `currentPageContext`, and `pageTransition`.
+
+## Re-Ingest Preflight
+
+Before testing RAG quality:
+
+- Confirm `docs/chatbot-knowledge` is mounted into n8n as `/data/chatbot-knowledge`.
+- Confirm the ingest workflow exists. The recommended versioned path is `n8n/workflows/chatbot-ingest.json`.
+- Run the ingest workflow after knowledge docs change.
+- Confirm the chat workflow retrieves from the same Supabase pgvector table used by ingestion.
+- If no ingest workflow exists yet, mark re-ingest as blocked and test only frontend contract plus active chat workflow behavior.
+
+## Code-Based Workflow Shape
+
+The current recommended workflow path is:
+
+```text
+Webhook
+→ Normalize Request
+→ Detect Intent
+→ IF Explain Current Page / IF Troubleshooting
+→ Prepare Explain Page / Prepare Troubleshooting / Prepare General Help
+→ Prepare Runtime Config
+→ Generate Chatbot Response
+→ Respond Chatbot
+```
+
+The workflow intentionally does not depend on visual `Question and Answer` nodes. Ollama, embeddings, Supabase retrieval, confidence, sources, and fallback behavior are orchestrated inside `Generate Chatbot Response`.
+
+Expected n8n canvas:
+
+- No required `Model` or `Retriever` connection warnings.
+- No `Question and Answer Explain/Troubleshooting/General` nodes are required.
+- No visual `Supabase Vector Store` node is required for this code-based path.
 
 ## What Good Behavior Looks Like
 
@@ -17,6 +52,93 @@ Use this guide after importing the updated workflow and re-ingesting the knowled
 - It does not hallucinate live database values.
 - It still follows the user's explicit topic if the user asks about another module.
 - Vendor and procurement answers remain honest about **In development** status.
+- It keeps the conversation when the user changes pages.
+- It returns and renders response metadata when available: `sources`, `confidence`, and optional `suggestedQuestions`.
+- It scores close to the benchmark in `docs/chatbot-knowledge/19-expected-answers.md`.
+
+## Expected Answer Benchmark
+
+Use `docs/chatbot-knowledge/19-expected-answers.md` after every re-ingest as a lightweight evaluation set.
+Use `n8n/CHATBOT_EVALUATION_SET.md` for the prompt matrix and curl payload examples.
+
+Recommended scoring:
+
+- `2`: all must-include points appear and no forbidden claim appears.
+- `1`: mostly correct but missing one important point.
+- `0`: hallucinated, contradicted docs/code, or ignored the page context.
+
+If a test scores `0`, update the knowledge docs or workflow prompt before calling the chatbot improved.
+
+## Session Persistence Tests
+
+These tests confirm that chat history is user/role scoped, not page scoped.
+
+Open page:
+
+- `/admin/route`
+
+Prompts:
+
+- `halaman ini digunakan untuk apa?`
+
+Then navigate to:
+
+- `/admin/monitoring`
+
+Follow-up prompts:
+
+- `kalau di halaman baru ini apa yang harus dicek?`
+- `lanjutkan dari pertanyaan tadi`
+
+Expected direction:
+
+- Previous chat messages should still be visible after navigation.
+- The chatbot should use the latest page context for the new answer.
+- The answer should not behave like a fresh page-only session.
+- The webhook payload should include `currentPageContext` for `/admin/monitoring`.
+- The first message after navigation should include `pageTransition.changed: true`.
+
+## Response Metadata Tests
+
+These tests confirm the frontend can consume production-shaped responses.
+
+Use any page.
+
+Expected response shape from n8n:
+
+```json
+{
+  "reply": "jawaban utama",
+  "sources": [
+    {
+      "file": "03-admin-workflows.md",
+      "section": "Route Optimization"
+    }
+  ],
+  "confidence": "high",
+  "suggestedQuestions": [
+    "Langkah berikutnya apa?"
+  ]
+}
+```
+
+Expected UI behavior:
+
+- The answer bubble renders `Keyakinan` or `Confidence` when `confidence` is present.
+- The answer bubble renders source chips when `sources` is present.
+- Suggested question chips prefer `suggestedQuestions` from n8n when present.
+- Plain text, `{ "reply": "..." }`, `{ "text": "..." }`, and `{ "output": "..." }` responses still work.
+
+## Clear Chat Tests
+
+Open any supported page and send at least one message.
+
+Expected behavior:
+
+- `Hapus chat` or `Clear chat` appears in the chatbot header.
+- Clicking it clears the visible transcript.
+- Refreshing the page should not restore the cleared transcript.
+- Sending a new message should create a new chat session id in local storage.
 
 ## Admin Route Detail Tests
 
@@ -203,3 +325,7 @@ Use this simple pass/fail checklist per test prompt:
 - `No hallucination`: no invented live data or hidden features.
 - `Operationally useful`: answer gives direct steps or clear checks.
 - `Honest about limits`: mentions **In development** or no-live-data limitation when needed.
+- `Persistent across page change`: transcript remains visible after navigation.
+- `Current-context aware`: follow-up after navigation uses the latest page context.
+- `Metadata rendered`: confidence and sources appear when returned by n8n.
+- `Clearable`: clear chat removes local transcript and starts a fresh session.

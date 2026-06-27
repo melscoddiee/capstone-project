@@ -10,35 +10,25 @@ import { getVendorDashboardSummary, getVendorEvaluationRanking } from "../../lib
 import { getRoleLabel } from "../../utils/authFlow"
 
 function formatDate(value) {
-  if (!value) {
-    return "-"
+  if (!value) return "-"
+  return new Date(value).toLocaleString("id-ID", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  })
+}
+
+function StatPill({ label, value, tone = "slate" }) {
+  const tones = {
+    slate: "text-slate-700 dark:text-slate-200",
+    teal: "text-teal-700 dark:text-teal-300",
+    emerald: "text-emerald-700 dark:text-emerald-300",
+    amber: "text-amber-700 dark:text-amber-300",
   }
-
-  return new Date(value).toLocaleString("id-ID")
-}
-
-function ProfileField({ label, value }) {
   return (
-    <div className="rounded-lg bg-slate-50 p-4">
-      <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{label}</p>
-      <p className="mt-2 break-words text-sm font-semibold text-slate-900">{value || "-"}</p>
-    </div>
-  )
-}
-
-function SummaryCard({ label, value, helper, icon }) {
-  return (
-    <div className="rounded-lg border border-slate-100 bg-white p-5 shadow-sm">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{label}</p>
-          <p className="mt-3 text-3xl font-semibold text-slate-950">{value}</p>
-        </div>
-        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
-          <DashboardIcon name={icon} className="h-5 w-5" />
-        </div>
-      </div>
-      <p className="mt-3 text-sm leading-6 text-slate-500">{helper}</p>
+    <div className="flex items-center justify-between border-b border-slate-100 py-2 last:border-b-0 dark:border-slate-800">
+      <span className="text-xs text-slate-500 dark:text-slate-400">{label}</span>
+      <span className={`text-sm font-semibold ${tones[tone]}`}>{value}</span>
     </div>
   )
 }
@@ -72,7 +62,6 @@ export default function ProcurementProfile() {
     async function loadProfileSummary() {
       setLoading(true)
       setError("")
-
       try {
         const [summaryData, rankingData] = await Promise.all([
           getVendorDashboardSummary(),
@@ -86,7 +75,6 @@ export default function ProcurementProfile() {
         setLoading(false)
       }
     }
-
     loadProfileSummary()
   }, [])
 
@@ -96,16 +84,13 @@ export default function ProcurementProfile() {
 
   async function handleSaveProfile(event) {
     event.preventDefault()
-
     if (!user?.id) {
       setError("Profile session is not available.")
       return
     }
-
     setSavingProfile(true)
     setError("")
     setNotice("")
-
     try {
       const { error: updateError } = await supabase
         .from("profiles")
@@ -116,11 +101,7 @@ export default function ProcurementProfile() {
           site: profileForm.site.trim(),
         })
         .eq("id", user.id)
-
-      if (updateError) {
-        throw updateError
-      }
-
+      if (updateError) throw updateError
       await refreshUser()
       setNotice("Profile updated successfully.")
     } catch (nextError) {
@@ -149,170 +130,198 @@ export default function ProcurementProfile() {
 
   return (
     <ProcurementLayout>
-      <div className="space-y-6">
-        <section className="rounded-lg border border-slate-100 bg-white p-6 shadow-sm sm:p-8">
-          <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+      <div className="space-y-4">
+        {/* Compact Header */}
+        <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="text-sm font-semibold uppercase tracking-wide text-teal-600">
+              <p className="text-xs font-semibold uppercase tracking-wide text-teal-600 dark:text-teal-300">
                 Procurement Profile
               </p>
-              <h1 className="mt-3 text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
-                Account and activity summary
+              <h1 className="mt-0.5 text-xl font-semibold text-slate-950 dark:text-white">
+                Account &amp; activity
               </h1>
-              <p className="mt-4 max-w-3xl text-base leading-7 text-slate-500">
-                Review procurement staff identity, department context, and current vendor decision activity.
-              </p>
             </div>
-
             <button
               type="button"
               onClick={() => navigate("/procurement/evaluation")}
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-teal-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-teal-700"
+              className="inline-flex h-9 items-center gap-2 self-start rounded-lg bg-teal-600 px-3 text-xs font-semibold text-white transition hover:bg-teal-700"
             >
-              <DashboardIcon name="clipboard" className="h-4 w-4" />
+              <DashboardIcon name="clipboard" className="h-3.5 w-3.5" />
               Evaluation Queue
             </button>
           </div>
         </section>
 
         {error ? (
-          <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-300/60 dark:bg-rose-400/10 dark:text-rose-100">
             {error}
           </div>
         ) : null}
 
         {notice ? (
-          <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+          <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700 dark:border-emerald-300/60 dark:bg-emerald-400/10 dark:text-emerald-100">
             {notice}
           </div>
         ) : null}
 
-        <div className="grid gap-6 xl:grid-cols-[0.8fr_1.2fr]">
-          <section className="rounded-lg border border-slate-100 bg-white p-6 shadow-sm">
-            <div className="flex items-center gap-4">
-              <div className="flex h-16 w-16 items-center justify-center rounded-lg bg-slate-950 text-xl font-semibold text-white">
+        {/* Main grid: Identity card (left) + Edit form (right) */}
+        <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
+          {/* Identity Card — Compact */}
+          <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
+            <div className="flex items-center gap-3">
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-slate-900 to-slate-700 text-base font-semibold text-white">
                 {initials || "P"}
               </div>
-              <div className="min-w-0">
-                <p className="truncate text-2xl font-semibold text-slate-950">{displayName}</p>
-                <p className="mt-1 text-sm font-medium text-teal-700">{getRoleLabel(role)}</p>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-base font-semibold text-slate-950 dark:text-white">{displayName}</p>
+                <p className="text-xs font-medium text-teal-700 dark:text-teal-300">{getRoleLabel(role)}</p>
               </div>
             </div>
 
-            <div className="mt-6 grid gap-3">
-              <ProfileField label="Name" value={displayName} />
-              <ProfileField label="Email" value={email} />
-              <ProfileField label="Role" value={getRoleLabel(role)} />
-              <ProfileField label="Department" value={user?.site || "Procurement and Vendor Governance"} />
+            <div className="mt-4 space-y-0.5">
+              <StatPill label="Email" value={email} />
+              <StatPill label="Department" value={user?.site || "Procurement &amp; Vendor Governance"} />
+              <StatPill label="Phone" value={user?.phone || "-"} />
+              <StatPill label="Member since" value={formatDate(user?.created_at)} />
             </div>
           </section>
 
-          <form onSubmit={handleSaveProfile} className="rounded-lg border border-slate-100 bg-white p-6 shadow-sm">
-            <div className="flex items-center gap-3">
-              <DashboardIcon name="user" className="h-5 w-5 text-teal-700" />
-              <p className="text-xl font-semibold text-slate-950">Edit profile</p>
+          {/* Edit Form — Compact 2-column grid */}
+          <form
+            onSubmit={handleSaveProfile}
+            className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none"
+          >
+            <div className="flex items-center gap-2">
+              <DashboardIcon name="pencil" className="h-4 w-4 text-teal-700 dark:text-teal-300" />
+              <p className="text-base font-semibold text-slate-950 dark:text-white">Edit Profile</p>
             </div>
-            <div className="mt-6 grid gap-4 md:grid-cols-2">
-              <label className="space-y-2">
-                <span className="text-sm font-semibold text-slate-700">Full Name</span>
+            <div className="mt-4 grid gap-3 md:grid-cols-2">
+              <label className="space-y-1.5">
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">Full Name</span>
                 <input
                   value={profileForm.full_name}
                   onChange={(event) => updateProfileField("full_name", event.target.value)}
-                  className="w-full rounded-lg border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-1 focus:ring-teal-200 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
                 />
               </label>
-              <label className="space-y-2">
-                <span className="text-sm font-semibold text-slate-700">Username</span>
+              <label className="space-y-1.5">
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">Username</span>
                 <input
                   value={profileForm.username}
                   onChange={(event) => updateProfileField("username", event.target.value)}
-                  className="w-full rounded-lg border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-1 focus:ring-teal-200 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
                 />
               </label>
-              <label className="space-y-2">
-                <span className="text-sm font-semibold text-slate-700">Phone</span>
+              <label className="space-y-1.5">
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">Phone</span>
                 <input
                   value={profileForm.phone}
                   onChange={(event) => updateProfileField("phone", event.target.value)}
-                  className="w-full rounded-lg border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-1 focus:ring-teal-200 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
                 />
               </label>
-              <label className="space-y-2">
-                <span className="text-sm font-semibold text-slate-700">Department</span>
+              <label className="space-y-1.5">
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">Department</span>
                 <input
                   value={profileForm.site}
                   onChange={(event) => updateProfileField("site", event.target.value)}
-                  className="w-full rounded-lg border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-1 focus:ring-teal-200 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
                 />
               </label>
             </div>
-            <div className="mt-6 flex justify-end">
+            <div className="mt-4 flex justify-end">
               <button
                 type="submit"
                 disabled={savingProfile}
-                className="inline-flex items-center justify-center gap-2 rounded-lg bg-teal-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex h-9 items-center gap-2 rounded-lg bg-teal-600 px-4 text-xs font-semibold text-white transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                <DashboardIcon name="check" className="h-4 w-4" />
+                <DashboardIcon name="check" className="h-3.5 w-3.5" />
                 {savingProfile ? "Saving..." : "Save Profile"}
               </button>
             </div>
           </form>
         </div>
 
-        <section className="rounded-lg border border-slate-100 bg-white p-6 shadow-sm">
-            <div className="flex items-center gap-3">
-              <DashboardIcon name="activity" className="h-5 w-5 text-teal-700" />
-              <p className="text-xl font-semibold text-slate-950">Activity summary</p>
+        {/* Activity Summary — Inline stats */}
+        <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <DashboardIcon name="activity" className="h-4 w-4 text-teal-700 dark:text-teal-300" />
+              <p className="text-base font-semibold text-slate-950 dark:text-white">Activity summary</p>
             </div>
-
-            {loading ? (
-              <div className="mt-6 rounded-lg border border-dashed border-slate-200 px-4 py-12 text-center text-sm text-slate-400">
-                Loading activity summary...
-              </div>
-            ) : (
-              <div className="mt-6 grid gap-4 md:grid-cols-2">
-                <SummaryCard label="Total Vendors" value={totalVendorCount} helper="Vendor profiles visible to procurement" icon="users" />
-                <SummaryCard label="Approved Vendors" value={approvedCount} helper="Approved by verification flow" icon="check" />
-                <SummaryCard label="Ready for Evaluation" value={readyCount} helper="Ready to be scored by procurement" icon="clipboard" />
-                <SummaryCard label="Pending Verification" value={pendingCount} helper="Waiting for profile or document progress" icon="shield" />
-              </div>
-            )}
-        </section>
-
-        <section className="grid gap-6 xl:grid-cols-[1fr_0.85fr]">
-          <div className="rounded-lg border border-slate-100 bg-white p-6 shadow-sm">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="text-xl font-semibold text-slate-950">Latest DSS activity</p>
-                <p className="mt-1 text-sm text-slate-500">Most recent vendor evaluation visible to procurement.</p>
-              </div>
-              <DashboardIcon name="clock" className="h-5 w-5 text-teal-700" />
-            </div>
-
-            <div className="mt-5 rounded-lg bg-slate-50 p-5">
-              <p className="text-sm font-semibold text-slate-950">
-                {latestEvaluation ? latestEvaluation.vendor_name : "No evaluation submitted yet"}
-              </p>
-              <p className="mt-2 text-sm leading-6 text-slate-500">
-                {latestEvaluation
-                  ? `Score ${latestEvaluation.total_score}, ML prediction ${latestEvaluation.ml_prediction || latestEvaluation.status}, submitted ${formatDate(latestEvaluation.created_at)}.`
-                  : "Open the vendor evaluation queue to start scoring approved vendors."}
-              </p>
-            </div>
+            <p className="text-xs text-slate-400">Vendor pipeline at a glance</p>
           </div>
 
-          <div className="rounded-lg border border-sky-100 bg-sky-50 p-6 text-sky-800 shadow-sm">
-            <div className="flex items-center gap-3">
-              <DashboardIcon name="info" className="h-5 w-5" />
-              <p className="text-xl font-semibold text-sky-950">Procurement responsibility</p>
+          {loading ? (
+            <div className="mt-3 rounded-lg border border-dashed border-slate-200 px-3 py-6 text-center text-xs text-slate-400 dark:border-slate-700">
+              Loading…
             </div>
-            <p className="mt-4 text-sm leading-6">
-              KPI scores and ML predictions are decision support signals. Procurement remains responsible for reviewing evidence, applying consistent scoring, and making final vendor decisions.
+          ) : (
+            <div className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
+              {[
+                { label: "Total Vendors", value: totalVendorCount, icon: "users", tone: "teal" },
+                { label: "Approved", value: approvedCount, icon: "check", tone: "emerald" },
+                { label: "Ready for Evaluation", value: readyCount, icon: "clipboard", tone: "teal" },
+                { label: "Pending Verification", value: pendingCount, icon: "shield", tone: "amber" },
+              ].map((stat) => {
+                const tones = {
+                  teal: "bg-teal-50 text-teal-700 dark:bg-teal-400/10 dark:text-teal-100",
+                  emerald: "bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-100",
+                  amber: "bg-amber-50 text-amber-700 dark:bg-amber-400/10 dark:text-amber-100",
+                }
+                return (
+                  <div
+                    key={stat.label}
+                    className="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50/50 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900/40"
+                  >
+                    <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${tones[stat.tone]}`}>
+                      <DashboardIcon name={stat.icon} className="h-3.5 w-3.5" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs text-slate-500 dark:text-slate-400">{stat.label}</p>
+                      <p className="text-lg font-semibold text-slate-950 dark:text-white">{stat.value}</p>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* Latest DSS activity — Compact horizontal */}
+        <section className="grid gap-4 lg:grid-cols-2">
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm font-semibold text-slate-950 dark:text-white">Latest DSS activity</p>
+              <DashboardIcon name="clock" className="h-4 w-4 text-teal-700 dark:text-teal-300" />
+            </div>
+            {latestEvaluation ? (
+              <div className="mt-3 rounded-xl border border-slate-100 bg-slate-50/60 p-3 dark:border-slate-800 dark:bg-slate-900/40">
+                <p className="text-sm font-semibold text-slate-950 dark:text-white">{latestEvaluation.vendor_name}</p>
+                <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                  <span>Score <span className="font-semibold text-slate-700 dark:text-slate-200">{latestEvaluation.total_score}</span></span>
+                  <span>ML <span className="font-semibold text-slate-700 dark:text-slate-200">{latestEvaluation.ml_prediction || latestEvaluation.status}</span></span>
+                  <span>Submitted <span className="font-semibold text-slate-700 dark:text-slate-200">{formatDate(latestEvaluation.created_at)}</span></span>
+                </div>
+              </div>
+            ) : (
+              <p className="mt-3 text-xs text-slate-400 dark:text-slate-500">No evaluation submitted yet. Open the evaluation queue to start scoring.</p>
+            )}
+          </div>
+
+          <div className="rounded-2xl border border-sky-200 bg-gradient-to-br from-sky-50 to-sky-100/30 p-4 text-sky-800 shadow-sm dark:border-sky-400/30 dark:from-sky-950/40 dark:to-sky-900/20 dark:text-sky-100">
+            <div className="flex items-center gap-2">
+              <DashboardIcon name="info" className="h-4 w-4" />
+              <p className="text-sm font-semibold text-sky-950 dark:text-sky-100">Procurement responsibility</p>
+            </div>
+            <p className="mt-2 text-xs leading-5 text-sky-700 dark:text-sky-200">
+              KPI scores and ML predictions are decision support. Procurement remains responsible for reviewing evidence, applying consistent scoring, and making final vendor decisions.
             </p>
           </div>
         </section>
 
-        <AccountSecurityPanel accountType="procurement" />
+        <AccountSecurityPanel />
       </div>
     </ProcurementLayout>
   )

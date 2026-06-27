@@ -42,12 +42,20 @@ export async function updateMyVendorProfile(payload) {
   return response.data
 }
 
+export async function submitMyVendorProfileForReview() {
+  const response = await api.post("/vendors/me/submit-for-review")
+  clearVendorApiCache()
+  return response.data
+}
+
 export async function listVendorsPage(params = {}) {
   const response = await api.get("/vendors", {
     params: {
       status: params.status,
       q: params.search,
       ready: params.ready,
+      qualified_only: params.qualifiedOnly ? true : undefined,
+      selected_only: params.selectedOnly ? true : undefined,
       page: params.page,
       page_size: params.pageSize,
     },
@@ -145,6 +153,12 @@ export async function rejectVendor(vendorId) {
 
 export async function reviewVendor(vendorId, payload) {
   const response = await api.patch(`/vendors/${vendorId}/decision`, payload)
+  clearVendorApiCache()
+  return response.data
+}
+
+export async function decideVendorSelection(vendorId, payload) {
+  const response = await api.patch(`/vendors/${vendorId}/selection`, payload)
   clearVendorApiCache()
   return response.data
 }

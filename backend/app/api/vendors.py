@@ -19,6 +19,7 @@ from app.schemas.vendor import (
     VendorProfileDecisionResponse,
     VendorProfileListResponse,
     VendorProfileResponse,
+    VendorSelectionDecisionRequest,
     VendorProfileUpdate,
 )
 from app.services.vendor_evaluation_service import (
@@ -31,6 +32,7 @@ from app.services.vendor_service import (
     approve_vendor_profile,
     approve_vendor_document,
     create_vendor_profile,
+    decide_vendor_selection,
     get_vendor_profile_by_id,
     get_vendor_profile_by_user_id,
     get_vendor_dashboard_summary,
@@ -40,6 +42,7 @@ from app.services.vendor_service import (
     reject_vendor_document,
     review_vendor_profile,
     update_vendor_profile,
+    submit_vendor_for_review,
     upload_vendor_document,
 )
 
@@ -99,8 +102,16 @@ def update_my_vendor_profile_route(
     db: Session = Depends(get_db),
     current_user=Depends(vendor_only),
 ):
-    serialized_payload = payload.model_dump() if hasattr(payload, "model_dump") else payload.dict()
+    serialized_payload = payload.model_dump(exclude_unset=True) if hasattr(payload, "model_dump") else payload.dict(exclude_unset=True)
     return update_vendor_profile(db, current_user, VendorProfileUpdate(**serialized_payload))
+
+
+@router.post("/me/submit-for-review", response_model=VendorProfileResponse)
+def submit_vendor_for_review_route(
+    db: Session = Depends(get_db),
+    current_user=Depends(vendor_only),
+):
+    return submit_vendor_for_review(db, current_user)
 
 
 @router.get("/me/evaluation-result", response_model=VendorPublicEvaluationResponse)
@@ -205,12 +216,23 @@ def list_vendor_profiles_route(
     status_filter: str | None = Query(default=None, alias="status"),
     search: str | None = Query(default=None, alias="q"),
     ready: bool | None = Query(default=None),
+    qualified_only: bool = Query(default=False, alias="qualified_only"),
+    selected_only: bool = Query(default=False, alias="selected_only"),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
     db: Session = Depends(get_db),
     current_user=Depends(admin_or_procurement),
 ):
-    return list_vendor_profiles(db, status_filter, search, ready, page, page_size)
+    return list_vendor_profiles(
+        db,
+        status_filter,
+        search,
+        ready,
+        page,
+        page_size,
+        qualified_only=qualified_only,
+        selected_only=selected_only,
+    )
 
 
 @router.get("/dashboard-summary")
@@ -236,7 +258,7 @@ def approve_vendor_route(
     db: Session = Depends(get_db),
     current_user=Depends(reviewer_only),
 ):
-    return approve_vendor_profile(db, vendor_id)
+    return approve_vendor_profile(db, vendor_id, current_user["id"])
 
 
 @router.patch("/{vendor_id}/reject", response_model=VendorProfileDecisionResponse)
@@ -245,7 +267,7 @@ def reject_vendor_route(
     db: Session = Depends(get_db),
     current_user=Depends(reviewer_only),
 ):
-    return reject_vendor_profile(db, vendor_id)
+    return reject_vendor_profile(db, vendor_id, current_user["id"])
 
 
 @router.patch("/{vendor_id}/decision", response_model=VendorProfileDecisionResponse)
@@ -260,5 +282,21 @@ def review_vendor_route(
         db,
         vendor_id,
         VendorProfileDecisionRequest(**serialized_payload),
+        current_user["id"],
+    )
+
+
+@router.patch("/{vendor_id}/selection", response_model=VendorProfileResponse)
+def decide_vendor_selection_route(
+    vendor_id: str,
+    payload: VendorSelectionDecisionRequest,
+    db: Session = Depends(get_db),
+    current_user=Depends(reviewer_only),
+):
+    serialized_payload = payload.model_dump() if hasattr(payload, "model_dump") else payload.dict()
+    return decide_vendor_selection(
+        db,
+        vendor_id,
+        VendorSelectionDecisionRequest(**serialized_payload),
         current_user["id"],
     )

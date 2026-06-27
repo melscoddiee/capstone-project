@@ -65,7 +65,6 @@ export function getPendingRequiredFields(role) {
       "address_detail",
       "emergency_contact_name",
       "emergency_contact_phone",
-      "vehicle_name",
       "plate",
       "vehicle_type",
       "fuel_type",

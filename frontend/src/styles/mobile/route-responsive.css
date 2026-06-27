@@ -66,7 +66,97 @@
     border-radius: inherit !important;
   }
 
+  .driver-mobile-map-frame .leaflet-control-zoom {
+    overflow: hidden !important;
+    border: 1px solid color-mix(in srgb, var(--role-mobile-accent) 28%, var(--role-mobile-border)) !important;
+    border-radius: 0.7rem !important;
+    box-shadow: 0 0.55rem 1.25rem rgba(15, 23, 42, 0.16) !important;
+  }
+
+  .driver-mobile-map-frame .leaflet-control-zoom a {
+    width: 2.25rem !important;
+    height: 2.25rem !important;
+    line-height: 2.15rem !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: rgba(255, 255, 255, 0.96) !important;
+    color: var(--role-mobile-accent) !important;
+    font-size: 1.45rem !important;
+    font-weight: 900 !important;
+    text-shadow: none !important;
+  }
+
+  .driver-mobile-map-frame .leaflet-control-zoom a + a {
+    border-top: 1px solid color-mix(in srgb, var(--role-mobile-accent) 22%, var(--role-mobile-border)) !important;
+  }
+
+  body.driver-mobile-map-expanded {
+    overflow: hidden !important;
+  }
+
+  body.driver-mobile-map-expanded .role-mobile-header,
+  body.driver-mobile-map-expanded .role-mobile-bottom-nav,
+  body.driver-mobile-map-expanded .floating-chatbot {
+    display: none !important;
+  }
+
+  .driver-mobile-map-frame.expanded {
+    position: fixed !important;
+    inset: max(env(safe-area-inset-top), 0.75rem) 0.75rem max(env(safe-area-inset-bottom), 0.75rem) !important;
+    z-index: 10060 !important;
+    height: auto !important;
+    border: 1px solid color-mix(in srgb, var(--role-mobile-accent) 38%, var(--role-mobile-border)) !important;
+    border-radius: 1.2rem !important;
+    background: var(--role-mobile-surface) !important;
+    box-shadow: 0 1.5rem 4rem rgba(15, 23, 42, 0.45) !important;
+  }
+
+  .driver-mobile-map-frame.expanded::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: rgba(15, 23, 42, 0.72);
+  }
+
+  .driver-mobile-map-expand-button {
+    position: absolute;
+    top: 0.75rem;
+    right: 0.75rem;
+    z-index: 1200;
+    display: inline-flex;
+    width: 2.55rem;
+    height: 2.55rem;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid color-mix(in srgb, var(--role-mobile-accent) 42%, transparent);
+    border-radius: 0.8rem;
+    background: var(--role-mobile-surface);
+    color: var(--role-mobile-accent);
+    box-shadow: 0 0.55rem 1.25rem rgba(15, 23, 42, 0.18);
+  }
+
+  .driver-mobile-map-frame.expanded .driver-mobile-map-expand-button {
+    position: fixed;
+    top: max(calc(env(safe-area-inset-top) + 0.75rem), 1rem);
+    right: 1rem;
+    z-index: 10080;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-color: color-mix(in srgb, var(--role-mobile-accent) 55%, transparent);
+    border-radius: 0.85rem;
+    background: var(--role-mobile-surface);
+    color: var(--role-mobile-danger);
+  }
+
+  .driver-mobile-map-expand-button svg {
+    width: 1.35rem;
+    height: 1.35rem;
+    stroke-width: 2.6;
+  }
+
   .role-mobile-content section.driver-mobile-current-stop {
+    scroll-margin-top: 5.25rem;
     border: 0 !important;
     border-radius: 0 !important;
     background: transparent !important;
@@ -144,6 +234,10 @@
     border: 1px solid var(--role-mobile-border) !important;
     border-radius: 1.15rem !important;
     background: var(--role-mobile-surface) !important;
+    max-height: min(23rem, 48dvh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: 1rem;
   }
 
   .driver-mobile-timeline-item {
@@ -187,6 +281,21 @@
 
   .driver-mobile-timeline-item.current strong {
     color: var(--role-mobile-text) !important;
+  }
+
+  .driver-mobile-timeline-item.current > span {
+    animation: driver-current-stop-pulse 1.8s ease-in-out infinite;
+  }
+
+  @keyframes driver-current-stop-pulse {
+    0%, 100% {
+      box-shadow: 0 0 0 0 color-mix(in srgb, var(--role-mobile-warning) 44%, transparent);
+      transform: scale(1);
+    }
+    50% {
+      box-shadow: 0 0 0 0.45rem color-mix(in srgb, var(--role-mobile-warning) 0%, transparent);
+      transform: scale(1.04);
+    }
   }
 
   @media (max-height: 720px) {

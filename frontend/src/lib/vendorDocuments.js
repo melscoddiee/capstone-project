@@ -36,6 +36,18 @@ export const VENDOR_DOCUMENT_DEFINITIONS = [
     description: "Upload if the vendor runs its own fleet, such as vehicle permits, KIR, STNK, or similar transport records.",
   },
   {
+    type: "IZIN_ANGKUT_SAMPAH_DLH",
+    label: "Waste Hauling Permit (DLH)",
+    requirement: VENDOR_DOCUMENT_REQUIREMENT.CONDITIONAL,
+    description: "Mandatory for waste-management vendors (RWM). Issued by Dinas Lingkungan Hidup per UU 18/2008.",
+  },
+  {
+    type: "SERTIFIKASI_PENGELOLAAN_LIMBAH",
+    label: "Waste Management Certification",
+    requirement: VENDOR_DOCUMENT_REQUIREMENT.CONDITIONAL,
+    description: "Required when handling B3 hazardous waste or industrial residue.",
+  },
+  {
     type: "PROJECT_REFERENCE",
     label: "Project Reference",
     requirement: VENDOR_DOCUMENT_REQUIREMENT.OPTIONAL,

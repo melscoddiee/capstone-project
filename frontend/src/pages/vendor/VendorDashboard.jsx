@@ -4,9 +4,11 @@ import { useNavigate } from "react-router-dom"
 import DashboardIcon from "../../components/layout/DashboardIcon"
 import PortalLayout from "../../components/layout/PortalLayout"
 import { useAuth } from "../../hooks/useAuth"
+import { useRegisterPageSnapshot } from "../../hooks/usePageSnapshot"
+import { usePreferences } from "../../hooks/usePreferences"
 import {
   REQUIRED_VENDOR_DOCUMENTS,
-  getVendorDocumentDefinition,
+  getVendorDocumentLabel,
 } from "../../lib/vendorDocuments"
 import { getMyEvaluationResult, getMyVendorProfile } from "../../lib/vendorsApi"
 import { getApprovedRoute, getEffectiveRole } from "../../utils/authFlow"
@@ -34,16 +36,16 @@ function getDocumentCounts(vendor) {
   }
 }
 
-function getNextAction(vendor, performance) {
+function getNextAction(vendor, performance, t) {
   const documentCounts = getDocumentCounts(vendor)
 
   if (!vendor) {
     return {
       tone: "warning",
       icon: "building",
-      label: "Lengkapi Profil",
-      title: "Lengkapi Profil Vendor",
-      description: "Tambahkan identitas perusahaan dan layanan utama.",
+      label: t("vendor.dashboard.complete_profile", "Complete Profile"),
+      title: t("vendor.dashboard.complete_vendor_profile", "Complete Vendor Profile"),
+      description: t("vendor.dashboard.complete_vendor_profile_desc", "Add your company identity and primary services."),
       path: "/vendor/profile",
     }
   }
@@ -52,9 +54,9 @@ function getNextAction(vendor, performance) {
     return {
       tone: "danger",
       icon: "alert",
-      label: "Lihat Catatan",
-      title: "Revisi Dibutuhkan",
-      description: vendor.review_note || "Ada catatan admin yang perlu diperbaiki.",
+      label: t("vendor.dashboard.view_note", "View Note"),
+      title: t("vendor.dashboard.revision_needed", "Revision Needed"),
+      description: vendor.review_note || t("vendor.dashboard.admin_note_needs_fix", "There is an admin note that needs follow-up."),
       path: "/vendor/profile?section=review",
     }
   }
@@ -64,9 +66,11 @@ function getNextAction(vendor, performance) {
     return {
       tone: "danger",
       icon: "file",
-      label: "Perbaiki Dokumen",
-      title: `${getVendorDocumentDefinition(firstRejected.document_type).label} Ditolak`,
-      description: firstRejected.reject_reason || "Ganti dokumen agar bisa diverifikasi ulang.",
+      label: t("vendor.dashboard.fix_document", "Fix Document"),
+      title: t("vendor.dashboard.document_rejected_title", "{document} Rejected", {
+        document: getVendorDocumentLabel(firstRejected.document_type, t),
+      }),
+      description: firstRejected.reject_reason || t("vendor.dashboard.replace_document_desc", "Replace the document so it can be verified again."),
       path: `/vendor/profile?section=documents&document=${encodeURIComponent(firstRejected.document_type)}`,
     }
   }
@@ -75,9 +79,9 @@ function getNextAction(vendor, performance) {
     return {
       tone: "warning",
       icon: "building",
-      label: "Kelola Profil",
-      title: "Profil Belum Lengkap",
-      description: "Lengkapi data perusahaan, layanan, dan kontak.",
+      label: t("vendor.dashboard.manage_profile", "Manage Profile"),
+      title: t("vendor.dashboard.profile_incomplete", "Profile Incomplete"),
+      description: t("vendor.dashboard.profile_incomplete_desc", "Complete your company data, services, and contact details."),
       path: "/vendor/profile",
     }
   }
@@ -86,9 +90,11 @@ function getNextAction(vendor, performance) {
     return {
       tone: "warning",
       icon: "upload",
-      label: "Upload Dokumen",
-      title: "Dokumen Wajib Belum Lengkap",
-      description: `${documentCounts.missingRequired.length} dokumen masih perlu diupload.`,
+      label: t("vendor.dashboard.upload_document", "Upload Document"),
+      title: t("vendor.dashboard.required_documents_incomplete", "Required Documents Incomplete"),
+      description: t("vendor.dashboard.missing_documents_count", "{count} document(s) still need to be uploaded.", {
+        count: documentCounts.missingRequired.length,
+      }),
       path: `/vendor/profile?section=documents&document=${encodeURIComponent(documentCounts.missingRequired[0])}`,
     }
   }
@@ -97,9 +103,9 @@ function getNextAction(vendor, performance) {
     return {
       tone: "warning",
       icon: "clock",
-      label: "Cek Dokumen",
-      title: "Menunggu Verifikasi",
-      description: "Dokumen sudah masuk dan sedang dicek admin.",
+      label: t("vendor.dashboard.check_documents", "Check Documents"),
+      title: t("vendor.dashboard.waiting_verification", "Waiting Verification"),
+      description: t("vendor.dashboard.waiting_verification_desc", "Documents have been submitted and are being checked by admin."),
       path: "/vendor/profile?section=documents",
     }
   }
@@ -108,9 +114,9 @@ function getNextAction(vendor, performance) {
     return {
       tone: "success",
       icon: "bell",
-      label: "Lihat Feedback",
-      title: "Feedback Tersedia",
-      description: performance.recommendation || "Ada catatan performa yang perlu diperhatikan.",
+      label: t("vendor.dashboard.view_feedback", "View Feedback"),
+      title: t("vendor.dashboard.feedback_available", "Feedback Available"),
+      description: performance.recommendation || t("vendor.dashboard.performance_note_available", "There is a performance note to review."),
       path: "/vendor/feedback",
     }
   }
@@ -118,23 +124,23 @@ function getNextAction(vendor, performance) {
   return {
     tone: "success",
     icon: "shield",
-    label: "Lihat Performa",
-    title: "Akun Siap Digunakan",
-    description: "Profil dan dokumen utama sudah siap untuk operasional.",
+    label: t("vendor.dashboard.view_performance", "View Performance"),
+    title: t("vendor.dashboard.account_ready", "Account Ready"),
+    description: t("vendor.dashboard.account_ready_desc", "Your profile and main documents are ready for operations."),
     path: "/vendor/feedback",
   }
 }
 
-function formatStatus(status) {
+function formatStatus(status, t) {
   const map = {
-    approved: "Aktif",
-    verified: "Aktif",
-    pending: "Pending",
-    rejected: "Revisi",
-    on_hold: "Ditahan",
+    approved: t("vendor.dashboard.status_active", "Active"),
+    verified: t("vendor.dashboard.status_active", "Active"),
+    pending: t("vendor.status.pending", "Pending"),
+    rejected: t("vendor.dashboard.status_revision", "Revision"),
+    on_hold: t("vendor.status.on_hold", "On hold"),
   }
 
-  return map[status] || "Pending"
+  return map[status] || t("vendor.status.pending", "Pending")
 }
 
 function MetricCard({ title, value, badge, accent }) {
@@ -163,6 +169,7 @@ function VendorMobileDashboard({
   documentCounts,
   onNavigate,
 }) {
+  const { t } = usePreferences()
   const displayName = vendor?.company_name || vendor?.name || user?.company_name || user?.full_name || "Vendor"
   const accountStatus = vendor?.status || user?.status || "pending"
   const profileComplete = Boolean(vendor?.profile_complete)
@@ -175,11 +182,11 @@ function VendorMobileDashboard({
           <div className="vendor-mobile-hero">
             <div>
               <h1>{displayName}</h1>
-              <p>Ringkasan status akun dan tugas.</p>
+              <p>{t("vendor.dashboard.mobile_summary", "Account status and task summary.")}</p>
             </div>
             <span className={`vendor-mobile-status-pill ${accountStatus}`}>
               <DashboardIcon name={accountStatus === "approved" ? "check" : "clock"} />
-              {formatStatus(accountStatus)}
+              {formatStatus(accountStatus, t)}
             </span>
           </div>
 
@@ -188,7 +195,7 @@ function VendorMobileDashboard({
           ) : null}
 
           {loading ? (
-            <div className="vendor-mobile-card vendor-mobile-loading">Memuat dashboard...</div>
+            <div className="vendor-mobile-card vendor-mobile-loading">{t("vendor.dashboard.loading", "Loading dashboard...")}</div>
           ) : (
             <>
               <div className={`vendor-mobile-priority-container ${nextAction.tone}`}>
@@ -197,7 +204,7 @@ function VendorMobileDashboard({
                     <DashboardIcon name={nextAction.icon} />
                   </span>
                   <div className="vendor-mobile-priority-titles">
-                    <small>Tugas Prioritas</small>
+                    <small>{t("vendor.dashboard.priority_task", "Priority Task")}</small>
                     <strong>{nextAction.title}</strong>
                   </div>
                 </div>
@@ -217,9 +224,9 @@ function VendorMobileDashboard({
 
               <section className="vendor-mobile-card vendor-mobile-completion">
                 <div className="vendor-mobile-card-title">
-                  <h2>Status Kelengkapan</h2>
+                  <h2>{t("vendor.dashboard.completion_status", "Completion Status")}</h2>
                   <button type="button" onClick={() => onNavigate("/vendor/profile")}>
-                    Kelola
+                    {t("vendor.dashboard.manage", "Manage")}
                   </button>
                 </div>
 
@@ -227,17 +234,19 @@ function VendorMobileDashboard({
                   <span className={profileComplete ? "success" : "warning"}>
                     <DashboardIcon name={profileComplete ? "check" : "clock"} />
                   </span>
-                  <strong>Profil & Layanan</strong>
-                  <em>{profileComplete ? "Lengkap" : "Perlu Aksi"}</em>
+                  <strong>{t("vendor.dashboard.profile_services", "Profile & Services")}</strong>
+                  <em>{profileComplete ? t("vendor.status.complete", "Complete") : t("vendor.dashboard.needs_action", "Needs Action")}</em>
                 </div>
 
                 <div className="vendor-mobile-check-row">
                   <span className={documentsNeedAction ? "warning" : "success"}>
                     <DashboardIcon name={documentsNeedAction ? "alert" : "check"} />
                   </span>
-                  <strong>Dokumen Wajib</strong>
+                  <strong>{t("vendor.dashboard.required_documents", "Required Documents")}</strong>
                   <em className={documentsNeedAction ? "warning" : ""}>
-                    {documentsNeedAction ? `${documentsNeedAction} Perlu Aksi` : "Lengkap"}
+                    {documentsNeedAction
+                      ? t("vendor.dashboard.needs_action_count", "{count} need action", { count: documentsNeedAction })
+                      : t("vendor.status.complete", "Complete")}
                   </em>
                 </div>
               </section>
@@ -252,6 +261,7 @@ function VendorMobileDashboard({
 export default function VendorDashboard() {
   const navigate = useNavigate()
   const { user } = useAuth()
+  const { t } = usePreferences()
   const [vendor, setVendor] = useState(null)
   const [performanceResult, setPerformanceResult] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -302,20 +312,57 @@ export default function VendorDashboard() {
   const documentCounts = useMemo(() => getDocumentCounts(vendor), [vendor])
   const latestEvaluation = vendor?.latest_evaluation
   const nextAction = useMemo(
-    () => getNextAction(vendor, performanceResult),
-    [vendor, performanceResult]
+    () => getNextAction(vendor, performanceResult, t),
+    [performanceResult, t, vendor]
   )
   const performanceCategory =
     performanceResult?.performance_category ||
     performanceResult?.ml_prediction_category ||
     latestEvaluation?.status
+  const vendorReadinessBlockers = [
+    !vendor ? t("vendor.dashboard.blocker_profile_missing", "vendor profile missing") : "",
+    vendor && !vendor.profile_complete ? t("vendor.dashboard.blocker_profile_incomplete", "profile incomplete") : "",
+    documentCounts.missingRequired.length ? t("vendor.dashboard.blocker_required_missing", "{count} required document(s) missing", { count: documentCounts.missingRequired.length }) : "",
+    documentCounts.rejected.length ? t("vendor.dashboard.blocker_rejected_documents", "{count} rejected document(s) need replacement", { count: documentCounts.rejected.length }) : "",
+    vendor && !vendor.documents_approved ? t("vendor.dashboard.blocker_documents_unverified", "documents not fully verified") : "",
+  ].filter(Boolean)
+
+  useRegisterPageSnapshot({
+    pageState: {
+      status: loading ? "loading" : error ? "error" : vendor?.status || user?.status || "pending",
+    },
+    visibleActions: [
+      nextAction?.label,
+      t("vendor.dashboard.manage_profile", "Manage Profile"),
+      documentCounts.missingRequired.length || documentCounts.rejected.length ? t("vendor.dashboard.upload_or_replace_documents", "Upload or replace documents") : "",
+      performanceCategory ? t("vendor.dashboard.view_feedback", "View Feedback") : "",
+    ].filter(Boolean),
+    summaryCards: [
+      { label: t("vendor.dashboard.vendor_status", "Vendor Status"), value: vendor?.status || user?.status || "pending" },
+      { label: t("vendor.dashboard.required_documents", "Required Documents"), value: `${documentCounts.requiredUploaded}/${documentCounts.requiredTotal}` },
+      { label: t("vendor.dashboard.rejected_documents", "Rejected Documents"), value: documentCounts.rejected.length },
+      { label: t("vendor.dashboard.latest_evaluation", "Latest Evaluation"), value: performanceCategory || "pending" },
+    ],
+    pageData: {
+      vendorStatus: vendor?.status || user?.status || "pending",
+      vendorNextAction: nextAction?.title || "",
+      missingRequiredDocuments: documentCounts.missingRequired,
+      rejectedDocuments: documentCounts.rejected.map((document) => document.document_type),
+      pendingDocuments: documentCounts.pending.length,
+      requiredDocumentsUploaded: `${documentCounts.requiredUploaded}/${documentCounts.requiredTotal}`,
+      documentsApproved: Boolean(vendor?.documents_approved),
+      readyForEvaluation: Boolean(vendor?.ready_for_evaluation),
+      readinessBlockers: vendorReadinessBlockers,
+      nextRecommendedStep: nextAction?.description || vendorReadinessBlockers[0] || t("vendor.dashboard.review_dashboard", "Review vendor dashboard"),
+    },
+  })
 
   return (
     <PortalLayout
-      brand="Vendor Workspace"
+      brand={t("vendor.dashboard.workspace", "Vendor Workspace")}
       accountLabel={vendor?.company_name || user?.company_name || "Vendor"}
       menu={VENDOR_MENU}
-      mobileTitle="Beranda"
+      mobileTitle={t("vendor.dashboard.home", "Home")}
       mobileSubtitle={vendor?.company_name || user?.company_name || "Vendor"}
     >
       <VendorMobileDashboard
@@ -328,50 +375,84 @@ export default function VendorDashboard() {
         onNavigate={navigate}
       />
 
+      {/* Backup Mode Banner — shown when procurement has placed the vendor
+          on the backup list. The vendor still has full workspace access so
+          they can keep their profile current, but jobs and operational
+          actions are paused until they are activated as a primary vendor. */}
+      {vendor?.selection_status === "consider_with_caution" ? (
+        <div className="vendor-dashboard-desktop mb-6 overflow-hidden rounded-2xl border border-amber-200 bg-gradient-to-r from-amber-50 to-amber-100/40 p-5 shadow-sm dark:border-amber-300/40 dark:from-amber-950/30 dark:to-amber-900/20">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-400/20 dark:text-amber-200">
+                <DashboardIcon name="layers" className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="text-sm font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-300">
+                  {t("vendor.dashboard.backup_status", "Backup Vendor")}
+                </p>
+                <p className="mt-1 text-base font-semibold text-slate-900 dark:text-white">
+                  {t("vendor.dashboard.backup_title", "Currently on Standby")}
+                </p>
+                <p className="mt-1 max-w-xl text-sm leading-6 text-slate-600 dark:text-slate-300">
+                  {t(
+                    "vendor.dashboard.backup_message",
+                    "You are part of the procurement backup pool. Keep your profile and documents up to date — we will notify you when activated as a primary vendor.",
+                  )}
+                </p>
+              </div>
+            </div>
+            <span className="inline-flex shrink-0 items-center gap-2 self-start rounded-full bg-amber-200/60 px-3 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-400/20 dark:text-amber-100">
+              <span className="h-2 w-2 rounded-full bg-amber-500" />
+              {t("vendor.dashboard.backup_chip", "On standby")}
+            </span>
+          </div>
+        </div>
+      ) : null}
+
       <div className="vendor-dashboard-desktop grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
         <div className="space-y-6">
           <div className="rounded-[32px] border border-slate-200/80 bg-white p-8 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
             <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
               <div>
                 <p className="text-sm font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
-                  Vendor Portal
+                  {t("vendor.dashboard.portal", "Vendor Portal")}
                 </p>
                 <h1 className="mt-3 text-4xl font-semibold leading-tight text-slate-900 dark:text-white">
-                  Welcome back,
+                  {t("vendor.dashboard.welcome_back", "Welcome back,")}
                   <br />
-                  {vendor?.company_name || user?.company_name || user?.full_name || "Vendor Partner"}!
+                  {vendor?.company_name || user?.company_name || user?.full_name || t("vendor.dashboard.vendor_partner", "Vendor Partner")}!
                 </h1>
                 <p className="mt-4 max-w-xl text-lg text-slate-500 dark:text-slate-400">
-                  Here&apos;s an overview of your vendor account, document submission progress, and recent evaluation readiness.
+                  {t("vendor.dashboard.overview_desc", "Here is an overview of your vendor account, document submission progress, and recent evaluation readiness.")}
                 </p>
               </div>
 
               <div className="rounded-[28px] border border-emerald-100 bg-emerald-50 px-6 py-5 text-center dark:border-emerald-300/70 dark:bg-transparent">
                 <p className="text-sm font-semibold uppercase tracking-wide text-emerald-600">
-                  Account
+                  {t("vendor.dashboard.account", "Account")}
                 </p>
-                <p className="mt-1 text-2xl font-semibold text-emerald-700">{formatStatus(vendor?.status || user?.status)}</p>
+                <p className="mt-1 text-2xl font-semibold text-emerald-700">{formatStatus(vendor?.status || user?.status, t)}</p>
               </div>
             </div>
           </div>
 
           <div className="grid gap-5 md:grid-cols-3">
             <MetricCard
-              title="Documents Submitted"
+              title={t("vendor.dashboard.documents_submitted", "Documents Submitted")}
               value={`${documentCounts.requiredUploaded} / ${documentCounts.requiredTotal}`}
-              badge={documentCounts.pending.length ? "Pending Review" : "Current"}
+              badge={documentCounts.pending.length ? t("common.pending_review", "Pending Review") : t("vendor.dashboard.current", "Current")}
               accent="bg-teal-50 text-teal-600"
             />
             <MetricCard
-              title="Compliance Status"
-              value={vendor?.documents_approved ? "Ready" : "Review"}
-              badge={vendor?.documents_approved ? "Verified" : "In Progress"}
+              title={t("vendor.dashboard.compliance_status", "Compliance Status")}
+              value={vendor?.documents_approved ? t("vendor.status.ready", "Ready") : t("vendor.dashboard.review", "Review")}
+              badge={vendor?.documents_approved ? t("vendor.status.verified", "Verified") : t("status.in_progress", "In Progress")}
               accent="bg-lime-50 text-lime-600"
             />
             <MetricCard
-              title="Latest Evaluation"
+              title={t("vendor.dashboard.latest_evaluation", "Latest Evaluation")}
               value={performanceCategory || "-"}
-              badge={performanceCategory ? "Available" : "Pending"}
+              badge={performanceCategory ? t("status.available", "Available") : t("vendor.status.pending", "Pending")}
               accent="bg-blue-50 text-blue-600"
             />
           </div>
@@ -379,25 +460,25 @@ export default function VendorDashboard() {
 
         <div className="space-y-6">
           <div className="rounded-[32px] border border-slate-200/80 bg-white p-6 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
-            <p className="text-lg font-semibold text-slate-900 dark:text-white">Account Snapshot</p>
+            <p className="text-lg font-semibold text-slate-900 dark:text-white">{t("vendor.dashboard.account_snapshot", "Account Snapshot")}</p>
             <div className="mt-5 space-y-3 text-sm text-slate-600">
               <div className="flex items-center justify-between rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3 dark:border-slate-700/70 dark:bg-slate-950">
-                <span>Company Name</span>
+                <span>{t("vendor.dashboard.company_name", "Company Name")}</span>
                 <span className="font-medium text-slate-900 dark:text-white">{vendor?.company_name || user?.company_name || "-"}</span>
               </div>
               <div className="flex items-center justify-between rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3 dark:border-slate-700/70 dark:bg-slate-950">
-                <span>Username</span>
+                <span>{t("common.username", "Username")}</span>
                 <span className="font-medium text-slate-900 dark:text-white">@{user?.username || "-"}</span>
               </div>
               <div className="flex items-center justify-between rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3 dark:border-slate-700/70 dark:bg-slate-950">
-                <span>Site Coverage</span>
+                <span>{t("vendor.dashboard.site_coverage", "Site Coverage")}</span>
                 <span className="font-medium capitalize text-slate-900 dark:text-white">{user?.site || "-"}</span>
               </div>
             </div>
           </div>
 
           <div className="rounded-[32px] border border-slate-200/80 bg-white p-6 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
-            <p className="text-lg font-semibold text-slate-900 dark:text-white">Next Step</p>
+            <p className="text-lg font-semibold text-slate-900 dark:text-white">{t("vendor.dashboard.next_step", "Next Step")}</p>
             <div className="mt-5 rounded-2xl border border-slate-100 bg-slate-50 p-4 text-sm text-slate-600 dark:border-slate-700/70 dark:bg-slate-950 dark:text-slate-400">
               <p className="font-semibold text-slate-900 dark:text-white">{nextAction.title}</p>
               <p className="mt-2 leading-6">{nextAction.description}</p>
