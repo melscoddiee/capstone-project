@@ -139,7 +139,7 @@ export default function VendorAccount() {
             <button
               type="button"
               onClick={() => void loadVendors(page)}
-              className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
+              className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700 dark:border-slate-700 dark:text-slate-200 dark:hover:border-teal-300 dark:hover:bg-teal-300/10 dark:hover:text-teal-100"
             >
               Refresh Data
             </button>
@@ -161,13 +161,13 @@ export default function VendorAccount() {
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search vendor, contact, or email"
-              className="h-11 rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm text-slate-700 outline-none placeholder:text-slate-400 focus:border-teal-500"
+              className="h-11 rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm text-slate-700 outline-none placeholder:text-slate-400 focus:border-teal-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-teal-300"
             />
 
             <select
               value={statusFilter}
               onChange={(event) => setStatusFilter(event.target.value)}
-              className="h-11 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 outline-none focus:border-teal-500"
+              className="h-11 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 outline-none focus:border-teal-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-teal-300"
             >
               <option value="all">All qualification status</option>
               <option value="pending">Pending vendors</option>
@@ -179,7 +179,7 @@ export default function VendorAccount() {
             <select
               value={documentFilter}
               onChange={(event) => setDocumentFilter(event.target.value)}
-              className="h-11 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 outline-none focus:border-teal-500"
+              className="h-11 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 outline-none focus:border-teal-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-teal-300"
             >
               <option value="all">All document states</option>
               <option value="missing">Missing</option>
@@ -207,7 +207,7 @@ export default function VendorAccount() {
             <>
             <div className="relative max-h-[560px] overflow-auto">
               <table className="min-w-[1360px] w-full text-left">
-                <thead className="sticky top-0 z-30 bg-slate-50 text-sm text-slate-500 shadow-[inset_0_-1px_0_0_rgb(226,232,240)]">
+                <thead className="sticky top-0 z-30 bg-slate-50 text-sm text-slate-500 shadow-[inset_0_-1px_0_0_rgb(226,232,240)] dark:bg-slate-900 dark:text-slate-400 dark:shadow-[inset_0_-1px_0_0_rgb(30,41,59)]">
                   <tr>
                     <th className="px-5 py-4 font-semibold">Vendor</th>
                     <th className="px-5 py-4 font-semibold">Contact</th>
@@ -217,36 +217,36 @@ export default function VendorAccount() {
                     <th className="px-5 py-4 font-semibold">Document State</th>
                     <th className="px-5 py-4 font-semibold">Qualification</th>
                     <th className="px-5 py-4 font-semibold">Created At</th>
-                    <th className="sticky right-0 top-0 z-40 border-l border-slate-200 bg-slate-50 px-5 py-4 font-semibold shadow-[-8px_0_16px_-12px_rgba(15,23,42,0.2)]">
+                    <th className="sticky right-0 top-0 z-40 border-l border-slate-200 bg-slate-50 px-5 py-4 font-semibold shadow-[-8px_0_16px_-12px_rgba(15,23,42,0.2)] dark:border-slate-800 dark:bg-slate-900">
                       Action
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-sm text-slate-700">
+                <tbody className="divide-y divide-slate-100 text-sm text-slate-700 dark:divide-slate-800 dark:text-slate-300">
                   {filteredVendors.map((vendor) => {
                     const { verifiedRequiredCount } = getVendorDocumentSummary(vendor)
 
                     return (
-                      <tr key={vendor.id} className="bg-white">
+                      <tr key={vendor.id} className="bg-white dark:bg-slate-950">
                         <td className="px-5 py-4">
-                          <p className="font-semibold text-slate-950">{getVendorName(vendor)}</p>
-                          <p className="mt-1 text-xs text-slate-400">{vendor.business_type || "Business type not set"}</p>
+                          <p className="font-semibold text-slate-950 dark:text-slate-50">{getVendorName(vendor)}</p>
+                          <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">{vendor.business_type || "Business type not set"}</p>
                         </td>
                         <td className="px-5 py-4">
                           <p>{vendor.contact_person || "-"}</p>
-                          <p className="mt-1 text-xs text-slate-400">{vendor.email || "-"}</p>
+                          <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">{vendor.email || "-"}</p>
                         </td>
                         <td className="px-5 py-4">
                           {vendor.capability?.vehicle_type || "Not set"}
-                          <p className="mt-1 text-xs text-slate-400">{vendor.capability?.service_type || "Not set"}</p>
+                          <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">{vendor.capability?.service_type || "Not set"}</p>
                         </td>
                         <td className="px-5 py-4">
-                          <p className="font-semibold text-slate-900">{vendor.selection_recommendation || "Pending"}</p>
-                          <p className="mt-1 text-xs text-slate-400">Score {vendor.selection_score ?? "-"}</p>
+                          <p className="font-semibold text-slate-900 dark:text-slate-50">{vendor.selection_recommendation || "Pending"}</p>
+                          <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">Score {vendor.selection_score ?? "-"}</p>
                         </td>
                         <td className="px-5 py-4">
                           <div className="flex items-center gap-3">
-                            <p className="font-semibold text-slate-900">
+                            <p className="font-semibold text-slate-900 dark:text-slate-50">
                               {verifiedRequiredCount}/{REQUIRED_VENDOR_DOCUMENTS.length}
                             </p>
                             <VendorStatusBadge status={vendor.documents_approved ? "verified" : "pending"} />
@@ -259,12 +259,12 @@ export default function VendorAccount() {
                           <VendorStatusBadge status={vendor.qualification_status || "missing"} />
                         </td>
                         <td className="px-5 py-4">{formatVendorDate(vendor.created_at)}</td>
-                        <td className="sticky right-0 z-20 border-l border-slate-100 bg-white px-5 py-4 shadow-[-8px_0_16px_-12px_rgba(15,23,42,0.16)]">
+                        <td className="sticky right-0 z-20 border-l border-slate-100 bg-white px-5 py-4 shadow-[-8px_0_16px_-12px_rgba(15,23,42,0.16)] dark:border-slate-800 dark:bg-slate-950">
                           <div className="flex items-center gap-2">
                             <button
                               type="button"
                               onClick={() => navigate(`/admin/account/vendor/review/${vendor.id}`)}
-                              className="rounded-lg border border-teal-200 px-3 py-2 text-sm font-medium text-teal-700 hover:bg-teal-50"
+                              className="rounded-lg border border-teal-200 px-3 py-2 text-sm font-medium text-teal-700 hover:bg-teal-50 dark:border-teal-300/70 dark:text-teal-100 dark:hover:bg-teal-300/10"
                             >
                               Lihat Detail
                             </button>
@@ -293,7 +293,7 @@ export default function VendorAccount() {
             />
             </>
           ) : (
-            <div className="px-4 py-12 text-center text-sm text-slate-400">
+            <div className="px-4 py-12 text-center text-sm text-slate-500 dark:text-slate-400">
               No vendors match the selected review filters.
             </div>
           )}

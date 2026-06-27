@@ -9,6 +9,7 @@ import ConfirmDialog from "../../components/ui/ConfirmDialog"
 import NoticeBanner from "../../components/ui/NoticeBanner"
 import { useAuth } from "../../hooks/useAuth"
 import { useRegisterPageSnapshot } from "../../hooks/usePageSnapshot"
+import { usePreferences } from "../../hooks/usePreferences"
 import { getMyVendorProfile } from "../../lib/vendorsApi"
 import {
   LOW_EGRESS_MODE_ENABLED,
@@ -312,6 +313,7 @@ function TimelineStepCard({ item, isLast, onNavigate }) {
 }
 
 function MobileWaitingApprovalChecklist({ user, progress }) {
+  const { t } = usePreferences()
   const hasSubmitted = user?.status === APPROVAL_STATUS.SUBMITTED
   const hasCoreData =
     progress.totalFieldCount > 0 &&
@@ -319,26 +321,32 @@ function MobileWaitingApprovalChecklist({ user, progress }) {
   const hasDocuments = progress.completedDocumentCount > 0 || progress.documentsComplete
   const items = [
     {
-      title: "Account Created",
-      subtitle: user?.email || "Account ready",
+      title: t("driver.onboarding.account_created", "Account Created"),
+      subtitle: user?.email || t("driver.onboarding.account_ready", "Account ready"),
       state: "done",
       icon: "check",
     },
     {
-      title: "Personal Data & Vehicle",
-      subtitle: "Provide your identity, address, and vehicle details.",
+      title: t("driver.onboarding.personal_vehicle", "Personal Data & Vehicle"),
+      subtitle: t(
+        "driver.onboarding.personal_vehicle_desc",
+        "Provide your identity, address, and vehicle details."
+      ),
       state: hasSubmitted || hasCoreData ? "done" : "active",
       icon: hasSubmitted || hasCoreData ? "check" : "",
     },
     {
-      title: "Document Upload",
-      subtitle: "Upload KTP, SIM, and STNK.",
+      title: t("driver.onboarding.document_upload", "Document Upload"),
+      subtitle: t("driver.onboarding.document_upload_desc", "Upload KTP, SIM, and STNK."),
       state: hasDocuments || hasSubmitted ? "done" : hasCoreData ? "active" : "pending",
       icon: hasDocuments || hasSubmitted ? "check" : "",
     },
     {
-      title: "Admin Verification",
-      subtitle: "Wait for our team to verify your application.",
+      title: t("driver.onboarding.admin_verification", "Admin Verification"),
+      subtitle: t(
+        "driver.onboarding.admin_verification_desc",
+        "Wait for our team to verify your application."
+      ),
       state: hasSubmitted ? "active" : "locked",
       icon: hasSubmitted ? "clock" : "lock",
     },
@@ -346,7 +354,9 @@ function MobileWaitingApprovalChecklist({ user, progress }) {
 
   return (
     <section className="driver-mobile-onboarding-checklist">
-      <p className="driver-mobile-section-title">PROGRESS CHECKLIST</p>
+      <p className="driver-mobile-section-title">
+        {t("driver.onboarding.progress_checklist", "Progress Checklist")}
+      </p>
       <div className="driver-mobile-checklist-card">
         {items.map((item) => (
           <div key={item.title} className={`driver-mobile-onboarding-checkitem ${item.state}`}>
@@ -363,32 +373,42 @@ function MobileWaitingApprovalChecklist({ user, progress }) {
 }
 
 function MobileWaitingApprovalDashboard({ user, progress, onContinue }) {
+  const { t } = usePreferences()
   const isSubmitted = user?.status === APPROVAL_STATUS.SUBMITTED
   const isRevision =
     user?.status === APPROVAL_STATUS.SEND_BACK ||
     user?.status === APPROVAL_STATUS.REJECTED
   const title = isSubmitted
-    ? "Application Submitted"
+    ? t("driver.onboarding.application_submitted", "Application Submitted")
     : isRevision
-      ? "Revision Needed"
-      : "Registration Draft"
+      ? t("driver.onboarding.revision_needed", "Revision Needed")
+      : t("driver.onboarding.registration_draft", "Registration Draft")
   const description = isSubmitted
-    ? "Your application is waiting for admin verification."
+    ? t(
+        "driver.onboarding.waiting_admin_desc",
+        "Your application is waiting for admin verification."
+      )
     : isRevision
-      ? "Review the admin note, update your data, then submit again."
-      : "Complete your data to join EcoBali as a driver."
+      ? t(
+          "driver.onboarding.revision_desc",
+          "Review the admin note, update your data, then submit again."
+        )
+      : t(
+          "driver.onboarding.registration_draft_desc",
+          "Complete your data to join EcoBali as a driver."
+        )
   const buttonLabel = isSubmitted
-    ? "Waiting Verification"
+    ? t("driver.onboarding.waiting_verification", "Waiting Verification")
     : isRevision
-      ? "Perbaiki Registrasi"
-      : "Lanjutkan Registrasi"
+      ? t("driver.onboarding.fix_registration", "Fix Registration")
+      : t("driver.onboarding.continue_registration", "Continue Registration")
 
   return (
     <div className="driver-mobile-onboarding-home">
       <div className="driver-mobile-onboarding-workspace-header">
         <div className="driver-mobile-workspace-brand">
           <img src={logo} alt="Waste4Change" />
-          <strong>Driver Workspace</strong>
+          <strong>{t("driver.workspace", "Driver Workspace")}</strong>
         </div>
         <span aria-hidden="true">
           <DashboardIcon name="helpCircle" />
@@ -396,7 +416,7 @@ function MobileWaitingApprovalDashboard({ user, progress, onContinue }) {
       </div>
 
       <section className="driver-mobile-onboarding-status-card">
-        <p>ONBOARDING STATUS</p>
+        <p>{t("driver.onboarding.status_label", "Onboarding Status")}</p>
         <h1>{title}</h1>
         <span>{description}</span>
         <button type="button" onClick={onContinue} disabled={isSubmitted}>
@@ -406,6 +426,86 @@ function MobileWaitingApprovalDashboard({ user, progress, onContinue }) {
       </section>
 
       <MobileWaitingApprovalChecklist user={user} progress={progress} />
+    </div>
+  )
+}
+
+function MobileVendorWaitingDashboard({ user, progress, onContinue }) {
+  const isSubmitted = user?.status === APPROVAL_STATUS.SUBMITTED
+  const isRevision =
+    user?.status === APPROVAL_STATUS.SEND_BACK ||
+    user?.status === APPROVAL_STATUS.REJECTED
+  const isReadyForReview = progress.profileComplete && progress.documentsComplete
+  const title = isSubmitted
+    ? "Menunggu review vendor"
+    : isRevision
+      ? "Perlu revisi data"
+      : "Lengkapi akses vendor"
+  const description = isSubmitted
+    ? "Tim admin sedang mengecek data perusahaan, dokumen, dan kesiapan operasional Anda."
+    : isRevision
+      ? "Buka profil vendor, perbaiki catatan admin, lalu kirim ulang untuk review."
+      : "Selesaikan profil perusahaan dan dokumen agar workspace vendor bisa diverifikasi."
+  const buttonLabel = isSubmitted
+    ? "Sedang direview"
+    : isRevision
+      ? "Perbaiki profil"
+      : isReadyForReview
+        ? "Cek profil vendor"
+        : "Lengkapi profil"
+  const items = [
+    {
+      title: "Akun vendor dibuat",
+      subtitle: user?.email || "Akun siap digunakan",
+      state: "done",
+      icon: "check",
+    },
+    {
+      title: "Info perusahaan",
+      subtitle: "Data legal, kontak, dan cakupan layanan.",
+      state: progress.profileComplete ? "done" : "active",
+      icon: progress.profileComplete ? "check" : "",
+    },
+    {
+      title: "Dokumen pendukung",
+      subtitle: "Upload dokumen wajib untuk proses seleksi.",
+      state: progress.documentsComplete ? "done" : progress.profileComplete ? "active" : "pending",
+      icon: progress.documentsComplete ? "check" : "",
+    },
+    {
+      title: "Review admin",
+      subtitle: "Akses workspace dibuka setelah disetujui.",
+      state: isSubmitted ? "active" : "locked",
+      icon: isSubmitted ? "clock" : "lock",
+    },
+  ]
+
+  return (
+    <div className="vendor-mobile-pending-home">
+      <section className="vendor-mobile-pending-status-card">
+        <p>VENDOR WORKSPACE</p>
+        <h1>{title}</h1>
+        <span>{description}</span>
+        <button type="button" onClick={onContinue} disabled={isSubmitted}>
+          {buttonLabel}
+          {!isSubmitted ? <DashboardIcon name="arrowRight" className="h-5 w-5" /> : null}
+        </button>
+      </section>
+
+      <section className="vendor-mobile-pending-checklist">
+        <p className="vendor-mobile-pending-section-title">PROGRESS SETUP</p>
+        <div className="vendor-mobile-pending-checklist-card">
+          {items.map((item) => (
+            <div key={item.title} className={`vendor-mobile-pending-checkitem ${item.state}`}>
+              <span>{item.icon ? <DashboardIcon name={item.icon} /> : null}</span>
+              <div>
+                <strong>{item.title}</strong>
+                <p>{item.subtitle}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   )
 }
@@ -441,7 +541,10 @@ export default function WaitingApproval() {
     () => buildReviewNotice(user?.status, user?.review_note),
     [user?.review_note, user?.status]
   )
-  const isDriverWaitingWorkspace = progress.role === "driver" || getEffectiveRole(user) === "driver"
+  const effectiveRole = getEffectiveRole(user)
+  const isDriverWaitingWorkspace = progress.role === "driver" || effectiveRole === "driver"
+  const isVendorWaitingWorkspace = progress.role === "vendor" || effectiveRole === "vendor"
+  const hasMobileWaitingWorkspace = isDriverWaitingWorkspace || isVendorWaitingWorkspace
   const waitingApprovalSnapshot = useMemo(() => {
     const statusLabel = formatStatusLabel(progress.status, progress.siteBlocked)
     const nextRecommendedStep = progress.siteBlocked
@@ -599,8 +702,15 @@ export default function WaitingApproval() {
           onContinue={() => navigate("/onboarding")}
         />
       ) : null}
+      {isVendorWaitingWorkspace ? (
+        <MobileVendorWaitingDashboard
+          user={user}
+          progress={progress}
+          onContinue={() => navigate("/vendor/setup")}
+        />
+      ) : null}
 
-      <div className={`space-y-6 ${isDriverWaitingWorkspace ? "pending-waiting-desktop-content" : ""}`}>
+      <div className={`space-y-6 ${hasMobileWaitingWorkspace ? "pending-waiting-desktop-content" : ""}`}>
         {LOW_EGRESS_MODE_ENABLED ? (
           <NoticeBanner message={LOW_EGRESS_NOTICE} tone="info" />
         ) : null}

@@ -13,6 +13,7 @@ import Select from "../../components/ui/Select"
 import UploadBox from "../../components/ui/UploadBox"
 import { useAuth } from "../../hooks/useAuth"
 import { useRegisterPageSnapshot } from "../../hooks/usePageSnapshot"
+import { usePreferences } from "../../hooks/usePreferences"
 import { updateDriverProfile } from "../../lib/driverApi"
 import {
   LOW_EGRESS_MODE_ENABLED,
@@ -70,7 +71,6 @@ const REQUIRED_FIELD_LABELS = {
   address_detail: "Full Address",
   emergency_contact_name: "Emergency Contact Name",
   emergency_contact_phone: "Emergency Contact Phone",
-  // vehicle_name: "Vehicle Name",
   plate: "License Plate",
   vehicle_type: "Vehicle Type",
   fuel_type: "Fuel Type",
@@ -90,7 +90,6 @@ function createInitialForm(user) {
     address_detail: user?.address_detail || user?.address || "",
     emergency_contact_name: user?.emergency_contact_name || "",
     emergency_contact_phone: user?.emergency_contact_phone || "",
-    vehicle_name: user?.vehicle_name || "",
     plate: user?.plate || "",
     vehicle_type: user?.vehicle_type || "",
     fuel_type: user?.fuel_type || "",
@@ -147,6 +146,11 @@ function readDriverCode(user) {
   if (user?.driver_code) return user.driver_code
   if (user?.status === APPROVAL_STATUS.APPROVED) return "Pending setup"
   return "Pending approval"
+}
+
+function canShowDriverCode(user, isPendingWorkspace) {
+  if (!isPendingWorkspace) return true
+  return Boolean(user?.driver_code) || user?.status === APPROVAL_STATUS.APPROVED
 }
 
 function formatCapacity(value) {
@@ -370,6 +374,7 @@ function MobileOnboardingHeader({ step, onBack, onLogout }) {
 }
 
 function MobilePendingChecklist({ user, progress }) {
+  const { t } = usePreferences()
   const completedDocs = progress.completedDocumentCount || 0
   const hasSubmitted = user?.status === APPROVAL_STATUS.SUBMITTED
   const hasDocuments = completedDocs > 0
@@ -380,26 +385,32 @@ function MobilePendingChecklist({ user, progress }) {
   // LOGIKA STATUS: done, active, pending, locked
   const items = [
     {
-      title: "Account Created",
-      subtitle: user?.email || "Account ready",
+      title: t("driver.onboarding.account_created", "Account Created"),
+      subtitle: user?.email || t("driver.onboarding.account_ready", "Account ready"),
       state: "done",
       icon: "check",
     },
     {
-      title: "Personal Data & Vehicle",
-      subtitle: "Provide your identity, address, and vehicle details.",
+      title: t("driver.onboarding.personal_vehicle", "Personal Data & Vehicle"),
+      subtitle: t(
+        "driver.onboarding.personal_vehicle_desc",
+        "Provide your identity, address, and vehicle details."
+      ),
       state: hasSubmitted || hasCoreData ? "done" : "active",
       icon: hasSubmitted || hasCoreData ? "check" : "", // Kosong, dot dibuat pakai CSS
     },
     {
-      title: "Document Upload",
-      subtitle: "Upload KTP, SIM, and STNK.",
+      title: t("driver.onboarding.document_upload", "Document Upload"),
+      subtitle: t("driver.onboarding.document_upload_desc", "Upload KTP, SIM, and STNK."),
       state: hasDocuments ? "done" : hasSubmitted ? "done" : (hasCoreData ? "active" : "pending"),
       icon: hasDocuments || hasSubmitted ? "check" : "",
     },
     {
-      title: "Admin Verification",
-      subtitle: "Wait for our team to verify your application.",
+      title: t("driver.onboarding.admin_verification", "Admin Verification"),
+      subtitle: t(
+        "driver.onboarding.admin_verification_desc",
+        "Wait for our team to verify your application."
+      ),
       state: hasSubmitted ? "active" : "locked",
       icon: hasSubmitted ? "clock" : "lock", // Ikon gembok untuk status locked
     },
@@ -407,7 +418,9 @@ function MobilePendingChecklist({ user, progress }) {
 
   return (
     <section className="driver-mobile-onboarding-checklist">
-      <p className="driver-mobile-section-title">PROGRESS CHECKLIST</p>
+      <p className="driver-mobile-section-title">
+        {t("driver.onboarding.progress_checklist", "Progress Checklist")}
+      </p>
       <div className="driver-mobile-checklist-card">
         {items.map((item) => (
           <div key={item.title} className={`driver-mobile-onboarding-checkitem ${item.state}`}>
@@ -433,25 +446,43 @@ function MobilePendingOnboardingHome({
   feedback,
   onDismissFeedback,
 }) {
+  const { t } = usePreferences()
   const isSubmitted = user?.status === APPROVAL_STATUS.SUBMITTED
   const isRevision =
     user?.status === APPROVAL_STATUS.SEND_BACK ||
     user?.status === APPROVAL_STATUS.REJECTED
 
-  const title = isSubmitted ? "Application Submitted" : isRevision ? "Revision Needed" : "Registration Draft"
-  const description = isSubmitted
-    ? "Your application is waiting for admin verification."
+  const title = isSubmitted
+    ? t("driver.onboarding.application_submitted", "Application Submitted")
     : isRevision
-      ? "Review the admin note, update your data, then submit again."
-      : "Complete your data to join EcoBali as a driver."
-  const buttonLabel = isSubmitted ? "Waiting Verification" : isRevision ? "Perbaiki Registrasi" : "Lanjutkan Registrasi"
+      ? t("driver.onboarding.revision_needed", "Revision Needed")
+      : t("driver.onboarding.registration_draft", "Registration Draft")
+  const description = isSubmitted
+    ? t(
+        "driver.onboarding.waiting_admin_desc",
+        "Your application is waiting for admin verification."
+      )
+    : isRevision
+      ? t(
+          "driver.onboarding.revision_desc",
+          "Review the admin note, update your data, then submit again."
+        )
+      : t(
+          "driver.onboarding.registration_draft_desc",
+          "Complete your data to join EcoBali as a driver."
+        )
+  const buttonLabel = isSubmitted
+    ? t("driver.onboarding.waiting_verification", "Waiting Verification")
+    : isRevision
+      ? t("driver.onboarding.fix_registration", "Fix Registration")
+      : t("driver.onboarding.continue_registration", "Continue Registration")
 
   return (
     <div className="driver-mobile-onboarding-home">
       <div className="driver-mobile-onboarding-workspace-header">
         <div className="driver-mobile-workspace-brand">
           <img src={logo} alt="Waste4Change" />
-          <strong>Driver Workspace</strong>
+          <strong>{t("driver.workspace", "Driver Workspace")}</strong>
         </div>
         <span aria-hidden="true">
           <DashboardIcon name="helpCircle" />
@@ -467,7 +498,7 @@ function MobilePendingOnboardingHome({
       ) : null}
 
       <section className="driver-mobile-onboarding-status-card">
-        <p>ONBOARDING STATUS</p>
+        <p>{t("driver.onboarding.status_label", "Onboarding Status")}</p>
         <h1>{title}</h1>
         <span>{description}</span>
         <button type="button" onClick={onContinue} disabled={!canEdit}>
@@ -534,6 +565,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
   const statusFieldValue = role === "procurement_staff"
     ? (user?.employee_card_url ? "Document uploaded" : "Waiting for document upload")
     : readDriverCode(user)
+  const showStatusField = role === "procurement_staff" || canShowDriverCode(user, isPendingWorkspace)
   const profilePhotoDocument = useMemo(
     () =>
       documents.find((item) => item.key === "photoFile") || {
@@ -741,9 +773,6 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
       : "",
     emergency_contact_phone: isDriver
       ? validatePhoneNumber(form.emergency_contact_phone, fallbackTranslate)
-      : "",
-    vehicle_name: isDriver
-      ? validateRequired(form.vehicle_name, "Vehicle name is required.")
       : "",
     plate: isDriver ? validatePlateNumber(form.plate) : "",
     vehicle_type: isDriver
@@ -1151,7 +1180,6 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
           address: buildDriverAddress(form) || null,
           emergency_contact_name: form.emergency_contact_name.trim(),
           emergency_contact_phone: form.emergency_contact_phone.trim(),
-          vehicle_name: form.vehicle_name.trim(),
           plate: form.plate.trim(),
           vehicle_type: form.vehicle_type.trim(),
           fuel_type: form.fuel_type.trim(),
@@ -1418,9 +1446,11 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
                     <Input value={user?.email || ""} readOnly />
                   </FieldBlock>
 
-                  <FieldBlock label={statusFieldLabel}>
-                    <Input value={statusFieldValue} readOnly />
-                  </FieldBlock>
+                  {showStatusField ? (
+                    <FieldBlock label={statusFieldLabel}>
+                      <Input value={statusFieldValue} readOnly />
+                    </FieldBlock>
+                  ) : null}
 
                   <FieldBlock label="Date of Birth" required>
                     <DatePicker
@@ -1439,6 +1469,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
               <div className="driver-mobile-onboarding-fields">
                 <FieldBlock label="Province" required>
                   <Select
+                    containerClassName="driver-mobile-onboarding-select"
                     value={form.address_province}
                     onChange={(event) => handleChange("address_province", event.target.value)}
                     error={touched.address_province ? fieldErrors.address_province : ""}
@@ -1450,6 +1481,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
 
                 <FieldBlock label="City / Regency" required>
                   <Select
+                    containerClassName="driver-mobile-onboarding-select"
                     value={form.address_city_regency}
                     onChange={(event) => handleChange("address_city_regency", event.target.value)}
                     error={touched.address_city_regency ? fieldErrors.address_city_regency : ""}
@@ -1466,6 +1498,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
 
                 <FieldBlock label="District" required>
                   <Select
+                    containerClassName="driver-mobile-onboarding-select"
                     value={form.address_district}
                     onChange={(event) => handleChange("address_district", event.target.value)}
                     error={touched.address_district ? fieldErrors.address_district : ""}
@@ -1537,16 +1570,6 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
 
             {mobileOnboardingStep === 3 ? (
               <div className="driver-mobile-onboarding-fields">
-                <FieldBlock label="Vehicle Name" required>
-                  <Input
-                    placeholder="E.g., Pickup Unit 01"
-                    value={form.vehicle_name}
-                    onChange={(event) => handleChange("vehicle_name", event.target.value)}
-                    onBlur={() => setTouched((current) => ({ ...current, vehicle_name: true }))}
-                    error={touched.vehicle_name ? fieldErrors.vehicle_name : ""}
-                  />
-                </FieldBlock>
-
                 <FieldBlock label="License Plate" required>
                   <Input
                     placeholder="E.G., DK 8123 AB"
@@ -1559,6 +1582,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
 
                 <FieldBlock label="Vehicle Type" required>
                   <Select
+                    containerClassName="driver-mobile-onboarding-select"
                     value={form.vehicle_type}
                     onChange={(event) => handleChange("vehicle_type", event.target.value)}
                     error={touched.vehicle_type ? fieldErrors.vehicle_type : ""}
@@ -1574,6 +1598,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
 
                 <FieldBlock label="Fuel Type" required>
                   <Select
+                    containerClassName="driver-mobile-onboarding-select"
                     value={form.fuel_type}
                     onChange={(event) => handleChange("fuel_type", event.target.value)}
                     error={touched.fuel_type ? fieldErrors.fuel_type : ""}
@@ -1589,6 +1614,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
 
                 <FieldBlock label="Capacity (Bags/Ton)" required>
                   <Select
+                    containerClassName="driver-mobile-onboarding-select"
                     value={form.capacity_bag}
                     onChange={(event) => handleChange("capacity_bag", event.target.value)}
                     disabled={!form.vehicle_type || !capacityOptions.length}
@@ -1605,6 +1631,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
 
                 <FieldBlock label="Fuel Efficiency (km/L)" required>
                   <Select
+                    containerClassName="driver-mobile-onboarding-select"
                     value={form.fuel_efficiency_kmpl}
                     onChange={(event) =>
                       handleChange("fuel_efficiency_kmpl", event.target.value)
@@ -1913,13 +1940,15 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
                 />
               </FieldBlock>
 
-              <FieldBlock label={statusFieldLabel}>
-                <Input
-                  value={statusFieldValue}
-                  readOnly
-                  className="bg-slate-50 text-slate-400"
-                />
-              </FieldBlock>
+              {showStatusField ? (
+                <FieldBlock label={statusFieldLabel}>
+                  <Input
+                    value={statusFieldValue}
+                    readOnly
+                    className="bg-slate-50 text-slate-400"
+                  />
+                </FieldBlock>
+              ) : null}
 
               {isDriver ? (
                 <>
@@ -2049,16 +2078,6 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
               description="Vehicle basics used during driver access review."
             >
               <div className="grid gap-4 md:grid-cols-2">
-                {/* <FieldBlock label="Vehicle Name" required>
-                  <Input
-                    placeholder="Vehicle Name"
-                    value={form.vehicle_name}
-                    onChange={(event) => handleChange("vehicle_name", event.target.value)}
-                    onBlur={() => setTouched((current) => ({ ...current, vehicle_name: true }))}
-                    error={touched.vehicle_name ? fieldErrors.vehicle_name : ""}
-                  />
-                </FieldBlock> */}
-
                 <FieldBlock label="License Plate" required>
                   <Input
                     placeholder="License Plate"
@@ -2327,9 +2346,15 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
                   </span>
                 </div>
 
-                <p className="mt-2 text-base text-white/85">
-                  {isDriver ? `Driver ID: ${readDriverCode(user)}` : `${roleLabel} onboarding account`}
-                </p>
+                {isDriver && showStatusField ? (
+                  <p className="mt-2 text-base text-white/85">
+                    Driver ID: {readDriverCode(user)}
+                  </p>
+                ) : !isDriver ? (
+                  <p className="mt-2 text-base text-white/85">
+                    {roleLabel} onboarding account
+                  </p>
+                ) : null}
 
                 <div className="mt-5 space-y-2 text-white/85">
                   <div className="flex items-center gap-3">
@@ -2490,7 +2515,6 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
                 </div>
 
                 <div>
-                  {/* <DetailRow icon="truck" label="Vehicle Name" value={form.vehicle_name} /> */}
                   <DetailRow icon="truck" label="License Plate" value={form.plate} />
                   <DetailRow icon="layers" label="Vehicle Type" value={form.vehicle_type} />
                   <DetailRow icon="activity" label="Fuel Type" value={form.fuel_type} />
@@ -2505,7 +2529,9 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
               title="Account Status"
               description="Current onboarding identity verification status."
             >
-              <DetailRow icon="shield" label={statusFieldLabel} value={statusFieldValue} />
+              {showStatusField ? (
+                <DetailRow icon="shield" label={statusFieldLabel} value={statusFieldValue} />
+              ) : null}
               <DetailRow icon="clipboard" label="Review Status" value={formatStatusLabel(user?.status, false)} />
               <DetailRow icon="info" label="Required Document" value={documents[0]?.label || "-"} />
             </SectionCard>

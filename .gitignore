@@ -48,3 +48,6 @@ backend/fixtures/vendor_real/tier1_evidence_map.csv
 
 # Local DB backups (vendor tables, etc) — never commit
 backend/backups/
+
+# Personal learning notes
+z-folder-belajar/

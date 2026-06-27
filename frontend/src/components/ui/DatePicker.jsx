@@ -94,6 +94,8 @@ export default function DatePicker({
   hint = "",
   name,
   dropdownMode = "popover",
+  controlsVariant = "select",
+  showCloseButton = false,
 }) {
   const { language } = usePreferences()
   const [open, setOpen] = useState(false)
@@ -143,6 +145,17 @@ export default function DatePicker({
     return () => window.removeEventListener("mousedown", handlePointerDown)
   }, [])
 
+  useEffect(() => {
+    const isDriverMobileHistoryPicker = containerClassName.includes("driver-mobile-history-picker")
+    if (!isDriverMobileHistoryPicker || typeof document === "undefined") return undefined
+
+    document.body.classList.toggle("driver-mobile-datepicker-open", open && !disabled)
+
+    return () => {
+      document.body.classList.remove("driver-mobile-datepicker-open")
+    }
+  }, [containerClassName, disabled, open])
+
   function selectDate(nextDate) {
     onChange?.({
       target: {
@@ -153,9 +166,13 @@ export default function DatePicker({
     setOpen(false)
   }
 
+  function setCalendarYear(amount) {
+    setVisibleMonth((current) => new Date(Date.UTC(current.getUTCFullYear() + amount, current.getUTCMonth(), 1)))
+  }
+
   const calendarPanelClassName =
     dropdownMode === "inline"
-      ? "mt-3 w-full rounded-[24px] border border-slate-200 bg-white p-4 shadow-[0_18px_44px_rgba(15,23,42,0.12)] dark:border-slate-700/80 dark:bg-slate-950 dark:shadow-[0_18px_44px_rgba(0,0,0,0.26)]"
+      ? "relative mt-3 w-full rounded-[24px] border border-slate-200 bg-white p-4 shadow-[0_18px_44px_rgba(15,23,42,0.12)] dark:border-slate-700/80 dark:bg-slate-950 dark:shadow-[0_18px_44px_rgba(0,0,0,0.26)]"
       : "absolute left-0 top-[calc(100%+8px)] z-[1200] w-[360px] max-w-[calc(100vw-2rem)] rounded-[24px] border border-slate-200 bg-white p-4 shadow-[0_24px_60px_rgba(15,23,42,0.16)] dark:border-slate-700/80 dark:bg-slate-950 dark:shadow-[0_24px_60px_rgba(0,0,0,0.36)]"
 
   return (
@@ -183,56 +200,81 @@ export default function DatePicker({
 
       {open && !disabled ? (
         <div className={calendarPanelClassName} data-datepicker-panel>
+          {showCloseButton ? (
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="date-picker-close-button absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300"
+              aria-label="Close date picker"
+            >
+              <svg viewBox="0 0 20 20" className="h-4 w-4" aria-hidden="true">
+                <path d="M5 5l10 10M15 5 5 15" />
+              </svg>
+            </button>
+          ) : null}
+
           <div className="flex items-center gap-2">
             <ChevronButton onClick={() => setVisibleMonth((current) => addMonths(current, -1))} />
-            <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_120px] gap-2">
-              <Select
-                value={String(visibleMonth.getUTCMonth())}
-                onChange={(event) =>
-                  setVisibleMonth(
-                    new Date(
-                      Date.UTC(
-                        visibleMonth.getUTCFullYear(),
-                        Number(event.target.value),
-                        1
+            {controlsVariant === "stepper" ? (
+              <div className="date-picker-stepper-controls min-w-0 flex-1">
+                <button type="button" onClick={() => setCalendarYear(-1)} aria-label="Previous year">
+                  {visibleMonth.getUTCFullYear() - 1}
+                </button>
+                <strong>{monthFormatter.format(visibleMonth)}</strong>
+                <button type="button" onClick={() => setCalendarYear(1)} aria-label="Next year">
+                  {visibleMonth.getUTCFullYear() + 1}
+                </button>
+              </div>
+            ) : (
+              <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_120px] gap-2">
+                <Select
+                  value={String(visibleMonth.getUTCMonth())}
+                  onChange={(event) =>
+                    setVisibleMonth(
+                      new Date(
+                        Date.UTC(
+                          visibleMonth.getUTCFullYear(),
+                          Number(event.target.value),
+                          1
+                        )
                       )
                     )
-                  )
-                }
-                className="min-w-0 rounded-2xl px-3 py-2 text-sm font-semibold"
-              >
-                {monthOptions.map((month, index) => (
-                  <option key={month} value={String(index)}>
-                    {month}
-                  </option>
-                ))}
-              </Select>
-              <Select
-                value={String(visibleMonth.getUTCFullYear())}
-                onChange={(event) =>
-                  setVisibleMonth(
-                    new Date(
-                      Date.UTC(
-                        Number(event.target.value),
-                        visibleMonth.getUTCMonth(),
-                        1
+                  }
+                  className="min-w-0 rounded-2xl px-3 py-2 text-sm font-semibold"
+                >
+                  {monthOptions.map((month, index) => (
+                    <option key={month} value={String(index)}>
+                      {month}
+                    </option>
+                  ))}
+                </Select>
+                <Select
+                  value={String(visibleMonth.getUTCFullYear())}
+                  onChange={(event) =>
+                    setVisibleMonth(
+                      new Date(
+                        Date.UTC(
+                          Number(event.target.value),
+                          visibleMonth.getUTCMonth(),
+                          1
+                        )
                       )
                     )
-                  )
-                }
-                className="min-w-0 rounded-2xl px-3 py-2 text-sm font-semibold"
-              >
-                {yearOptions.map((year) => (
-                  <option key={year} value={String(year)}>
-                    {year}
-                  </option>
-                ))}
-              </Select>
-            </div>
+                  }
+                  className="min-w-0 rounded-2xl px-3 py-2 text-sm font-semibold"
+                >
+                  {yearOptions.map((year) => (
+                    <option key={year} value={String(year)}>
+                      {year}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            )}
             <ChevronButton direction="right" onClick={() => setVisibleMonth((current) => addMonths(current, 1))} />
           </div>
 
-          <p className="mt-4 text-center text-sm font-semibold text-slate-900 dark:text-white">
+          <p className={`mt-4 text-center text-sm font-semibold text-slate-900 dark:text-white ${controlsVariant === "stepper" ? "sr-only" : ""}`}>
             {monthFormatter.format(visibleMonth)}
           </p>
 

@@ -573,7 +573,7 @@ export default function DriverApprovalDetailWorkspace({
               {vehiclePhotoUrl ? (
                 <img
                   src={vehiclePhotoUrl}
-                  alt={form.vehicle_name || "Vehicle"}
+                  alt={form.plate || "Vehicle"}
                   className="max-h-64 w-full rounded-[20px] object-cover"
                 />
               ) : (
@@ -585,7 +585,6 @@ export default function DriverApprovalDetailWorkspace({
           </div>
 
           <div className="grid gap-4 md:grid-cols-2">
-            {/* <TextField label="Vehicle Name" value={form.vehicle_name} disabled={!isVehicleEditing} onChange={(event) => onChange("vehicle_name", event.target.value)} /> */}
             <TextField label="License Plate" value={form.plate} disabled={!isVehicleEditing} onChange={(event) => onChange("plate", event.target.value)} />
             <SelectField label="Vehicle Type" value={form.vehicle_type} disabled={!isVehicleEditing} onChange={(event) => onChange("vehicle_type", event.target.value)}>
               {DRIVER_VEHICLE_TYPE_OPTIONS.map((option) => (

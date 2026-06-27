@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import DashboardIcon from "../../components/layout/DashboardIcon"
 import DriverLayout from "../../components/layout/DriverLayout"
 import NoticeBanner from "../../components/ui/NoticeBanner"
+import { useRegisterPageSnapshot } from "../../hooks/usePageSnapshot"
 import { createCustomerServicePayment, getCustomerServiceOverview } from "../../lib/serviceRegistrationApi"
 import { customerMenu } from "./customerNavigation"
 
@@ -264,6 +265,52 @@ export default function CustomerDashboard() {
     application.payment_status !== "paid" &&
     application.status === "auto_approved" &&
     application.subscription_status === "pending_payment"
+  const customerReadiness = useMemo(() => ({
+    registered: Boolean(application),
+    approved: application?.status === "auto_approved",
+    paid: application?.payment_status === "paid",
+    active: application?.subscription_status === "active",
+    scheduled: Boolean(nextPickup),
+  }), [application, nextPickup])
+  const readinessBlockers = [
+    !customerReadiness.registered ? "service application missing" : "",
+    customerReadiness.registered && !customerReadiness.approved ? "application not approved" : "",
+    customerReadiness.approved && !customerReadiness.paid ? "payment not paid" : "",
+    customerReadiness.paid && !customerReadiness.active ? "subscription not active" : "",
+    customerReadiness.active && !customerReadiness.scheduled ? "next pickup or operational job not generated yet" : "",
+  ].filter(Boolean)
+
+  useRegisterPageSnapshot({
+    pageState: {
+      status: loading ? "loading" : error ? "error" : application ? application.subscription_status || application.status : "no_service_application",
+    },
+    visibleActions: [
+      "Refresh",
+      canContinuePayment ? "Pay Now" : "",
+      !application ? "Register Service" : "",
+      application && !canContinuePayment ? "Request Extra Pickup" : "",
+    ].filter(Boolean),
+    summaryCards: [
+      { label: "Application Status", value: application?.status || "missing" },
+      { label: "Payment Status", value: application?.payment_status || "missing" },
+      { label: "Subscription", value: application?.subscription_status || "missing" },
+      { label: "Next Pickup", value: nextPickup?.service_date || "not scheduled" },
+    ],
+    pageData: {
+      applicationStatus: application?.status || "missing",
+      paymentStatus: application?.payment_status || "missing",
+      subscriptionStatus: application?.subscription_status || "missing",
+      nextPickup: nextPickup?.service_date || "",
+      pickupSource: nextPickup?.source || "",
+      readiness: customerReadiness,
+      readinessBlockers,
+      nextRecommendedStep: !application
+        ? "Register waste collection service"
+        : canContinuePayment
+          ? "Continue payment"
+          : readinessBlockers[0] || "Review next pickup and service overview",
+    },
+  })
 
   return (
     <DriverLayout

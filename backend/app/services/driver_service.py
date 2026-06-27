@@ -18,7 +18,6 @@ ALLOWED_DRIVER_PROFILE_FIELDS = {
     "address_detail",
     "emergency_contact_name",
     "emergency_contact_phone",
-    "vehicle_name",
     "plate",
     "vehicle_type",
     "fuel_type",
@@ -99,7 +98,6 @@ def _validate_driver_profile_payload(payload: dict, *, profile_id: str) -> None:
     address_detail = payload.get("address_detail")
     emergency_contact_name = payload.get("emergency_contact_name")
     emergency_contact_phone = payload.get("emergency_contact_phone")
-    vehicle_name = payload.get("vehicle_name")
     plate = payload.get("plate")
     vehicle_type = payload.get("vehicle_type")
     fuel_type = payload.get("fuel_type")
@@ -137,9 +135,6 @@ def _validate_driver_profile_payload(payload: dict, *, profile_id: str) -> None:
 
     if emergency_contact_phone is not None and len(emergency_contact_phone) < 6:
         raise HTTPException(status_code=422, detail="emergency_contact_phone must be at least 6 characters")
-
-    if vehicle_name is not None and len(vehicle_name) < 2:
-        raise HTTPException(status_code=422, detail="vehicle_name must be at least 2 characters")
 
     if plate is not None and len(plate) < 3:
         raise HTTPException(status_code=422, detail="plate must be at least 3 characters")

@@ -106,6 +106,7 @@
   }
 
   .role-mobile-header-actions { display: none !important; }
+  .workspace-actions-bar { display: none !important; }
   .role-mobile-header-bell { display: inline-flex !important; margin-left: auto; }
   .role-mobile-header .role-mobile-desktop-copy { display: none; }
   .role-mobile-header .role-mobile-only-copy { display: inline; }
