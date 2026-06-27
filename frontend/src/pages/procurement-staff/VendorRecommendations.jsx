@@ -9,10 +9,25 @@ import { formatQualificationLabel, formatSelectionLabel } from "../../components
 import { decideVendorSelection, getVendorDashboardSummary, listVendorsPage } from "../../lib/vendorsApi"
 
 const ACTION_OPTIONS = [
-  { value: "preferred", label: "Select Vendor", tone: "emerald" },
-  { value: "consider_with_caution", label: "Set as Backup", tone: "amber" },
-  { value: "not_recommended", label: "Not Selected", tone: "rose" },
+  { value: "preferred", label: "Select Vendor", tone: "emerald", icon: "check" },
+  { value: "consider_with_caution", label: "Set as Backup", tone: "amber", icon: "layers" },
+  { value: "not_recommended", label: "Not Selected", tone: "rose", icon: "x" },
 ]
+
+const ACTION_TONE_CLASSES = {
+  emerald: {
+    active: "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-300/70 dark:bg-emerald-400/10 dark:text-emerald-100",
+    idle: "border-slate-200 text-slate-500 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 dark:border-slate-700 dark:text-slate-400 dark:hover:border-emerald-300/40 dark:hover:bg-emerald-400/10",
+  },
+  amber: {
+    active: "border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-300/70 dark:bg-amber-400/10 dark:text-amber-100",
+    idle: "border-slate-200 text-slate-500 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-700 dark:border-slate-700 dark:text-slate-400 dark:hover:border-amber-300/40 dark:hover:bg-amber-400/10",
+  },
+  rose: {
+    active: "border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-300/70 dark:bg-rose-400/10 dark:text-rose-100",
+    idle: "border-slate-200 text-slate-500 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 dark:border-slate-700 dark:text-slate-400 dark:hover:border-rose-300/40 dark:hover:bg-rose-400/10",
+  },
+}
 
 const RISK_FILTERS = [
   { value: "all", label: "All risk levels" },
@@ -472,26 +487,26 @@ export default function VendorRecommendations() {
 
         <section className="overflow-hidden rounded-[32px] border border-slate-200/80 bg-white shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
           <div className="overflow-auto">
-            <table className="min-w-[1280px] w-full text-left">
+            <table className="w-full text-left">
               <thead className="bg-slate-50 text-sm text-slate-500 dark:bg-slate-900 dark:text-slate-400">
                 <tr>
-                  <th className="px-6 py-4 font-semibold">Vendor</th>
-                  <th className="px-6 py-4 font-semibold">Coverage</th>
-                  <th className="px-6 py-4 font-semibold">Capability</th>
-                  <th className="px-6 py-4 font-semibold">Commercial Offer</th>
-                  <th className="px-6 py-4 font-semibold">Qualification</th>
-                  <th className="px-6 py-4 font-semibold">
+                  <th className="px-3 py-3.5 font-semibold">Vendor</th>
+                  <th className="px-3 py-3.5 font-semibold">Coverage</th>
+                  <th className="px-3 py-3.5 font-semibold">Capability</th>
+                  <th className="px-3 py-3.5 font-semibold">Commercial Offer</th>
+                  <th className="px-3 py-3.5 font-semibold">Qualification</th>
+                  <th className="px-3 py-3.5 font-semibold">
                     <SortHeader label="Selection Score" direction={sortDirection} onClick={toggleSort} />
                   </th>
-                  <th className="px-6 py-4 font-semibold">Risk</th>
-                  <th className="px-6 py-4 font-semibold">Recommendation</th>
-                  <th className="px-6 py-4 font-semibold">Action</th>
+                  <th className="px-3 py-3.5 font-semibold">Risk</th>
+                  <th className="px-3 py-3.5 font-semibold">Recommendation</th>
+                  <th className="px-3 py-3.5 font-semibold">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-sm text-slate-700 dark:divide-slate-700/70 dark:text-slate-300">
                 {loading ? (
                   <tr>
-                    <td className="px-6 py-12 text-center text-sm text-slate-500" colSpan={9}>
+                    <td className="px-3 py-12text-center text-sm text-slate-500" colSpan={9}>
                       <div className="flex flex-col items-center gap-2">
                         <div className="h-6 w-6 animate-spin rounded-full border-2 border-slate-300 border-t-teal-500" />
                         Loading vendor selection data...
@@ -501,7 +516,7 @@ export default function VendorRecommendations() {
                 ) : null}
                 {!loading && tableVendors.length === 0 ? (
                   <tr>
-                    <td className="px-6 py-12 text-center text-sm text-slate-500" colSpan={9}>
+                    <td className="px-3 py-12text-center text-sm text-slate-500" colSpan={9}>
                       <div className="mx-auto max-w-md space-y-2">
                         <DashboardIcon name="clipboard" className="mx-auto h-8 w-8 text-slate-300" />
                         <p className="text-base font-semibold text-slate-600 dark:text-slate-300">
@@ -526,7 +541,7 @@ export default function VendorRecommendations() {
                     : ""
                   return (
                     <tr key={item.id} className={rowHighlight}>
-                      <td className="px-6 py-4">
+                      <td className="px-3 py-3.5">
                         <div className="flex items-start gap-2">
                           {isSelected ? <span title="Selected" className="mt-0.5 text-emerald-500">●</span> : null}
                           {isBackup ? <span title="Backup" className="mt-0.5 text-amber-500">●</span> : null}
@@ -536,20 +551,22 @@ export default function VendorRecommendations() {
                           </div>
                         </div>
                       </td>
-                      <td className="px-6 py-4">{item.service_coverage || "-"}</td>
-                      <td className="px-6 py-4">
-                        <p>{item.capability?.vehicle_type || "-"}</p>
-                        <p className="mt-1 text-xs text-slate-400">{item.capability?.service_type || "-"}</p>
+                      <td className="px-3 py-3.5 max-w-[140px]">
+                        <p className="line-clamp-2 text-sm">{item.service_coverage || "-"}</p>
                       </td>
-                      <td className="px-6 py-4">
+                      <td className="px-3 py-3.5 max-w-[140px]">
+                        <p className="truncate">{item.capability?.vehicle_type || "-"}</p>
+                        <p className="mt-0.5 line-clamp-1 text-xs text-slate-400">{item.capability?.service_type || "-"}</p>
+                      </td>
+                      <td className="px-3 py-3.5 whitespace-nowrap">
                         <p className="font-semibold text-slate-900 dark:text-white">{formatCurrencyRange(item.price_range_min, item.price_range_max)}</p>
-                        <p className="mt-1 text-xs text-slate-400">{item.pricing_model || "-"}</p>
+                        <p className="mt-0.5 text-xs text-slate-400">{item.pricing_model || "-"}</p>
                       </td>
-                      <td className="px-6 py-4">
+                      <td className="px-3 py-3.5 whitespace-nowrap">
                         <Badge value={formatQualificationLabel(item.qualification_status)} tone={item.qualification_status === "qualified" ? "emerald" : "amber"} />
                       </td>
-                      <td className="px-6 py-4 font-semibold text-slate-900 dark:text-white">{item.selection_score ?? "-"}</td>
-                      <td className="px-6 py-4">
+                      <td className="px-3 py-3.5 whitespace-nowrap font-semibold text-slate-900 dark:text-white">{item.selection_score ?? "-"}</td>
+                      <td className="px-3 py-3.5 whitespace-nowrap">
                         <Badge
                           value={
                             item.onboarding_risk_probability != null
@@ -559,38 +576,43 @@ export default function VendorRecommendations() {
                           tone={getRiskTone(item.onboarding_risk_label)}
                         />
                       </td>
-                      <td className="px-6 py-4">
+                      <td className="px-3 py-3.5 whitespace-nowrap">
                         <Badge value={formatSelectionLabel(item.selection_status)} tone={getSelectionTone(item.selection_status)} />
                       </td>
-                      <td className="px-6 py-4">
-                        <div className="flex flex-wrap items-center gap-2">
+                      <td className="px-3 py-4">
+                        <div className="flex items-center gap-1">
                           {ACTION_OPTIONS.map((option) => {
                             const isCurrent = item.selection_status === option.value
+                            const toneCls = ACTION_TONE_CLASSES[option.tone] || ACTION_TONE_CLASSES.emerald
                             return (
                               <button
                                 key={option.value}
                                 type="button"
                                 onClick={() => openConfirm(item, option.value)}
                                 disabled={Boolean(selectionBusy)}
-                                title={isCurrent ? "Status saat ini" : `Klik untuk konfirmasi: ${option.label}`}
-                                className={`inline-flex items-center rounded-lg border px-3 py-2 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${
-                                  isCurrent
-                                    ? "border-teal-300 bg-teal-50 text-teal-700 dark:border-teal-300/70 dark:bg-teal-400/10 dark:text-teal-100"
-                                    : "border-slate-200 text-slate-600 hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700 dark:border-slate-700 dark:text-slate-200 dark:hover:border-teal-300/40 dark:hover:bg-teal-400/10"
-                                }`}
+                                aria-label={option.label}
+                                title={isCurrent ? `${option.label} (current)` : option.label}
+                                className={`group relative inline-flex h-8 w-8 items-center justify-center rounded-md border transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-40 ${isCurrent ? toneCls.active : toneCls.idle}`}
                               >
-                                {option.label}
+                                <DashboardIcon name={option.icon} className="h-3.5 w-3.5" />
+                                <span className="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-xs font-medium text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 dark:bg-slate-700">
+                                  {option.label}
+                                </span>
                               </button>
                             )
                           })}
+                          <span className="mx-0.5 h-5 w-px bg-slate-200 dark:bg-slate-700" aria-hidden="true" />
                           <button
                             type="button"
                             onClick={() => navigate(`/procurement/vendors/${item.id}`)}
-                            title="Buka detail Vendor Review"
-                            className="inline-flex items-center gap-2 rounded-lg border border-teal-200 px-3 py-2 text-sm font-semibold text-teal-700 transition hover:bg-teal-50 dark:border-teal-300/70 dark:text-teal-100 dark:hover:bg-teal-400/10"
+                            aria-label="Buka Review Vendor"
+                            title="Buka Review Vendor"
+                            className="group relative inline-flex h-8 w-8 items-center justify-center rounded-md border border-teal-200 text-teal-700 transition-all duration-150 hover:bg-teal-50 dark:border-teal-300/70 dark:text-teal-100 dark:hover:bg-teal-400/10"
                           >
-                            <DashboardIcon name="clipboard" className="h-4 w-4" />
-                            Buka Review Vendor
+                            <DashboardIcon name="clipboard" className="h-3.5 w-3.5" />
+                            <span className="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-xs font-medium text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 dark:bg-slate-700">
+                              Buka Review Vendor
+                            </span>
                           </button>
                         </div>
                       </td>

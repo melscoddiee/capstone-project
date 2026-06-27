@@ -42,6 +42,12 @@ export async function updateMyVendorProfile(payload) {
   return response.data
 }
 
+export async function submitMyVendorProfileForReview() {
+  const response = await api.post("/vendors/me/submit-for-review")
+  clearVendorApiCache()
+  return response.data
+}
+
 export async function listVendorsPage(params = {}) {
   const response = await api.get("/vendors", {
     params: {
@@ -49,6 +55,7 @@ export async function listVendorsPage(params = {}) {
       q: params.search,
       ready: params.ready,
       qualified_only: params.qualifiedOnly ? true : undefined,
+      selected_only: params.selectedOnly ? true : undefined,
       page: params.page,
       page_size: params.pageSize,
     },

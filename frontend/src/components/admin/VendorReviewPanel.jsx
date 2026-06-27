@@ -56,6 +56,7 @@ export function VendorMetricCard({ label, value, helper, icon, tone = "teal" }) 
     emerald: "bg-emerald-50 text-emerald-700",
     rose: "bg-rose-50 text-rose-700",
     violet: "bg-violet-50 text-violet-700",
+    slate: "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400",
   }
 
   return (
@@ -650,40 +651,67 @@ function openSendBackModal(row) {
                 icon="shield"
                 tone="emerald"
               />
-              <VendorMetricCard
-                label={t("vendor.review.onboarding_risk", "Onboarding Risk")}
-                value={vendor.onboarding_risk_label ? formatVendorRiskLabel(vendor.onboarding_risk_label, t) : "-"}
-                helper={
-                  vendor.onboarding_risk_probability != null
-                    ? t("vendor.review.risk_probability", "{value}% probability", { value: Math.round(Number(vendor.onboarding_risk_probability) * 100) })
-                    : t("vendor.review.risk_not_available", "Risk score not available yet")
-                }
-                icon="alert"
-                tone={
-                  vendor.onboarding_risk_label === "high"
-                    ? "rose"
-                    : vendor.onboarding_risk_label === "medium"
-                      ? "amber"
-                  : "emerald"
-                }
-              />
-              <VendorMetricCard
-                label={t("vendor.review.selection_score", "Selection Score")}
-                value={vendor.selection_score ?? "-"}
-                helper={
-                  vendor.selection_recommendation
-                    ? formatVendorSelectionRecommendation(vendor.selection_recommendation, t)
-                    : t("vendor.review.selection_recommendation_pending", "Selection recommendation pending")
-                }
-                icon="barChart"
-                tone={
-                  normalizeVendorDocumentStatus(vendor.selection_status) === "not_recommended"
-                    ? "rose"
-                    : normalizeVendorDocumentStatus(vendor.selection_status) === "consider_with_caution"
-                      ? "amber"
-                      : "emerald"
-                }
-              />
+              {/* Onboarding Risk & Selection Score are Stage 2 ML outputs that
+                  only become meaningful after procurement explicitly approves
+                  the vendor in Stage 1. We require BOTH status=approved (a real
+                  procurement decision was made) AND qualification_status is
+                  qualified/qualified_with_note. This prevents the auto-derived
+                  qualification_status from leaking ML preview numbers before
+                  a human has actually accepted the vendor. */}
+              {vendor.status === "approved" && ["qualified", "qualified_with_note"].includes(vendor.qualification_status) ? (
+                <VendorMetricCard
+                  label={t("vendor.review.onboarding_risk", "Onboarding Risk")}
+                  value={vendor.onboarding_risk_label ? formatVendorRiskLabel(vendor.onboarding_risk_label, t) : "-"}
+                  helper={
+                    vendor.onboarding_risk_probability != null
+                      ? t("vendor.review.risk_probability", "{value}% probability", { value: Math.round(Number(vendor.onboarding_risk_probability) * 100) })
+                      : t("vendor.review.risk_not_available", "Risk score not available yet")
+                  }
+                  icon="alert"
+                  tone={
+                    vendor.onboarding_risk_label === "high"
+                      ? "rose"
+                      : vendor.onboarding_risk_label === "medium"
+                        ? "amber"
+                    : "emerald"
+                  }
+                />
+              ) : (
+                <VendorMetricCard
+                  label={t("vendor.review.onboarding_risk", "Onboarding Risk")}
+                  value="—"
+                  helper={t("vendor.review.risk_after_qualification", "Available after qualification")}
+                  icon="alert"
+                  tone="slate"
+                />
+              )}
+              {vendor.status === "approved" && ["qualified", "qualified_with_note"].includes(vendor.qualification_status) ? (
+                <VendorMetricCard
+                  label={t("vendor.review.selection_score", "Selection Score")}
+                  value={vendor.selection_score ?? "-"}
+                  helper={
+                    vendor.selection_recommendation
+                      ? formatVendorSelectionRecommendation(vendor.selection_recommendation, t)
+                      : t("vendor.review.selection_recommendation_pending", "Selection recommendation pending")
+                  }
+                  icon="barChart"
+                  tone={
+                    normalizeVendorDocumentStatus(vendor.selection_status) === "not_recommended"
+                      ? "rose"
+                      : normalizeVendorDocumentStatus(vendor.selection_status) === "consider_with_caution"
+                        ? "amber"
+                        : "emerald"
+                  }
+                />
+              ) : (
+                <VendorMetricCard
+                  label={t("vendor.review.selection_score", "Selection Score")}
+                  value="—"
+                  helper={t("vendor.review.selection_after_qualification", "Available after qualification")}
+                  icon="barChart"
+                  tone="slate"
+                />
+              )}
             </div>
 
             {vendor.review_note ? (

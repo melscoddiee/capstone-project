@@ -375,6 +375,40 @@ export default function VendorDashboard() {
         onNavigate={navigate}
       />
 
+      {/* Backup Mode Banner — shown when procurement has placed the vendor
+          on the backup list. The vendor still has full workspace access so
+          they can keep their profile current, but jobs and operational
+          actions are paused until they are activated as a primary vendor. */}
+      {vendor?.selection_status === "consider_with_caution" ? (
+        <div className="vendor-dashboard-desktop mb-6 overflow-hidden rounded-2xl border border-amber-200 bg-gradient-to-r from-amber-50 to-amber-100/40 p-5 shadow-sm dark:border-amber-300/40 dark:from-amber-950/30 dark:to-amber-900/20">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-400/20 dark:text-amber-200">
+                <DashboardIcon name="layers" className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="text-sm font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-300">
+                  {t("vendor.dashboard.backup_status", "Backup Vendor")}
+                </p>
+                <p className="mt-1 text-base font-semibold text-slate-900 dark:text-white">
+                  {t("vendor.dashboard.backup_title", "Currently on Standby")}
+                </p>
+                <p className="mt-1 max-w-xl text-sm leading-6 text-slate-600 dark:text-slate-300">
+                  {t(
+                    "vendor.dashboard.backup_message",
+                    "You are part of the procurement backup pool. Keep your profile and documents up to date — we will notify you when activated as a primary vendor.",
+                  )}
+                </p>
+              </div>
+            </div>
+            <span className="inline-flex shrink-0 items-center gap-2 self-start rounded-full bg-amber-200/60 px-3 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-400/20 dark:text-amber-100">
+              <span className="h-2 w-2 rounded-full bg-amber-500" />
+              {t("vendor.dashboard.backup_chip", "On standby")}
+            </span>
+          </div>
+        </div>
+      ) : null}
+
       <div className="vendor-dashboard-desktop grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
         <div className="space-y-6">
           <div className="rounded-[32px] border border-slate-200/80 bg-white p-8 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
