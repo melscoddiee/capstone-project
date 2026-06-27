@@ -619,9 +619,17 @@ def _serialize_vendor_public_item(item: VPEAssessmentItem) -> dict:
     }
 
 
-def _serialize_vendor_public_result(performance: VendorPerformance | None) -> dict:
+def _serialize_vendor_public_result(
+    performance: VendorPerformance | None,
+    vendor: Vendor | None = None,
+) -> dict:
+    vendor_name = None
+    if vendor is not None:
+        vendor_name = vendor.company_name or vendor.name
+
     if not performance:
         return {
+            "vendor_name": vendor_name,
             "evaluation_status": "Under Review",
             "performance_category": None,
             "ml_prediction_category": None,
@@ -645,13 +653,20 @@ def _serialize_vendor_public_result(performance: VendorPerformance | None) -> di
     ml_prediction = _normalize_prediction_category(performance.ml_prediction)
     performance_category = ml_prediction or status_label
 
+    # Prefer the real text written by the procurement team; fall back to a templated
+    # narrative only when procurement has not filled the corresponding field.
+    real_feedback = (performance.feedback or "").strip()
+    real_recommendation = (performance.recommendation or "").strip()
+    real_decision_note = (performance.decision_note or "").strip()
+
     return {
+        "vendor_name": vendor_name,
         "evaluation_status": "Evaluated",
         "performance_category": performance_category,
         "ml_prediction_category": ml_prediction,
-        "insight": _build_vendor_insight(performance_category),
-        "recommendation": _build_vendor_recommendation(performance_category),
-        "decision_note": (
+        "insight": real_feedback or _build_vendor_insight(performance_category),
+        "recommendation": real_recommendation or _build_vendor_recommendation(performance_category),
+        "decision_note": real_decision_note or (
             "Operations and procurement remain the final evaluators. This summary is provided as performance feedback "
             "and does not include internal scoring details."
         ),
@@ -1112,7 +1127,7 @@ def get_vendor_public_evaluation_for_user(db: Session, user_id: str) -> dict:
         .first()
     )
 
-    return _serialize_vendor_public_result(performance)
+    return _serialize_vendor_public_result(performance, vendor)
 
 
 def get_vendor_evaluation_rankings(db: Session) -> list[dict]:

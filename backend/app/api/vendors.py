@@ -42,6 +42,7 @@ from app.services.vendor_service import (
     reject_vendor_document,
     review_vendor_profile,
     update_vendor_profile,
+    submit_vendor_for_review,
     upload_vendor_document,
 )
 
@@ -101,8 +102,16 @@ def update_my_vendor_profile_route(
     db: Session = Depends(get_db),
     current_user=Depends(vendor_only),
 ):
-    serialized_payload = payload.model_dump() if hasattr(payload, "model_dump") else payload.dict()
+    serialized_payload = payload.model_dump(exclude_unset=True) if hasattr(payload, "model_dump") else payload.dict(exclude_unset=True)
     return update_vendor_profile(db, current_user, VendorProfileUpdate(**serialized_payload))
+
+
+@router.post("/me/submit-for-review", response_model=VendorProfileResponse)
+def submit_vendor_for_review_route(
+    db: Session = Depends(get_db),
+    current_user=Depends(vendor_only),
+):
+    return submit_vendor_for_review(db, current_user)
 
 
 @router.get("/me/evaluation-result", response_model=VendorPublicEvaluationResponse)
@@ -208,13 +217,21 @@ def list_vendor_profiles_route(
     search: str | None = Query(default=None, alias="q"),
     ready: bool | None = Query(default=None),
     qualified_only: bool = Query(default=False, alias="qualified_only"),
+    selected_only: bool = Query(default=False, alias="selected_only"),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
     db: Session = Depends(get_db),
     current_user=Depends(admin_or_procurement),
 ):
     return list_vendor_profiles(
-        db, status_filter, search, ready, page, page_size, qualified_only=qualified_only
+        db,
+        status_filter,
+        search,
+        ready,
+        page,
+        page_size,
+        qualified_only=qualified_only,
+        selected_only=selected_only,
     )
 
 

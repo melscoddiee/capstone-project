@@ -848,6 +848,7 @@ def _serialize_vendor(vendor: Vendor) -> dict:
         "revision_count": int(getattr(vendor, "revision_count", 0) or 0),
         "last_send_back_reason": getattr(vendor, "last_send_back_reason", None),
         "last_send_back_at": getattr(vendor, "last_send_back_at", None),
+        "submitted_for_review_at": getattr(vendor, "submitted_for_review_at", None),
         **validation_state,
     }
 
@@ -1076,52 +1077,105 @@ def create_vendor_profile(db: Session, current_user: dict, data: VendorProfileCr
 
 
 def update_vendor_profile(db: Session, current_user: dict, data: VendorProfileUpdate) -> dict:
+    # Per-section save: only fields explicitly provided in the payload are
+    # written to the vendor record. Fields left as None are skipped, so a
+    # vendor can save one section at a time without nulling fields in other
+    # sections. The Submit for Review endpoint enforces full completeness.
     vendor = _get_or_create_vendor_for_user(db, current_user)
+    provided = data.model_dump(exclude_unset=True) if hasattr(data, "model_dump") else data.dict(exclude_unset=True)
 
-    vendor.name = data.company_name.strip()
-    vendor.company_name = data.company_name.strip()
-    vendor.contact_person = data.contact_person.strip()
-    vendor.email = data.email.lower()
-    vendor.phone = data.phone.strip()
-    vendor.address = data.address.strip()
-    vendor.business_type = data.business_type.strip()
-    vendor.tax_number = data.tax_number.strip()
-    vendor.service_coverage = data.service_coverage.strip()
-    vendor.price_range_min = data.price_range_min
-    vendor.price_range_max = data.price_range_max
-    vendor.pricing_model = data.pricing_model.strip()
-    vendor.payment_term = data.payment_term.strip()
-    vendor.lead_time_commitment = _clean_optional_text(data.lead_time_commitment)
-    vendor.backup_unit_available = data.backup_unit_available
-    vendor.years_in_operation = data.years_in_operation
-    vendor.project_reference_count = data.project_reference_count
-    vendor.certification_details = _clean_optional_text(data.certification_details)
-    vendor.project_history = _clean_optional_text(data.project_history)
+    def set_text(field_name: str, value):
+        text = (value or "").strip() if isinstance(value, str) else value
+        if text:
+            setattr(vendor, field_name, text)
+
+    if "company_name" in provided and (provided["company_name"] or "").strip():
+        clean = provided["company_name"].strip()
+        vendor.name = clean
+        vendor.company_name = clean
+    set_text("contact_person", provided.get("contact_person"))
+    if "email" in provided and provided["email"]:
+        vendor.email = provided["email"].lower()
+    set_text("phone", provided.get("phone"))
+    set_text("address", provided.get("address"))
+    set_text("business_type", provided.get("business_type"))
+    set_text("tax_number", provided.get("tax_number"))
+    set_text("service_coverage", provided.get("service_coverage"))
+    if "price_range_min" in provided:
+        vendor.price_range_min = provided["price_range_min"]
+    if "price_range_max" in provided:
+        vendor.price_range_max = provided["price_range_max"]
+    set_text("pricing_model", provided.get("pricing_model"))
+    set_text("payment_term", provided.get("payment_term"))
+    if "lead_time_commitment" in provided:
+        vendor.lead_time_commitment = _clean_optional_text(provided["lead_time_commitment"])
+    if "backup_unit_available" in provided:
+        vendor.backup_unit_available = provided["backup_unit_available"]
+    if "years_in_operation" in provided:
+        vendor.years_in_operation = provided["years_in_operation"]
+    if "project_reference_count" in provided:
+        vendor.project_reference_count = provided["project_reference_count"]
+    if "certification_details" in provided:
+        vendor.certification_details = _clean_optional_text(provided["certification_details"])
+    if "project_history" in provided:
+        vendor.project_history = _clean_optional_text(provided["project_history"])
 
     if vendor.status != "approved":
         vendor.status = "pending"
         vendor.is_active = False
 
-    vehicle_type = _clean_optional_text(data.vehicle_type)
-    service_type = _clean_optional_text(data.service_type)
-    capacity_unit = _clean_optional_text(data.capacity_unit)
-    fleet_count = data.fleet_count
-
-    if vehicle_type or service_type or capacity_unit:
+    capability_fields = {"vehicle_type", "service_type", "capacity_unit", "fleet_count"}
+    if capability_fields & provided.keys():
         if vendor.capability:
             capability = vendor.capability
         else:
-            capability = VendorCapability(vendor_id=vendor.id)
+            capability = VendorCapability(vendor_id=vendor.id, vehicle_type="General", service_type="General")
             db.add(capability)
 
-        capability.vehicle_type = vehicle_type or "General"
-        capability.service_type = service_type or "General"
-        capability.capacity_unit = capacity_unit
-        capability.fleet_count = fleet_count
-    elif vendor.capability:
-        vendor.capability.capacity_unit = None
-        vendor.capability.fleet_count = fleet_count
+        if "vehicle_type" in provided:
+            cleaned = _clean_optional_text(provided["vehicle_type"])
+            if cleaned:
+                capability.vehicle_type = cleaned
+        if "service_type" in provided:
+            cleaned = _clean_optional_text(provided["service_type"])
+            if cleaned:
+                capability.service_type = cleaned
+        if "capacity_unit" in provided:
+            capability.capacity_unit = _clean_optional_text(provided["capacity_unit"])
+        if "fleet_count" in provided:
+            capability.fleet_count = provided["fleet_count"]
 
+    db.commit()
+    vendor = _get_vendor_by_id(db, str(vendor.id))
+
+    if vendor.user_id:
+        _sync_profile_status(vendor.user_id, vendor.status)
+
+    return _serialize_vendor(vendor)
+
+
+def submit_vendor_for_review(db: Session, current_user: dict) -> dict:
+    # Explicit submission gate. The vendor signals "I am done drafting" and
+    # the system stamps submitted_for_review_at. Procurement should only treat
+    # a vendor as ready for qualification after this stamp is present and the
+    # required documents + profile are complete.
+    vendor = _get_or_create_vendor_for_user(db, current_user)
+    validation_state = get_vendor_validation_state(vendor)
+
+    issues: list[str] = []
+    if not validation_state["profile_complete"]:
+        issues.append("Profile is missing essential fields.")
+    if not validation_state["required_documents_uploaded"]:
+        issues.append("Some required documents have not been uploaded yet.")
+    if issues:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot submit for review. " + " ".join(issues),
+        )
+
+    vendor.submitted_for_review_at = datetime.utcnow()
+    if vendor.status not in {"approved", "on_hold"}:
+        vendor.status = "pending"
     db.commit()
     vendor = _get_vendor_by_id(db, str(vendor.id))
 
@@ -1166,6 +1220,7 @@ def list_vendor_profiles(
     page: int = 1,
     page_size: int = 20,
     qualified_only: bool = False,
+    selected_only: bool = False,
 ) -> dict:
     query = _vendor_query(db)
     if status_filter:
@@ -1178,6 +1233,17 @@ def list_vendor_profiles(
         query = query.filter(
             Vendor.status == "approved",
             Vendor.qualification_status.in_(("qualified", "qualified_with_note")),
+        )
+
+    if selected_only:
+        # Used by Stage 3 (Evaluation) so it lists only vendors that are
+        # currently operational — those selected as Preferred or kept as
+        # Backup in Stage 2. Pending, rejected, and not-selected vendors do
+        # not have operational data to evaluate.
+        query = query.filter(
+            Vendor.status == "approved",
+            Vendor.qualification_status.in_(("qualified", "qualified_with_note")),
+            Vendor.selection_status.in_(("preferred", "consider_with_caution")),
         )
 
     normalized_search = (search or "").strip().lower()
