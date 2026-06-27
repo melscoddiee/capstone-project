@@ -863,6 +863,7 @@ export default function VendorEvaluation() {
           page: targetPage,
           pageSize: MONTHLY_PAGE_SIZE,
           search: search.trim() || undefined,
+          selectedOnly: true,
           ready:
             readinessFilter === "ready"
               ? true
@@ -1076,6 +1077,7 @@ export default function VendorEvaluation() {
           page,
           pageSize: MONTHLY_PAGE_SIZE,
           search: search.trim() || undefined,
+          selectedOnly: true,
           ready:
             readinessFilter === "ready"
               ? true
@@ -1134,9 +1136,9 @@ export default function VendorEvaluation() {
           <div className="border-b border-slate-100 p-5">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
               <div>
-                <p className="text-xl font-semibold text-slate-950">Vendor evaluation queue</p>
+                <p className="text-xl font-semibold text-slate-950">Vendor evaluation queue — operational vendors only</p>
                 <p className="mt-1 text-sm text-slate-500">
-                  Latest logistics KPI score and performance category are shown after a route partner has been evaluated.
+                  Monthly KPI assessment for vendors currently selected or kept as backup. Vendors that are not yet selected do not appear here — visit Ranking &amp; Recommendation to select vendors first.
                 </p>
               </div>
 
@@ -1171,7 +1173,7 @@ export default function VendorEvaluation() {
                   <th className="px-6 py-4 font-semibold">Vendor Name</th>
                   <th className="px-6 py-4 font-semibold">Status</th>
                   <th className="px-6 py-4 font-semibold">Latest Score</th>
-                  <th className="px-6 py-4 font-semibold">ML Prediction</th>
+                  <th className="px-6 py-4 font-semibold">Next-Period Risk</th>
                   <th className="px-6 py-4 font-semibold">Latest Evaluation</th>
                   <th className="px-6 py-4 text-right font-semibold">Action</th>
                 </tr>

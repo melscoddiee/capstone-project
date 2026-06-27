@@ -37,18 +37,85 @@ const EMPTY_RESULT = {
   items: [],
 }
 
-function formatAssessmentType(value) {
-  if (!value) return "Review bulanan"
-  if (value === "monthly") return "Review bulanan"
+const PDF_LABELS = {
+  id: {
+    docTitle: "Laporan Evaluasi Kinerja Vendor",
+    fallbackVendor: "Vendor",
+    periodLabel: "PERIODE EVALUASI",
+    reviewLabel: "JENIS REVIEW",
+    releaseLabel: "TANGGAL RILIS",
+    summaryHeader: "RINGKASAN UNTUK VENDOR",
+    accountStatus: "Status akun",
+    performanceCategory: "Kategori performa",
+    overviewHeader: "Gambaran Operasional",
+    guidanceHeader: "Arahan Procurement",
+    noteHeader: "Catatan Ringkas",
+    detailsHeader: "RINCIAN AREA OPERASIONAL",
+    detailsIntro: "Rincian berikut berasal dari review procurement dan ditulis sebagai arahan operasional untuk vendor.",
+    detailsEmpty: "Rincian per area tidak tersedia untuk periode ini.",
+    focusWith: (titles) => `Fokus tindak lanjut periode ini: ${titles}.`,
+    focusNone: "Tidak ada area kritis yang perlu ditindaklanjuti segera pada periode ini.",
+    footer: "Dokumen ini dihasilkan otomatis dari hasil review procurement.",
+    pageLabel: "Halaman 1",
+    assessmentMonthly: "Review bulanan",
+    statusSafe: "Aman",
+    statusMonitored: "Dipantau",
+    statusNeedsMonitor: "Perlu Dipantau",
+    statusNeedsAction: "Perlu Tindakan",
+    statusReviewed: "Direview",
+  },
+  en: {
+    docTitle: "Vendor Performance Evaluation Report",
+    fallbackVendor: "Vendor",
+    periodLabel: "EVALUATION PERIOD",
+    reviewLabel: "REVIEW TYPE",
+    releaseLabel: "RELEASE DATE",
+    summaryHeader: "VENDOR SUMMARY",
+    accountStatus: "Account status",
+    performanceCategory: "Performance category",
+    overviewHeader: "Operational Overview",
+    guidanceHeader: "Procurement Guidance",
+    noteHeader: "Brief Note",
+    detailsHeader: "OPERATIONAL AREA DETAILS",
+    detailsIntro: "The following details come from the procurement review and are written as operational guidance for the vendor.",
+    detailsEmpty: "Per-area details are not available for this period.",
+    focusWith: (titles) => `Follow-up focus for this period: ${titles}.`,
+    focusNone: "No critical areas require immediate follow-up in this period.",
+    footer: "This document is generated automatically from the procurement review.",
+    pageLabel: "Page 1",
+    assessmentMonthly: "Monthly review",
+    statusSafe: "Safe",
+    statusMonitored: "Monitored",
+    statusNeedsMonitor: "Needs Monitoring",
+    statusNeedsAction: "Needs Action",
+    statusReviewed: "Reviewed",
+  },
+}
+
+const CATEGORY_LABEL_BY_LANG = {
+  id: { Good: "Kuat", Average: "Stabil", Poor: "Perlu Tindakan", default: "Dalam Review" },
+  en: { Good: "Strong", Average: "Stable", Poor: "Needs Action", default: "Under Review" },
+}
+
+const QUALIFICATION_TITLE_BY_LANG = {
+  id: { Poor: "Perlu Perbaikan", Pass: "Lulus Kualifikasi", Review: "Dalam Review" },
+  en: { Poor: "Needs Improvement", Pass: "Qualified", Review: "Under Review" },
+}
+
+function formatAssessmentType(value, lang = "id") {
+  const monthly = PDF_LABELS[lang]?.assessmentMonthly || PDF_LABELS.id.assessmentMonthly
+  if (!value) return monthly
+  if (value === "monthly") return monthly
   return value
     .split("_")
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(" ")
 }
 
-function formatUpdatedAt(value) {
-  if (!value) return "Belum ada evaluasi"
-  return new Date(value).toLocaleString("id-ID", {
+function formatUpdatedAt(value, lang = "id") {
+  if (!value) return lang === "en" ? "No evaluation yet" : "Belum ada evaluasi"
+  const locale = lang === "en" ? "en-GB" : "id-ID"
+  return new Date(value).toLocaleString(locale, {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -57,36 +124,36 @@ function formatUpdatedAt(value) {
   })
 }
 
-function formatEvaluationPeriod(value) {
-  if (!value) return "Belum tersedia"
+function formatEvaluationPeriod(value, lang = "id") {
+  if (!value) return lang === "en" ? "Not available" : "Belum tersedia"
   const [year, month] = String(value).split("-")
   if (year && month) {
     const date = new Date(Number(year), Number(month) - 1, 1)
-    return date.toLocaleDateString("id-ID", { month: "long", year: "numeric" })
+    const locale = lang === "en" ? "en-GB" : "id-ID"
+    return date.toLocaleDateString(locale, { month: "long", year: "numeric" })
   }
   return value
 }
 
-function formatItemStatus(item) {
+function formatItemStatus(item, lang = "id") {
+  const L = PDF_LABELS[lang] || PDF_LABELS.id
   if (item.feedback_status) {
     const normalized = String(item.feedback_status).toLowerCase()
-    if (normalized.includes("follow")) return "Perlu Tindakan"
-    if (normalized.includes("monitor")) return "Perlu Dipantau"
-    if (normalized.includes("strong") || normalized.includes("safe")) return "Aman"
-    if (normalized.includes("accept")) return "Dipantau"
+    if (normalized.includes("follow")) return L.statusNeedsAction
+    if (normalized.includes("monitor")) return L.statusNeedsMonitor
+    if (normalized.includes("strong") || normalized.includes("safe")) return L.statusSafe
+    if (normalized.includes("accept")) return L.statusMonitored
     return item.feedback_status
   }
-  if (item.score_category === "strong") return "Aman"
-  if (item.score_category === "acceptable") return "Dipantau"
-  if (item.score_category === "follow_up") return "Perlu Tindakan"
-  return "Direview"
+  if (item.score_category === "strong") return L.statusSafe
+  if (item.score_category === "acceptable") return L.statusMonitored
+  if (item.score_category === "follow_up") return L.statusNeedsAction
+  return L.statusReviewed
 }
 
-function getCategoryLabel(category) {
-  if (category === "Good") return "Kuat"
-  if (category === "Average") return "Stabil"
-  if (category === "Poor") return "Perlu Tindakan"
-  return "Dalam Review"
+function getCategoryLabel(category, lang = "id") {
+  const map = CATEGORY_LABEL_BY_LANG[lang] || CATEGORY_LABEL_BY_LANG.id
+  return map[category] || map.default
 }
 
 function getCategoryNarrative(category) {
@@ -221,7 +288,8 @@ function loadLogo() {
   })
 }
 
-async function downloadPdf({ vendorName, periodLabel, assessmentType, statusLabel, updatedAt, qualificationTitle, insight, recommendation, decisionNote, items }) {
+async function downloadPdf({ vendorName, periodLabel, assessmentType, statusLabel, updatedAt, qualificationTitle, insight, recommendation, decisionNote, items, lang = "id" }) {
+  const TXT = PDF_LABELS[lang] || PDF_LABELS.id
   const safeInsight = sanitizePdfText(insight)
   const safeRec = sanitizePdfText(recommendation)
   const safeNote = sanitizePdfText(decisionNote)
@@ -237,83 +305,86 @@ async function downloadPdf({ vendorName, periodLabel, assessmentType, statusLabe
   const L = 50
   const R = 545
   const W = R - L
-  const reportVendorName = sanitizePdfText(vendorName, "") || "Vendor"
-  const priorityItems = safeItems.filter((item) => item.status === "Perlu Tindakan" || item.status === "Perlu Dipantau").slice(0, 3)
+  const reportVendorName = sanitizePdfText(vendorName, "") || TXT.fallbackVendor
+  const priorityStatuses = [TXT.statusNeedsAction, TXT.statusNeedsMonitor]
+  const priorityItems = safeItems.filter((item) => priorityStatuses.includes(item.status)).slice(0, 3)
   const focusSummary = priorityItems.length
-    ? `Fokus tindak lanjut periode ini: ${priorityItems.map((item) => item.title).join(", ")}.`
-    : "Tidak ada area kritis yang perlu ditindaklanjuti segera pada periode ini."
+    ? TXT.focusWith(priorityItems.map((item) => item.title).join(", "))
+    : TXT.focusNone
 
   const cmds = [
     "0.96 0.98 0.98 rg 0 0 595 842 re f",
     "1 1 1 rg 36 56 523 750 re f",
     "0.04 0.55 0.50 rg 36 790 523 16 re f",
     logo ? "q 96 0 0 37 50 744 cm /Logo Do Q" : "",
-    cmd("Laporan Evaluasi Kinerja Vendor", L, 718, 18, "F2", "0.05 0.09 0.18"),
+    cmd(TXT.docTitle, L, 718, 18, "F2", "0.05 0.09 0.18"),
     cmd(reportVendorName, L, 700, 10, "F1", "0.39 0.46 0.58"),
     "0.88 0.92 0.92 rg 50 690 495 1 re f",
 
-    "0.93 0.97 0.97 rg 50 642 155 38 re f",
-    cmd("PERIODE EVALUASI", L + 8, 673, 7.5, "F2", "0.39 0.46 0.58"),
-    cmd(periodLabel, L + 8, 659, 11, "F2", "0.04 0.55 0.50"),
+    "0.93 0.97 0.97 rg 50 636 155 44 re f",
+    cmd(TXT.periodLabel, L + 8, 668, 7.5, "F2", "0.39 0.46 0.58"),
+    cmd(periodLabel, L + 8, 650, 11, "F2", "0.04 0.55 0.50"),
 
-    "0.93 0.97 0.97 rg 213 642 155 38 re f",
-    cmd("JENIS REVIEW", 221, 673, 7.5, "F2", "0.39 0.46 0.58"),
-    cmd(assessmentType, 221, 659, 10.5, "F2", "0.05 0.09 0.18"),
+    "0.93 0.97 0.97 rg 213 636 155 44 re f",
+    cmd(TXT.reviewLabel, 221, 668, 7.5, "F2", "0.39 0.46 0.58"),
+    cmd(assessmentType, 221, 650, 10.5, "F2", "0.05 0.09 0.18"),
 
-    "0.93 0.97 0.97 rg 376 642 169 38 re f",
-    cmd("TANGGAL RILIS", 384, 673, 7.5, "F2", "0.39 0.46 0.58"),
-    cmd(updatedAt, 384, 659, 9, "F1", "0.05 0.09 0.18"),
+    "0.93 0.97 0.97 rg 376 636 169 44 re f",
+    cmd(TXT.releaseLabel, 384, 668, 7.5, "F2", "0.39 0.46 0.58"),
+    cmd(updatedAt, 384, 650, 9, "F1", "0.05 0.09 0.18"),
 
-    "0.04 0.55 0.50 rg 50 596 495 32 re f",
-    cmd("RINGKASAN UNTUK VENDOR", L + 12, 615, 9, "F2", "1 1 1"),
-    cmd(`Status akun: ${qualificationTitle}`, L + 12, 602, 8.5, "F1", "0.88 0.98 0.97"),
-    cmd(`Kategori performa: ${statusLabel}`, 340, 602, 8.5, "F1", "0.88 0.98 0.97"),
+    "0.04 0.55 0.50 rg 50 590 495 32 re f",
+    cmd(TXT.summaryHeader, L + 12, 609, 9, "F2", "1 1 1"),
+    cmd(`${TXT.accountStatus}: ${qualificationTitle}`, L + 12, 596, 8.5, "F1", "0.88 0.98 0.97"),
+    cmd(`${TXT.performanceCategory}: ${statusLabel}`, 340, 596, 8.5, "F1", "0.88 0.98 0.97"),
 
-    cmd("Gambaran Operasional", L, 574, 9, "F2", "0.05 0.09 0.18"),
-    ...wrappedCmds(safeInsight, L, 559, { size: 9, lh: 13, maxLen: 84 }),
+    cmd(TXT.overviewHeader, L, 568, 9, "F2", "0.05 0.09 0.18"),
+    ...wrappedCmds(safeInsight, L, 553, { size: 9, lh: 13, maxLen: 84 }),
 
-    cmd("Arahan Procurement", L, 520, 9, "F2", "0.05 0.09 0.18"),
-    ...wrappedCmds(safeRec, L, 505, { size: 9, lh: 13, maxLen: 84, rgb: "0.39 0.46 0.58" }),
-    ...wrappedCmds(focusSummary, L, 465, { size: 8.7, lh: 12, maxLen: 88, rgb: "0.04 0.55 0.50", font: "F2" }),
+    cmd(TXT.guidanceHeader, L, 514, 9, "F2", "0.05 0.09 0.18"),
+    ...wrappedCmds(safeRec, L, 499, { size: 9, lh: 13, maxLen: 84, rgb: "0.39 0.46 0.58" }),
+    ...wrappedCmds(focusSummary, L, 459, { size: 8.7, lh: 12, maxLen: 88, rgb: "0.04 0.55 0.50", font: "F2" }),
 
     ...(safeNote && safeNote !== safeRec ? [
-      cmd("Catatan Ringkas", L, 438, 9, "F2", "0.05 0.09 0.18"),
-      ...wrappedCmds(safeNote, L, 423, { size: 8.7, lh: 12, maxLen: 88, rgb: "0.39 0.46 0.58" }),
+      cmd(TXT.noteHeader, L, 432, 9, "F2", "0.05 0.09 0.18"),
+      ...wrappedCmds(safeNote, L, 417, { size: 8.7, lh: 12, maxLen: 88, rgb: "0.39 0.46 0.58" }),
     ] : []),
 
     "0.88 0.92 0.92 rg 50 386 495 1 re f",
-    cmd("RINCIAN AREA OPERASIONAL", L, 374, 8.5, "F2", "0.39 0.46 0.58"),
+    cmd(TXT.detailsHeader, L, 374, 8.5, "F2", "0.39 0.46 0.58"),
     cmd(
-      safeItems.length
-        ? "Rincian berikut berasal dari review procurement dan ditulis sebagai arahan operasional untuk vendor."
-        : "Rincian per area tidak tersedia untuk periode ini.",
+      safeItems.length ? TXT.detailsIntro : TXT.detailsEmpty,
       L, 362, 9, "F1", "0.39 0.46 0.58",
     ),
   ].filter(Boolean)
 
   const statusColor = {
-    "Aman": "0.04 0.55 0.50",
-    "Dipantau": "0.60 0.42 0.00",
-    "Perlu Dipantau": "0.60 0.42 0.00",
-    "Perlu Tindakan": "0.75 0.10 0.10",
-    "Direview": "0.39 0.46 0.58",
+    [TXT.statusSafe]: "0.04 0.55 0.50",
+    [TXT.statusMonitored]: "0.60 0.42 0.00",
+    [TXT.statusNeedsMonitor]: "0.60 0.42 0.00",
+    [TXT.statusNeedsAction]: "0.75 0.10 0.10",
+    [TXT.statusReviewed]: "0.39 0.46 0.58",
   }
-  const statusLabel2 = {
-    "follow_up": "Perlu Tindakan",
-    "acceptable": "Dipantau",
-    "strong": "Aman",
+  const statusFromCategory = {
+    follow_up: TXT.statusNeedsAction,
+    acceptable: TXT.statusMonitored,
+    strong: TXT.statusSafe,
   }
 
   let itemY = 346
   safeItems.slice(0, 5).forEach((item, i) => {
-    const rawStatus = item.status || statusLabel2[item.score_category] || "Direview"
+    const rawStatus = item.status || statusFromCategory[item.score_category] || TXT.statusReviewed
     const statusRgb = statusColor[rawStatus] || "0.39 0.46 0.58"
-    const isCritical = rawStatus === "Perlu Tindakan"
+    const isCritical = rawStatus === TXT.statusNeedsAction
 
     const rowBg = isCritical ? "0.99 0.95 0.95" : "0.97 0.99 0.99"
     cmds.push(`${rowBg} rg ${L} ${itemY - 42} ${W} 44 re f`)
 
-    const accentRgb = isCritical ? "0.75 0.10 0.10" : rawStatus === "Dipantau" || rawStatus === "Perlu Dipantau" ? "0.60 0.42 0.00" : "0.04 0.55 0.50"
+    const accentRgb = isCritical
+      ? "0.75 0.10 0.10"
+      : rawStatus === TXT.statusMonitored || rawStatus === TXT.statusNeedsMonitor
+        ? "0.60 0.42 0.00"
+        : "0.04 0.55 0.50"
     cmds.push(`${accentRgb} rg ${L} ${itemY - 42} 4 44 re f`)
 
     cmds.push(cmd(`${i + 1}. ${item.title}`, L + 10, itemY - 8, 10, "F2", "0.05 0.09 0.18"))
@@ -335,14 +406,15 @@ async function downloadPdf({ vendorName, periodLabel, assessmentType, statusLabe
   })
 
   cmds.push("0.04 0.55 0.50 rg 36 56 523 18 re f")
-  cmds.push(cmd("Dokumen ini dihasilkan otomatis dari hasil review procurement.", L, 62, 7.5, "F1", "0.85 0.95 0.95"))
-  cmds.push(cmd(`Halaman 1`, 510, 62, 7.5, "F1", "0.85 0.95 0.95"))
+  cmds.push(cmd(TXT.footer, L, 62, 7.5, "F1", "0.85 0.95 0.95"))
+  cmds.push(cmd(TXT.pageLabel, 510, 62, 7.5, "F1", "0.85 0.95 0.95"))
 
   const blob = buildPdf(`${cmds.join("\n")}\n`, logo)
   const url = URL.createObjectURL(blob)
   const a = document.createElement("a")
   const safePeriod = String(periodLabel || "report").toLowerCase().replace(/[^a-z0-9]+/g, "-")
-  a.href = url; a.download = `laporan-evaluasi-vendor-${safePeriod}.pdf`
+  const filePrefix = lang === "en" ? "vendor-performance-report" : "laporan-evaluasi-vendor"
+  a.href = url; a.download = `${filePrefix}-${safePeriod}.pdf`
   document.body.appendChild(a); a.click(); a.remove()
   URL.revokeObjectURL(url)
 }
@@ -351,13 +423,17 @@ async function downloadPdf({ vendorName, periodLabel, assessmentType, statusLabe
 
 // Hanya memetakan penilaian asli per kriteria dari procurement.
 // Tidak ada area yang dikarang: kalau procurement belum menilai, kembalikan [].
-function buildEvaluationItemsFromResult(result) {
+function buildEvaluationItemsFromResult(result, lang = "id") {
   if (!result?.items?.length) return []
+  const fallbackTitle = lang === "en" ? "Evaluation area" : "Area evaluasi"
+  const fallbackDetail = lang === "en"
+    ? "This area was reviewed by procurement."
+    : "Area ini ditinjau oleh procurement."
   return result.items.map((item) => ({
-    title: item.criteria_domain || item.criteria_name || "Area evaluasi",
+    title: item.criteria_domain || item.criteria_name || fallbackTitle,
     subtitle: item.criteria_domain ? item.criteria_name : "",
-    status: formatItemStatus(item),
-    detail: item.follow_up_note || item.feedback_note || "Area ini ditinjau oleh procurement.",
+    status: formatItemStatus(item, lang),
+    detail: item.follow_up_note || item.feedback_note || fallbackDetail,
     score_category: item.score_category,
   }))
 }
@@ -405,6 +481,7 @@ export default function VendorPerformanceSummary({ result, history = [], loading
 
   const defaultSelectedPeriod = safeResult.evaluation_period || normalizedHistory[0]?.evaluation_period || ""
   const [selectedPeriod, setSelectedPeriod] = useState(defaultSelectedPeriod)
+  const [pdfLang, setPdfLang] = useState("id")
   const effectiveSelectedPeriod = selectedPeriod || defaultSelectedPeriod
 
   const selectedIndex = normalizedHistory.findIndex((item) => item.evaluation_period === effectiveSelectedPeriod)
@@ -427,9 +504,6 @@ export default function VendorPerformanceSummary({ result, history = [], loading
         ? { title: "Lulus Kualifikasi", description: "Perusahaan Anda memenuhi standar kelayakan pengadaan dan aktif menerima pesanan operasional.", icon: "shield" }
         : { title: "Dalam Review", description: "Procurement masih meninjau data kinerja dan kelengkapan operasional Anda.", icon: "clock" }
 
-  // Rincian area hanya diambil dari penilaian asli periode terbaru.
-  const evaluationItems = showingLatestDetails ? buildEvaluationItemsFromResult(safeResult) : []
-
   // Procurement dianggap sudah menerbitkan rapor jika ada kategori untuk periode terpilih.
   const hasPublishedReport = Boolean(selectedCategory)
 
@@ -444,17 +518,29 @@ export default function VendorPerformanceSummary({ result, history = [], loading
 
   function handleDownload() {
     if (!hasPublishedReport) return
+    const qualificationTitleByLang = QUALIFICATION_TITLE_BY_LANG[pdfLang] || QUALIFICATION_TITLE_BY_LANG.id
+    const qualificationTitleForPdf =
+      selectedCategory === "Poor"
+        ? qualificationTitleByLang.Poor
+        : selectedCategory
+          ? qualificationTitleByLang.Pass
+          : qualificationTitleByLang.Review
+    // Rincian area hanya diambil dari penilaian asli periode terbaru.
+    const evaluationItems = showingLatestDetails
+      ? buildEvaluationItemsFromResult(safeResult, pdfLang)
+      : []
     downloadPdf({
       vendorName: safeResult.vendor_name || "",
-      periodLabel: reportPeriodLabel,
-      assessmentType: formatAssessmentType(visibleAssessmentType),
-      statusLabel: getCategoryLabel(selectedCategory),
-      updatedAt: formatUpdatedAt(visibleUpdatedAt),
-      qualificationTitle: qualification.title,
+      periodLabel: formatEvaluationPeriod(visiblePeriod, pdfLang),
+      assessmentType: formatAssessmentType(visibleAssessmentType, pdfLang),
+      statusLabel: getCategoryLabel(selectedCategory, pdfLang),
+      updatedAt: formatUpdatedAt(visibleUpdatedAt, pdfLang),
+      qualificationTitle: qualificationTitleForPdf,
       insight: visibleInsight,
       recommendation: visibleRecommendation,
       decisionNote: visibleDecisionNote,
       items: evaluationItems,
+      lang: pdfLang,
     })
   }
 
@@ -514,14 +600,43 @@ export default function VendorPerformanceSummary({ result, history = [], loading
           </label>
 
           {hasPublishedReport ? (
-            <button
-              type="button"
-              onClick={handleDownload}
-              className="inline-flex min-h-[2.75rem] items-center justify-center gap-2 rounded-xl bg-teal-600 px-4 text-sm font-semibold text-white transition hover:bg-teal-700"
-            >
-              <DashboardIcon name="download" className="h-4 w-4" />
-              Download PDF
-            </button>
+            <>
+              <div
+                role="group"
+                aria-label="Pilih bahasa PDF"
+                className="inline-flex min-h-[2.75rem] items-center rounded-xl border border-slate-200 bg-slate-50 p-1 text-xs font-semibold dark:border-slate-700 dark:bg-slate-900"
+              >
+                {[
+                  { value: "id", label: "ID" },
+                  { value: "en", label: "EN" },
+                ].map((opt) => {
+                  const active = pdfLang === opt.value
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setPdfLang(opt.value)}
+                      aria-pressed={active}
+                      className={`min-w-[2.5rem] rounded-lg px-3 py-1.5 transition ${
+                        active
+                          ? "bg-white text-teal-700 shadow-sm dark:bg-slate-800 dark:text-teal-300"
+                          : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  )
+                })}
+              </div>
+              <button
+                type="button"
+                onClick={handleDownload}
+                className="inline-flex min-h-[2.75rem] items-center justify-center gap-2 rounded-xl bg-teal-600 px-4 text-sm font-semibold text-white transition hover:bg-teal-700"
+              >
+                <DashboardIcon name="download" className="h-4 w-4" />
+                Download PDF
+              </button>
+            </>
           ) : (
             <span className="inline-flex min-h-[2.75rem] items-center justify-center rounded-xl border border-dashed border-slate-300 px-4 text-sm font-medium text-slate-400 dark:border-slate-700 dark:text-slate-500">
               Laporan belum tersedia

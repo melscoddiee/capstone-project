@@ -19,6 +19,7 @@ import {
 } from "../../lib/vendorDocuments"
 import {
   getMyVendorProfile,
+  submitMyVendorProfileForReview,
   updateMyVendorProfile,
   uploadVendorDocumentFile,
   uploadVendorDocumentRecord,
@@ -195,24 +196,9 @@ function getSectionStatus(sectionId, form, documentsByType) {
   return `${completion.total - completion.completed} missing`
 }
 
-function buildSaveBlockers(form, documentsByType) {
-  const blockers = []
-  const labels = {
-    company: "Company Info",
-    fleet: "Service & Fleet",
-    commercial: "Commercial Info",
-    documents: "Documents",
-  }
-
-  ;["company", "fleet", "commercial", "documents"].forEach((sectionId) => {
-    const completion = getSectionCompletion(sectionId, form, documentsByType)
-    if (completion.completed < completion.total) {
-      blockers.push(`${labels[sectionId]} (${completion.total - completion.completed} missing)`)
-    }
-  })
-
-  return blockers
-}
+// buildSaveBlockers was the legacy cross-section validator. Removed when
+// per-section save was introduced — the Submit for Review endpoint now
+// enforces full completeness server-side.
 
 function StatusBadge({ status }) {
   const styles = {
@@ -233,20 +219,20 @@ function StatusBadge({ status }) {
 
 function SectionCard({ icon, title, description, action = null, children }) {
   return (
-    <section className="rounded-[32px] border border-slate-200/80 bg-white p-6 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none lg:p-8">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-sky-50 text-sky-700 dark:border dark:border-sky-300/45 dark:bg-transparent dark:text-sky-100">
-            <DashboardIcon name={icon} className="h-5 w-5" />
+    <section className="rounded-[28px] border border-slate-200/80 bg-white p-5 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none lg:p-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex min-w-0 items-start gap-3">
+          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700 dark:border dark:border-sky-300/45 dark:bg-transparent dark:text-sky-100">
+            <DashboardIcon name={icon} className="h-4 w-4" />
           </span>
           <div className="min-w-0">
-            <p className="text-2xl font-semibold text-slate-900 dark:text-white">{title}</p>
-            {description ? <p className="text-sm text-slate-500 dark:text-slate-400">{description}</p> : null}
+            <p className="text-lg font-semibold text-slate-900 dark:text-white sm:text-xl">{title}</p>
+            {description ? <p className="mt-0.5 text-xs leading-5 text-slate-500 dark:text-slate-400 sm:text-sm">{description}</p> : null}
           </div>
         </div>
-        {action}
+        {action ? <div className="flex shrink-0 items-center gap-2">{action}</div> : null}
       </div>
-      <div className="mt-6">{children}</div>
+      <div className="mt-4">{children}</div>
     </section>
   )
 }
@@ -417,6 +403,7 @@ export default function VendorProfile() {
   const [selectedFiles, setSelectedFiles] = useState({})
   const [docErrors, setDocErrors] = useState({})
   const [saving, setSaving] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
   const [loading, setLoading] = useState(true)
   const [feedback, setFeedback] = useState({ tone: "", message: "" })
   const [signedDocumentUrls, setSignedDocumentUrls] = useState({})
@@ -617,49 +604,49 @@ export default function VendorProfile() {
 
   async function handleSave(event) {
     event.preventDefault()
-    const blockers = buildSaveBlockers(form, documentsByType)
-    if (blockers.length) {
-      setFeedback({
-        tone: "warning",
-        message: `Some required information is still missing: ${blockers.join(", ")}.`,
-      })
-      openSection("review")
-      return
-    }
-
+    // Per-section save: build a payload only from fields that have a value.
+    // This allows vendors to save section by section without being blocked by
+    // unfinished fields in other sections. The Submit for Review action will
+    // enforce full completeness when the vendor is ready for procurement.
     setSaving(true)
     setFeedback({ tone: "", message: "" })
 
     try {
-      const payload = {
-        company_name: form.company_name.trim(),
-        contact_person: form.contact_person.trim(),
-        email: form.email.trim(),
-        phone: form.phone.trim(),
-        address: form.address.trim(),
-        business_type: form.business_type.trim(),
-        tax_number: form.tax_number.trim(),
-        service_coverage: form.service_coverage.trim(),
-        price_range_min: form.price_range_min === "" ? null : Number(form.price_range_min),
-        price_range_max: form.price_range_max === "" ? null : Number(form.price_range_max),
-        pricing_model: form.pricing_model.trim(),
-        payment_term: form.payment_term.trim(),
-        lead_time_commitment: form.lead_time_commitment.trim() || null,
-        backup_unit_available:
-          form.backup_unit_available === ""
-            ? null
-            : form.backup_unit_available === "yes",
-        years_in_operation:
-          form.years_in_operation === "" ? null : Number(form.years_in_operation),
-        project_reference_count:
-          form.project_reference_count === "" ? null : Number(form.project_reference_count),
-        certification_details: form.certification_details.trim() || null,
-        project_history: form.project_history.trim() || null,
-        vehicle_type: serializeMultiValue(form.vehicle_type),
-        service_type: serializeMultiValue(form.service_type),
-        capacity_unit: form.capacity_unit.trim() || null,
-        fleet_count: form.fleet_count === "" ? null : Number(form.fleet_count),
+      const payload = {}
+      const addText = (key, value) => {
+        const text = (value || "").toString().trim()
+        if (text) payload[key] = text
       }
+      const addNumber = (key, value) => {
+        if (value === "" || value === null || value === undefined) return
+        const num = Number(value)
+        if (Number.isFinite(num)) payload[key] = num
+      }
+
+      addText("company_name", form.company_name)
+      addText("contact_person", form.contact_person)
+      addText("email", form.email)
+      addText("phone", form.phone)
+      addText("address", form.address)
+      addText("business_type", form.business_type)
+      addText("tax_number", form.tax_number)
+      addText("service_coverage", form.service_coverage)
+      addNumber("price_range_min", form.price_range_min)
+      addNumber("price_range_max", form.price_range_max)
+      addText("pricing_model", form.pricing_model)
+      addText("payment_term", form.payment_term)
+      addText("lead_time_commitment", form.lead_time_commitment)
+      if (form.backup_unit_available !== "") {
+        payload.backup_unit_available = form.backup_unit_available === "yes"
+      }
+      addNumber("years_in_operation", form.years_in_operation)
+      addNumber("project_reference_count", form.project_reference_count)
+      addText("certification_details", form.certification_details)
+      addText("project_history", form.project_history)
+      addText("vehicle_type", serializeMultiValue(form.vehicle_type))
+      addText("service_type", serializeMultiValue(form.service_type))
+      addText("capacity_unit", form.capacity_unit)
+      addNumber("fleet_count", form.fleet_count)
 
       const updatedVendor = await updateMyVendorProfile(payload)
       const nextVendorId = updatedVendor?.id || vendor?.id
@@ -686,8 +673,8 @@ export default function VendorProfile() {
         tone: "success",
         message:
           selectedDocumentTypes.length > 0
-            ? "Profile and selected documents saved successfully."
-            : "Vendor profile saved successfully.",
+            ? "Section saved. Documents uploaded successfully."
+            : "Section saved. You can continue editing or submit for review when all sections are complete.",
       })
       setMobileEditingSection("")
     } catch (nextError) {
@@ -697,6 +684,27 @@ export default function VendorProfile() {
       })
     } finally {
       setSaving(false)
+    }
+  }
+
+  async function handleSubmitForReview() {
+    setSubmitting(true)
+    setFeedback({ tone: "", message: "" })
+    try {
+      const refreshedVendor = await submitMyVendorProfileForReview()
+      setVendor(refreshedVendor)
+      await refreshUser()
+      setFeedback({
+        tone: "success",
+        message: "Profile submitted for procurement review. Editing is paused until they respond.",
+      })
+    } catch (nextError) {
+      setFeedback({
+        tone: "error",
+        message: nextError.response?.data?.detail || nextError.message || "Failed to submit profile for review.",
+      })
+    } finally {
+      setSubmitting(false)
     }
   }
 
@@ -981,31 +989,55 @@ export default function VendorProfile() {
   }
 
   const renderReviewSection = () => {
-    const reviewItems = [
+    const sectionStatuses = [
       ["Company Info", getSectionStatus("company", form, documentsByType)],
       ["Service & Fleet", getSectionStatus("fleet", form, documentsByType)],
       ["Commercial Info", getSectionStatus("commercial", form, documentsByType)],
       ["Documents", getSectionStatus("documents", form, documentsByType)],
-      ["Procurement Review", vendor?.ready_for_evaluation ? "Ready" : "Waiting"],
+    ]
+    const completedCount = sectionStatuses.filter(([, status]) => status === "Complete").length
+    const allSectionsComplete = completedCount === sectionStatuses.length
+    const alreadySubmitted = Boolean(vendor?.submitted_for_review_at)
+    const reviewItems = [
+      ...sectionStatuses,
+      ["Procurement Review", alreadySubmitted ? "Submitted" : vendor?.ready_for_evaluation ? "Ready" : "Waiting"],
     ]
 
     return (
       <SectionCard
         icon="shield"
         title="Review Summary"
-        description="A simple view of what is complete and what still needs attention before procurement review."
+        description="Track section completion and submit your profile when everything is ready."
       >
+        {/* Progress indicator */}
+        <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-700 dark:bg-slate-900">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-sm font-semibold text-slate-900 dark:text-white">
+              Progress: {completedCount} of {sectionStatuses.length} sections complete
+            </p>
+            <span className={`text-xs font-semibold ${allSectionsComplete ? "text-emerald-700 dark:text-emerald-300" : "text-amber-700 dark:text-amber-300"}`}>
+              {allSectionsComplete ? "Ready to submit" : `${sectionStatuses.length - completedCount} more to go`}
+            </span>
+          </div>
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+            <div
+              className="h-2 rounded-full bg-emerald-500 transition-all duration-300"
+              style={{ width: `${(completedCount / sectionStatuses.length) * 100}%` }}
+            />
+          </div>
+        </div>
+
         <div className="grid gap-3">
           {reviewItems.map(([label, status]) => (
             <div key={label} className="flex flex-col gap-3 rounded-xl border border-slate-100 bg-slate-50 px-4 py-3 dark:border-slate-700/70 dark:bg-slate-950 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="font-semibold text-slate-900 dark:text-white">{label}</p>
                 <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                  {label === "Procurement Review" ? "Review can continue after required profile and documents are complete." : "Required setup section"}
+                  {label === "Procurement Review" ? "Review activates after you submit your completed profile." : "Required setup section"}
                 </p>
               </div>
               <span className={`inline-flex w-fit rounded-full px-3 py-1 text-xs font-semibold ${
-                status === "Complete" || status === "Ready"
+                status === "Complete" || status === "Ready" || status === "Submitted"
                   ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
                   : status === "Waiting"
                   ? "bg-amber-50 text-amber-700 ring-1 ring-amber-200"
@@ -1016,9 +1048,43 @@ export default function VendorProfile() {
             </div>
           ))}
         </div>
-        <div className="mt-5 rounded-xl border border-sky-100 bg-sky-50 px-4 py-3 text-sm leading-6 text-sky-700 dark:border-sky-300/50 dark:bg-slate-950 dark:text-sky-100">
-          {vendor?.review_note || "No reviewer note yet. Save your profile and documents so procurement can continue the review."}
-        </div>
+
+        {/* Submit for Review CTA */}
+        {alreadySubmitted ? (
+          <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm leading-6 text-emerald-800 dark:border-emerald-300/50 dark:bg-emerald-400/10 dark:text-emerald-100">
+            <p className="font-semibold">Profile submitted for review</p>
+            <p className="mt-1 text-xs">Procurement is now reviewing your profile. You can still update individual sections, but the review queue uses the data captured at submission time.</p>
+          </div>
+        ) : (
+          <div className="mt-5 rounded-xl border border-sky-100 bg-sky-50 px-4 py-3 dark:border-sky-300/50 dark:bg-slate-950">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="font-semibold text-sky-900 dark:text-sky-100">Submit for procurement review</p>
+                <p className="mt-1 text-xs leading-5 text-sky-700 dark:text-sky-200">
+                  {allSectionsComplete
+                    ? "All sections look complete. Submit to send your profile into procurement's qualification queue."
+                    : "Complete every section above first. The Submit button activates automatically when you're ready."}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleSubmitForReview}
+                disabled={!allSectionsComplete || submitting}
+                className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-teal-600 px-4 text-sm font-semibold text-white transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <DashboardIcon name="check" className="h-4 w-4" />
+                {submitting ? "Submitting..." : "Submit for Review"}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {vendor?.review_note ? (
+          <div className="mt-3 rounded-xl border border-violet-200 bg-violet-50 px-4 py-3 text-sm leading-6 text-violet-800 dark:border-violet-300/50 dark:bg-violet-400/10 dark:text-violet-100">
+            <p className="font-semibold">Latest procurement note</p>
+            <p className="mt-1">{vendor.review_note}</p>
+          </div>
+        ) : null}
       </SectionCard>
     )
   }
@@ -1127,7 +1193,15 @@ export default function VendorProfile() {
               Manage company data, service capacity, documents, review readiness, and account security in one place.
             </p>
           </div>
-          <StatusBadge status={vendor?.status || "pending"} />
+          <div className="flex flex-col items-end gap-2">
+            <StatusBadge status={vendor?.status || "pending"} />
+            {vendor?.selection_status === "consider_with_caution" ? (
+              <span className="inline-flex items-center gap-2 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800 ring-1 ring-amber-200 dark:bg-amber-400/15 dark:text-amber-100 dark:ring-amber-300/40">
+                <DashboardIcon name="layers" className="h-3 w-3" />
+                Backup vendor
+              </span>
+            ) : null}
+          </div>
         </div>
       </section>
 
