@@ -4,16 +4,23 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+    # Only the frontend is published to the host. A reverse proxy (Caddy/nginx)
+    # on the host terminates TLS and forwards to this port.
     ports:
       - "8080:80"
     depends_on:
       - backend
+    networks:
+      - app-net
+    restart: unless-stopped
 
   backend:
     container_name: backend-prod
     build: ./backend
-    ports:
-      - "8000:8000"
+    # Not published to the host: reached internally via the frontend nginx
+    # proxy (/api/ -> backend:8000). Keeps the API off the public internet.
+    expose:
+      - "8000"
     env_file:
       - .env.docker
     environment:
@@ -21,12 +28,20 @@ services:
       - APP_AUTO_INIT_TABLES=false
       - CORS_ALLOW_ORIGIN_REGEX=
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+    depends_on:
+      - osrm
+    networks:
+      - app-net
+    restart: unless-stopped
 
   n8n:
     container_name: n8n-prod
     image: ${N8N_IMAGE:?Set N8N_IMAGE to a pinned n8n tag, for example n8nio/n8n:<version>}
-    ports:
-      - "5678:5678"
+    # Not published to the host: reached internally via the frontend nginx
+    # proxy (/n8n/ -> n8n:5678). The n8n editor can execute code, so it must
+    # never be exposed directly to the internet.
+    expose:
+      - "5678"
     env_file:
       - .env.docker
     environment:
@@ -43,6 +58,8 @@ services:
     volumes:
       - ./n8n-data:/home/node/.n8n
       - ./docs/chatbot-knowledge:/data/chatbot-knowledge:ro
+    networks:
+      - app-net
     restart: unless-stopped
 
   optimization-worker:
@@ -54,6 +71,26 @@ services:
       - APP_ENV=production
       - APP_AUTO_INIT_TABLES=false
     command: python -m app.workers.optimization_worker
-    restart: unless-stopped
     depends_on:
       - backend
+    networks:
+      - app-net
+    restart: unless-stopped
+
+  osrm:
+    container_name: osrm-prod
+    image: ghcr.io/project-osrm/osrm-backend:v6.0.0
+    # Internal only: consumed by the backend via OSRM_BASE_URL=http://osrm:5000.
+    # Never published to the host.
+    expose:
+      - "5000"
+    volumes:
+      - ./osrm-data:/data
+    command: sh -c "test -f /data/bali-latest.osrm.hsgr && osrm-routed --algorithm ch /data/bali-latest.osrm || (echo 'Prepared OSRM dataset not found. Expected /data/bali-latest.osrm.hsgr after osrm-contract.' && exit 1)"
+    networks:
+      - app-net
+    restart: unless-stopped
+
+networks:
+  app-net:
+    driver: bridge
