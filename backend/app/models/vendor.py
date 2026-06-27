@@ -50,6 +50,7 @@ class Vendor(Base):
     revision_count = Column(Integer, nullable=False, default=0, server_default="0")
     last_send_back_reason = Column(Text, nullable=True)
     last_send_back_at = Column(DateTime, nullable=True)
+    submitted_for_review_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
 
     company = relationship(

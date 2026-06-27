@@ -83,18 +83,21 @@ class VendorCapabilityPayload(BaseModel):
 
 
 class VendorProfileUpdate(BaseModel):
-    company_name: str = Field(..., min_length=2, max_length=255)
-    contact_person: str = Field(..., min_length=2, max_length=255)
-    email: EmailStr
-    phone: str = Field(..., min_length=6, max_length=50)
-    address: str = Field(..., min_length=5)
-    business_type: str = Field(..., min_length=2, max_length=100)
-    tax_number: str = Field(..., min_length=5, max_length=100)
-    service_coverage: str = Field(..., min_length=2, max_length=2000)
+    # All fields optional so vendors can save sections independently as drafts.
+    # The final "Submit for Review" endpoint enforces full completeness before
+    # the vendor enters procurement's qualification queue.
+    company_name: str | None = Field(default=None, min_length=2, max_length=255)
+    contact_person: str | None = Field(default=None, min_length=2, max_length=255)
+    email: EmailStr | None = None
+    phone: str | None = Field(default=None, min_length=6, max_length=50)
+    address: str | None = Field(default=None, min_length=5)
+    business_type: str | None = Field(default=None, min_length=2, max_length=100)
+    tax_number: str | None = Field(default=None, min_length=5, max_length=100)
+    service_coverage: str | None = Field(default=None, min_length=2, max_length=2000)
     price_range_min: int | None = Field(default=None, ge=0)
     price_range_max: int | None = Field(default=None, ge=0)
-    pricing_model: str = Field(..., min_length=2, max_length=100)
-    payment_term: str = Field(..., min_length=2, max_length=100)
+    pricing_model: str | None = Field(default=None, min_length=2, max_length=100)
+    payment_term: str | None = Field(default=None, min_length=2, max_length=100)
     lead_time_commitment: str | None = Field(default=None, max_length=255)
     backup_unit_available: bool | None = None
     years_in_operation: int | None = Field(default=None, ge=0, le=1000)
@@ -105,6 +108,8 @@ class VendorProfileUpdate(BaseModel):
     service_type: str | None = Field(default=None, min_length=2, max_length=1000)
     capacity_unit: str | None = Field(default=None, max_length=100)
     fleet_count: int | None = Field(default=None, ge=0, le=100000)
+
+    model_config = {"extra": "ignore"}
 
 
 class VendorCapabilityResponse(BaseModel):
@@ -227,6 +232,7 @@ class VendorProfileResponse(BaseModel):
     revision_count: int = 0
     last_send_back_reason: str | None = None
     last_send_back_at: datetime | None = None
+    submitted_for_review_at: datetime | None = None
 
     class Config:
         from_attributes = True

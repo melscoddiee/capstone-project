@@ -93,6 +93,7 @@ class VendorPublicEvaluationItemResponse(BaseModel):
 
 
 class VendorPublicEvaluationResponse(BaseModel):
+    vendor_name: str | None = None
     evaluation_status: str
     performance_category: VendorEvaluationStatus | None = None
     ml_prediction_category: VendorEvaluationStatus | None = None
