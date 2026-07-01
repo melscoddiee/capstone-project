@@ -925,20 +925,24 @@ def _build_cluster_summary(
 
 def _load_optimization_run_from_db(run_id: str):
     depot = _fetch_primary_depot()
-    response = (
-        supabase_admin.table("optimization_runs")
-        .select("*")
-        .eq("run_code", run_id)
-        .execute()
+    response = _execute_with_retry(
+        lambda: (
+            supabase_admin.table("optimization_runs")
+            .select("*")
+            .eq("run_code", run_id)
+            .execute()
+        )
     )
     run_record = (response.data or [None])[0]
 
     if not run_record:
-        response = (
-            supabase_admin.table("optimization_runs")
-            .select("*")
-            .eq("id", run_id)
-            .execute()
+        response = _execute_with_retry(
+            lambda: (
+                supabase_admin.table("optimization_runs")
+                .select("*")
+                .eq("id", run_id)
+                .execute()
+            )
         )
         run_record = (response.data or [None])[0]
 
@@ -947,11 +951,14 @@ def _load_optimization_run_from_db(run_id: str):
 
     db_run_id = run_record["id"]
     run_job_rows = (
-        supabase_admin.table("optimization_run_jobs")
-        .select("pickup_job_id")
-        .eq("optimization_run_id", db_run_id)
-        .execute()
-        .data
+        _execute_with_retry(
+            lambda: (
+                supabase_admin.table("optimization_run_jobs")
+                .select("pickup_job_id")
+                .eq("optimization_run_id", db_run_id)
+                .execute()
+            )
+        ).data
         or []
     )
     selected_job_ids = [row["pickup_job_id"] for row in run_job_rows]
@@ -962,21 +969,27 @@ def _load_optimization_run_from_db(run_id: str):
     )
 
     cluster_rows = (
-        supabase_admin.table("clusters")
-        .select("*")
-        .eq("optimization_run_id", db_run_id)
-        .order("cluster_code")
-        .execute()
-        .data
+        _execute_with_retry(
+            lambda: (
+                supabase_admin.table("clusters")
+                .select("*")
+                .eq("optimization_run_id", db_run_id)
+                .order("cluster_code")
+                .execute()
+            )
+        ).data
         or []
     )
     route_rows = (
-        supabase_admin.table("routes")
-        .select("*")
-        .eq("optimization_run_id", db_run_id)
-        .order("route_code")
-        .execute()
-        .data
+        _execute_with_retry(
+            lambda: (
+                supabase_admin.table("routes")
+                .select("*")
+                .eq("optimization_run_id", db_run_id)
+                .order("route_code")
+                .execute()
+            )
+        ).data
         or []
     )
 

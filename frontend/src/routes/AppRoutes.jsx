@@ -25,6 +25,7 @@ const CustomerApplications = lazy(() => import("../pages/admin/CustomerApplicati
 const PickupData = lazy(() => import("../pages/admin/PickupData"))
 const RouteOptimization = lazy(() => import("../pages/admin/RouteOptimization"))
 const RouteDetail = lazy(() => import("../pages/admin/RouteDetail"))
+const RouteEvidence = lazy(() => import("../pages/admin/RouteEvidence"))
 const RouteMonitoring = lazy(() => import("../pages/admin/RouteMonitoring"))
 const RouteHistory = lazy(() => import("../pages/admin/RouteHistory"))
 const RouteSummary = lazy(() => import("../pages/admin/RouteSummary"))
@@ -214,6 +215,16 @@ export default function AppRoutes() {
               <ProtectedRoute user={user} loading={loading} allowedRoles={operationsRoles}>
                 <RouteModuleScopeGate user={user}>
                   <RouteDetail />
+                </RouteModuleScopeGate>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/route/:routeId/evidence"
+            element={
+              <ProtectedRoute user={user} loading={loading} allowedRoles={operationsRoles}>
+                <RouteModuleScopeGate user={user}>
+                  <RouteEvidence />
                 </RouteModuleScopeGate>
               </ProtectedRoute>
             }
