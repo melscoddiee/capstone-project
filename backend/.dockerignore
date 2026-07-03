@@ -1,0 +1,22 @@
+# Secrets and local environment files must never be baked into an image.
+.env
+.env.*
+!.env.example
+
+# Local Python environments and generated caches are host-specific.
+.venv/
+venv/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local runtime output and development-only artifacts.
+backups/
+archives/
+*.log
+.DS_Store

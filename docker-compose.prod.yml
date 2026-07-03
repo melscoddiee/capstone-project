@@ -4,10 +4,32 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:?Set VITE_SUPABASE_URL in .env.production}
+        VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY:?Set VITE_SUPABASE_ANON_KEY in .env.production}
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-/api}
+        VITE_CHATBOT_WEBHOOK_URL: ${VITE_CHATBOT_WEBHOOK_URL:-/n8n/webhook/chatbot-help}
+        VITE_CUSTOMER_SUPPORT_URL: ${VITE_CUSTOMER_SUPPORT_URL:-mailto:support@example.com}
+        VITE_SUPABASE_VENDOR_DOCUMENT_BUCKET: ${VITE_SUPABASE_VENDOR_DOCUMENT_BUCKET:-documents}
+        VITE_DOCUMENT_SIGNED_URL_EXPIRES_SECONDS: ${VITE_DOCUMENT_SIGNED_URL_EXPIRES_SECONDS:-600}
+        VITE_LOW_EGRESS_MODE: ${VITE_LOW_EGRESS_MODE:-false}
+        VITE_LOW_EGRESS_PROFILE_POLL_MS: ${VITE_LOW_EGRESS_PROFILE_POLL_MS:-60000}
+        VITE_LOW_EGRESS_MONITORING_POLL_MS: ${VITE_LOW_EGRESS_MONITORING_POLL_MS:-45000}
+        VITE_LOW_EGRESS_OPTIMIZATION_POLL_MS: ${VITE_LOW_EGRESS_OPTIMIZATION_POLL_MS:-15000}
+        VITE_LOW_EGRESS_DISABLE_MONITORING_REALTIME: ${VITE_LOW_EGRESS_DISABLE_MONITORING_REALTIME:-true}
+        VITE_LOW_EGRESS_IMAGE_MAX_ORIGINAL_SIZE_BYTES: ${VITE_LOW_EGRESS_IMAGE_MAX_ORIGINAL_SIZE_BYTES:-300000}
+        VITE_LOW_EGRESS_IMAGE_MAX_DIMENSION: ${VITE_LOW_EGRESS_IMAGE_MAX_DIMENSION:-900}
+        VITE_LOW_EGRESS_IMAGE_QUALITY: ${VITE_LOW_EGRESS_IMAGE_QUALITY:-0.6}
     # Only the frontend is published to the host. A reverse proxy (Caddy/nginx)
     # on the host terminates TLS and forwards to this port.
     ports:
-      - "8080:80"
+      - "127.0.0.1:8080:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost/ >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     depends_on:
       - backend
     networks:
@@ -22,12 +44,18 @@ services:
     expose:
       - "8000"
     env_file:
-      - .env.docker
+      - ${PRODUCTION_ENV_FILE:-.env.production}
     environment:
       - APP_ENV=production
       - APP_AUTO_INIT_TABLES=false
       - CORS_ALLOW_ORIGIN_REGEX=
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/health/ready', timeout=3).status == 200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
     depends_on:
       - osrm
     networks:
@@ -36,25 +64,35 @@ services:
 
   n8n:
     container_name: n8n-prod
-    image: ${N8N_IMAGE:?Set N8N_IMAGE to a pinned n8n tag, for example n8nio/n8n:<version>}
-    # Not published to the host: reached internally via the frontend nginx
-    # proxy (/n8n/ -> n8n:5678). The n8n editor can execute code, so it must
-    # never be exposed directly to the internet.
+    image: ${N8N_IMAGE:-n8nio/n8n:2.20.7}
+    # Loopback-only access supports a protected host reverse proxy or SSH
+    # tunnel for administration. The public frontend exposes only one webhook.
+    ports:
+      - "127.0.0.1:5678:5678"
     expose:
       - "5678"
     env_file:
-      - .env.docker
+      - ${PRODUCTION_ENV_FILE:-.env.production}
     environment:
-      - N8N_HOST=${N8N_HOST:-localhost}
-      - N8N_PORT=5678
-      - N8N_PROTOCOL=${N8N_PROTOCOL:-https}
-      - N8N_EDITOR_BASE_URL=${N8N_EDITOR_BASE_URL:-https://localhost:5678}
-      - WEBHOOK_URL=${WEBHOOK_URL:-https://localhost:5678/}
-      - GENERIC_TIMEZONE=Asia/Jakarta
-      - TZ=Asia/Jakarta
-      - N8N_SECURE_COOKIE=true
-      - N8N_RESTRICT_FILE_ACCESS_TO=/home/node/.n8n-files;/data/chatbot-knowledge
-      - N8N_BLOCK_ENV_ACCESS_IN_NODE=true
+      N8N_HOST: ${N8N_HOST:?Set N8N_HOST in .env.production}
+      N8N_PORT: 5678
+      N8N_PROTOCOL: ${N8N_PROTOCOL:-https}
+      N8N_EDITOR_BASE_URL: ${N8N_EDITOR_BASE_URL:?Set N8N_EDITOR_BASE_URL in .env.production}
+      WEBHOOK_URL: ${WEBHOOK_URL:?Set WEBHOOK_URL in .env.production}
+      N8N_PROXY_HOPS: ${N8N_PROXY_HOPS:-2}
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?Set N8N_ENCRYPTION_KEY in .env.production}
+      N8N_USER_MANAGEMENT_JWT_SECRET: ${N8N_USER_MANAGEMENT_JWT_SECRET:?Set N8N_USER_MANAGEMENT_JWT_SECRET in .env.production}
+      GENERIC_TIMEZONE: Asia/Jakarta
+      TZ: Asia/Jakarta
+      N8N_SECURE_COOKIE: "true"
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      N8N_RESTRICT_FILE_ACCESS_TO: /home/node/.n8n-files;/data/chatbot-knowledge
+      # The active workflow reads model settings through $env expressions.
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - ./n8n-data:/home/node/.n8n
       - ./docs/chatbot-knowledge:/data/chatbot-knowledge:ro
@@ -66,7 +104,7 @@ services:
     container_name: optimization-worker-prod
     build: ./backend
     env_file:
-      - .env.docker
+      - ${PRODUCTION_ENV_FILE:-.env.production}
     environment:
       - APP_ENV=production
       - APP_AUTO_INIT_TABLES=false

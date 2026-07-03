@@ -375,10 +375,6 @@ export default function RouteMonitoringPage() {
   }, [boardView, searchParams, searchText, selectedServiceDate, setSearchParams, statusFilter])
 
   const routes = useMemo(() => payload?.routes || [], [payload?.routes])
-  const availableServiceDates = useMemo(
-    () => payload?.available_service_dates || [],
-    [payload?.available_service_dates]
-  )
   const routeStats = useMemo(() => {
     const isUnassigned = (route) =>
       !route.driver_code || route.driver_code === "-" || !route.driver_name || route.driver_name === "-"

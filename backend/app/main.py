@@ -4,7 +4,8 @@ import threading
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import create_engine
+from fastapi.responses import JSONResponse
+from sqlalchemy import create_engine, text
 
 from app.api.admin import router as admin_router
 from app.api.auth import get_current_user
@@ -104,13 +105,22 @@ def root():
     return {"message": "Backend running!"}
 
 
-@app.get("/testdb")
-def test_db():
+@app.get("/health/live")
+def health_live():
+    # Liveness: the process is up and able to respond. No dependencies checked.
+    return {"status": "alive"}
+
+
+@app.get("/health/ready")
+def health_ready():
+    # Readiness: the app can serve traffic (database reachable).
+    # Never leak the raw exception detail to the caller.
     try:
-        with engine.connect():
-            return {"status": "connected"}
-    except Exception as exc:
-        return {"status": "error", "detail": str(exc)}
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+        return {"status": "ready"}
+    except Exception:
+        return JSONResponse(status_code=503, content={"status": "not_ready"})
 
 
 @app.get("/protected")
