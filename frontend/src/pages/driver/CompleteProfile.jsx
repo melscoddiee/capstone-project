@@ -4,7 +4,6 @@ import { useNavigate } from "react-router-dom"
 import PendingWorkspaceLayout from "../../components/layout/PendingWorkspaceLayout"
 import DashboardIcon from "../../components/layout/DashboardIcon"
 import DriverUnavailabilitySection from "../../components/driver/DriverUnavailabilitySection"
-import logo from "../../assets/images/logo.jpg"
 import ApprovalRedirectScreen from "../../components/ui/ApprovalRedirectScreen"
 import ConfirmDialog from "../../components/ui/ConfirmDialog"
 import DatePicker from "../../components/ui/DatePicker"
@@ -199,6 +198,7 @@ function MobileDriverProfileHome({
   onEdit,
   onLogout
 }) {
+  const { t } = usePreferences()
   const driverCode = readDriverCode(user);
 
   return (
@@ -214,12 +214,12 @@ function MobileDriverProfileHome({
         </div>
         <h1>{form.full_name || roleLabel}</h1>
         <p>Driver ID: {driverCode} • {siteLabel}</p>
-        <span className="driver-status-pill-green">Tersedia & Online</span>
+        <span className="driver-status-pill-green">{t("driver.available_online", "Tersedia & Online")}</span>
       </section>
 
       {/* 2. Area Kendaraan Aktif */}
       <section className="driver-mobile-profile-section">
-        <p className="driver-mobile-section-title">KENDARAAN AKTIF</p>
+        <p className="driver-mobile-section-title">{t("driver.active_vehicle_section", "KENDARAAN AKTIF")}</p>
         <div className="driver-mobile-menu-card">
           <div className="flex items-center gap-4">
             <span className="driver-mobile-profile-icon">
@@ -227,7 +227,7 @@ function MobileDriverProfileHome({
             </span>
             <div className="flex-1 min-w-0">
               <strong className="block text-slate-900 dark:text-white font-bold text-base truncate">
-                Ditetapkan operasional
+                {t("driver.set_by_operations", "Ditetapkan operasional")}
               </strong>
               {/* <small className="block text-slate-500 dark:text-slate-400 text-sm mt-0.5">
                 Kendaraan, plat &amp; kapasitas diatur tim operasional. Truk untuk tugasmu (beserta platnya) tampil di rute aktif.
@@ -239,13 +239,13 @@ function MobileDriverProfileHome({
 
       {/* 3. Area Pengaturan Akun (Stacked Buttons) */}
       <section className="driver-mobile-profile-section">
-        <p className="driver-mobile-section-title">PENGATURAN AKUN</p>
+        <p className="driver-mobile-section-title">{t("driver.account_settings_section", "PENGATURAN AKUN")}</p>
         <div className="flex flex-col gap-3">
 
           <button type="button" onClick={onEdit} disabled={!canEdit} className="driver-mobile-menu-item">
             <div className="flex items-center gap-3">
               <DashboardIcon name="user" className="w-5 h-5 text-slate-400" />
-              <span className="font-semibold">Informasi Pribadi & Dokumen</span>
+              <span className="font-semibold">{t("driver.personal_info_documents", "Informasi Pribadi & Dokumen")}</span>
             </div>
             <DashboardIcon name="chevronRight" className="w-5 h-5 text-slate-500" />
           </button>
@@ -263,7 +263,7 @@ function MobileDriverProfileHome({
           <button type="button" onClick={onLogout} className="driver-mobile-menu-item logout-variant">
             <div className="flex items-center gap-3">
               <DashboardIcon name="logout" className="w-5 h-5" />
-              <span className="font-semibold">Akhiri Shift & Keluar</span>
+              <span className="font-semibold">{t("driver.end_shift_logout", "Akhiri Shift & Keluar")}</span>
             </div>
           </button>
 
@@ -325,6 +325,7 @@ function MobileOnboardingProgress({ step }) {
 }
 
 function MobileOnboardingHeader({ step, onBack, onLogout }) {
+  const { t } = usePreferences()
   return (
     <div className="driver-mobile-onboarding-header">
       <button
@@ -336,8 +337,8 @@ function MobileOnboardingHeader({ step, onBack, onLogout }) {
         <DashboardIcon name="arrowLeft" />
       </button>
       <div className="driver-mobile-onboarding-header-title">
-        <span>Driver onboarding</span>
-        <strong>Step {step} of 3</strong>
+        <span>{t("driver.onboarding.header_title", "Driver onboarding")}</span>
+        <strong>{t("driver.onboarding.step_of", "Step {step} of 3").replace("{step}", step)}</strong>
       </div>
       <button
         type="button"
@@ -370,10 +371,10 @@ function MobilePendingChecklist({ user, progress }) {
       icon: "check",
     },
     {
-      title: t("driver.onboarding.personal_vehicle", "Personal Data & Vehicle"),
+      title: t("driver.onboarding.personal_vehicle", "Personal Data"),
       subtitle: t(
         "driver.onboarding.personal_vehicle_desc",
-        "Provide your identity, address, and vehicle details."
+        "Provide your identity and address."
       ),
       state: hasSubmitted || hasCoreData ? "done" : "active",
       icon: hasSubmitted || hasCoreData ? "check" : "", // Kosong, dot dibuat pakai CSS
@@ -424,6 +425,7 @@ function MobilePendingOnboardingHome({
   onContinue,
   feedback,
   onDismissFeedback,
+  onLogout,
 }) {
   const { t } = usePreferences()
   const isSubmitted = user?.status === APPROVAL_STATUS.SUBMITTED
@@ -460,12 +462,17 @@ function MobilePendingOnboardingHome({
     <div className="driver-mobile-onboarding-home">
       <div className="driver-mobile-onboarding-workspace-header">
         <div className="driver-mobile-workspace-brand">
-          <img src={logo} alt="Waste4Change" />
           <strong>{t("driver.workspace", "Driver Workspace")}</strong>
         </div>
-        <span aria-hidden="true">
-          <DashboardIcon name="helpCircle" />
-        </span>
+        <button
+          type="button"
+          onClick={onLogout}
+          aria-label="Logout"
+          title="Logout"
+          className="driver-mobile-workspace-logout"
+        >
+          <DashboardIcon name="logout" />
+        </button>
       </div>
 
       {feedback?.message ? (
@@ -494,6 +501,7 @@ function MobilePendingOnboardingHome({
 export function DriverProfileWorkspace({ workspace = "pending" }) {
   const navigate = useNavigate()
   const { user, refreshUser } = useAuth()
+  const { t } = usePreferences()
   const isPendingWorkspace = workspace === "pending"
   const canEditPendingProfile =
     !isPendingWorkspace ||
@@ -1243,37 +1251,37 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
   if (editMode) {
     const confirmDialogConfig = {
       cancel: {
-        title: "Cancel profile editing?",
-        message: "Unsaved changes in this onboarding form will be discarded.",
-        confirmLabel: "Yes, cancel",
+        title: t("driver.onboarding.confirm_cancel_title", "Cancel profile editing?"),
+        message: t("driver.onboarding.confirm_cancel_msg", "Unsaved changes in this onboarding form will be discarded."),
+        confirmLabel: t("driver.onboarding.confirm_cancel_btn", "Yes, cancel"),
         tone: "slate",
       },
       save: {
-        title: "Save profile changes?",
-        message: "Your current onboarding edits will be saved as draft.",
-        confirmLabel: "Save changes",
+        title: t("driver.onboarding.confirm_save_title", "Save profile changes?"),
+        message: t("driver.onboarding.confirm_save_msg", "Your current onboarding edits will be saved as draft."),
+        confirmLabel: t("driver.onboarding.confirm_save_btn", "Save changes"),
         tone: "teal",
       },
       submit: {
-        title: "Submit for review?",
-        message: "This will send the current onboarding data and uploaded documents to admin review.",
-        confirmLabel: "Submit now",
+        title: t("driver.onboarding.confirm_submit_title", "Submit for review?"),
+        message: t("driver.onboarding.confirm_submit_msg", "This will send the current onboarding data and uploaded documents to admin review."),
+        confirmLabel: t("driver.onboarding.confirm_submit_btn", "Submit now"),
         tone: "teal",
       },
     }[confirmAction || "save"]
 
     const mobileStepMeta = {
       1: {
-        title: "Personal Info",
-        subtitle: "Upload your photo and basic identity.",
+        title: t("driver.onboarding.step_personal", "Personal Info"),
+        subtitle: t("driver.onboarding.step_personal_sub", "Upload your photo and basic identity."),
       },
       2: {
-        title: "Address Details",
-        subtitle: "Where are you located?",
+        title: t("driver.onboarding.step_address", "Address Details"),
+        subtitle: t("driver.onboarding.step_address_sub", "Where are you located?"),
       },
       3: {
-        title: "Required Documents",
-        subtitle: "Please upload clear photos. Max 5MB per file.",
+        title: t("driver.onboarding.step_documents", "Required Documents"),
+        subtitle: t("driver.onboarding.step_documents_sub", "Please upload clear photos. Max 5MB per file."),
       },
     }[mobileOnboardingStep]
 
@@ -1281,8 +1289,8 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
       (document) => !["photo_url", "vehicle_photo_url"].includes(document.column)
     )
     const mobileSaveHint = isPendingWorkspace
-      ? "Progress bisa disimpan sebagai draft kapan saja sebelum submit."
-      : "Perubahan di langkah ini bisa langsung disimpan kapan saja."
+      ? t("driver.onboarding.save_hint_pending", "Progress bisa disimpan sebagai draft kapan saja sebelum submit.")
+      : t("driver.onboarding.save_hint_edit", "Perubahan di langkah ini bisa langsung disimpan kapan saja.")
     const showMobileSaveAction = mobileOnboardingStep < 3 || isPendingWorkspace
 
     const handleMobileStepBack = () => {
@@ -1313,7 +1321,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
 
           <section key={mobileOnboardingStep} className="driver-mobile-onboarding-step">
             <div className="driver-mobile-onboarding-step-intro">
-              <span className="driver-mobile-onboarding-step-kicker">Profile Setup</span>
+              <span className="driver-mobile-onboarding-step-kicker">{t("driver.onboarding.step_kicker", "Profile Setup")}</span>
               <h1>{mobileStepMeta.title}</h1>
               <p>{mobileStepMeta.subtitle}</p>
               <div className="driver-mobile-onboarding-step-hint">
@@ -1352,9 +1360,9 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
                 ) : null}
 
                 <div className="driver-mobile-onboarding-fields">
-                  <FieldBlock label="Full Name" required>
+                  <FieldBlock label={t("common.full_name", "Full Name")} required>
                     <Input
-                      placeholder="Full Name"
+                      placeholder={t("common.full_name", "Full Name")}
                       value={form.full_name}
                       onChange={(event) => handleChange("full_name", event.target.value)}
                       onBlur={() => setTouched((current) => ({ ...current, full_name: true }))}
@@ -1362,9 +1370,9 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
                     />
                   </FieldBlock>
 
-                  <FieldBlock label="Username" required>
+                  <FieldBlock label={t("common.username", "Username")} required>
                     <Input
-                      placeholder="Username"
+                      placeholder={t("common.username", "Username")}
                       value={form.username}
                       onChange={(event) => handleChange("username", event.target.value)}
                       onBlur={() => setTouched((current) => ({ ...current, username: true }))}
@@ -1372,9 +1380,9 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
                     />
                   </FieldBlock>
 
-                  <FieldBlock label="Phone Number" required>
+                  <FieldBlock label={t("common.phone_number", "Phone Number")} required>
                     <Input
-                      placeholder="Phone Number"
+                      placeholder={t("common.phone_number", "Phone Number")}
                       value={form.phone}
                       onChange={(event) => handleChange("phone", event.target.value)}
                       onBlur={() => setTouched((current) => ({ ...current, phone: true }))}
@@ -1384,7 +1392,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
                     />
                   </FieldBlock>
 
-                  <FieldBlock label="Email">
+                  <FieldBlock label={t("common.email", "Email")}>
                     <Input value={user?.email || ""} readOnly />
                   </FieldBlock>
 
@@ -1394,7 +1402,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
                     </FieldBlock>
                   ) : null}
 
-                  <FieldBlock label="Date of Birth" required>
+                  <FieldBlock label={t("driver.onboarding.date_of_birth", "Date of Birth")} required>
                     <DatePicker
                       value={form.date_of_birth}
                       onChange={(event) => handleChange("date_of_birth", event.target.value)}
@@ -1409,7 +1417,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
 
             {mobileOnboardingStep === 2 ? (
               <div className="driver-mobile-onboarding-fields">
-                <FieldBlock label="Province" required>
+                <FieldBlock label={t("driver.onboarding.province", "Province")} required>
                   <Select
                     containerClassName="driver-mobile-onboarding-select"
                     value={form.address_province}
@@ -1421,7 +1429,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
                   </Select>
                 </FieldBlock>
 
-                <FieldBlock label="City / Regency" required>
+                <FieldBlock label={t("driver.onboarding.city_regency", "City / Regency")} required>
                   <Select
                     containerClassName="driver-mobile-onboarding-select"
                     value={form.address_city_regency}
@@ -1438,7 +1446,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
                   </Select>
                 </FieldBlock>
 
-                <FieldBlock label="District" required>
+                <FieldBlock label={t("driver.onboarding.district", "District")} required>
                   <Select
                     containerClassName="driver-mobile-onboarding-select"
                     value={form.address_district}
@@ -1455,7 +1463,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
                   </Select>
                 </FieldBlock>
 
-                <FieldBlock label="Full Street Address" required>
+                <FieldBlock label={t("driver.onboarding.full_address", "Full Street Address")} required>
                   <textarea
                     value={form.address_detail}
                     onChange={(event) => handleChange("address_detail", event.target.value)}
@@ -1470,7 +1478,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
 
                 <div className="driver-mobile-onboarding-subtitle">Emergency Contact</div>
 
-                <FieldBlock label="Contact Name" required>
+                <FieldBlock label={t("driver.onboarding.emergency_contact_name", "Contact Name")} required>
                   <Input
                     placeholder="E.g., Wife, Brother"
                     value={form.emergency_contact_name}
@@ -1488,7 +1496,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
                   />
                 </FieldBlock>
 
-                <FieldBlock label="Contact Phone" required>
+                <FieldBlock label={t("driver.onboarding.emergency_contact_phone", "Contact Phone")} required>
                   <Input
                     placeholder="08..."
                     value={form.emergency_contact_phone}
@@ -1528,7 +1536,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
                       previewUrl={previewUrl}
                       accept={accept}
                       helperText={document.kind === "image" ? "JPG, PNG" : "JPG, PNG, PDF"}
-                      actionLabel="Change"
+                      actionLabel={t("driver.onboarding.change", "Change")}
                       emptyActionLabel={`Tap to upload ${document.label}`}
                       statusLabel={files[document.key] || previewUrl ? "Uploaded" : ""}
                       error={
@@ -1562,7 +1570,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
               disabled={saving}
               className="driver-mobile-onboarding-footer-utility"
             >
-              {saving ? "Saving..." : isPendingWorkspace ? "Save Draft" : "Save Changes"}
+              {saving ? t("driver.onboarding.saving", "Saving...") : isPendingWorkspace ? t("driver.onboarding.save_draft", "Save Draft") : t("driver.onboarding.save_changes", "Save Changes")}
             </button>
           ) : null}
 
@@ -1572,7 +1580,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
               onClick={handleMobileStepBack}
               className="driver-mobile-onboarding-footer-secondary"
             >
-              {mobileOnboardingStep === 1 ? "Cancel" : "Back"}
+              {mobileOnboardingStep === 1 ? t("common.cancel", "Cancel") : t("common.back", "Back")}
             </button>
             {mobileOnboardingStep < 3 ? (
               <button
@@ -1580,7 +1588,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
                 onClick={() => setMobileOnboardingStep((current) => Math.min(3, current + 1))}
                 className="driver-mobile-onboarding-footer-primary"
               >
-                Next Step
+                {t("driver.onboarding.next_step_btn", "Next Step")}
               </button>
             ) : !isPendingWorkspace ? (
               <button
@@ -1589,7 +1597,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
                 disabled={saving}
                 className="driver-mobile-onboarding-footer-primary"
               >
-                {saving ? "Saving..." : "Save Changes"}
+                {saving ? t("driver.onboarding.saving", "Saving...") : t("driver.onboarding.save_changes", "Save Changes")}
               </button>
             ) : (
               <button
@@ -1734,9 +1742,9 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
             description="Core identity and contact data for onboarding."
           >
             <div className="grid gap-4 md:grid-cols-2">
-              <FieldBlock label="Full Name" required>
+              <FieldBlock label={t("common.full_name", "Full Name")} required>
                 <Input
-                  placeholder="Full Name"
+                  placeholder={t("common.full_name", "Full Name")}
                   value={form.full_name}
                   onChange={(event) => handleChange("full_name", event.target.value)}
                   onBlur={() => setTouched((current) => ({ ...current, full_name: true }))}
@@ -1744,9 +1752,9 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
                 />
               </FieldBlock>
 
-              <FieldBlock label="Username" required>
+              <FieldBlock label={t("common.username", "Username")} required>
                 <Input
-                  placeholder="Username"
+                  placeholder={t("common.username", "Username")}
                   value={form.username}
                   onChange={(event) => handleChange("username", event.target.value)}
                   onBlur={() => setTouched((current) => ({ ...current, username: true }))}
@@ -1754,9 +1762,9 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
                 />
               </FieldBlock>
 
-              <FieldBlock label="Phone Number" required>
+              <FieldBlock label={t("common.phone_number", "Phone Number")} required>
                 <Input
-                  placeholder="Phone Number"
+                  placeholder={t("common.phone_number", "Phone Number")}
                   value={form.phone}
                   onChange={(event) => handleChange("phone", event.target.value)}
                   onBlur={() => setTouched((current) => ({ ...current, phone: true }))}
@@ -1766,7 +1774,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
                 />
               </FieldBlock>
 
-              <FieldBlock label="Email">
+              <FieldBlock label={t("common.email", "Email")}>
                 <Input
                   value={user?.email || ""}
                   readOnly
@@ -1786,7 +1794,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
 
               {isDriver ? (
                 <>
-                  <FieldBlock label="Date of Birth" required>
+                  <FieldBlock label={t("driver.onboarding.date_of_birth", "Date of Birth")} required>
                     <DatePicker
                       value={form.date_of_birth}
                       onChange={(event) => handleChange("date_of_birth", event.target.value)}
@@ -1796,7 +1804,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
                     />
                   </FieldBlock>
 
-                  <FieldBlock label="Province" required>
+                  <FieldBlock label={t("driver.onboarding.province", "Province")} required>
                     <Select
                       value={form.address_province}
                       onChange={(event) => handleChange("address_province", event.target.value)}
@@ -1807,7 +1815,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
                     </Select>
                   </FieldBlock>
 
-                  <FieldBlock label="City / Regency" required>
+                  <FieldBlock label={t("driver.onboarding.city_regency", "City / Regency")} required>
                     <Select
                       value={form.address_city_regency}
                       onChange={(event) => handleChange("address_city_regency", event.target.value)}
@@ -1823,7 +1831,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
                     </Select>
                   </FieldBlock>
 
-                  <FieldBlock label="District" required>
+                  <FieldBlock label={t("driver.onboarding.district", "District")} required>
                     <Select
                       value={form.address_district}
                       onChange={(event) => handleChange("address_district", event.target.value)}
@@ -1840,7 +1848,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
                   </FieldBlock>
 
                   <div className="md:col-span-2">
-                    <FieldBlock label="Full Address" required>
+                    <FieldBlock label={t("driver.onboarding.full_address", "Full Address")} required>
                       <textarea
                         value={form.address_detail}
                         onChange={(event) => handleChange("address_detail", event.target.value)}
@@ -1863,9 +1871,9 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
                     </FieldBlock>
                   </div>
 
-                  <FieldBlock label="Emergency Contact Name" required>
+                  <FieldBlock label={t("driver.onboarding.emergency_contact_name", "Emergency Contact Name")} required>
                     <Input
-                      placeholder="Emergency Contact Name"
+                      placeholder={t("driver.onboarding.emergency_contact_name", "Emergency Contact Name")}
                       value={form.emergency_contact_name}
                       onChange={(event) =>
                         handleChange("emergency_contact_name", event.target.value)
@@ -1881,9 +1889,9 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
                     />
                   </FieldBlock>
 
-                  <FieldBlock label="Emergency Contact Phone" required>
+                  <FieldBlock label={t("driver.onboarding.emergency_contact_phone", "Emergency Contact Phone")} required>
                     <Input
-                      placeholder="Emergency Contact Phone"
+                      placeholder={t("driver.onboarding.emergency_contact_phone", "Emergency Contact Phone")}
                       value={form.emergency_contact_phone}
                       onChange={(event) =>
                         handleChange("emergency_contact_phone", event.target.value)
@@ -1927,8 +1935,8 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
                     previewUrl={previewUrl}
                     accept={accept}
                     helperText={document.kind === "image" ? "JPG, PNG" : "JPG, PNG, PDF"}
-                    actionLabel="Change"
-                    emptyActionLabel="Upload"
+                    actionLabel={t("driver.onboarding.change", "Change")}
+                    emptyActionLabel={t("driver.onboarding.upload", "Upload")}
                     statusLabel={
                       files[document.key] || previewUrl
                         ? "Uploaded"
@@ -1996,6 +2004,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
                 setEditMode(true)
               }
             }}
+            onLogout={handleMobileLogout}
           />
         ) : null}
 
@@ -2180,13 +2189,13 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
             title="Personal Information"
             description="Core identity and contact data for onboarding."
           >
-            <DetailRow icon="user" label="Full Name" value={form.full_name} />
-            <DetailRow icon="user" label="Username" value={form.username} />
-            <DetailRow icon="phone" label="Phone Number" value={form.phone} />
-            <DetailRow icon="mail" label="Email" value={user?.email} />
+            <DetailRow icon="user" label={t("common.full_name", "Full Name")} value={form.full_name} />
+            <DetailRow icon="user" label={t("common.username", "Username")} value={form.username} />
+            <DetailRow icon="phone" label={t("common.phone_number", "Phone Number")} value={form.phone} />
+            <DetailRow icon="mail" label={t("common.email", "Email")} value={user?.email} />
             {isDriver ? (
               <>
-                <DetailRow icon="calendar" label="Date of Birth" value={formatDateLabel(form.date_of_birth)} />
+                <DetailRow icon="calendar" label={t("driver.onboarding.date_of_birth", "Date of Birth")} value={formatDateLabel(form.date_of_birth)} />
                 <DetailRow icon="pin" label="Address" value={fullAddress} />
                 <DetailRow
                   icon="phone"

@@ -220,6 +220,16 @@ export default function RoleMobileLayout({
                 </div>
               </div>
 
+              <button
+                type="button"
+                onClick={() => setLogoutDialogOpen(true)}
+                aria-label="Logout"
+                title="Logout"
+                className="role-mobile-header-logout hidden"
+              >
+                <DashboardIcon name="logout" className="h-6 w-6" />
+              </button>
+
               <WorkspaceActionGroup className="role-mobile-header-actions ml-auto bg-white/10 px-2 py-2">
                 <WorkspaceActionButton
                   onClick={handleBack}
@@ -276,10 +286,10 @@ export default function RoleMobileLayout({
 
       <ConfirmDialog
         open={logoutDialogOpen}
-        title="Logout now?"
-        message={`You will end the current session for ${user?.full_name || "this account"} and return to the login page.`}
-        confirmLabel="Logout"
-        cancelLabel="Cancel"
+        title={t("common.logout_title", "Logout now?")}
+        message={t("common.logout_message", "You will end the current session for {name} and return to the login page.").replace("{name}", user?.full_name || t("common.this_account", "this account"))}
+        confirmLabel={t("common.logout", "Logout")}
+        cancelLabel={t("common.cancel", "Cancel")}
         onConfirm={() => void confirmLogout()}
         onClose={() => setLogoutDialogOpen(false)}
         tone="slate"

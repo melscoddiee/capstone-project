@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react"
 
 import DashboardIcon from "../../components/layout/DashboardIcon"
+import { usePreferences } from "../../hooks/usePreferences"
 import logoAsset from "../../assets/images/logo.jpg"
 
 const CATEGORY_STYLES = {
@@ -100,6 +101,34 @@ const CATEGORY_LABEL_BY_LANG = {
 const QUALIFICATION_TITLE_BY_LANG = {
   id: { Poor: "Perlu Perbaikan", Pass: "Lulus Kualifikasi", Review: "Dalam Review" },
   en: { Poor: "Needs Improvement", Pass: "Qualified", Review: "Under Review" },
+}
+
+const QUALIFICATION_CARD_BY_LANG = {
+  id: {
+    Poor: { title: "Perlu Perbaikan", description: "Procurement melihat beberapa area yang perlu ditindaklanjuti sebelum performa dinilai stabil.", icon: "alert" },
+    Pass: { title: "Lulus Kualifikasi", description: "Perusahaan Anda memenuhi standar kelayakan pengadaan dan aktif menerima pesanan operasional.", icon: "shield" },
+    Review: { title: "Dalam Review", description: "Procurement masih meninjau data kinerja dan kelengkapan operasional Anda.", icon: "clock" },
+  },
+  en: {
+    Poor: { title: "Needs Improvement", description: "Procurement found some areas to address before your performance is rated stable.", icon: "alert" },
+    Pass: { title: "Qualified", description: "Your company meets procurement eligibility standards and is actively receiving operational orders.", icon: "shield" },
+    Review: { title: "Under Review", description: "Procurement is still reviewing your performance data and operational completeness.", icon: "clock" },
+  },
+}
+
+const PERFORMANCE_UI_BY_LANG = {
+  id: {
+    qualStatus: "Status kualifikasi vendor",
+    monthlyStatus: "Status bulanan",
+    monthlyReport: "Laporan evaluasi bulanan",
+    monthlyDetail: "Detail area penilaian tersedia di file PDF.",
+  },
+  en: {
+    qualStatus: "Vendor qualification status",
+    monthlyStatus: "Monthly status",
+    monthlyReport: "Monthly evaluation report",
+    monthlyDetail: "Assessment area details are available in the PDF file.",
+  },
 }
 
 function formatAssessmentType(value, lang = "id") {
@@ -458,6 +487,8 @@ export function PerformanceCategoryBadge({ category }) {
 
 // ─── Main component ───────────────────────────────────────────────────────────
 export default function VendorPerformanceSummary({ result, history = [], loading = false }) {
+  const { language } = usePreferences()
+  const perfUi = PERFORMANCE_UI_BY_LANG[language] || PERFORMANCE_UI_BY_LANG.id
   const safeResult = result || EMPTY_RESULT
   const normalizedHistory = useMemo(() => {
     const items = Array.isArray(history) ? [...history] : []
@@ -497,12 +528,9 @@ export default function VendorPerformanceSummary({ result, history = [], loading
     safeResult.ml_prediction_category ||
     null
 
-  const qualification =
-    selectedCategory === "Poor"
-      ? { title: "Perlu Perbaikan", description: "Procurement melihat beberapa area yang perlu ditindaklanjuti sebelum performa dinilai stabil.", icon: "alert" }
-      : selectedCategory
-        ? { title: "Lulus Kualifikasi", description: "Perusahaan Anda memenuhi standar kelayakan pengadaan dan aktif menerima pesanan operasional.", icon: "shield" }
-        : { title: "Dalam Review", description: "Procurement masih meninjau data kinerja dan kelengkapan operasional Anda.", icon: "clock" }
+  const qualificationCardByLang = QUALIFICATION_CARD_BY_LANG[language] || QUALIFICATION_CARD_BY_LANG.id
+  const qualificationKey = selectedCategory === "Poor" ? "Poor" : selectedCategory ? "Pass" : "Review"
+  const qualification = qualificationCardByLang[qualificationKey]
 
   // Procurement dianggap sudah menerbitkan rapor jika ada kategori untuk periode terpilih.
   const hasPublishedReport = Boolean(selectedCategory)
@@ -556,7 +584,7 @@ export default function VendorPerformanceSummary({ result, history = [], loading
     <section className="vendor-performance-summary space-y-5">
       <div className="vendor-performance-qualification-card flex items-start justify-between gap-4 rounded-lg border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-700/70 dark:bg-slate-950">
         <div className="flex flex-col gap-2">
-          <p className="text-sm font-semibold uppercase text-slate-400">Status kualifikasi vendor</p>
+          <p className="text-sm font-semibold uppercase text-slate-400">{perfUi.qualStatus}</p>
           <h2 className="text-2xl font-semibold text-slate-900 dark:text-white">{qualification.title}</h2>
           <span className="text-sm leading-6 text-slate-500 dark:text-slate-400">{qualification.description}</span>
         </div>
@@ -566,10 +594,10 @@ export default function VendorPerformanceSummary({ result, history = [], loading
       <div className="vendor-performance-period-row rounded-lg border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-700/70 dark:bg-slate-950">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <p className="text-sm font-semibold uppercase text-slate-400">Status bulanan</p>
-            <h2 className="mt-2 text-xl font-semibold text-slate-900 dark:text-white">Laporan evaluasi bulanan</h2>
+            <p className="text-sm font-semibold uppercase text-slate-400">{perfUi.monthlyStatus}</p>
+            <h2 className="mt-2 text-xl font-semibold text-slate-900 dark:text-white">{perfUi.monthlyReport}</h2>
             <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
-              Detail area penilaian tersedia di file PDF.
+              {perfUi.monthlyDetail}
             </p>
           </div>
           <span className="inline-flex w-fit rounded-full border border-sky-100 bg-sky-50 px-3 py-1 text-xs font-semibold uppercase text-sky-700 dark:border-sky-400/30 dark:bg-sky-400/10 dark:text-sky-200">

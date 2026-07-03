@@ -627,7 +627,7 @@ function StopCompletionSheet({ stop, loading, onClose, onSubmit }) {
         <div className="flex items-center justify-between mb-3">
           <div>
             <h2 className="text-xl font-bold text-slate-900 leading-none">
-              {isReportingIssue ? "Lapor Kendala" : t("driver.complete_stop_title", "Finish Pickup")}
+              {isReportingIssue ? t("driver.report_issue_title", "Lapor Kendala") : t("driver.complete_stop_title", "Finish Pickup")}
             </h2>
           </div>
           <button onClick={onClose} className="h-8 w-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 hover:bg-slate-200">
@@ -658,13 +658,18 @@ function StopCompletionSheet({ stop, loading, onClose, onSubmit }) {
           {isReportingIssue && (
             <div className="animate-[fadeSlideUp_0.2s_ease-out] space-y-3">
               <div className="grid grid-cols-2 gap-2">
-                {["Lokasi Tutup", "Akses Terhalang", "Kendaraan Rusak", "Lainnya"].map((alasan) => (
-                  <button key={alasan} type="button" onClick={() => setIssueReason(alasan)} className={`min-h-[2.5rem] rounded-lg border text-xs font-bold transition ${issueReason === alasan ? "border-rose-500 bg-rose-50 text-rose-700" : "border-slate-200 text-slate-600"}`}>
-                    {alasan}
+                {[
+                  { value: "Lokasi Tutup", labelKey: "driver.issue_reason_location_closed" },
+                  { value: "Akses Terhalang", labelKey: "driver.issue_reason_access_blocked" },
+                  { value: "Kendaraan Rusak", labelKey: "driver.issue_reason_vehicle_broken" },
+                  { value: "Lainnya", labelKey: "driver.issue_reason_other" },
+                ].map((alasan) => (
+                  <button key={alasan.value} type="button" onClick={() => setIssueReason(alasan.value)} className={`min-h-[2.5rem] rounded-lg border text-xs font-bold transition ${issueReason === alasan.value ? "border-rose-500 bg-rose-50 text-rose-700" : "border-slate-200 text-slate-600"}`}>
+                    {t(alasan.labelKey, alasan.value)}
                   </button>
                 ))}
               </div>
-              <textarea value={issueNote} onChange={(event) => setIssueNote(event.target.value)} rows={2} placeholder="Penjelasan (Wajib)..." className="w-full resize-none rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" />
+              <textarea value={issueNote} onChange={(event) => setIssueNote(event.target.value)} rows={2} placeholder={t("driver.explanation_required", "Penjelasan (Wajib)...")} className="w-full resize-none rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" />
             </div>
           )}
 
@@ -688,7 +693,7 @@ function StopCompletionSheet({ stop, loading, onClose, onSubmit }) {
               <>
                 <label htmlFor="driver-native-camera" className="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 text-sm font-bold text-slate-600 active:bg-slate-100">
                   <DashboardIcon name="camera" className="w-5 h-5 text-slate-400" />
-                  Ambil Foto Bukti <span className="text-rose-500">*</span>
+                  {t("driver.take_photo_proof", "Ambil Foto Bukti")} <span className="text-rose-500">*</span>
                 </label>
                 {/* Atribut capture="environment" akan memaksa HP membuka kamera belakang */}
                 <input type="file" id="driver-native-camera" accept="image/*" capture="environment" className="hidden" onChange={handleNativeCamera} />
@@ -707,7 +712,7 @@ function StopCompletionSheet({ stop, loading, onClose, onSubmit }) {
               isReportingIssue ? "bg-rose-600 hover:bg-rose-700" : "bg-emerald-600 hover:bg-emerald-700"
             }`}
           >
-            {loading ? "Processing..." : (isReportingIssue ? "Submit Laporan" : "Selesaikan Pickup")}
+            {loading ? t("common.processing", "Processing...") : (isReportingIssue ? t("driver.submit_report", "Submit Laporan") : t("driver.finish_pickup_btn", "Selesaikan Pickup"))}
           </button>
 
           <div className="flex items-center justify-between px-1 mt-1">

@@ -3,11 +3,11 @@ import { useLocation, useNavigate } from "react-router-dom"
 
 import PendingWorkspaceLayout from "../../components/layout/PendingWorkspaceLayout"
 import DashboardIcon from "../../components/layout/DashboardIcon"
-import logo from "../../assets/images/logo.jpg"
 import ApprovalRedirectScreen from "../../components/ui/ApprovalRedirectScreen"
 import ConfirmDialog from "../../components/ui/ConfirmDialog"
 import NoticeBanner from "../../components/ui/NoticeBanner"
 import { useAuth } from "../../hooks/useAuth"
+import { supabase } from "../../lib/supabase"
 import { useRegisterPageSnapshot } from "../../hooks/usePageSnapshot"
 import { usePreferences } from "../../hooks/usePreferences"
 import { getMyVendorProfile } from "../../lib/vendorsApi"
@@ -327,10 +327,10 @@ function MobileWaitingApprovalChecklist({ user, progress }) {
       icon: "check",
     },
     {
-      title: t("driver.onboarding.personal_vehicle", "Personal Data & Vehicle"),
+      title: t("driver.onboarding.personal_vehicle", "Personal Data"),
       subtitle: t(
         "driver.onboarding.personal_vehicle_desc",
-        "Provide your identity, address, and vehicle details."
+        "Provide your identity and address."
       ),
       state: hasSubmitted || hasCoreData ? "done" : "active",
       icon: hasSubmitted || hasCoreData ? "check" : "",
@@ -372,7 +372,7 @@ function MobileWaitingApprovalChecklist({ user, progress }) {
   )
 }
 
-function MobileWaitingApprovalDashboard({ user, progress, onContinue }) {
+function MobileWaitingApprovalDashboard({ user, progress, onContinue, onLogout }) {
   const { t } = usePreferences()
   const isSubmitted = user?.status === APPROVAL_STATUS.SUBMITTED
   const isRevision =
@@ -407,12 +407,17 @@ function MobileWaitingApprovalDashboard({ user, progress, onContinue }) {
     <div className="driver-mobile-onboarding-home">
       <div className="driver-mobile-onboarding-workspace-header">
         <div className="driver-mobile-workspace-brand">
-          <img src={logo} alt="Waste4Change" />
           <strong>{t("driver.workspace", "Driver Workspace")}</strong>
         </div>
-        <span aria-hidden="true">
-          <DashboardIcon name="helpCircle" />
-        </span>
+        <button
+          type="button"
+          onClick={onLogout}
+          aria-label="Logout"
+          title="Logout"
+          className="driver-mobile-workspace-logout"
+        >
+          <DashboardIcon name="logout" />
+        </button>
       </div>
 
       <section className="driver-mobile-onboarding-status-card">
@@ -430,7 +435,7 @@ function MobileWaitingApprovalDashboard({ user, progress, onContinue }) {
   )
 }
 
-function MobileVendorWaitingDashboard({ user, progress, onContinue }) {
+function MobileVendorWaitingDashboard({ user, progress, onContinue, onLogout }) {
   const isSubmitted = user?.status === APPROVAL_STATUS.SUBMITTED
   const isRevision =
     user?.status === APPROVAL_STATUS.SEND_BACK ||
@@ -482,6 +487,21 @@ function MobileVendorWaitingDashboard({ user, progress, onContinue }) {
 
   return (
     <div className="vendor-mobile-pending-home">
+      <div className="driver-mobile-onboarding-workspace-header">
+        <div className="driver-mobile-workspace-brand">
+          <strong>Vendor Workspace</strong>
+        </div>
+        <button
+          type="button"
+          onClick={onLogout}
+          aria-label="Logout"
+          title="Logout"
+          className="driver-mobile-workspace-logout"
+        >
+          <DashboardIcon name="logout" />
+        </button>
+      </div>
+
       <section className="vendor-mobile-pending-status-card">
         <p>VENDOR WORKSPACE</p>
         <h1>{title}</h1>
@@ -514,6 +534,11 @@ export default function WaitingApproval() {
   const navigate = useNavigate()
   const location = useLocation()
   const { user, refreshUser } = useAuth()
+
+  async function handleLogout() {
+    await supabase.auth.signOut()
+    navigate("/login", { replace: true })
+  }
   const [dismissedVerificationKey, setDismissedVerificationKey] = useState("")
   const [vendorPendingProgress, setVendorPendingProgress] = useState(null)
   const progress = useMemo(
@@ -700,6 +725,7 @@ export default function WaitingApproval() {
           user={user}
           progress={progress}
           onContinue={() => navigate("/onboarding")}
+          onLogout={handleLogout}
         />
       ) : null}
       {isVendorWaitingWorkspace ? (
@@ -707,6 +733,7 @@ export default function WaitingApproval() {
           user={user}
           progress={progress}
           onContinue={() => navigate("/vendor/setup")}
+          onLogout={handleLogout}
         />
       ) : null}
 

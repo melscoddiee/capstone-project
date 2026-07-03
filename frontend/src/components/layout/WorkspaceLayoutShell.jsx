@@ -7,6 +7,7 @@ import { supabase } from "../../lib/supabase"
 import { getEffectiveRole } from "../../utils/authFlow"
 import ConfirmDialog from "../ui/ConfirmDialog"
 import DashboardIcon from "./DashboardIcon"
+import { usePreferences } from "../../hooks/usePreferences"
 
 function SidebarToggleIcon() {
   return <DashboardIcon name="menu" className="h-4 w-4" />
@@ -306,6 +307,7 @@ function WorkspaceActions({ homePath, sidebarCollapsed, onToggleSidebar, extraAc
   const navigate = useNavigate()
   const location = useLocation()
   const { user } = useAuth()
+  const { t } = usePreferences()
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false)
   const role = getEffectiveRole(user)
   const showModuleSelection = role === "super_admin" || role === "admin_operational"
@@ -371,10 +373,10 @@ function WorkspaceActions({ homePath, sidebarCollapsed, onToggleSidebar, extraAc
 
       <ConfirmDialog
         open={logoutDialogOpen}
-        title="Logout now?"
-        message="You will end the current session and return to the login page."
-        confirmLabel="Logout"
-        cancelLabel="Cancel"
+        title={t("common.logout_title", "Logout now?")}
+        message={t("common.logout_message_generic", "You will end the current session and return to the login page.")}
+        confirmLabel={t("common.logout", "Logout")}
+        cancelLabel={t("common.cancel", "Cancel")}
         onConfirm={() => void confirmLogout()}
         onClose={() => setLogoutDialogOpen(false)}
         tone="slate"

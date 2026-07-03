@@ -107,7 +107,20 @@
 
   .role-mobile-header-actions { display: none !important; }
   .workspace-actions-bar { display: none !important; }
-  .role-mobile-header-bell { display: inline-flex !important; margin-left: auto; }
+  .role-mobile-header-logout {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    margin-left: auto;
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: #e11d48 !important;
+  }
+  .role-mobile-header-logout:active { background: rgba(225, 29, 72, 0.1); }
   .role-mobile-header .role-mobile-desktop-copy { display: none; }
   .role-mobile-header .role-mobile-only-copy { display: inline; }
   .role-mobile-header .rounded-\[28px\], .role-mobile-header .rounded-2xl { background: transparent !important; box-shadow: none !important; }

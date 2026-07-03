@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
 
 import DashboardIcon from "../../components/layout/DashboardIcon"
+import { usePreferences } from "../../hooks/usePreferences"
 import PendingWorkspaceLayout from "../../components/layout/PendingWorkspaceLayout"
 import PortalLayout from "../../components/layout/PortalLayout"
 import AccountSecurityPanel from "../../components/profile/AccountSecurityPanel"
@@ -10,7 +11,6 @@ import NoticeBanner from "../../components/ui/NoticeBanner"
 import Select from "../../components/ui/Select"
 import UploadBox from "../../components/ui/UploadBox"
 import { useAuth } from "../../context/AuthContext"
-import { supabase } from "../../lib/supabase"
 import {
   ALL_VENDOR_DOCUMENTS,
   REQUIRED_VENDOR_DOCUMENTS,
@@ -99,12 +99,12 @@ const BACKUP_UNIT_OPTIONS = [
 ]
 
 const PROFILE_SECTIONS = [
-  { id: "company", label: "Info Perusahaan", icon: "building" },
-  { id: "fleet", label: "Layanan & Armada", icon: "truck" },
-  { id: "commercial", label: "Info Komersial", icon: "clipboard" },
-  { id: "documents", label: "Dokumen", icon: "file" },
-  { id: "review", label: "Review Summary", icon: "clipboard" },
-  { id: "security", label: "Keamanan Akun", icon: "shield" },
+  { id: "company", label: "Info Perusahaan", labelKey: "vendor.profile.section_company", icon: "building" },
+  { id: "fleet", label: "Layanan & Armada", labelKey: "vendor.profile.section_fleet", icon: "truck" },
+  { id: "commercial", label: "Info Komersial", labelKey: "vendor.profile.section_commercial", icon: "clipboard" },
+  { id: "documents", label: "Dokumen", labelKey: "vendor.profile.section_documents", icon: "file" },
+  { id: "review", label: "Review Summary", labelKey: "vendor.profile.section_review", icon: "clipboard" },
+  { id: "security", label: "Keamanan Akun", labelKey: "vendor.profile.section_security", icon: "shield" },
 ]
 
 const MOBILE_PROFILE_SECTIONS = PROFILE_SECTIONS.filter(
@@ -250,6 +250,7 @@ function FieldBlock({ label, required = false, children }) {
 }
 
 function MobileSectionTile({ section, issueCount = 0, active = false, onClick }) {
+  const { t } = usePreferences()
   const complete = issueCount === 0
   const attention = issueCount > 0
 
@@ -269,7 +270,7 @@ function MobileSectionTile({ section, issueCount = 0, active = false, onClick })
       <span className="vendor-mobile-profile-tile-icon">
         <DashboardIcon name={section.icon} />
       </span>
-      <strong>{section.label}</strong>
+      <strong>{t(section.labelKey, section.label)}</strong>
     </button>
   )
 }
@@ -394,6 +395,7 @@ function SearchableMultiSelect({
 }
 
 export default function VendorProfile() {
+  const { t } = usePreferences()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const { user, refreshUser } = useAuth()
@@ -414,11 +416,6 @@ export default function VendorProfile() {
   const userId = user?.id || ""
   const userEmail = user?.email || ""
   const userPhone = user?.phone || ""
-
-  async function handleMobileLogout() {
-    await supabase.auth.signOut()
-    navigate("/login", { replace: true })
-  }
 
   useEffect(() => {
     const nextSection = searchParams.get("section")
@@ -1102,17 +1099,6 @@ export default function VendorProfile() {
     <div className="vendor-mobile-profile">
       {!isMobileSectionDetail ? (
         <>
-          <div className="vendor-mobile-profile-actions">
-            <button
-              type="button"
-              className="vendor-mobile-profile-logout"
-              onClick={handleMobileLogout}
-            >
-              <DashboardIcon name="logout" />
-              Logout
-            </button>
-          </div>
-
           {feedback.message ? (
             <NoticeBanner
               message={feedback.message}
@@ -1153,7 +1139,7 @@ export default function VendorProfile() {
             </button>
             <div>
               <p>Profil Vendor</p>
-              <h1>{activeSectionMeta.label}</h1>
+              <h1>{activeSectionMeta.labelKey ? t(activeSectionMeta.labelKey, activeSectionMeta.label) : activeSectionMeta.label}</h1>
             </div>
           </header>
 
@@ -1232,7 +1218,7 @@ export default function VendorProfile() {
                     }`}
                   >
                     <DashboardIcon name={section.icon} className="h-4 w-4" />
-                    {section.label}
+                    {t(section.labelKey, section.label)}
                     {section.id !== "review" && section.id !== "security" ? (
                       <span className={`rounded-full px-2 py-0.5 text-[11px] ${
                         activeSection === section.id ? "bg-teal-100 text-teal-700 dark:bg-transparent dark:text-teal-100" : "bg-slate-100 text-slate-500 dark:bg-transparent dark:text-slate-400"

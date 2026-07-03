@@ -6,9 +6,9 @@
     left: 0;
     right: 0;
     z-index: 70;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 2.2rem;
+    display: flex;
     align-items: center;
+    justify-content: space-between;
     width: 100%;
     min-height: 4.35rem;
     margin: 0;
@@ -44,6 +44,27 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .driver-mobile-workspace-logout {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: #e11d48;
+  }
+  .driver-mobile-workspace-logout svg {
+    width: 1.4rem;
+    height: 1.4rem;
+  }
+  .driver-mobile-workspace-logout:active {
+    background: rgba(225, 29, 72, 0.1);
   }
 
   .driver-mobile-onboarding-workspace-header > span {

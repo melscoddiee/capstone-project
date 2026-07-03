@@ -126,6 +126,18 @@
     box-shadow: 0 0 30px color-mix(in srgb, var(--role-mobile-accent) 8%, transparent) !important;
   }
 
+  /* Card background above is light in light mode, so text must adapt too
+     (the base styles hardcode light-on-dark colors). */
+  .driver-mobile-onboarding-status-card p {
+    color: var(--role-mobile-accent) !important;
+  }
+  .driver-mobile-onboarding-status-card h1 {
+    color: var(--role-mobile-text) !important;
+  }
+  .driver-mobile-onboarding-status-card span {
+    color: var(--role-mobile-text) !important;
+  }
+
   .driver-mobile-onboarding-status-card button {
     min-height: 3.1rem !important;
     margin-top: 0.35rem !important;
