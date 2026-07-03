@@ -159,8 +159,8 @@
   }
 
   .driver-mobile-menu-item.logout-variant {
-    border-color: rgba(244, 63, 94, 0.3) !important;
-    color: #f43f5e !important;
+    border-color: rgba(5, 150, 105, 0.4) !important;
+    color: #059669 !important;
   }
 
   .driver-mobile-menu-item > div:first-child {

@@ -88,6 +88,13 @@ class DriverResourceUpdate(StrictResourceModel):
     default_vehicle_id: UUID | None = None
 
 
+class DriverUnavailabilityCreate(StrictResourceModel):
+    driver_id: UUID
+    unavailable_date: date
+    reason_type: str = Field(default="other", max_length=50)
+    reason_note: str | None = Field(default=None, max_length=500)
+
+
 class PickupNodeCreate(StrictResourceModel):
     node_code: str = Field(..., min_length=1, max_length=50)
     legacy_node_id: str | None = Field(default=None, max_length=100)

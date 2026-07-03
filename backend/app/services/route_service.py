@@ -17,6 +17,9 @@ from app.services.resource_service import sync_driver_master_records
 
 ACTIVE_ROUTE_STATUSES = {"pending_driver_confirmation", "confirmed", "in_progress"}
 ASSIGNMENT_BLOCKING_ROUTE_STATUSES = {"confirmed", "in_progress"}
+# A driver carrying this many routes on a single service date is treated as fully
+# loaded on the resource view (operational hint only, not a hard block).
+AVAILABILITY_FULL_THRESHOLD = 3
 OPERATIONAL_TIMEZONE = os.getenv("APP_OPERATIONAL_TIMEZONE", "Asia/Jakarta")
 LOCATION_UPDATE_MIN_INTERVAL_SECONDS = max(1, int(os.getenv("DRIVER_LOCATION_MIN_INTERVAL_SECONDS", "15")))
 INTERNAL_STORAGE_BUCKETS = {"documents", "vendor-docs"}
@@ -447,7 +450,57 @@ def _insert_route_issue(
     )
 
 
-def assign_route_to_driver(route_id: str, driver_id: str):
+def _log_assignment_decision(route, driver, override_reason, assigned_by):
+    """Best-effort accountability log (Layer 2). Never blocks the assignment:
+    the snapshot is captured before the route is mutated, and any failure here
+    (e.g. table not migrated yet) is swallowed so drivers still get assigned."""
+    try:
+        snapshot = get_route_driver_recommendations(route["id"])
+    except Exception:
+        return
+
+    all_ranked = snapshot.get("all_ranked", [])
+    chosen = next((item for item in all_ranked if item.get("driver_id") == driver["id"]), None)
+    recommended = (snapshot.get("recommended") or [None])[0]
+
+    chosen_score = chosen.get("score") if chosen else None
+    recommended_score = recommended.get("score") if recommended else None
+    is_override = bool(recommended) and driver["id"] != recommended.get("driver_id")
+    score_delta = (
+        recommended_score - chosen_score
+        if chosen_score is not None and recommended_score is not None
+        else None
+    )
+
+    record = {
+        "route_id": route["id"],
+        "route_code": route.get("route_code"),
+        "service_date": snapshot.get("service_date"),
+        "chosen_driver_id": driver["id"],
+        "chosen_driver_code": driver.get("driver_code"),
+        "chosen_score": chosen_score,
+        "chosen_rank": chosen.get("rank") if chosen else None,
+        "chosen_availability": chosen.get("availability") if chosen else None,
+        "chosen_active_route_count": (chosen.get("active_route_code") is not None) if chosen else False,
+        "chosen_today_route_count": chosen.get("same_date_assignment_count", 0) if chosen else 0,
+        "recommended_driver_id": recommended.get("driver_id") if recommended else None,
+        "recommended_driver_code": recommended.get("driver_code") if recommended else None,
+        "recommended_score": recommended_score,
+        "is_override": is_override,
+        "score_delta": score_delta,
+        "override_reason": (override_reason or None) if is_override else None,
+        "assigned_by": assigned_by,
+    }
+    # active_route_count is an integer column; coerce the boolean check above.
+    record["chosen_active_route_count"] = 1 if record["chosen_active_route_count"] else 0
+
+    try:
+        supabase_admin.table("driver_assignment_decisions").insert(record).execute()
+    except Exception:
+        pass
+
+
+def assign_route_to_driver(route_id: str, driver_id: str, override_reason: str = None, assigned_by: str = None):
     route = _get_route_record(route_id)
     driver = _get_driver_record_by_id(driver_id)
 
@@ -458,6 +511,17 @@ def assign_route_to_driver(route_id: str, driver_id: str):
         raise HTTPException(status_code=400, detail="Completed or cancelled routes cannot be reassigned")
 
     _ensure_driver_has_no_other_active_route(driver["id"], route["id"])
+
+    service_date = _route_service_date(route)
+    if driver["id"] in get_unavailable_driver_ids(service_date):
+        raise HTTPException(
+            status_code=409,
+            detail="Driver is on leave (unavailable) for this service date. Choose another driver.",
+        )
+
+    # Capture the decision snapshot BEFORE mutating the route, so recommended vs.
+    # chosen scores reflect the state the operator actually decided against.
+    _log_assignment_decision(route, driver, override_reason, assigned_by)
 
     assigned_at = _now_iso()
     (
@@ -489,6 +553,264 @@ def assign_route_to_driver(route_id: str, driver_id: str):
     }
 
 
+def compute_driver_workload(reference_date=None, exclude_route_id=None):
+    """Per-driver operational load, shared by the route recommendation and the
+    driver resource view so both read the same numbers (single source of truth).
+
+    Returns a dict keyed by driver id with:
+      - active_route_count: routes currently confirmed/in_progress (locks a driver)
+      - active_route_code: one such route code, for display
+      - date_route_count: routes scheduled on ``reference_date`` (0 when not given)
+    ``exclude_route_id`` skips the route being assigned so it does not count itself.
+    """
+    workload = {}
+
+    def _entry(driver_id):
+        return workload.setdefault(
+            driver_id,
+            {"active_route_count": 0, "active_route_code": None, "date_route_count": 0},
+        )
+
+    active_routes = _fetch_rows(
+        "routes",
+        filters=[("in", "route_status", list(ASSIGNMENT_BLOCKING_ROUTE_STATUSES))],
+        select_query="id,route_code,driver_id,route_status",
+    )
+    for row in active_routes:
+        driver_id = row.get("driver_id")
+        if not driver_id or row.get("id") == exclude_route_id:
+            continue
+        entry = _entry(driver_id)
+        entry["active_route_count"] += 1
+        if entry["active_route_code"] is None:
+            entry["active_route_code"] = row.get("route_code")
+
+    if reference_date:
+        date_runs = _fetch_rows(
+            "optimization_runs",
+            filters=[("eq", "service_date", reference_date)],
+            select_query="id",
+        )
+        date_run_ids = [row["id"] for row in date_runs if row.get("id")]
+        if date_run_ids:
+            date_routes = _fetch_rows(
+                "routes",
+                filters=[("in", "optimization_run_id", date_run_ids)],
+                select_query="id,driver_id,route_status",
+            )
+            for row in date_routes:
+                driver_id = row.get("driver_id")
+                if not driver_id or row.get("id") == exclude_route_id:
+                    continue
+                _entry(driver_id)["date_route_count"] += 1
+
+    return workload
+
+
+def derive_availability(active_route_count, date_route_count, is_unavailable=False):
+    """Quick-glance operational state derived from workload numbers.
+    ``is_unavailable`` (leave/cuti on the reference date) wins over everything."""
+    if is_unavailable:
+        return "unavailable"
+    if date_route_count >= AVAILABILITY_FULL_THRESHOLD:
+        return "full"
+    if active_route_count >= 1:
+        return "busy"
+    return "available"
+
+
+def get_unavailable_driver_ids(reference_date):
+    """Set of driver ids on leave for ``reference_date``. Degrades to an empty
+    set if the table is missing (e.g. migration 024 not run yet)."""
+    if not reference_date:
+        return set()
+    try:
+        rows = _fetch_rows(
+            "driver_unavailability",
+            filters=[("eq", "unavailable_date", reference_date), ("eq", "status", "active")],
+            select_query="driver_id",
+        )
+    except Exception:
+        return set()
+    return {row["driver_id"] for row in rows if row.get("driver_id")}
+
+
+def _route_service_date(route):
+    if not route.get("optimization_run_id"):
+        return None
+    run = _fetch_single(
+        "optimization_runs",
+        [("eq", "id", route["optimization_run_id"])],
+        select_query="service_date",
+    )
+    return str(run.get("service_date")) if run and run.get("service_date") else None
+
+
+def _release_driver_routes_for_date(driver, unavailable_date, reason_note):
+    """Release the driver's not-yet-finished routes on ``unavailable_date`` back
+    to the assignable pool (status ``optimized``) and log a route issue so admin
+    sees a "needs replacement" alert. Mirrors interrupt/reject release semantics."""
+    if not unavailable_date:
+        return []
+    runs = _fetch_rows(
+        "optimization_runs",
+        filters=[("eq", "service_date", unavailable_date)],
+        select_query="id",
+    )
+    run_ids = [row["id"] for row in runs if row.get("id")]
+    if not run_ids:
+        return []
+    routes = _fetch_rows(
+        "routes",
+        filters=[("in", "optimization_run_id", run_ids), ("eq", "driver_id", driver["id"])],
+        select_query="id,route_code,route_status",
+    )
+    released = []
+    now_iso = _now_iso()
+    for route in routes:
+        if route.get("route_status") in {"completed", "cancelled"}:
+            continue
+        (
+            supabase_admin.table("routes")
+            .update({"driver_id": None, "route_status": "optimized", "updated_at": now_iso})
+            .eq("id", route["id"])
+            .execute()
+        )
+        _upsert_route_execution(route["id"], "reassignment_needed")
+        _insert_route_issue(
+            route["id"],
+            driver,
+            "driver_unavailable",
+            "high",
+            reason_note or "Driver reported unavailable (leave) — route needs a replacement driver.",
+        )
+        _update_route_cache(route["id"], driver_code="", route_status="optimized")
+        released.append(route)
+    return released
+
+
+def create_driver_unavailability(
+    driver,
+    unavailable_date,
+    *,
+    reason_type="other",
+    reason_note=None,
+    source="admin",
+    created_by=None,
+):
+    if not unavailable_date:
+        raise HTTPException(status_code=400, detail="unavailable_date is required")
+
+    existing = _fetch_single(
+        "driver_unavailability",
+        [
+            ("eq", "driver_id", driver["id"]),
+            ("eq", "unavailable_date", unavailable_date),
+            ("eq", "status", "active"),
+        ],
+    )
+    if existing:
+        raise HTTPException(status_code=409, detail="Driver is already marked unavailable for this date")
+
+    released = _release_driver_routes_for_date(driver, unavailable_date, reason_note)
+    record = {
+        "driver_id": driver["id"],
+        "unavailable_date": unavailable_date,
+        "reason_type": reason_type or "other",
+        "reason_note": reason_note,
+        "source": source,
+        "status": "active",
+        "released_route_ids": [route["id"] for route in released],
+        "created_by": created_by,
+    }
+    result = supabase_admin.table("driver_unavailability").insert(record).execute()
+    saved = (result.data or [record])[0]
+    return {
+        "unavailability": saved,
+        "released_routes": [
+            {"route_id": route["id"], "route_code": route.get("route_code")} for route in released
+        ],
+    }
+
+
+def report_driver_unavailability(profile_id, unavailable_date, *, reason_type="other", reason_note=None):
+    driver = _get_driver_record_by_profile(profile_id)
+    result = create_driver_unavailability(
+        driver,
+        unavailable_date,
+        reason_type=reason_type,
+        reason_note=reason_note,
+        source="driver_self",
+        created_by=profile_id,
+    )
+    result["dashboard"] = _build_driver_dashboard_payload(driver)
+    return result
+
+
+def list_driver_unavailability_for_profile(profile_id):
+    driver = _get_driver_record_by_profile(profile_id)
+    return _fetch_rows(
+        "driver_unavailability",
+        filters=[("eq", "driver_id", driver["id"]), ("eq", "status", "active")],
+        select_query="*",
+        order_by="unavailable_date",
+    )
+
+
+def cancel_driver_unavailability_for_profile(profile_id, unavailability_id):
+    driver = _get_driver_record_by_profile(profile_id)
+    row = _fetch_single("driver_unavailability", [("eq", "id", unavailability_id)])
+    if not row or row.get("driver_id") != driver["id"]:
+        raise HTTPException(status_code=404, detail="Unavailability record not found")
+    (
+        supabase_admin.table("driver_unavailability")
+        .update({"status": "cancelled"})
+        .eq("id", unavailability_id)
+        .execute()
+    )
+    return {"cancelled": unavailability_id}
+
+
+def admin_list_driver_unavailability():
+    rows = _fetch_rows(
+        "driver_unavailability",
+        filters=[("eq", "status", "active")],
+        select_query="*",
+        order_by="unavailable_date",
+    )
+    drivers_by_id = {driver["id"]: driver for driver in sync_driver_master_records()}
+    for row in rows:
+        driver = drivers_by_id.get(row.get("driver_id"))
+        row["driver_code"] = driver.get("driver_code") if driver else None
+        row["full_name"] = driver.get("full_name") if driver else None
+    return rows
+
+
+def admin_create_driver_unavailability(driver_id, unavailable_date, *, reason_type="other", reason_note=None, created_by=None):
+    driver = _get_driver_record_by_id(driver_id)
+    return create_driver_unavailability(
+        driver,
+        unavailable_date,
+        reason_type=reason_type,
+        reason_note=reason_note,
+        source="admin",
+        created_by=created_by,
+    )
+
+
+def admin_cancel_driver_unavailability(unavailability_id):
+    row = _fetch_single("driver_unavailability", [("eq", "id", unavailability_id)])
+    if not row:
+        raise HTTPException(status_code=404, detail="Unavailability record not found")
+    (
+        supabase_admin.table("driver_unavailability")
+        .update({"status": "cancelled"})
+        .eq("id", unavailability_id)
+        .execute()
+    )
+    return {"cancelled": unavailability_id}
+
+
 def get_route_driver_recommendations(route_id: str):
     route = _get_route_record(route_id)
     run = _fetch_single(
@@ -506,43 +828,21 @@ def get_route_driver_recommendations(route_id: str):
     vehicles = _fetch_rows("vehicles", select_query="id,vehicle_code")
     vehicle_code_by_id = {row["id"]: row.get("vehicle_code") for row in vehicles}
 
-    active_routes = _fetch_rows(
-        "routes",
-        filters=[("in", "route_status", list(ASSIGNMENT_BLOCKING_ROUTE_STATUSES))],
-        select_query="id,route_code,driver_id,route_status",
+    workload = compute_driver_workload(
+        reference_date=service_date,
+        exclude_route_id=route["id"],
     )
-    active_route_by_driver = {
-        row["driver_id"]: row
-        for row in active_routes
-        if row.get("driver_id") and row.get("id") != route["id"]
-    }
-
-    same_date_assignments_by_driver = {}
-    if service_date:
-        same_date_runs = _fetch_rows(
-            "optimization_runs",
-            filters=[("eq", "service_date", service_date)],
-            select_query="id",
-        )
-        same_date_run_ids = [row["id"] for row in same_date_runs if row.get("id")]
-        if same_date_run_ids:
-            same_date_routes = _fetch_rows(
-                "routes",
-                filters=[("in", "optimization_run_id", same_date_run_ids)],
-                select_query="id,driver_id,route_status",
-            )
-            for same_date_route in same_date_routes:
-                driver_id = same_date_route.get("driver_id")
-                if not driver_id or same_date_route.get("id") == route["id"]:
-                    continue
-                same_date_assignments_by_driver[driver_id] = same_date_assignments_by_driver.get(driver_id, 0) + 1
+    unavailable_driver_ids = get_unavailable_driver_ids(service_date)
 
     recommendations = []
     busy_drivers = []
     for driver in drivers:
         driver_id = driver["id"]
-        active_route = active_route_by_driver.get(driver_id)
-        same_date_assignment_count = same_date_assignments_by_driver.get(driver_id, 0)
+        driver_workload = workload.get(driver_id, {})
+        active_route_code = driver_workload.get("active_route_code")
+        active_route = active_route_code if driver_workload.get("active_route_count", 0) else None
+        same_date_assignment_count = driver_workload.get("date_route_count", 0)
+        is_unavailable = driver_id in unavailable_driver_ids
         default_vehicle_match = bool(
             route.get("vehicle_id")
             and driver.get("default_vehicle_id")
@@ -560,7 +860,11 @@ def get_route_driver_recommendations(route_id: str):
             reasons.append("already_assigned")
             highlights.append("already_assigned")
 
-        if active_route:
+        if is_unavailable:
+            availability = "unavailable"
+            score -= 1000
+            reasons.append("on_leave")
+        elif active_route:
             availability = "busy"
             score -= 100
         else:
@@ -592,7 +896,7 @@ def get_route_driver_recommendations(route_id: str):
             "default_vehicle_code": vehicle_code_by_id.get(driver.get("default_vehicle_id")) or "-",
             "default_vehicle_match": default_vehicle_match,
             "same_date_assignment_count": same_date_assignment_count,
-            "active_route_code": active_route.get("route_code") if active_route else None,
+            "active_route_code": active_route,
             "already_assigned": already_assigned,
             "availability": availability,
             "score": score,
@@ -617,13 +921,49 @@ def get_route_driver_recommendations(route_id: str):
     if recommendations:
         recommendations[0]["highlights"] = ["best_match", *recommendations[0]["highlights"]]
 
+    # Full ranked list (available + busy) so the manual dropdown can show every
+    # driver's rank/score instead of leaving the operator to pick blindly.
+    all_ranked = sorted(
+        recommendations + busy_drivers,
+        key=lambda item: (
+            -item["score"],
+            item["same_date_assignment_count"],
+            item["driver_code"] or "",
+        ),
+    )
+    for index, item in enumerate(all_ranked):
+        item["rank"] = index + 1
+
     return {
         "route_id": route["id"],
         "service_date": service_date,
         "recommended": recommendations[:5],
+        "all_ranked": all_ranked,
         "busy_driver_count": len(busy_drivers),
         "total_active_drivers": len(drivers),
     }
+
+
+def _maybe_mark_self_unavailable(driver, profile_id, reason_note, also_unavailable):
+    """Opsi B bridge: when a driver reports a route issue AND flags they cannot
+    work the rest of the day, create today's leave so remaining routes are freed
+    and no new route is assigned. Safe to ignore if already marked (409)."""
+    if not also_unavailable:
+        return
+    try:
+        create_driver_unavailability(
+            driver,
+            _operational_today_iso(),
+            reason_type="other",
+            reason_note=(f"Auto dari lapor kendala rute: {reason_note}")[:500],
+            source="driver_self",
+            created_by=profile_id,
+        )
+    except Exception:
+        # Best-effort: the route interrupt already succeeded; never fail it just
+        # because the leave record could not be created (already exists, table
+        # not migrated, etc.).
+        pass
 
 
 def reject_driver_route(
@@ -633,6 +973,7 @@ def reject_driver_route(
     reason: str,
     issue_type: str | None = None,
     evidence_photo_urls: list[str] | None = None,
+    also_unavailable: bool = False,
 ):
     driver = _get_driver_record_by_profile(profile_id)
     route = _get_route_record(route_id)
@@ -660,6 +1001,7 @@ def reject_driver_route(
             reason=clean_reason,
             issue_type=issue_type or "driver_cannot_continue",
             evidence_photo_urls=normalized_evidence_photo_urls,
+            also_unavailable=also_unavailable,
         )
 
     now_iso = _now_iso()
@@ -687,6 +1029,7 @@ def reject_driver_route(
     )
     _update_route_cache(route["id"], driver_code="", route_status="optimized")
 
+    _maybe_mark_self_unavailable(driver, profile_id, clean_reason, also_unavailable)
     return _build_driver_dashboard_payload(driver)
 
 
@@ -697,6 +1040,7 @@ def interrupt_driver_route(
     reason: str,
     issue_type: str | None = None,
     evidence_photo_urls: list[str] | None = None,
+    also_unavailable: bool = False,
 ):
     driver = _get_driver_record_by_profile(profile_id)
     route = _get_route_record(route_id)
@@ -742,6 +1086,7 @@ def interrupt_driver_route(
     )
     _update_route_cache(route["id"], driver_code="", route_status="optimized")
 
+    _maybe_mark_self_unavailable(driver, profile_id, clean_reason, also_unavailable)
     return _build_driver_dashboard_payload(driver)
 
 

@@ -6,18 +6,12 @@ import {
 
 export function getPendingDocumentDefinitions(role) {
   if (role === "driver") {
+    // Vehicle documents (STNK) and vehicle photo belong to the fleet vehicle
+    // (managed by operations), not the driver. The driver only provides personal
+    // identity documents (KTP = ID card, SIM = driving licence) + profile photo.
     return [
       { key: "ktpFile", column: "ktp_url", label: "KTP", required: true, folder: "ktp", kind: "document" },
       { key: "simFile", column: "sim_url", label: "SIM", required: true, folder: "sim", kind: "document" },
-      { key: "stnkFile", column: "stnk_url", label: "STNK", required: true, folder: "stnk", kind: "document" },
-      {
-        key: "vehiclePhotoFile",
-        column: "vehicle_photo_url",
-        label: "Vehicle Photo",
-        required: true,
-        folder: "vehicle-photo",
-        kind: "image",
-      },
       {
         key: "photoFile",
         column: "photo_url",
@@ -54,6 +48,8 @@ export function getPendingDocumentDefinitions(role) {
 
 export function getPendingRequiredFields(role) {
   if (role === "driver") {
+    // Vehicle fields (plate/type/fuel/capacity/efficiency) are no longer
+    // collected from the driver — they live on the fleet vehicle record.
     return [
       "full_name",
       "username",
@@ -65,11 +61,6 @@ export function getPendingRequiredFields(role) {
       "address_detail",
       "emergency_contact_name",
       "emergency_contact_phone",
-      "plate",
-      "vehicle_type",
-      "fuel_type",
-      "capacity_bag",
-      "fuel_efficiency_kmpl",
     ]
   }
 

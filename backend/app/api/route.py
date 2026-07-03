@@ -95,7 +95,14 @@ def get_route(route_id: str, user=Depends(operations_only)):
 
 @router.post("/routes/{route_id}/assign-driver")
 def assign_driver(route_id: str, payload: AssignDriverRequest, user=Depends(operations_only)):
-    return {"data": assign_route_to_driver(route_id, payload.driver_id)}
+    return {
+        "data": assign_route_to_driver(
+            route_id,
+            payload.driver_id,
+            override_reason=payload.override_reason,
+            assigned_by=user.get("id"),
+        )
+    }
 
 
 @router.get("/routes/{route_id}/driver-recommendations")

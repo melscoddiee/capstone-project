@@ -76,6 +76,13 @@ class AdjustClusterRequest(BaseModel):
 
 class AssignDriverRequest(BaseModel):
     driver_id: str
+    override_reason: Optional[str] = Field(default=None, max_length=500)
+
+
+class DriverUnavailabilityRequest(BaseModel):
+    unavailable_date: str
+    reason_type: Optional[str] = Field(default="other", max_length=50)
+    reason_note: Optional[str] = Field(default=None, max_length=500)
 
 
 class CompleteStopRequest(BaseModel):
@@ -108,6 +115,7 @@ class DriverRouteIssueRequest(BaseModel):
     reason: str = Field(..., min_length=1, max_length=1000)
     issue_type: Optional[str] = Field(default=None, max_length=100)
     evidence_photo_urls: list[str] = Field(default_factory=list, max_items=6)
+    also_unavailable: Optional[bool] = Field(default=False)
 
     @validator("evidence_photo_urls", each_item=True)
     def validate_evidence_photo_url(cls, value):

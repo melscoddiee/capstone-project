@@ -106,3 +106,18 @@ export async function pushDriverLocation(routeId, payload) {
   const response = await api.post(`/driver/me/routes/${routeId}/location`, payload)
   return response.data.data || null
 }
+
+export async function getMyUnavailability() {
+  const response = await api.get("/driver/me/unavailability")
+  return response.data.data || []
+}
+
+export async function reportMyUnavailability(payload) {
+  const response = await api.post("/driver/me/unavailability", payload)
+  return response.data.data || null
+}
+
+export async function cancelMyUnavailability(unavailabilityId) {
+  const response = await api.delete(`/driver/me/unavailability/${unavailabilityId}`)
+  return response.data.data || null
+}

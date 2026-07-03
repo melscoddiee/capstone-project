@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom"
 
 import PendingWorkspaceLayout from "../../components/layout/PendingWorkspaceLayout"
 import DashboardIcon from "../../components/layout/DashboardIcon"
+import DriverUnavailabilitySection from "../../components/driver/DriverUnavailabilitySection"
 import logo from "../../assets/images/logo.jpg"
 import ApprovalRedirectScreen from "../../components/ui/ApprovalRedirectScreen"
 import ConfirmDialog from "../../components/ui/ConfirmDialog"
@@ -30,9 +31,7 @@ import {
   DRIVER_DOCUMENT_ACCEPT,
   getCapacityOptionsByVehicleType,
   getFuelEfficiencyOptions,
-  DRIVER_FUEL_TYPE_OPTIONS,
   DRIVER_IMAGE_ACCEPT,
-  DRIVER_VEHICLE_TYPE_OPTIONS,
   buildDriverAddress,
   getBaliCityRegencyOptions,
   getBaliDistrictOptions,
@@ -153,32 +152,10 @@ function canShowDriverCode(user, isPendingWorkspace) {
   return Boolean(user?.driver_code) || user?.status === APPROVAL_STATUS.APPROVED
 }
 
-function formatCapacity(value) {
-  if (!value && value !== 0) return "-"
-  return `${value} bags`
-}
-
-function formatFuelEfficiency(value) {
-  if (!value && value !== 0) return "-"
-  return `${value} km/L`
-}
-
 function toSentenceCase(value) {
   return String(value || "")
     .toLowerCase()
     .replace(/\b\w/g, (char) => char.toUpperCase())
-}
-
-function validatePlateNumber(value) {
-  const normalized = String(value || "").trim().toUpperCase()
-  if (!normalized) return "Plate number is required."
-
-  const relaxedPlatePattern = /^[A-Z]{1,2}[-\s]?\d{1,4}[-\s]?[A-Z]{0,3}$/
-  if (!relaxedPlatePattern.test(normalized)) {
-    return "Plate number format is not valid. Example: DK 8123 AB."
-  }
-
-  return ""
 }
 
 function DetailRow({ icon, label, value }) {
@@ -250,11 +227,11 @@ function MobileDriverProfileHome({
             </span>
             <div className="flex-1 min-w-0">
               <strong className="block text-slate-900 dark:text-white font-bold text-base truncate">
-                {form.vehicle_type || "Vehicle Info"}
+                Ditetapkan operasional
               </strong>
-              <small className="block text-slate-500 dark:text-slate-400 text-sm mt-0.5 truncate">
-                Plat: {form.plate || "-"} • Kapasitas: {formatCapacity(form.capacity_bag)}
-              </small>
+              {/* <small className="block text-slate-500 dark:text-slate-400 text-sm mt-0.5">
+                Kendaraan, plat &amp; kapasitas diatur tim operasional. Truk untuk tugasmu (beserta platnya) tampil di rute aktif.
+              </small> */}
             </div>
           </div>
         </div>
@@ -280,6 +257,8 @@ function MobileDriverProfileHome({
             </div>
             <DashboardIcon name="chevronRight" className="w-5 h-5 text-slate-500" />
           </button> */}
+
+          <DriverUnavailabilitySection />
 
           <button type="button" onClick={onLogout} className="driver-mobile-menu-item logout-variant">
             <div className="flex items-center gap-3">
@@ -337,8 +316,8 @@ function DocumentStatusCard({ label, uploaded, onOpen }) {
 
 function MobileOnboardingProgress({ step }) {
   return (
-    <div className="driver-mobile-onboarding-progress" aria-label={`Step ${step} of 4`}>
-      {[1, 2, 3, 4].map((item) => (
+    <div className="driver-mobile-onboarding-progress" aria-label={`Step ${step} of 3`}>
+      {[1, 2, 3].map((item) => (
         <span key={item} className={item <= step ? "active" : ""} />
       ))}
     </div>
@@ -358,7 +337,7 @@ function MobileOnboardingHeader({ step, onBack, onLogout }) {
       </button>
       <div className="driver-mobile-onboarding-header-title">
         <span>Driver onboarding</span>
-        <strong>Step {step} of 4</strong>
+        <strong>Step {step} of 3</strong>
       </div>
       <button
         type="button"
@@ -401,7 +380,7 @@ function MobilePendingChecklist({ user, progress }) {
     },
     {
       title: t("driver.onboarding.document_upload", "Document Upload"),
-      subtitle: t("driver.onboarding.document_upload_desc", "Upload KTP, SIM, and STNK."),
+      subtitle: t("driver.onboarding.document_upload_desc", "Upload your KTP and SIM."),
       state: hasDocuments ? "done" : hasSubmitted ? "done" : (hasCoreData ? "active" : "pending"),
       icon: hasDocuments || hasSubmitted ? "check" : "",
     },
@@ -549,7 +528,6 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
   const roleStatusLabel = toSentenceCase(roleLabel)
   const hasProfilePhotoDocument = documents.some((item) => item.column === "photo_url")
   const showProfilePhotoSection = isDriver && hasProfilePhotoDocument
-  const showVehicleSection = isDriver
   const documentsSectionTitle = role === "procurement_staff" ? "Employment Verification" : "Documents"
   const documentsSectionDescription = role === "procurement_staff"
     ? "Upload your employee ID card or assignment letter in JPG, PNG, or PDF format."
@@ -576,28 +554,10 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
       },
     [documents]
   )
-  const vehiclePhotoDocument = useMemo(
-    () =>
-      documents.find((item) => item.key === "vehiclePhotoFile") || {
-        key: "vehiclePhotoFile",
-        column: "vehicle_photo_url",
-        label: "Vehicle Photo",
-        kind: "image",
-      },
-    [documents]
-  )
   const cityRegencyOptions = useMemo(() => getBaliCityRegencyOptions(), [])
   const districtOptions = useMemo(
     () => getBaliDistrictOptions(form.address_city_regency),
     [form.address_city_regency]
-  )
-  const capacityOptions = useMemo(
-    () => getCapacityOptionsByVehicleType(form.vehicle_type),
-    [form.vehicle_type]
-  )
-  const fuelEfficiencyOptions = useMemo(
-    () => getFuelEfficiencyOptions(form.vehicle_type, form.fuel_type),
-    [form.fuel_type, form.vehicle_type]
   )
 
   useEffect(() => {
@@ -740,11 +700,6 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
     : files.photoFile
       ? URL.createObjectURL(files.photoFile)
       : signedDocumentUrls[user?.photo_url] || ""
-  const vehiclePhotoUrl = removedDocuments.vehicle_photo_url
-    ? ""
-    : files.vehiclePhotoFile
-      ? URL.createObjectURL(files.vehiclePhotoFile)
-      : signedDocumentUrls[user?.vehicle_photo_url] || ""
 
   const fieldErrors = {
     full_name: validateRequired(form.full_name, "Full name is required."),
@@ -774,17 +729,13 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
     emergency_contact_phone: isDriver
       ? validatePhoneNumber(form.emergency_contact_phone, fallbackTranslate)
       : "",
-    plate: isDriver ? validatePlateNumber(form.plate) : "",
-    vehicle_type: isDriver
-      ? validateRequired(form.vehicle_type, "Vehicle type is required.")
-      : "",
-    fuel_type: isDriver ? validateRequired(form.fuel_type, "Fuel type is required.") : "",
-    capacity_bag: isDriver
-      ? validateRequired(form.capacity_bag, "Capacity selection is required.")
-      : "",
-    fuel_efficiency_kmpl: isDriver
-      ? validateRequired(form.fuel_efficiency_kmpl, "Fuel efficiency selection is required.")
-      : "",
+    // Plate + vehicle specs belong to the fleet vehicle record (admin-managed),
+    // not the driver — no longer collected in onboarding.
+    plate: "",
+    vehicle_type: "",
+    fuel_type: "",
+    capacity_bag: "",
+    fuel_efficiency_kmpl: "",
   }
   const draftFieldErrors = {
     full_name: validateRequired(form.full_name, "Full name is required."),
@@ -793,7 +744,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
     emergency_contact_phone: form.emergency_contact_phone
       ? validatePhoneNumber(form.emergency_contact_phone, fallbackTranslate)
       : "",
-    plate: form.plate ? validatePlateNumber(form.plate) : "",
+    plate: "",
   }
 
   const requiredFieldKeys = getPendingRequiredFields(role)
@@ -1180,13 +1131,8 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
           address: buildDriverAddress(form) || null,
           emergency_contact_name: form.emergency_contact_name.trim(),
           emergency_contact_phone: form.emergency_contact_phone.trim(),
-          plate: form.plate.trim(),
-          vehicle_type: form.vehicle_type.trim(),
-          fuel_type: form.fuel_type.trim(),
-          capacity_bag: form.capacity_bag ? Number(form.capacity_bag) : null,
-          fuel_efficiency_kmpl: form.fuel_efficiency_kmpl
-            ? Number(form.fuel_efficiency_kmpl)
-            : null,
+          // Vehicle fields (plate/type/fuel/capacity/efficiency) are NOT written
+          // from onboarding — they live on the fleet vehicle record (operations).
         })
       }
 
@@ -1326,10 +1272,6 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
         subtitle: "Where are you located?",
       },
       3: {
-        title: "Vehicle Info",
-        subtitle: "Details about your operating vehicle.",
-      },
-      4: {
         title: "Required Documents",
         subtitle: "Please upload clear photos. Max 5MB per file.",
       },
@@ -1341,7 +1283,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
     const mobileSaveHint = isPendingWorkspace
       ? "Progress bisa disimpan sebagai draft kapan saja sebelum submit."
       : "Perubahan di langkah ini bisa langsung disimpan kapan saja."
-    const showMobileSaveAction = mobileOnboardingStep < 4 || isPendingWorkspace
+    const showMobileSaveAction = mobileOnboardingStep < 3 || isPendingWorkspace
 
     const handleMobileStepBack = () => {
       if (mobileOnboardingStep > 1) {
@@ -1569,114 +1511,6 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
             ) : null}
 
             {mobileOnboardingStep === 3 ? (
-              <div className="driver-mobile-onboarding-fields">
-                <FieldBlock label="License Plate" required>
-                  <Input
-                    placeholder="E.G., DK 8123 AB"
-                    value={form.plate}
-                    onChange={(event) => handleChange("plate", event.target.value)}
-                    onBlur={() => setTouched((current) => ({ ...current, plate: true }))}
-                    error={touched.plate ? fieldErrors.plate : ""}
-                  />
-                </FieldBlock>
-
-                <FieldBlock label="Vehicle Type" required>
-                  <Select
-                    containerClassName="driver-mobile-onboarding-select"
-                    value={form.vehicle_type}
-                    onChange={(event) => handleChange("vehicle_type", event.target.value)}
-                    error={touched.vehicle_type ? fieldErrors.vehicle_type : ""}
-                  >
-                    <option value="">Select type...</option>
-                    {DRIVER_VEHICLE_TYPE_OPTIONS.map((option) => (
-                      <option key={option} value={option}>
-                        {option}
-                      </option>
-                    ))}
-                  </Select>
-                </FieldBlock>
-
-                <FieldBlock label="Fuel Type" required>
-                  <Select
-                    containerClassName="driver-mobile-onboarding-select"
-                    value={form.fuel_type}
-                    onChange={(event) => handleChange("fuel_type", event.target.value)}
-                    error={touched.fuel_type ? fieldErrors.fuel_type : ""}
-                  >
-                    <option value="">Select fuel...</option>
-                    {DRIVER_FUEL_TYPE_OPTIONS.map((option) => (
-                      <option key={option} value={option}>
-                        {option}
-                      </option>
-                    ))}
-                  </Select>
-                </FieldBlock>
-
-                <FieldBlock label="Capacity (Bags/Ton)" required>
-                  <Select
-                    containerClassName="driver-mobile-onboarding-select"
-                    value={form.capacity_bag}
-                    onChange={(event) => handleChange("capacity_bag", event.target.value)}
-                    disabled={!form.vehicle_type || !capacityOptions.length}
-                    error={touched.capacity_bag ? fieldErrors.capacity_bag : ""}
-                  >
-                    <option value="">Select capacity...</option>
-                    {capacityOptions.map((option) => (
-                      <option key={option} value={option}>
-                        {option} bags
-                      </option>
-                    ))}
-                  </Select>
-                </FieldBlock>
-
-                <FieldBlock label="Fuel Efficiency (km/L)" required>
-                  <Select
-                    containerClassName="driver-mobile-onboarding-select"
-                    value={form.fuel_efficiency_kmpl}
-                    onChange={(event) =>
-                      handleChange("fuel_efficiency_kmpl", event.target.value)
-                    }
-                    disabled={!form.vehicle_type || !form.fuel_type || !fuelEfficiencyOptions.length}
-                    error={
-                      touched.fuel_efficiency_kmpl
-                        ? fieldErrors.fuel_efficiency_kmpl
-                        : ""
-                    }
-                  >
-                    <option value="">Select efficiency...</option>
-                    {fuelEfficiencyOptions.map((option) => (
-                      <option key={option} value={option}>
-                        {`${option} km/L`}
-                      </option>
-                    ))}
-                  </Select>
-                </FieldBlock>
-
-                <FieldBlock label="Vehicle Photo" required>
-                  <UploadBox
-                    label="Vehicle Photo"
-                    required
-                    requirementLabel="Required"
-                    file={files.vehiclePhotoFile}
-                    previewUrl={vehiclePhotoUrl}
-                    accept={DRIVER_IMAGE_ACCEPT}
-                    helperText="JPG, PNG"
-                    actionLabel="Change Photo"
-                    emptyActionLabel="Tap to upload vehicle photo"
-                    statusLabel={vehiclePhotoUrl || files.vehiclePhotoFile ? "Uploaded" : ""}
-                    error={fileErrors.vehiclePhotoFile}
-                    onOpen={
-                      user?.vehicle_photo_url
-                        ? () => openDocument(user.vehicle_photo_url)
-                        : null
-                    }
-                    onChange={(file) => handleFileChange(vehiclePhotoDocument, file)}
-                  />
-                </FieldBlock>
-              </div>
-            ) : null}
-
-            {mobileOnboardingStep === 4 ? (
               <div className="driver-mobile-onboarding-uploads">
                 {mobileRequiredDocuments.map((document) => {
                   const previewUrl = removedDocuments[document.column]
@@ -1740,10 +1574,10 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
             >
               {mobileOnboardingStep === 1 ? "Cancel" : "Back"}
             </button>
-            {mobileOnboardingStep < 4 ? (
+            {mobileOnboardingStep < 3 ? (
               <button
                 type="button"
-                onClick={() => setMobileOnboardingStep((current) => Math.min(4, current + 1))}
+                onClick={() => setMobileOnboardingStep((current) => Math.min(3, current + 1))}
                 className="driver-mobile-onboarding-footer-primary"
               >
                 Next Step
@@ -2071,131 +1905,6 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
             </div>
           </SectionCard>
 
-          {showVehicleSection ? (
-            <SectionCard
-              icon="truck"
-              title="Vehicle Information"
-              description="Vehicle basics used during driver access review."
-            >
-              <div className="grid gap-4 md:grid-cols-2">
-                <FieldBlock label="License Plate" required>
-                  <Input
-                    placeholder="License Plate"
-                    value={form.plate}
-                    onChange={(event) => handleChange("plate", event.target.value)}
-                    onBlur={() => setTouched((current) => ({ ...current, plate: true }))}
-                    hint="Format fleksibel. Contoh: DK 8123 AB atau B-1234-XYZ"
-                    error={touched.plate ? fieldErrors.plate : ""}
-                  />
-                </FieldBlock>
-
-                <FieldBlock label="Vehicle Type" required>
-                  <Select
-                    value={form.vehicle_type}
-                    onChange={(event) => handleChange("vehicle_type", event.target.value)}
-                    error={touched.vehicle_type ? fieldErrors.vehicle_type : ""}
-                  >
-                    <option value="">Select vehicle type</option>
-                    {DRIVER_VEHICLE_TYPE_OPTIONS.map((option) => (
-                      <option key={option} value={option}>
-                        {option}
-                      </option>
-                    ))}
-                  </Select>
-                </FieldBlock>
-
-                <FieldBlock label="Fuel Type" required>
-                  <Select
-                    value={form.fuel_type}
-                    onChange={(event) => handleChange("fuel_type", event.target.value)}
-                    error={touched.fuel_type ? fieldErrors.fuel_type : ""}
-                  >
-                    <option value="">Select fuel type</option>
-                    {DRIVER_FUEL_TYPE_OPTIONS.map((option) => (
-                      <option key={option} value={option}>
-                        {option}
-                      </option>
-                    ))}
-                  </Select>
-                </FieldBlock>
-
-                <FieldBlock label="Capacity (Bags)" required>
-                  <Select
-                    value={form.capacity_bag}
-                    onChange={(event) => handleChange("capacity_bag", event.target.value)}
-                    hint={
-                      form.vehicle_type
-                        ? "Pilihan kapasitas disesuaikan dari tipe kendaraan."
-                        : "Pilih vehicle type dulu supaya kapasitas muncul."
-                    }
-                    disabled={!form.vehicle_type || !capacityOptions.length}
-                    error={touched.capacity_bag ? fieldErrors.capacity_bag : ""}
-                  >
-                    <option value="">Select capacity</option>
-                    {capacityOptions.map((option) => (
-                      <option key={option} value={option}>
-                        {option} bags
-                      </option>
-                    ))}
-                  </Select>
-                </FieldBlock>
-
-                <FieldBlock label="Fuel Efficiency (km/L)" required>
-                  <Select
-                    value={form.fuel_efficiency_kmpl}
-                    onChange={(event) =>
-                      handleChange("fuel_efficiency_kmpl", event.target.value)
-                    }
-                    hint={
-                      form.vehicle_type && form.fuel_type
-                        ? "Pilihan efisiensi mengikuti tipe kendaraan dan jenis BBM."
-                        : "Pilih vehicle type dan fuel type dulu."
-                    }
-                    disabled={!form.vehicle_type || !form.fuel_type || !fuelEfficiencyOptions.length}
-                    error={
-                      touched.fuel_efficiency_kmpl
-                        ? fieldErrors.fuel_efficiency_kmpl
-                        : ""
-                    }
-                  >
-                    <option value="">Select fuel efficiency</option>
-                    {fuelEfficiencyOptions.map((option) => (
-                      <option key={option} value={option}>
-                        {`${option} km/L`}
-                      </option>
-                    ))}
-                  </Select>
-                </FieldBlock>
-
-                <div className="md:col-span-2">
-                  <FieldBlock label="Vehicle Photo" required>
-                    <UploadBox
-                      label="Vehicle Photo"
-                      required
-                      requirementLabel="Required"
-                      file={files.vehiclePhotoFile}
-                      previewUrl={vehiclePhotoUrl}
-                      accept={DRIVER_IMAGE_ACCEPT}
-                      helperText="JPG, PNG"
-                      actionLabel="Change Photo"
-                      emptyActionLabel="Upload Photo"
-                      statusLabel={vehiclePhotoUrl || files.vehiclePhotoFile ? "Uploaded" : ""}
-                      error={fileErrors.vehiclePhotoFile}
-                      onOpen={
-                        user?.vehicle_photo_url
-                          ? () => openDocument(user.vehicle_photo_url)
-                          : null
-                      }
-                      onChange={(file) =>
-                        handleFileChange(vehiclePhotoDocument, file)
-                      }
-                    />
-                  </FieldBlock>
-                </div>
-              </div>
-            </SectionCard>
-          ) : null}
-
           <SectionCard
             icon="file"
             title={documentsSectionTitle}
@@ -2297,7 +2006,6 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
             roleLabel={roleLabel}
             siteLabel={siteLabel}
             heroPhotoUrl={heroPhotoUrl}
-            vehiclePhotoUrl={vehiclePhotoUrl}
             documents={documents}
             localProfileSnapshot={localProfileSnapshot}
             fullAddress={fullAddress}
@@ -2497,33 +2205,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
             {isDriver ? <DetailRow icon="shield" label="Site" value={siteLabel} /> : null}
           </SectionCard>
 
-          {showVehicleSection ? (
-            <SectionCard
-              icon="truck"
-              title="Vehicle Information"
-              description="Vehicle basics used during driver access review."
-            >
-              <div className="grid gap-5 lg:grid-cols-[240px_1fr]">
-                <div className="overflow-hidden rounded-[24px] border border-slate-200 bg-slate-50">
-                  {vehiclePhotoUrl ? (
-                    <img src={vehiclePhotoUrl} alt="Vehicle" className="h-full w-full object-cover" />
-                  ) : (
-                    <div className="flex h-[220px] items-center justify-center px-6 text-center text-sm text-slate-400">
-                      Vehicle photo will appear here after upload.
-                    </div>
-                  )}
-                </div>
-
-                <div>
-                  <DetailRow icon="truck" label="License Plate" value={form.plate} />
-                  <DetailRow icon="layers" label="Vehicle Type" value={form.vehicle_type} />
-                  <DetailRow icon="activity" label="Fuel Type" value={form.fuel_type} />
-                  <DetailRow icon="clipboard" label="Capacity" value={formatCapacity(form.capacity_bag)} />
-                  <DetailRow icon="info" label="Fuel Efficiency" value={formatFuelEfficiency(form.fuel_efficiency_kmpl)} />
-                </div>
-              </div>
-            </SectionCard>
-          ) : (
+          {(
             <SectionCard
               icon="shield"
               title="Account Status"

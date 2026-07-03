@@ -4,13 +4,21 @@ from sqlalchemy import text
 from app.api.auth import get_current_user
 from app.dependencies.auth import get_engine
 from app.schemas.driver import DriverProfileUpdateRequest
-from app.schemas.route import CompleteStopRequest, DriverLocationUpdateRequest, DriverRouteIssueRequest
+from app.schemas.route import (
+    CompleteStopRequest,
+    DriverLocationUpdateRequest,
+    DriverRouteIssueRequest,
+    DriverUnavailabilityRequest,
+)
 from app.services.driver_service import update_driver_profile
 from app.services.route_service import (
+    cancel_driver_unavailability_for_profile,
     complete_driver_stop,
     get_driver_dashboard,
     interrupt_driver_route,
+    list_driver_unavailability_for_profile,
     reject_driver_route,
+    report_driver_unavailability,
     start_driver_route,
     update_driver_location,
 )
@@ -72,6 +80,7 @@ def reject_route(route_id: str, payload: DriverRouteIssueRequest, user=Depends(d
             reason=payload.reason,
             issue_type=payload.issue_type,
             evidence_photo_urls=payload.evidence_photo_urls,
+            also_unavailable=payload.also_unavailable,
         )
     }
 
@@ -85,8 +94,31 @@ def interrupt_route(route_id: str, payload: DriverRouteIssueRequest, user=Depend
             reason=payload.reason,
             issue_type=payload.issue_type,
             evidence_photo_urls=payload.evidence_photo_urls,
+            also_unavailable=payload.also_unavailable,
         )
     }
+
+
+@router.get("/me/unavailability")
+def get_my_unavailability(user=Depends(driver_only)):
+    return {"data": list_driver_unavailability_for_profile(user["id"])}
+
+
+@router.post("/me/unavailability")
+def post_my_unavailability(payload: DriverUnavailabilityRequest, user=Depends(driver_only)):
+    return {
+        "data": report_driver_unavailability(
+            user["id"],
+            payload.unavailable_date,
+            reason_type=payload.reason_type,
+            reason_note=payload.reason_note,
+        )
+    }
+
+
+@router.delete("/me/unavailability/{unavailability_id}")
+def delete_my_unavailability(unavailability_id: str, user=Depends(driver_only)):
+    return {"data": cancel_driver_unavailability_for_profile(user["id"], unavailability_id)}
 
 
 @router.post("/me/routes/{route_id}/stops/{stop_id}/complete")

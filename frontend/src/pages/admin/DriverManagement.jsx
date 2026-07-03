@@ -9,13 +9,40 @@ import {
 } from "../../lib/resourceApi"
 
 export default function DriverManagementPage() {
-  const { t, language } = usePreferences()
-  const locale = language === "id" ? "id-ID" : "en-US"
+  const { t } = usePreferences()
 
   const driverStatusOptions = [
     { value: "active", label: t("status.active", "Active") },
     { value: "inactive", label: t("status.inactive", "Inactive") },
   ]
+
+  const availabilityMeta = {
+    available: {
+      label: t("resource.availability_available", "Tersedia"),
+      className: "bg-emerald-100 text-emerald-700",
+    },
+    busy: {
+      label: t("resource.availability_busy", "Bertugas"),
+      className: "bg-amber-100 text-amber-700",
+    },
+    full: {
+      label: t("resource.availability_full", "Penuh"),
+      className: "bg-red-100 text-red-700",
+    },
+    unavailable: {
+      label: t("resource.availability_unavailable", "Cuti"),
+      className: "bg-purple-100 text-purple-700",
+    },
+  }
+
+  const renderAvailability = (row) => {
+    const meta = availabilityMeta[row.availability] || availabilityMeta.available
+    return (
+      <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${meta.className}`}>
+        {meta.label}
+      </span>
+    )
+  }
 
   const loadContext = useCallback(async () => ({
     vehicleOptions: await getVehicleOptions(),
@@ -40,24 +67,18 @@ export default function DriverManagementPage() {
       )}
       searchPlaceholder={t("resource.driver_search", "Search driver ID, name, phone, or vehicle")}
       stats={[
-        { label: t("pickup.total_jobs", "Total Jobs"), getValue: (rows) => rows.length },
-        { label: t("status.active", "Active"), getValue: (rows) => rows.filter((item) => item.status === "active").length },
-        { label: t("status.inactive", "Inactive"), getValue: (rows) => rows.filter((item) => item.status !== "active").length },
+        { label: t("resource.total_active", "Total aktif"), getValue: (rows) => rows.filter((item) => item.status === "active").length },
+        { label: t("resource.available_now", "Tersedia sekarang"), getValue: (rows) => rows.filter((item) => item.status === "active" && item.availability === "available").length },
+        { label: t("resource.on_duty", "Sedang bertugas"), getValue: (rows) => rows.filter((item) => item.status === "active" && item.availability && item.availability !== "available").length },
       ]}
       columns={[
         { label: "Driver ID", accessor: "driver_code" },
         { label: t("common.full_name", "Full Name"), accessor: "full_name" },
         { label: t("common.phone_number", "Phone Number"), accessor: "phone" },
-        { label: "Default Vehicle", accessor: "default_vehicle_code" },
         { label: t("route_opt.status", "Status"), accessor: "status", type: "status" },
-        {
-          label: t("pickup.column_created", "Created"),
-          accessor: (row) => (row.created_at ? new Date(row.created_at).toLocaleString(locale) : "-"),
-        },
-        {
-          label: "Updated At",
-          accessor: (row) => (row.updated_at ? new Date(row.updated_at).toLocaleString(locale) : "-"),
-        },
+        { label: t("resource.availability", "Ketersediaan"), accessor: renderAvailability },
+        { label: t("resource.active_routes", "Rute aktif"), accessor: (row) => row.active_route_count ?? 0 },
+        { label: t("resource.routes_today", "Hari ini"), accessor: (row) => row.today_route_count ?? 0 },
       ]}
       formFields={[
         { name: "driver_code", label: "Driver ID", readOnly: true, placeholder: "DRV-ECO-001" },

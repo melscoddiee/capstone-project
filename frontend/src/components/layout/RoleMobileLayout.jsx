@@ -220,10 +220,6 @@ export default function RoleMobileLayout({
                 </div>
               </div>
 
-              <span className="role-mobile-header-bell hidden h-11 w-11 items-center justify-center rounded-full text-slate-400 dark:text-slate-300">
-                <DashboardIcon name="bell" className="h-7 w-7" />
-              </span>
-
               <WorkspaceActionGroup className="role-mobile-header-actions ml-auto bg-white/10 px-2 py-2">
                 <WorkspaceActionButton
                   onClick={handleBack}

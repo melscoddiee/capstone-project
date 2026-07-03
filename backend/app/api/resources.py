@@ -7,12 +7,18 @@ from app.schemas.resource import (
     DepotCreate,
     DepotUpdate,
     DriverResourceUpdate,
+    DriverUnavailabilityCreate,
     PickupNodeCreate,
     PickupNodeUpdate,
     PickupScheduleCreate,
     PickupScheduleUpdate,
     VehicleCreate,
     VehicleUpdate,
+)
+from app.services.route_service import (
+    admin_cancel_driver_unavailability,
+    admin_create_driver_unavailability,
+    admin_list_driver_unavailability,
 )
 from app.services.resource_service import (
     create_depot,
@@ -106,6 +112,29 @@ def put_driver(row_id: str, payload: DriverResourceUpdate, user=Depends(admin_on
 @router.put("/drivers/{row_id}/toggle-active")
 def put_driver_toggle(row_id: str, user=Depends(admin_only)):
     return {"data": toggle_driver_status(row_id)}
+
+
+@router.get("/driver-unavailability")
+def get_driver_unavailability(user=Depends(admin_only)):
+    return {"data": admin_list_driver_unavailability()}
+
+
+@router.post("/driver-unavailability")
+def post_driver_unavailability(payload: DriverUnavailabilityCreate, user=Depends(admin_only)):
+    return {
+        "data": admin_create_driver_unavailability(
+            str(payload.driver_id),
+            payload.unavailable_date.isoformat(),
+            reason_type=payload.reason_type,
+            reason_note=payload.reason_note,
+            created_by=user.get("id"),
+        )
+    }
+
+
+@router.delete("/driver-unavailability/{unavailability_id}")
+def delete_driver_unavailability(unavailability_id: str, user=Depends(admin_only)):
+    return {"data": admin_cancel_driver_unavailability(unavailability_id)}
 
 
 @router.get("/pickup-nodes")

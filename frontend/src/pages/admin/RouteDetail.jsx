@@ -113,7 +113,9 @@ export default function RouteDetailPage() {
   const [error, setError] = useState("")
   const [drivers, setDrivers] = useState([])
   const [driverRecommendations, setDriverRecommendations] = useState([])
+  const [allRankedDrivers, setAllRankedDrivers] = useState([])
   const [selectedDriverId, setSelectedDriverId] = useState("")
+  const [overrideReason, setOverrideReason] = useState("")
   const [assigning, setAssigning] = useState(false)
   const [loadingRecommendations, setLoadingRecommendations] = useState(false)
   const [runRoutes, setRunRoutes] = useState([])
@@ -205,9 +207,11 @@ export default function RouteDetailPage() {
         const payload = await getRouteDriverRecommendations(routeId)
         if (!active) return
         setDriverRecommendations(payload?.recommended || [])
+        setAllRankedDrivers(payload?.all_ranked || [])
       } catch {
         if (!active) return
         setDriverRecommendations([])
+        setAllRankedDrivers([])
       } finally {
         if (active) setLoadingRecommendations(false)
       }
@@ -358,20 +362,44 @@ export default function RouteDetailPage() {
     navigate(`/admin/route/${targetRoute.route_id}?${nextParams.toString()}`)
   }
 
+  const rankedByDriverId = useMemo(() => {
+    const map = new Map()
+    allRankedDrivers.forEach((item) => map.set(item.driver_id, item))
+    return map
+  }, [allRankedDrivers])
+
+  const recommendedTop = driverRecommendations[0] || null
+  const selectedRanked = selectedDriverId ? rankedByDriverId.get(selectedDriverId) : null
+  const isRiskySelection = Boolean(
+    selectedRanked &&
+      (selectedRanked.availability !== "available" ||
+        selectedRanked.rank > 5 ||
+        selectedRanked.same_date_assignment_count >= 2)
+  )
+  const overrideReasonRequired = isRiskySelection
+  const overrideReasonMissing = overrideReasonRequired && !overrideReason
+
   async function handleAssignDriver() {
     if (!selectedDriverId || !routeDetail?.route_id) return
+    if (overrideReasonMissing) return
 
     setAssigning(true)
     setError("")
 
     try {
-      await assignRouteDriver(routeDetail.route_id, selectedDriverId)
+      await assignRouteDriver(
+        routeDetail.route_id,
+        selectedDriverId,
+        overrideReasonRequired ? overrideReason : null
+      )
       const [refreshed, refreshedRecommendations] = await Promise.all([
         getRouteDetail(routeDetail.route_id),
         getRouteDriverRecommendations(routeDetail.route_id),
       ])
       setRouteDetail(refreshed)
       setDriverRecommendations(refreshedRecommendations?.recommended || [])
+      setAllRankedDrivers(refreshedRecommendations?.all_ranked || [])
+      setOverrideReason("")
     } catch (err) {
       setError(err.message || t("route_detail.error_assign", "Failed to assign driver"))
     } finally {
@@ -724,17 +752,75 @@ export default function RouteDetailPage() {
                   className="w-full rounded-2xl px-4 py-3 text-sm"
                 >
                   <option value="">{t("route_detail.select_active_driver", "Select active driver")}</option>
-                  {drivers.map((driver) => (
-                    <option key={driver.id} value={driver.id}>
-                      {driver.driver_code} - {driver.full_name}
-                    </option>
-                  ))}
+                  {drivers.map((driver) => {
+                    const ranked = rankedByDriverId.get(driver.id)
+                    let suffix = ""
+                    if (ranked) {
+                      if (ranked.availability === "unavailable") {
+                        suffix = ` · ${t("route_detail.dropdown_on_leave", "on leave (locked)")}`
+                      } else if (ranked.availability !== "available") {
+                        suffix = ` · ${t("route_detail.dropdown_locked", "on duty (locked)")}`
+                      } else {
+                        suffix = ` · #${ranked.rank} · ${t("route_detail.dropdown_score", "score")} ${ranked.score} · ${ranked.same_date_assignment_count} ${t("route_detail.dropdown_today", "routes today")}`
+                      }
+                    }
+                    return (
+                      <option key={driver.id} value={driver.id}>
+                        {driver.driver_code} - {driver.full_name}{suffix}
+                      </option>
+                    )
+                  })}
                 </Select>
+
+                {isRiskySelection ? (
+                  <div className="rounded-2xl border-l-4 border-amber-400 bg-amber-50 px-4 py-3 dark:border-amber-500/70 dark:bg-amber-500/10">
+                    <p className="text-sm font-semibold text-amber-800 dark:text-amber-200">
+                      {t("route_detail.override_warning_title", "You are choosing outside the recommendation")}
+                    </p>
+                    <p className="mt-1 text-sm leading-6 text-amber-700 dark:text-amber-300">
+                      {selectedRanked && recommendedTop
+                        ? t(
+                            "route_detail.override_warning_body",
+                            "This driver is rank #{rank} (score {score}) vs. the top recommendation (score {topScore}). It has {load} route(s) on this service date."
+                          )
+                            .replace("{rank}", selectedRanked.rank)
+                            .replace("{score}", selectedRanked.score)
+                            .replace("{topScore}", recommendedTop.score)
+                            .replace("{load}", selectedRanked.same_date_assignment_count)
+                        : t("route_detail.override_warning_generic", "This driver is not on the recommended shortlist.")}
+                    </p>
+                    <div className="mt-3">
+                      <label className="block text-xs font-medium text-amber-800 dark:text-amber-200">
+                        {t("route_detail.override_reason_label", "Reason for choosing this driver")}
+                        <span className="text-red-600"> *</span>
+                      </label>
+                      <Select
+                        value={overrideReason}
+                        onChange={(event) => setOverrideReason(event.target.value)}
+                        className="mt-1 w-full rounded-2xl px-4 py-3 text-sm"
+                      >
+                        <option value="">{t("route_detail.override_reason_placeholder", "Select a reason…")}</option>
+                        <option value="customer_request">{t("route_detail.override_reason_customer", "Customer request")}</option>
+                        <option value="vehicle_issue">{t("route_detail.override_reason_vehicle", "Vehicle issue")}</option>
+                        <option value="driver_preference">{t("route_detail.override_reason_driver", "Driver preference")}</option>
+                        <option value="other">{t("route_detail.override_reason_other", "Other")}</option>
+                      </Select>
+                    </div>
+                  </div>
+                ) : null}
+
                 <div className="max-w-xs">
-                  <Button onClick={handleAssignDriver} loading={assigning} disabled={!selectedDriverId}>
+                  <Button
+                    onClick={handleAssignDriver}
+                    loading={assigning}
+                    disabled={!selectedDriverId || overrideReasonMissing}
+                  >
                     {t("route_detail.assign_route", "Assign Route to Driver")}
                   </Button>
                 </div>
+                <p className="text-xs text-slate-400 dark:text-slate-500">
+                  {t("route_detail.decision_logged_note", "This decision is recorded: recommendation vs. choice, score, and reason.")}
+                </p>
                 {routeDetail?.driver_code ? (
                   <p className="text-sm text-emerald-700 dark:text-emerald-200">
                     {t("route_detail.current_assignment", "Current assignment")}: <span className="font-semibold">{routeDetail.driver_code}</span>

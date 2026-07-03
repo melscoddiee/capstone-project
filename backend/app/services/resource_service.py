@@ -295,17 +295,43 @@ def toggle_vehicle_active(row_id: str):
 
 
 def list_drivers():
+    # Local import avoids a circular dependency: route_service already imports
+    # sync_driver_master_records from this module at load time.
+    from app.services.route_service import (
+        compute_driver_workload,
+        derive_availability,
+        get_unavailable_driver_ids,
+        _operational_today_iso,
+    )
+
     drivers = sync_driver_master_records()
     vehicles = _fetch_all_rows("vehicles", "id,vehicle_code")
     vehicle_map = {item["id"]: item["vehicle_code"] for item in vehicles}
 
-    return [
-        {
-            **item,
-            "default_vehicle_code": vehicle_map.get(item.get("default_vehicle_id"), "-"),
-        }
-        for item in drivers
-    ]
+    today = _operational_today_iso()
+    try:
+        workload = compute_driver_workload(reference_date=today)
+    except Exception:
+        workload = {}
+    unavailable_ids = get_unavailable_driver_ids(today)
+
+    enriched = []
+    for item in drivers:
+        driver_workload = workload.get(item.get("id"), {})
+        active_route_count = driver_workload.get("active_route_count", 0)
+        today_route_count = driver_workload.get("date_route_count", 0)
+        is_unavailable = item.get("id") in unavailable_ids
+        enriched.append(
+            {
+                **item,
+                "default_vehicle_code": vehicle_map.get(item.get("default_vehicle_id"), "-"),
+                "active_route_count": active_route_count,
+                "today_route_count": today_route_count,
+                "active_route_code": driver_workload.get("active_route_code"),
+                "availability": derive_availability(active_route_count, today_route_count, is_unavailable),
+            }
+        )
+    return enriched
 
 
 def update_driver(row_id: str, payload: dict):

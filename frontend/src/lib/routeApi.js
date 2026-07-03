@@ -103,9 +103,10 @@ export async function getRouteDetail(routeId) {
   return response.data.data || null
 }
 
-export async function assignRouteDriver(routeId, driverId) {
+export async function assignRouteDriver(routeId, driverId, overrideReason = null) {
   const response = await api.post(`/route/routes/${routeId}/assign-driver`, {
     driver_id: driverId,
+    override_reason: overrideReason,
   })
   return response.data.data || null
 }

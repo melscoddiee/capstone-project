@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 import { useLocation, useNavigate } from "react-router-dom"
 
 import DriverLayout from "../../components/layout/DriverLayout"
@@ -390,6 +391,7 @@ function IssueModal({ mode, onClose, onSubmit, loading }) {
   const [reason, setReason] = useState("")
   const [issueType, setIssueType] = useState(ISSUE_TYPES[0].value)
   const [proofFiles, setProofFiles] = useState([])
+  const [alsoUnavailable, setAlsoUnavailable] = useState(false)
   const isEmergency = mode === "interrupt"
 
   function handleAddFiles(event) {
@@ -404,62 +406,41 @@ function IssueModal({ mode, onClose, onSubmit, loading }) {
   }
 
   return (
-    <div className="fixed inset-0 z-[2000] isolate flex items-end justify-center bg-slate-950/55 px-3 pb-3 sm:items-center sm:px-4 sm:pb-0">
-      <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-[28px] border border-slate-200/80 bg-white p-5 shadow-2xl dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-[0_28px_80px_rgba(0,0,0,0.38)] sm:p-6">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-teal-700">
-              {isEmergency
-                ? t("driver.emergency_label", "Emergency")
-                : t("driver.reject_label", "Route Assignment")}
-            </p>
-            <h2 className="mt-2 text-2xl font-semibold text-slate-900 dark:text-white">
-              {isEmergency
-                ? t("driver.emergency_title", "Cannot Continue Route")
-                : t("driver.reject_title", "Cannot Take This Route")}
-            </h2>
-            <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
-              {isEmergency
-                ? t("driver.emergency_desc", "Tell admin why this route must stop so the remaining stops can be reassigned.")
-                : t("driver.reject_desc", "Tell admin why you cannot take this assignment before starting the route.")}
-            </p>
-          </div>
+    <div className="fixed inset-0 z-[2000] isolate flex items-end justify-center bg-slate-950/55 px-0 pb-0 sm:items-center sm:px-4">
+      <div className="max-h-[88vh] w-full max-w-xl overflow-y-auto rounded-t-[28px] border border-slate-200/80 bg-white p-5 pb-[max(env(safe-area-inset-bottom),1.5rem)] shadow-2xl transition-all duration-300 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-[0_28px_80px_rgba(0,0,0,0.38)] sm:rounded-[28px] sm:p-6">
+        <div className="flex items-center justify-between gap-4">
+          <h2 className="text-xl font-bold leading-tight text-slate-900 dark:text-white">
+            {isEmergency
+              ? t("driver.emergency_title", "Cannot Continue Route")
+              : t("driver.reject_title", "Cannot Take This Route")}
+          </h2>
           <button
             type="button"
             onClick={onClose}
-            className="min-h-11 min-w-11 rounded-full border border-transparent px-3 py-1 text-xl leading-none text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:border-slate-700/80 dark:hover:bg-white/5 dark:hover:text-white"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500 transition hover:bg-slate-200 dark:bg-white/10 dark:text-slate-300"
             aria-label={t("common.cancel", "Cancel")}
           >
-            x
+            <DashboardIcon name="x" className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="mt-5 space-y-4">
+        <div className="mt-4 space-y-3">
           <div>
-            <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+            <label htmlFor="driver-issue-type" className="block text-sm font-semibold text-slate-800 dark:text-slate-100">
               {t("driver.issue_type", "Issue Type")}
-            </span>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            </label>
+            <select
+              id="driver-issue-type"
+              value={issueType}
+              onChange={(event) => setIssueType(event.target.value)}
+              className="mt-2 w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 dark:border-slate-700/80 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-teal-400/20"
+            >
               {ISSUE_TYPES.map((item) => (
-                <button
-                  key={item.value}
-                  type="button"
-                  onClick={() => setIssueType(item.value)}
-                  className={`flex min-h-[92px] flex-col items-start justify-between rounded-2xl border px-4 py-4 text-left transition ${
-                    issueType === item.value
-                      ? "border-teal-500 bg-teal-50 text-teal-800 ring-1 ring-teal-200 dark:bg-transparent dark:text-teal-100 dark:ring-teal-300/70"
-                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700/70 dark:bg-slate-950 dark:text-slate-300 dark:hover:bg-white/5"
-                  }`}
-                >
-                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-white shadow-sm dark:border dark:border-slate-700/70 dark:bg-transparent dark:shadow-none">
-                    <DashboardIcon name={item.icon} className="h-5 w-5" />
-                  </span>
-                  <span className="mt-3 text-sm font-semibold leading-5">
-                    {t(item.labelKey, item.fallback)}
-                  </span>
-                </button>
+                <option key={item.value} value={item.value}>
+                  {t(item.labelKey, item.fallback)}
+                </option>
               ))}
-            </div>
+            </select>
           </div>
 
           <label className="block">
@@ -469,7 +450,7 @@ function IssueModal({ mode, onClose, onSubmit, loading }) {
             <textarea
               value={reason}
               onChange={(event) => setReason(event.target.value)}
-              rows={4}
+              rows={3}
               placeholder={t("driver.reason_placeholder", "Write a short reason for admin review.")}
               className="mt-2 w-full resize-none rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 dark:border-slate-700/80 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:ring-teal-400/20 sm:text-sm"
             />
@@ -485,6 +466,21 @@ function IssueModal({ mode, onClose, onSubmit, loading }) {
             required
             multiple
           />
+
+          <label className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-500/40 dark:bg-amber-500/10">
+            <input
+              type="checkbox"
+              checked={alsoUnavailable}
+              onChange={(event) => setAlsoUnavailable(event.target.checked)}
+              className="mt-0.5 h-4 w-4 accent-amber-600"
+            />
+            <span className="text-sm leading-6 text-amber-800 dark:text-amber-200">
+              {t(
+                "driver.issue_also_unavailable",
+                "I also cannot work for the rest of today — release my other routes today and don't assign me new ones."
+              )}
+            </span>
+          </label>
         </div>
 
         <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
@@ -497,7 +493,7 @@ function IssueModal({ mode, onClose, onSubmit, loading }) {
           </button>
           <button
             type="button"
-            onClick={() => onSubmit({ reason, issue_type: issueType, evidenceFiles: proofFiles })}
+            onClick={() => onSubmit({ reason, issue_type: issueType, evidenceFiles: proofFiles, also_unavailable: alsoUnavailable })}
             disabled={loading || !reason.trim() || !proofFiles.length}
             className={`min-h-12 rounded-2xl border px-5 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-100 disabled:text-slate-400 dark:disabled:border-slate-700 dark:disabled:bg-transparent dark:disabled:text-slate-500 ${
               isEmergency
@@ -708,7 +704,7 @@ function StopCompletionSheet({ stop, loading, onClose, onSubmit }) {
             onClick={handleSubmit}
             disabled={loading || !proofFiles.length || (isReportingIssue && !issueNote.trim())}
             className={`w-full min-h-[3rem] rounded-xl text-sm font-bold text-white transition disabled:opacity-50 ${
-              isReportingIssue ? "bg-rose-600 hover:bg-rose-700" : "bg-teal-600 hover:bg-teal-700"
+              isReportingIssue ? "bg-rose-600 hover:bg-rose-700" : "bg-emerald-600 hover:bg-emerald-700"
             }`}
           >
             {loading ? "Processing..." : (isReportingIssue ? "Submit Laporan" : "Selesaikan Pickup")}
@@ -797,14 +793,16 @@ function LocationSharingOverlay({
   const trackingActive = locationTracking.status === "active"
   const requesting = locationTracking.status === "requesting"
   const canEnable = routeIsInProgress && !requesting
-  const hasStatusPill = ["error", "denied", "unsupported"].includes(locationTracking.status)
+  // The location status now lives entirely as a compact warning icon inside the
+  // current-stop card, so no floating pill covers the route content.
+  const hasStatusPill = false
   const statusTone = trackingActive || requesting
     ? "border-emerald-200 bg-emerald-50 text-emerald-800"
     : "border-rose-200 bg-rose-50 text-rose-800"
 
   if (open) {
-    return (
-      <div className="fixed inset-x-0 top-0 z-[1900] flex justify-center px-4 pt-[max(0.75rem,env(safe-area-inset-top))]">
+    return createPortal(
+      <div className="fixed inset-x-0 top-0 z-[1900] flex justify-center px-4 pt-[calc(env(safe-area-inset-top)+4.75rem)]">
         <div className="w-full max-w-sm rounded-2xl border border-white/80 bg-white/95 p-3 shadow-2xl backdrop-blur dark:border-slate-700 dark:bg-slate-950/95">
           <div className="flex items-center gap-3">
             <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700 ring-1 ring-sky-100 dark:bg-sky-500/10 dark:text-sky-200 dark:ring-sky-300/40">
@@ -827,6 +825,15 @@ function LocationSharingOverlay({
               <DashboardIcon name="x" className="h-4 w-4" />
             </button>
           </div>
+          {["denied", "error", "unsupported"].includes(locationTracking.status) ? (
+            <p className="mt-2 text-xs leading-5 text-rose-600 dark:text-rose-300">
+              {locationTracking.message ||
+                t(
+                  "driver.location_blocked_hint",
+                  "Location is blocked in your browser. Allow it from the site settings (padlock icon in the address bar), then try again."
+                )}
+            </p>
+          ) : null}
           <div className="mt-3 grid grid-cols-2 gap-2">
             <button
               type="button"
@@ -847,7 +854,8 @@ function LocationSharingOverlay({
             </button>
           </div>
         </div>
-      </div>
+      </div>,
+      document.body
     )
   }
 
@@ -1076,7 +1084,7 @@ function ActiveMissionCard({
             {t("driver.route_snapshot", "Route Snapshot")}
           </p>
           <div className="mt-4 space-y-3">
-            <InfoRow label={t("driver.assigned_vehicle", "Assigned Vehicle")} value={activeRoute?.vehicle_code || "-"} />
+            <InfoRow label={t("driver.assigned_vehicle", "Assigned Vehicle")} value={[activeRoute?.vehicle_code || "-", activeRoute?.vehicle_plate].filter(Boolean).join(" • ")} />
             <InfoRow label={t("route_opt.cluster", "Cluster")} value={activeRoute?.cluster_code || "-"} />
             <InfoRow label={t("route_opt.distance", "Distance")} value={activeRoute ? `${activeRoute.total_distance_km ?? 0} km` : "-"} />
             <InfoRow label={t("driver.total_stops", "Total Stops")} value={activeRoute?.stops?.length || 0} />
@@ -1166,7 +1174,7 @@ function MobileDashboardHome({
           <div>
             <DashboardIcon name="truck" />
             <span>{t("driver.assigned_vehicle", "Assigned Vehicle")}</span>
-            <strong>{activeRoute?.vehicle_code || "-"}</strong>
+            <strong>{[activeRoute?.vehicle_code || "-", activeRoute?.vehicle_plate].filter(Boolean).join(" • ")}</strong>
           </div>
           <div>
             <DashboardIcon name="layers" />
@@ -1207,8 +1215,14 @@ function MobileRoutePanel({
   submitting,
   mapProgressMode = "manual",
   onArrive,
+  onIssue,
+  issueEnabled = false,
+  locationTracking,
+  onEnableLocation,
 }) {
   const { t } = usePreferences()
+  const locationActive = locationTracking?.status === "active"
+  const locationRequesting = locationTracking?.status === "requesting"
   const [mapExpanded, setMapExpanded] = useState(false)
   const currentStopCardRef = useRef(null)
   const timelineCardRef = useRef(null)
@@ -1262,14 +1276,41 @@ function MobileRoutePanel({
       </section>
 
       <section ref={currentStopCardRef} className="driver-mobile-current-stop relative">
-        <div className="mb-3">
+        <div className="mb-3 flex items-center justify-between gap-2">
           <span className="driver-mobile-current-badge whitespace-nowrap">
             {t("driver.current_stop", "Current Stop")}
           </span>
+          {onEnableLocation ? (
+            <button
+              type="button"
+              onClick={locationActive ? undefined : onEnableLocation}
+              disabled={locationActive || locationRequesting}
+              aria-label={locationActive ? t("driver.location_on", "Location on") : t("driver.location_enable", "Enable location")}
+              title={
+                locationActive
+                  ? t("driver.location_on_hint", "Location on — visible to admin")
+                  : t("driver.location_off_hint", "Location off — tap to enable")
+              }
+              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full ring-1 transition ${
+                locationActive
+                  ? "bg-emerald-50 text-emerald-600 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-400/40"
+                  : "bg-amber-50 text-amber-600 ring-amber-200 hover:bg-amber-100 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-400/40"
+              }`}
+            >
+              <DashboardIcon name={locationActive ? "pin" : "alert"} className="h-4 w-4" />
+            </button>
+          ) : null}
         </div>
 
         <h2>{nextStop?.node_name || t("driver.no_pending_stop", "No pending stop")}</h2>
         <p>{nextStop?.location || t("driver.route_clear", "Current route is clear")}</p>
+
+        {activeRoute?.vehicle_code ? (
+          <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+            <DashboardIcon name="truck" className="h-3.5 w-3.5" />
+            {[activeRoute.vehicle_code, activeRoute.vehicle_plate].filter(Boolean).join(" • ")}
+          </p>
+        ) : null}
 
         <div className="driver-mobile-route-map-area">
           <div className={`driver-mobile-map-frame relative${mapExpanded ? " expanded" : ""}`}>
@@ -1306,6 +1347,19 @@ function MobileRoutePanel({
                 ? t("common.processing", "Processing...")
                 : t("driver.confirm_pickup", "Confirm Pickup")}
             </button>
+
+            {onIssue ? (
+              <button
+                type="button"
+                onClick={onIssue}
+                disabled={!issueEnabled}
+                className="min-h-12 rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-400 dark:border-rose-500/50 dark:bg-transparent dark:text-rose-200 dark:hover:bg-rose-500/10"
+              >
+                {activeRoute?.route_status === "in_progress"
+                  ? t("driver.emergency_button", "Emergency Stop")
+                  : t("driver.reject_button", "Cannot Take Route")}
+              </button>
+            ) : null}
           </div>
         </div>
       </section>
@@ -1340,7 +1394,7 @@ function MobileRoutePanel({
   )
 }
 
-function MobileHistoryCalendarModal({ value, onChange, onClose, language }) {
+function MobileHistoryCalendarModal({ value, onChange, onClose, language, historyDates }) {
   const selectedDate = useMemo(() => toUtcDate(value), [value])
   const today = useMemo(() => new Date(), [])
   const [visibleMonth, setVisibleMonth] = useState(() => startOfMonth(selectedDate || today))
@@ -1356,7 +1410,9 @@ function MobileHistoryCalendarModal({ value, onChange, onClose, language }) {
   )
   const yearOptions = useMemo(() => {
     const anchorYear = (selectedDate || today).getUTCFullYear()
-    return Array.from({ length: 9 }, (_, index) => anchorYear - 4 + index)
+    const start = Math.min(anchorYear - 5, 2023)
+    const end = Math.max(anchorYear + 6, 2035)
+    return Array.from({ length: end - start + 1 }, (_, index) => start + index)
   }, [selectedDate, today])
   const monthTitle = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(visibleMonth)
   const dayLabels = language === "id" ? ["Mg", "Sn", "Sl", "Rb", "Km", "Jm", "Sb"] : ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]
@@ -1413,13 +1469,15 @@ function MobileHistoryCalendarModal({ value, onChange, onClose, language }) {
             const iso = toIsoDate(day)
             const inMonth = day.getUTCMonth() === visibleMonth.getUTCMonth()
             const selected = value === iso
+            const hasHistory = inMonth && historyDates?.has(iso)
 
             return (
               <button
                 key={iso}
                 type="button"
                 onClick={() => selectDate(day)}
-                className={`${inMonth ? "in-month" : ""}${selected ? " selected" : ""}`}
+                className={`${inMonth ? "in-month" : ""}${selected ? " selected" : ""}${hasHistory ? " has-history" : ""}`}
+                title={hasHistory ? (language === "id" ? "Ada riwayat rute" : "Has route history") : undefined}
               >
                 {day.getUTCDate()}
               </button>
@@ -1444,6 +1502,10 @@ function MobileHistoryPanel({
 }) {
   const [calendarOpen, setCalendarOpen] = useState(false)
   const routes = routeHistoryGroups.flatMap((group) => group.routes || [])
+  const historyDates = useMemo(
+    () => new Set(routes.map((route) => route.service_date).filter(Boolean)),
+    [routes]
+  )
   const visibleRoutes = selectedServiceDate
     ? routes.filter((route) => route.service_date === selectedServiceDate)
     : routes
@@ -1500,6 +1562,7 @@ function MobileHistoryPanel({
           onChange={onDateChange}
           onClose={() => setCalendarOpen(false)}
           language={language}
+          historyDates={historyDates}
         />
       ) : null}
       <div className="driver-mobile-history-list">
@@ -1648,7 +1711,7 @@ function RouteExecutionPanel({
           </div>
 
           <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <StatTile label={t("driver.assigned_vehicle", "Assigned Vehicle")} value={activeRoute?.vehicle_code || "-"} tone="teal" />
+            <StatTile label={t("driver.assigned_vehicle", "Assigned Vehicle")} value={[activeRoute?.vehicle_code || "-", activeRoute?.vehicle_plate].filter(Boolean).join(" • ")} tone="teal" />
             <StatTile label={t("route_opt.cluster", "Cluster")} value={activeRoute?.cluster_code || "-"} tone="indigo" />
             <StatTile label={t("route_opt.distance", "Distance")} value={activeRoute ? `${activeRoute.total_distance_km ?? 0} km` : "-"} tone="sky" />
             <StatTile label={t("driver.total_stops", "Total Stops")} value={routeStops.length} tone="amber" />
@@ -1770,6 +1833,7 @@ function DriverDashboardContent({ currentLocation }) {
   const [completionOpen, setCompletionOpen] = useState(false)
   const [dismissedAssignmentRouteId, setDismissedAssignmentRouteId] = useState("")
   const [dismissedLocationPromptRouteId, setDismissedLocationPromptRouteId] = useState("")
+  const [locationPromptForced, setLocationPromptForced] = useState(false)
   const [historyOpeningRouteId, setHistoryOpeningRouteId] = useState("")
   const [historyRoutePreview, setHistoryRoutePreview] = useState(null)
   const [locationTrackingEnabled, setLocationTrackingEnabled] = useState(false)
@@ -1860,7 +1924,17 @@ function DriverDashboardContent({ currentLocation }) {
     }
   }, [location.state, selectedServiceDate])
 
-  const activeRoute = dashboard?.active_route || null
+  const activeRoute = useMemo(() => {
+    const route = dashboard?.active_route
+    if (!route) return null
+    const assigned = dashboard?.assigned_vehicle
+    const plate = assigned?.plate_number && assigned.plate_number !== "-" ? assigned.plate_number : null
+    return {
+      ...route,
+      vehicle_code: route.vehicle_code || assigned?.vehicle_code || "-",
+      vehicle_plate: plate,
+    }
+  }, [dashboard])
   const nextStop = dashboard?.next_stop || null
   const routeStops = activeRoute?.stops || []
   const availableServiceDates = useMemo(
@@ -2693,6 +2767,10 @@ function DriverDashboardContent({ currentLocation }) {
           submitting={submitting}
           mapProgressMode={mapProgressMode}
           onArrive={() => setCompletionOpen(true)}
+          onIssue={() => setIssueMode(activeRoute?.route_status === "in_progress" ? "interrupt" : "reject")}
+          issueEnabled={canReject || canInterrupt}
+          locationTracking={locationTracking}
+          onEnableLocation={() => setLocationPromptForced(true)}
         />
         <div className="hidden md:block">
           <RouteExecutionPanel
@@ -2747,6 +2825,22 @@ function DriverDashboardContent({ currentLocation }) {
           : t("driver.account_label", "Operational Driver")
       }
     >
+      {historyOpeningRouteId
+        ? createPortal(
+            <div className="fixed inset-0 z-[3000] flex flex-col items-center justify-center gap-4 bg-white/85 backdrop-blur-sm dark:bg-slate-950/85">
+              <span
+                className="driver-mobile-loading-spinner"
+                style={{ width: "2.75rem", height: "2.75rem", borderWidth: "3px" }}
+                aria-hidden="true"
+              />
+              <p className="text-base font-semibold text-slate-700 dark:text-slate-100">
+                {t("driver.loading_route", "Membuka rute...")}
+              </p>
+            </div>,
+            document.body
+          )
+        : null}
+
       {showAssignmentSheet ? (
         <AssignmentSheet
           route={activeRoute}
@@ -2784,10 +2878,16 @@ function DriverDashboardContent({ currentLocation }) {
         <LocationSharingOverlay
           activeRoute={activeRoute}
           locationTracking={locationTracking}
-          open={showLocationPrompt}
-          onEnable={handleEnableLocationTracking}
+          open={showLocationPrompt || locationPromptForced}
+          onEnable={() => {
+            setLocationPromptForced(false)
+            handleEnableLocationTracking()
+          }}
           onDisable={handleDisableLocationTracking}
-          onDismiss={handleDismissLocationPrompt}
+          onDismiss={() => {
+            setLocationPromptForced(false)
+            handleDismissLocationPrompt()
+          }}
         />
       ) : null}
 
