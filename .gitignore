@@ -53,3 +53,21 @@ backend/backups/
 
 # Personal learning notes
 z-folder-belajar/
+
+# Personal working notes, helper docs, and report drafts (not product code)
+docs/PROJECT-CONTEXT-FOR-CHAT.md
+docs/ALGORITHMS-EXISTING.md
+docs/interview-guide-waste4change.md
+docs/report-assets/
+docs/diagrams/
+
+# Generated report outputs and deliverables
+output/
+artifacts/
+
+# Temporary / scratch / local tooling
+tmp/
+tools/
+
+# ML model backups
+backend/app/ml/model.backup-*/
