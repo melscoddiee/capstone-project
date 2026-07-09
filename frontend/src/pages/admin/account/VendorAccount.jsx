@@ -160,7 +160,7 @@ export default function VendorAccount() {
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search vendor, contact, or email"
+              placeholder="Search"
               className="h-11 rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm text-slate-700 outline-none placeholder:text-slate-400 focus:border-teal-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-teal-300"
             />
 

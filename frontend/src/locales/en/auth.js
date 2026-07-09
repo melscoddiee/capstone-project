@@ -79,6 +79,7 @@ const authEn = {
   "auth.show_password": "Show password",
   "auth.hide_password": "Hide password",
   "validation.username_required": "Username is required.",
+  "validation.username_taken": "Username is already registered.",
   "validation.full_name_required": "Full name is required.",
   "validation.email_required": "Email is required.",
   "validation.email_invalid": "Enter a valid email address.",
@@ -92,6 +93,8 @@ const authEn = {
   "validation.confirm_password_mismatch": "Passwords do not match.",
   "validation.site_required": "Please select a site.",
   "validation.form_invalid": "Please fix the highlighted fields first.",
+  "validation.file_format": "{label} must use one of these formats: {formats}.",
+  "validation.file_size": "{label} maximum size is {max}MB. Current file is {size}.",
 }
 
 export default authEn

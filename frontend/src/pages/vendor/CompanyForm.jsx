@@ -1,5 +1,6 @@
 import { useState } from "react"
 
+import { usePreferences } from "../../hooks/usePreferences"
 import "./vendor.css"
 
 const initialState = {
@@ -9,6 +10,7 @@ const initialState = {
 }
 
 export default function CompanyForm({ onSubmit, submitting }) {
+  const { t } = usePreferences()
   const [form, setForm] = useState(initialState)
   const [error, setError] = useState("")
 
@@ -21,7 +23,7 @@ export default function CompanyForm({ onSubmit, submitting }) {
     event.preventDefault()
 
     if (!form.company_name.trim() || !form.address.trim() || !form.city.trim()) {
-      setError("All company fields are required.")
+      setError(t("vendor.company.err_required", "All company fields are required."))
       return
     }
 
@@ -42,12 +44,12 @@ export default function CompanyForm({ onSubmit, submitting }) {
   return (
     <form className="vendor-form vendor-form--inline" onSubmit={handleSubmit}>
       <div className="vendor-form__header">
-        <h2>Create Company</h2>
-        <p>Complete your company profile to continue onboarding your vendor account.</p>
+        <h2>{t("vendor.company.title", "Create Company")}</h2>
+        <p>{t("vendor.company.desc", "Complete your company profile to continue onboarding your vendor account.")}</p>
       </div>
 
       <label className="vendor-field">
-        <span>Company Name</span>
+        <span>{t("vendor.company.name", "Company Name")}</span>
         <input
           name="company_name"
           type="text"
@@ -59,7 +61,7 @@ export default function CompanyForm({ onSubmit, submitting }) {
       </label>
 
       <label className="vendor-field">
-        <span>Address</span>
+        <span>{t("vendor.company.address", "Address")}</span>
         <textarea
           name="address"
           value={form.address}
@@ -71,7 +73,7 @@ export default function CompanyForm({ onSubmit, submitting }) {
       </label>
 
       <label className="vendor-field">
-        <span>City</span>
+        <span>{t("vendor.company.city", "City")}</span>
         <input
           name="city"
           type="text"
@@ -85,7 +87,7 @@ export default function CompanyForm({ onSubmit, submitting }) {
       {error ? <p className="vendor-feedback vendor-feedback--error">{error}</p> : null}
 
       <button className="vendor-button" type="submit" disabled={submitting}>
-        {submitting ? "Saving..." : "Create Company"}
+        {submitting ? t("vendor.company.saving", "Saving...") : t("vendor.company.submit", "Create Company")}
       </button>
     </form>
   )

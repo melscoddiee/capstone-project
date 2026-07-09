@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 
+import { usePreferences } from "../../hooks/usePreferences"
 import { loginVendor } from "../../services/vendorService"
 import "./vendor.css"
 
@@ -11,6 +12,7 @@ const initialState = {
 
 export default function VendorLogin() {
   const navigate = useNavigate()
+  const { t } = usePreferences()
   const [form, setForm] = useState(initialState)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
@@ -31,7 +33,7 @@ export default function VendorLogin() {
     event.preventDefault()
 
     if (!form.email.trim() || !form.password.trim()) {
-      setError("Email and password are required.")
+      setError(t("vendor.auth.err_credentials_required", "Email and password are required."))
       return
     }
 
@@ -55,19 +57,19 @@ export default function VendorLogin() {
     <main className="vendor-shell">
       <section className="vendor-card">
         <div className="vendor-card__intro">
-          <span className="vendor-eyebrow">Secure Access</span>
-          <h1>Vendor sign in</h1>
-          <p>Use your vendor credentials to open your operational dashboard.</p>
+          <span className="vendor-eyebrow">{t("vendor.auth.login_eyebrow", "Secure Access")}</span>
+          <h1>{t("vendor.auth.login_title", "Vendor sign in")}</h1>
+          <p>{t("vendor.auth.login_desc", "Use your vendor credentials to open your operational dashboard.")}</p>
         </div>
 
         <form className="vendor-form" onSubmit={handleSubmit}>
           <label className="vendor-field">
-            <span>Email</span>
+            <span>{t("vendor.auth.email", "Email")}</span>
             <input name="email" type="email" value={form.email} onChange={handleChange} disabled={loading} />
           </label>
 
           <label className="vendor-field">
-            <span>Password</span>
+            <span>{t("vendor.auth.password", "Password")}</span>
             <input
               name="password"
               type="password"
@@ -80,12 +82,12 @@ export default function VendorLogin() {
           {error ? <p className="vendor-feedback vendor-feedback--error">{error}</p> : null}
 
           <button className="vendor-button" type="submit" disabled={loading}>
-            {loading ? "Signing in..." : "Login"}
+            {loading ? t("vendor.auth.signing_in", "Signing in...") : t("vendor.auth.login", "Login")}
           </button>
         </form>
 
         <p className="vendor-footnote">
-          Need an account? <Link to="/vendor/register">Register here</Link>
+          {t("vendor.auth.need_account", "Need an account?")} <Link to="/vendor/register">{t("vendor.auth.register_here", "Register here")}</Link>
         </p>
       </section>
     </main>

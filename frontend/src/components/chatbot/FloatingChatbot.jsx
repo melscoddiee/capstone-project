@@ -1213,7 +1213,7 @@ export default function FloatingChatbot() {
 
   return (
     <div
-      className={`floating-chatbot fixed bottom-[calc(max(env(safe-area-inset-bottom),0.4rem)+4.8rem)] left-2 z-[900] transition-[opacity,transform] duration-300 ease-out sm:bottom-4 sm:left-auto sm:right-4 sm:z-[8000] ${
+      className={`floating-chatbot ${open ? "floating-chatbot--open" : "floating-chatbot--closed"} ${extendedHeight ? "floating-chatbot--extended" : ""} fixed bottom-[calc(max(env(safe-area-inset-bottom),0.4rem)+4.8rem)] left-2 z-[900] transition-[opacity,transform] duration-300 ease-out sm:bottom-4 sm:left-auto sm:right-4 sm:z-[8000] ${
         !open && mobileDocked
           ? "-translate-x-[calc(100%-1.65rem)] opacity-90 sm:translate-x-0 sm:opacity-100"
           : "translate-x-0 opacity-100"
@@ -1458,7 +1458,7 @@ export default function FloatingChatbot() {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="group flex h-12 w-12 items-center justify-center rounded-full border border-white/50 bg-[linear-gradient(135deg,#0f766e_0%,#13a294_100%)] text-white shadow-[0_16px_34px_rgba(15,118,110,0.28)] transition hover:-translate-y-0.5 hover:shadow-[0_22px_48px_rgba(15,118,110,0.34)] sm:h-16 sm:w-16 sm:shadow-[0_22px_50px_rgba(15,118,110,0.34)] sm:hover:shadow-[0_28px_60px_rgba(15,118,110,0.4)]"
+          className="floating-chatbot-trigger group flex h-12 w-12 items-center justify-center rounded-full border border-white/50 bg-[linear-gradient(135deg,#0f766e_0%,#13a294_100%)] text-white shadow-[0_16px_34px_rgba(15,118,110,0.28)] transition hover:-translate-y-0.5 hover:shadow-[0_22px_48px_rgba(15,118,110,0.34)] sm:h-16 sm:w-16 sm:shadow-[0_22px_50px_rgba(15,118,110,0.34)] sm:hover:shadow-[0_28px_60px_rgba(15,118,110,0.4)]"
           aria-label={chatbotLayoutText.openAssistant}
           title={chatbotLayoutText.openAssistant} 
         >

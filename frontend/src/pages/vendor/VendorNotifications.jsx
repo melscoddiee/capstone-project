@@ -4,19 +4,20 @@ import { useNavigate } from "react-router-dom"
 import DashboardIcon from "../../components/layout/DashboardIcon"
 import PortalLayout from "../../components/layout/PortalLayout"
 import { useAuth } from "../../context/AuthContext"
+import { usePreferences } from "../../hooks/usePreferences"
 import {
   REQUIRED_VENDOR_DOCUMENTS,
   getVendorDocumentDefinition,
 } from "../../lib/vendorDocuments"
 import { getMyEvaluationResult, getMyVendorProfile } from "../../lib/vendorsApi"
 import { getApprovedRoute, getEffectiveRole } from "../../utils/authFlow"
-import { VENDOR_MENU } from "./vendorNavigation"
+import { getVendorMenu } from "./vendorNavigation"
 
 const READ_KEY = "vendor_notification_read_ids"
 
-function formatDate(value) {
+function formatDate(value, t) {
   if (!value) {
-    return "Sekarang"
+    return t("vendor.notif.now", "Now")
   }
 
   return new Date(value).toLocaleString("id-ID")
@@ -39,7 +40,7 @@ function buildDocumentPath(documentType) {
   return `/vendor/profile?section=documents${suffix}`
 }
 
-function buildNotifications(vendor, performance) {
+function buildNotifications(vendor, performance, t) {
   const notifications = []
   const documents = vendor?.documents || []
   const documentsByType = documents.reduce((accumulator, document) => {
@@ -55,11 +56,11 @@ function buildNotifications(vendor, performance) {
     notifications.push({
       id: `document-rejected-${document.id}-${document.updated_at}`,
       icon: "file",
-      title: `${definition.label} ditolak`,
-      message: document.reject_reason || "Upload ulang dokumen yang benar agar admin bisa review ulang.",
+      title: t("vendor.notif.doc_rejected_title", "{label} rejected", { label: definition.label }),
+      message: document.reject_reason || t("vendor.notif.doc_rejected_msg", "Re-upload the correct document so admin can review it again."),
       time: document.reviewed_at || document.updated_at || document.created_at,
       tone: "rose",
-      actionLabel: "Perbaiki dokumen",
+      actionLabel: t("vendor.notif.fix_document", "Fix document"),
       actionPath: buildDocumentPath(document.document_type),
     })
   })
@@ -70,11 +71,11 @@ function buildNotifications(vendor, performance) {
     notifications.push({
       id: `document-missing-${documentType}`,
       icon: "upload",
-      title: `${definition.label} belum diupload`,
-      message: definition.description || "Dokumen wajib ini masih kosong dan perlu dilengkapi.",
+      title: t("vendor.notif.doc_missing_title", "{label} not uploaded", { label: definition.label }),
+      message: definition.description || t("vendor.notif.doc_missing_msg", "This required document is still empty and needs to be completed."),
       time: vendor?.updated_at || vendor?.created_at,
       tone: "amber",
-      actionLabel: "Upload dokumen",
+      actionLabel: t("vendor.notif.upload_document", "Upload document"),
       actionPath: buildDocumentPath(documentType),
     })
   })
@@ -83,11 +84,11 @@ function buildNotifications(vendor, performance) {
     notifications.push({
       id: `status-rejected-${vendor.reviewed_at || vendor.created_at}`,
       icon: "alert",
-      title: "Review admin perlu diperbaiki",
-      message: vendor.review_note || "Ada catatan admin yang perlu ditindaklanjuti sebelum approval.",
+      title: t("vendor.notif.review_fix_title", "Admin review needs fixing"),
+      message: vendor.review_note || t("vendor.notif.review_fix_msg", "There is an admin note to follow up before approval."),
       time: vendor.reviewed_at || vendor.created_at,
       tone: "rose",
-      actionLabel: "Lihat catatan",
+      actionLabel: t("vendor.notif.view_note", "View note"),
       actionPath: "/vendor/profile?section=review",
     })
   }
@@ -96,11 +97,11 @@ function buildNotifications(vendor, performance) {
     notifications.push({
       id: `performance-${performance.updated_at}`,
       icon: "barChart",
-      title: "Feedback performa tersedia",
-      message: performance.recommendation || "Ada evaluasi performa terbaru yang perlu Anda cek.",
+      title: t("vendor.notif.performance_title", "Performance feedback available"),
+      message: performance.recommendation || t("vendor.notif.performance_msg", "There is a recent performance evaluation for you to check."),
       time: performance.updated_at,
       tone: performance.performance_category === "Poor" ? "rose" : "teal",
-      actionLabel: "Lihat feedback",
+      actionLabel: t("vendor.notif.view_feedback", "View feedback"),
       actionPath: "/vendor/feedback",
     })
   }
@@ -110,11 +111,11 @@ function buildNotifications(vendor, performance) {
     notifications.push({
       id: `documents-pending-${pendingCount}-${vendor?.updated_at || vendor?.created_at}`,
       icon: "clock",
-      title: "Dokumen sedang direview",
-      message: `${pendingCount} dokumen sudah masuk dan menunggu verifikasi admin.`,
+      title: t("vendor.notif.docs_reviewing_title", "Documents under review"),
+      message: t("vendor.notif.docs_reviewing_msg", "{count} documents submitted and waiting for admin verification.", { count: pendingCount }),
       time: vendor?.updated_at || vendor?.created_at,
       tone: "amber",
-      actionLabel: "Cek dokumen",
+      actionLabel: t("vendor.notif.check_documents", "Check documents"),
       actionPath: buildDocumentPath(),
     })
   }
@@ -123,11 +124,11 @@ function buildNotifications(vendor, performance) {
     notifications.push({
       id: `status-approved-${vendor.reviewed_at || vendor.created_at}`,
       icon: "check",
-      title: "Akun vendor aktif",
-      message: "Akun Anda sudah aktif dan siap mengikuti proses procurement.",
+      title: t("vendor.notif.account_active_title", "Vendor account active"),
+      message: t("vendor.notif.account_active_msg", "Your account is active and ready for the procurement process."),
       time: vendor.reviewed_at || vendor.created_at,
       tone: "emerald",
-      actionLabel: "Lihat profil",
+      actionLabel: t("vendor.notif.view_profile", "View profile"),
       actionPath: "/vendor/profile",
     })
   }
@@ -136,11 +137,11 @@ function buildNotifications(vendor, performance) {
     notifications.push({
       id: `status-${vendor.status}-${vendor.reviewed_at || vendor.created_at}`,
       icon: "shield",
-      title: "Menunggu verifikasi admin",
-      message: "Profil vendor Anda sedang dalam proses pengecekan.",
+      title: t("vendor.notif.waiting_verify_title", "Waiting for admin verification"),
+      message: t("vendor.notif.waiting_verify_msg", "Your vendor profile is being checked."),
       time: vendor.reviewed_at || vendor.created_at,
       tone: "amber",
-      actionLabel: "Cek progres",
+      actionLabel: t("vendor.notif.check_progress", "Check progress"),
       actionPath: "/vendor/profile?section=review",
     })
   }
@@ -149,11 +150,11 @@ function buildNotifications(vendor, performance) {
     notifications.push({
       id: "welcome",
       icon: "bell",
-      title: "Belum ada notifikasi",
-      message: "Update admin, dokumen send back, dan feedback performa akan muncul di sini.",
+      title: t("vendor.notif.empty_title", "No notifications yet"),
+      message: t("vendor.notif.empty_msg", "Admin updates, sent-back documents, and performance feedback will appear here."),
       time: vendor?.created_at,
       tone: "teal",
-      actionLabel: "Buka profil",
+      actionLabel: t("vendor.notif.open_profile", "Open profile"),
       actionPath: "/vendor/profile",
     })
   }
@@ -161,8 +162,8 @@ function buildNotifications(vendor, performance) {
   return notifications.sort((first, second) => new Date(second.time || 0) - new Date(first.time || 0))
 }
 
-function NotificationCard({ notification, read, onOpen }) {
-  const timeLabel = read ? formatDate(notification.time) : "Baru saja"
+function NotificationCard({ notification, read, onOpen, t }) {
+  const timeLabel = read ? formatDate(notification.time, t) : t("vendor.notif.just_now", "Just now")
 
   return (
     <button
@@ -189,6 +190,7 @@ function NotificationCard({ notification, read, onOpen }) {
 
 export default function VendorNotifications() {
   const navigate = useNavigate()
+  const { t } = usePreferences()
   const { user } = useAuth()
   const [vendor, setVendor] = useState(null)
   const [performance, setPerformance] = useState(null)
@@ -237,8 +239,8 @@ export default function VendorNotifications() {
   }, [effectiveRole, navigate, redirectPath, userId])
 
   const notifications = useMemo(
-    () => buildNotifications(vendor, performance),
-    [vendor, performance]
+    () => buildNotifications(vendor, performance, t),
+    [vendor, performance, t]
   )
   const unreadCount = notifications.filter((item) => !readIds.includes(item.id)).length
 
@@ -259,17 +261,17 @@ export default function VendorNotifications() {
 
   return (
     <PortalLayout
-      brand="Vendor Workspace"
-      accountLabel="Notifications"
-      menu={VENDOR_MENU}
-      mobileTitle="Notifikasi"
-      mobileSubtitle={unreadCount > 0 ? `${unreadCount} belum dibaca` : `${notifications.length} update`}
+      brand={t("vendor.workspace.brand", "Vendor Workspace")}
+      accountLabel={t("vendor.nav.notifications", "Notifications")}
+      menu={getVendorMenu(t)}
+      mobileTitle={t("vendor.nav.notifications", "Notifications")}
+      mobileSubtitle={unreadCount > 0 ? t("vendor.notif.unread", "{count} unread", { count: unreadCount }) : t("vendor.notif.updates", "{count} updates", { count: notifications.length })}
     >
       <div className="vendor-notifications-page">
         <header className="vendor-notifications-compact-header vendor-notifications-action-header">
           <button type="button" onClick={markAllRead} className="vendor-notifications-mark-read">
             <DashboardIcon name="check" className="h-4 w-4" />
-            Tandai dibaca
+            {t("vendor.notif.mark_read", "Mark as read")}
           </button>
         </header>
 
@@ -281,7 +283,7 @@ export default function VendorNotifications() {
 
         {loading ? (
           <div className="vendor-notifications-loading rounded-lg border border-slate-200/80 bg-white p-8 text-slate-400 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:text-slate-500 dark:shadow-none">
-            Memuat notifikasi...
+            {t("vendor.notif.loading", "Loading notifications...")}
           </div>
         ) : (
           <section className="vendor-notifications-list">
@@ -291,6 +293,7 @@ export default function VendorNotifications() {
                 notification={notification}
                 read={readIds.includes(notification.id)}
                 onOpen={openNotification}
+                t={t}
               />
             ))}
           </section>

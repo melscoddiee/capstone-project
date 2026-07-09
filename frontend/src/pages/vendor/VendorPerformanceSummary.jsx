@@ -468,13 +468,14 @@ function buildEvaluationItemsFromResult(result, lang = "id") {
 }
 
 export function PerformanceCategoryBadge({ category }) {
+  const { t } = usePreferences()
   const styles = CATEGORY_STYLES[category] || {
     badge: "border-slate-200 bg-slate-50 text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300",
   }
   if (!category) {
     return (
       <span className="inline-flex rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold uppercase text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
-        Under Review
+        {t("vendor.perf.under_review", "Under Review")}
       </span>
     )
   }
@@ -487,7 +488,7 @@ export function PerformanceCategoryBadge({ category }) {
 
 // ─── Main component ───────────────────────────────────────────────────────────
 export default function VendorPerformanceSummary({ result, history = [], loading = false }) {
-  const { language } = usePreferences()
+  const { language, t } = usePreferences()
   const perfUi = PERFORMANCE_UI_BY_LANG[language] || PERFORMANCE_UI_BY_LANG.id
   const safeResult = result || EMPTY_RESULT
   const normalizedHistory = useMemo(() => {
@@ -575,7 +576,7 @@ export default function VendorPerformanceSummary({ result, history = [], loading
   if (loading) {
     return (
       <section className="rounded-lg border border-slate-200/80 bg-white p-8 text-slate-400 shadow-sm dark:border-slate-700/70 dark:bg-slate-950">
-        Memuat rapor performa...
+        {t("vendor.perf.loading", "Loading performance report...")}
       </section>
     )
   }
@@ -601,7 +602,7 @@ export default function VendorPerformanceSummary({ result, history = [], loading
             </p>
           </div>
           <span className="inline-flex w-fit rounded-full border border-sky-100 bg-sky-50 px-3 py-1 text-xs font-semibold uppercase text-sky-700 dark:border-sky-400/30 dark:bg-sky-400/10 dark:text-sky-200">
-            {safeResult.evaluation_status || "Under Review"}
+            {safeResult.evaluation_status || t("vendor.perf.under_review", "Under Review")}
           </span>
         </div>
 
@@ -612,7 +613,7 @@ export default function VendorPerformanceSummary({ result, history = [], loading
             <select
               value={effectiveSelectedPeriod}
               onChange={(e) => setSelectedPeriod(e.target.value)}
-              aria-label="Pilih periode rapor"
+              aria-label={t("vendor.perf.select_period", "Select report period")}
               className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
             >
               {availableMonths ? (
@@ -631,7 +632,7 @@ export default function VendorPerformanceSummary({ result, history = [], loading
             <>
               <div
                 role="group"
-                aria-label="Pilih bahasa PDF"
+                aria-label={t("vendor.perf.select_pdf_lang", "Select PDF language")}
                 className="inline-flex min-h-[2.75rem] items-center rounded-xl border border-slate-200 bg-slate-50 p-1 text-xs font-semibold dark:border-slate-700 dark:bg-slate-900"
               >
                 {[
@@ -662,12 +663,12 @@ export default function VendorPerformanceSummary({ result, history = [], loading
                 className="inline-flex min-h-[2.75rem] items-center justify-center gap-2 rounded-xl bg-teal-600 px-4 text-sm font-semibold text-white transition hover:bg-teal-700"
               >
                 <DashboardIcon name="download" className="h-4 w-4" />
-                Download PDF
+                {t("vendor.perf.download_pdf", "Download PDF")}
               </button>
             </>
           ) : (
             <span className="inline-flex min-h-[2.75rem] items-center justify-center rounded-xl border border-dashed border-slate-300 px-4 text-sm font-medium text-slate-400 dark:border-slate-700 dark:text-slate-500">
-              Laporan belum tersedia
+              {t("vendor.perf.report_unavailable", "Report not available yet")}
             </span>
           )}
         </div>

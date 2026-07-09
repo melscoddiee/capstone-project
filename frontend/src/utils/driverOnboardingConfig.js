@@ -127,8 +127,15 @@ export function formatFileSizeMegabytes(file) {
   return `${(file.size / 1024 / 1024).toFixed(2)} MB`
 }
 
-export function validateDriverUploadFile(file, { label, accept = DRIVER_DOCUMENT_ACCEPT } = {}) {
+export function validateDriverUploadFile(file, { label, accept = DRIVER_DOCUMENT_ACCEPT, t } = {}) {
   if (!file) return ""
+  const translate = typeof t === "function"
+    ? t
+    : (_key, fallback, variables = {}) =>
+        Object.entries(variables).reduce(
+          (message, [name, value]) => message.replaceAll(`{${name}}`, String(value)),
+          fallback
+        )
 
   const allowedExtensions = accept
     .split(",")
@@ -140,11 +147,26 @@ export function validateDriverUploadFile(file, { label, accept = DRIVER_DOCUMENT
     || allowedExtensions.some((extension) => fileName.endsWith(extension))
 
   if (!matchesExtension) {
-    return `${label || "File"} harus berformat ${allowedExtensions.join(", ")}.`
+    return translate(
+      "validation.file_format",
+      "{label} must use one of these formats: {formats}.",
+      {
+        label: label || "File",
+        formats: allowedExtensions.join(", "),
+      }
+    )
   }
 
   if (file.size > DRIVER_FILE_LIMIT_BYTES) {
-    return `${label || "File"} maksimal ${DRIVER_FILE_LIMIT_MB}MB. File saat ini ${formatFileSizeMegabytes(file)}.`
+    return translate(
+      "validation.file_size",
+      "{label} maximum size is {max}MB. Current file is {size}.",
+      {
+        label: label || "File",
+        max: DRIVER_FILE_LIMIT_MB,
+        size: formatFileSizeMegabytes(file),
+      }
+    )
   }
 
   return ""

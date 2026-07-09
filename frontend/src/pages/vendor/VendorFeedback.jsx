@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react"
 
 import PortalLayout from "../../components/layout/PortalLayout"
+import { usePreferences } from "../../hooks/usePreferences"
 import { getMyEvaluationResult, getMyVendorProfile } from "../../lib/vendorsApi"
 import VendorPerformanceSummary from "./VendorPerformanceSummary"
-import { VENDOR_MENU } from "./vendorNavigation"
+import { getVendorMenu } from "./vendorNavigation"
 
 export default function VendorFeedback() {
+  const { t } = usePreferences()
   const [result, setResult] = useState(null)
   const [history, setHistory] = useState([])
   const [loading, setLoading] = useState(true)
@@ -45,11 +47,11 @@ export default function VendorFeedback() {
 
   return (
     <PortalLayout
-      brand="Vendor Workspace"
-      accountLabel="Performance Feedback"
-      menu={VENDOR_MENU}
-      mobileTitle="Performa"
-      mobileSubtitle="Status dan rapor vendor"
+      brand={t("vendor.workspace.brand", "Vendor Workspace")}
+      accountLabel={t("vendor.feedback.account_label", "Performance Feedback")}
+      menu={getVendorMenu(t)}
+      mobileTitle={t("vendor.feedback.mobile_title", "Performance")}
+      mobileSubtitle={t("vendor.feedback.mobile_subtitle", "Vendor status and report card")}
     >
       <div className="vendor-performance-page space-y-5">
         {error && (

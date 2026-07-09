@@ -12,7 +12,7 @@ import {
 } from "../../lib/vendorDocuments"
 import { getMyEvaluationResult, getMyVendorProfile } from "../../lib/vendorsApi"
 import { getApprovedRoute, getEffectiveRole } from "../../utils/authFlow"
-import { VENDOR_MENU } from "./vendorNavigation"
+import { getVendorMenu } from "./vendorNavigation"
 
 function getDocumentCounts(vendor) {
   const documents = vendor?.documents || []
@@ -361,7 +361,7 @@ export default function VendorDashboard() {
     <PortalLayout
       brand={t("vendor.dashboard.workspace", "Vendor Workspace")}
       accountLabel={vendor?.company_name || user?.company_name || "Vendor"}
-      menu={VENDOR_MENU}
+      menu={getVendorMenu(t)}
       mobileTitle={t("vendor.dashboard.home", "Home")}
       mobileSubtitle={vendor?.company_name || user?.company_name || "Vendor"}
     >

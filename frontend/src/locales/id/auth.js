@@ -79,6 +79,7 @@ const authId = {
   "auth.show_password": "Tampilkan kata sandi",
   "auth.hide_password": "Sembunyikan kata sandi",
   "validation.username_required": "Nama pengguna wajib diisi.",
+  "validation.username_taken": "Nama pengguna sudah terdaftar.",
   "validation.full_name_required": "Nama lengkap wajib diisi.",
   "validation.email_required": "Email wajib diisi.",
   "validation.email_invalid": "Masukkan alamat email yang valid.",
@@ -92,6 +93,8 @@ const authId = {
   "validation.confirm_password_mismatch": "Kata sandi tidak sama.",
   "validation.site_required": "Silakan pilih site terlebih dahulu.",
   "validation.form_invalid": "Perbaiki dulu field yang masih ditandai.",
+  "validation.file_format": "{label} harus memakai salah satu format ini: {formats}.",
+  "validation.file_size": "{label} maksimal {max}MB. Ukuran file saat ini {size}.",
 }
 
 export default authId

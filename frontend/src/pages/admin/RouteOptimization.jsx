@@ -730,6 +730,9 @@ export default function RouteOptimizationPage() {
   const routeResultRef = useRef(null)
   const lastAutoFocusKeyRef = useRef("")
   const suppressAutoFocusRef = useRef(false)
+  // Tracks the last run status we reacted to, so the heavy run detail is
+  // re-hydrated only on an actual status transition (not on every poll tick).
+  const lastPolledStatusRef = useRef(null)
 
   const scrollToSection = useCallback((ref) => {
     window.requestAnimationFrame(() => {
@@ -910,25 +913,47 @@ export default function RouteOptimizationPage() {
   useEffect(() => {
     if (!currentRun?.run_id || !isActiveRun) return undefined
 
-    // NOTE: Low-egress mode slows optimization polling before upgrade to cut repeated Supabase reads.
-    const intervalId = window.setInterval(async () => {
-      const [runResponse, statusResponse] = await Promise.allSettled([
-        getOptimizationRun(currentRun.run_id),
-        getOptimizationStatus(),
-      ])
+    const runId = currentRun.run_id
+    // Re-sync the tracked status whenever the effect (re)starts for this run.
+    lastPolledStatusRef.current = currentRun.status
 
-      if (runResponse.status === "fulfilled" && runResponse.value) {
-        setCurrentRun(runResponse.value)
-        setSelectedRunId(runResponse.value.run_id)
+    // Poll ONLY the lightweight status endpoint to detect progress; hydrate the
+    // full run detail (which carries route geometry) once, on status transition.
+    // Skip polling while the tab is hidden to avoid wasted Supabase egress.
+    const intervalId = window.setInterval(async () => {
+      if (document.hidden) return
+
+      let statusValue
+      try {
+        statusValue = await getOptimizationStatus()
+      } catch {
+        return
       }
 
-      if (statusResponse.status === "fulfilled") {
-        setOptimizationStatus(statusResponse.value)
+      setOptimizationStatus(statusValue)
+
+      const latestRun = statusValue?.latest_run
+      const newStatus = latestRun?.status
+      const isSameRun = latestRun?.run_id === runId
+
+      if (isSameRun && newStatus && newStatus !== lastPolledStatusRef.current) {
+        try {
+          const runResponse = await getOptimizationRun(runId)
+          if (runResponse) {
+            setCurrentRun(runResponse)
+            setSelectedRunId(runResponse.run_id)
+            // Advance the marker only after a successful hydrate so a failed
+            // fetch is retried on the next tick.
+            lastPolledStatusRef.current = newStatus
+          }
+        } catch {
+          // Leave the marker unchanged; the next tick will retry the hydrate.
+        }
       }
     }, LOW_EGRESS_OPTIMIZATION_POLL_INTERVAL_MS)
 
     return () => window.clearInterval(intervalId)
-  }, [currentRun?.run_id, isActiveRun])
+  }, [currentRun?.run_id, currentRun?.status, isActiveRun])
 
   useEffect(() => {
     if (!highlightedResult) return undefined

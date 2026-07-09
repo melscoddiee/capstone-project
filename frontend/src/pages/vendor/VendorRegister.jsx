@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 
+import { usePreferences } from "../../hooks/usePreferences"
 import { registerVendor } from "../../services/vendorService"
 import "./vendor.css"
 
@@ -13,6 +14,7 @@ const initialState = {
 
 export default function VendorRegister() {
   const navigate = useNavigate()
+  const { t } = usePreferences()
   const [form, setForm] = useState(initialState)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
@@ -33,12 +35,12 @@ export default function VendorRegister() {
     event.preventDefault()
 
     if (!form.name.trim() || !form.email.trim() || !form.password.trim() || !form.phone.trim()) {
-      setError("Please complete all fields.")
+      setError(t("vendor.auth.err_all_fields", "Please complete all fields."))
       return
     }
 
     if (form.password.length < 8) {
-      setError("Password must be at least 8 characters.")
+      setError(t("vendor.auth.err_password_length", "Password must be at least 8 characters."))
       return
     }
 
@@ -64,24 +66,24 @@ export default function VendorRegister() {
     <main className="vendor-shell">
       <section className="vendor-card">
         <div className="vendor-card__intro">
-          <span className="vendor-eyebrow">Vendor Portal</span>
-          <h1>Create vendor account</h1>
-          <p>Register your vendor identity to access the logistics dashboard securely.</p>
+          <span className="vendor-eyebrow">{t("vendor.auth.register_eyebrow", "Vendor Portal")}</span>
+          <h1>{t("vendor.auth.register_title", "Create vendor account")}</h1>
+          <p>{t("vendor.auth.register_desc", "Register your vendor identity to access the logistics dashboard securely.")}</p>
         </div>
 
         <form className="vendor-form" onSubmit={handleSubmit}>
           <label className="vendor-field">
-            <span>Name</span>
+            <span>{t("vendor.auth.name", "Name")}</span>
             <input name="name" type="text" value={form.name} onChange={handleChange} disabled={loading} />
           </label>
 
           <label className="vendor-field">
-            <span>Email</span>
+            <span>{t("vendor.auth.email", "Email")}</span>
             <input name="email" type="email" value={form.email} onChange={handleChange} disabled={loading} />
           </label>
 
           <label className="vendor-field">
-            <span>Password</span>
+            <span>{t("vendor.auth.password", "Password")}</span>
             <input
               name="password"
               type="password"
@@ -92,19 +94,19 @@ export default function VendorRegister() {
           </label>
 
           <label className="vendor-field">
-            <span>Phone</span>
+            <span>{t("vendor.auth.phone", "Phone")}</span>
             <input name="phone" type="text" value={form.phone} onChange={handleChange} disabled={loading} />
           </label>
 
           {error ? <p className="vendor-feedback vendor-feedback--error">{error}</p> : null}
 
           <button className="vendor-button" type="submit" disabled={loading}>
-            {loading ? "Creating account..." : "Register"}
+            {loading ? t("vendor.auth.creating_account", "Creating account...") : t("vendor.auth.register", "Register")}
           </button>
         </form>
 
         <p className="vendor-footnote">
-          Already have an account? <Link to="/vendor/login">Sign in</Link>
+          {t("vendor.auth.have_account", "Already have an account?")} <Link to="/vendor/login">{t("vendor.auth.sign_in", "Sign in")}</Link>
         </p>
       </section>
     </main>

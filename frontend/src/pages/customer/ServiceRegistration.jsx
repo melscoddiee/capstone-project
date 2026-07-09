@@ -4,6 +4,7 @@ import logoImage from "../../assets/images/logo.jpg"
 import DriverLayout from "../../components/layout/DriverLayout"
 import Select from "../../components/ui/Select"
 import { useAuth } from "../../hooks/useAuth"
+import { usePreferences } from "../../hooks/usePreferences"
 import { useRegisterPageSnapshot } from "../../hooks/usePageSnapshot"
 import {
   createCustomerServicePayment,
@@ -219,20 +220,26 @@ function Field({ label, children, required = false, full = false }) {
 function FloatingNotice({ tone = "error", message, onClose }) {
   if (!message) return null
 
-  const toneClass =
+  const palette =
     tone === "success"
-      ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-50"
-      : "border-rose-400/40 bg-rose-500/15 text-rose-50"
+      ? {
+          wrapper: "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-300/60 dark:bg-slate-950 dark:text-emerald-100",
+          button: "border-emerald-200 bg-white/80 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-300/30 dark:bg-emerald-400/10 dark:text-emerald-100 dark:hover:bg-emerald-400/20",
+        }
+      : {
+          wrapper: "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-300/60 dark:bg-slate-950 dark:text-rose-100",
+          button: "border-rose-200 bg-white/80 text-rose-700 hover:bg-rose-100 dark:border-rose-300/30 dark:bg-rose-400/10 dark:text-rose-100 dark:hover:bg-rose-400/20",
+        }
 
   return (
-    <div className="fixed right-5 top-24 z-[80] w-[min(420px,calc(100vw-2.5rem))] animate-[slideIn_.18s_ease-out]">
-      <div className={`rounded-2xl border px-4 py-3 shadow-[0_22px_70px_rgba(0,0,0,0.28)] backdrop-blur-xl ${toneClass}`}>
+    <div className="customer-service-floating-notice fixed right-5 top-24 z-[80] w-[min(420px,calc(100vw-2.5rem))] animate-[slideIn_.18s_ease-out]">
+      <div className={`rounded-2xl border px-4 py-3 shadow-[0_22px_70px_rgba(15,23,42,0.18)] ${palette.wrapper}`}>
         <div className="flex items-start gap-3">
           <p className="flex-1 text-sm font-semibold leading-6">{message}</p>
           <button
             type="button"
             onClick={onClose}
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-white/15 text-lg leading-none text-white/80 transition hover:bg-white/10 hover:text-white"
+            className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl border text-lg leading-none transition ${palette.button}`}
             aria-label="Close alert"
           >
             ×
@@ -309,6 +316,7 @@ function formatDetectedAddress(address = {}) {
 export default function ServiceRegistration() {
   const navigate = useNavigate()
   const { user } = useAuth()
+  const { t } = usePreferences()
   const [form, setForm] = useState(initialForm)
   const [submitting, setSubmitting] = useState(false)
   const [locationLoading, setLocationLoading] = useState(false)
@@ -342,7 +350,7 @@ export default function ServiceRegistration() {
       })
       .catch((loadError) => {
         if (!active) return
-        setError(loadError.message || "Unable to load your current service registration.")
+        setError(loadError.message || t("customer.service.err_load", "Unable to load your current service registration."))
       })
       .finally(() => {
         if (active) setOverviewLoading(false)
@@ -351,7 +359,7 @@ export default function ServiceRegistration() {
     return () => {
       active = false
     }
-  }, [user])
+  }, [user, t])
 
   const canSubmit = useMemo(() => {
     return (
@@ -522,7 +530,7 @@ export default function ServiceRegistration() {
     setError("")
 
     if (!navigator.geolocation) {
-      setError("Your browser does not support location detection.")
+      setError(t("customer.service.err_no_geo", "Your browser does not support location detection."))
       return
     }
 
@@ -534,8 +542,8 @@ export default function ServiceRegistration() {
         if (!isBaliCoordinate(latitude, longitude)) {
           setError(
             canUseTestLocation
-              ? "Detected location is outside Bali. For local testing, use the Bali test location button."
-              : "Detected location is outside the supported Bali service area. Please check your location permission or complete the address manually."
+              ? t("customer.service.err_outside_test", "Detected location is outside Bali. For local testing, use the Bali test location button.")
+              : t("customer.service.err_outside", "Detected location is outside the supported Bali service area. Please check your location permission or complete the address manually.")
           )
           setLocationLoading(false)
           return
@@ -544,7 +552,7 @@ export default function ServiceRegistration() {
         applyReverseGeocode(latitude, longitude).finally(() => setLocationLoading(false))
       },
       () => {
-        setError("Unable to get your location. Please allow location access or complete the address manually.")
+        setError(t("customer.service.err_geo_denied", "Unable to get your location. Please allow location access or complete the address manually."))
         setLocationLoading(false)
       },
       { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
@@ -597,7 +605,7 @@ export default function ServiceRegistration() {
       }
       setForm(initialForm)
     } catch (submitError) {
-      setError(submitError.message || "Registration could not be submitted.")
+      setError(submitError.message || t("customer.service.err_submit", "Registration could not be submitted."))
     } finally {
       setSubmitting(false)
     }
@@ -621,9 +629,9 @@ export default function ServiceRegistration() {
         window.location.replace(payment.payment_checkout_url)
         return
       }
-      setError("Payment link could not be prepared yet. Please try again.")
+      setError(t("customer.service.err_payment_prepare", "Payment link could not be prepared yet. Please try again."))
     } catch (paymentError) {
-      setError(paymentError.message || "Failed to prepare payment.")
+      setError(paymentError.message || t("customer.service.err_payment_failed", "Failed to prepare payment."))
     } finally {
       setPaymentLoading(false)
     }
@@ -653,8 +661,8 @@ export default function ServiceRegistration() {
   const requiredPickupDays = Number(form.frequency_per_week)
   const selectedPickupDays = form.pickup_day_preferences || []
   const pickupDayLimitReached = selectedPickupDays.length >= requiredPickupDays
-  const submitButtonLabel = "Continue to Payment"
-  const submittingLabel = "Preparing Payment..."
+  const submitButtonLabel = t("customer.service.submit", "Continue to Payment")
+  const submittingLabel = t("customer.service.submitting", "Preparing Payment...")
   const hasExistingApplication = Boolean(user && existingApplication)
   const existingPaymentPending =
     hasExistingApplication &&
@@ -735,9 +743,9 @@ export default function ServiceRegistration() {
         <div className="fixed inset-0 z-[100] grid place-items-center bg-slate-950/80 px-6 text-center text-white backdrop-blur-sm">
           <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-slate-900 p-6 shadow-[0_28px_80px_rgba(0,0,0,0.35)]">
             <div className="mx-auto h-10 w-10 animate-spin rounded-full border-2 border-teal-300 border-t-transparent" />
-            <h2 className="mt-5 text-xl font-bold">Preparing your payment</h2>
+            <h2 className="mt-5 text-xl font-bold">{t("customer.service.redirect_title", "Preparing your payment")}</h2>
             <p className="mt-2 text-sm leading-6 text-slate-300">
-              You will be redirected to choose a payment method.
+              {t("customer.service.redirect_desc", "You will be redirected to choose a payment method.")}
             </p>
           </div>
         </div>
@@ -749,10 +757,10 @@ export default function ServiceRegistration() {
           <div className="mb-6 flex items-center justify-between gap-4">
             <Link to="/" className="inline-flex items-center gap-3 text-sm font-semibold text-teal-700 dark:text-teal-300">
               <img src={logoImage} alt="Waste4Change" className="h-10 w-10 rounded-full object-cover" />
-              Waste Collection Service
+              {t("customer.service.brand_link", "Waste Collection Service")}
             </Link>
             <Link to="/customer/register" className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 transition hover:border-teal-400 hover:text-teal-700 dark:border-white/10 dark:text-slate-300 dark:hover:text-teal-200">
-              Customer Account
+              {t("customer.service.customer_account", "Customer Account")}
             </Link>
           </div>
         ) : null}
@@ -760,10 +768,10 @@ export default function ServiceRegistration() {
         <section className="mb-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-slate-900/70 lg:p-7">
           <div className="flex flex-col gap-5">
             <div>
-              <p className="text-sm font-semibold uppercase tracking-[0.18em] text-teal-700 dark:text-teal-300">Customer service overview</p>
-              <h1 className="mt-3 text-3xl font-bold text-slate-950 dark:text-white">Waste Collection Service Registration</h1>
+              <p className="text-sm font-semibold uppercase tracking-[0.18em] text-teal-700 dark:text-teal-300">{t("customer.service.overview_eyebrow", "Customer service overview")}</p>
+              <h1 className="mt-3 text-3xl font-bold text-slate-950 dark:text-white">{t("customer.service.overview_title", "Waste Collection Service Registration")}</h1>
               <p className="mt-3 max-w-4xl text-sm leading-6 text-slate-500 dark:text-slate-400">
-                Complete your service details, continue to payment, and track activation from your customer dashboard.
+                {t("customer.service.overview_desc", "Complete your service details, continue to payment, and track activation from your customer dashboard.")}
               </p>
             </div>
           </div>
@@ -772,24 +780,24 @@ export default function ServiceRegistration() {
         {overviewLoading ? (
           <section className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm dark:border-white/10 dark:bg-slate-900/70">
             <div className="mx-auto h-9 w-9 animate-spin rounded-full border-2 border-teal-500 border-t-transparent" />
-            <p className="mt-4 text-sm font-semibold text-slate-500 dark:text-slate-300">Loading your registration status...</p>
+            <p className="mt-4 text-sm font-semibold text-slate-500 dark:text-slate-300">{t("customer.service.loading_status", "Loading your registration status...")}</p>
           </section>
         ) : hasExistingApplication ? (
           <section className="space-y-5">
             <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-slate-900/70 lg:flex-row lg:items-start lg:justify-between lg:p-7">
               <div className="max-w-4xl">
                 <p className="text-sm font-semibold uppercase tracking-[0.18em] text-teal-700 dark:text-teal-300">
-                  Existing service registration
+                  {t("customer.service.existing_eyebrow", "Existing service registration")}
                 </p>
                 <h2 className="mt-3 text-2xl font-bold text-slate-950 dark:text-white">
                   {existingApplication.subscription_status === "active"
-                    ? "Your service is active"
+                    ? t("customer.service.existing_active", "Your service is active")
                     : existingPaymentPending
-                      ? "Your registration is ready for payment"
-                      : "Your registration is being reviewed"}
+                      ? t("customer.service.existing_ready", "Your registration is ready for payment")
+                      : t("customer.service.existing_review", "Your registration is being reviewed")}
                 </h2>
                 <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-500 dark:text-slate-400">
-                  Application {existingApplication.application_code} is already recorded. Manage your current plan and payment details here.
+                  {t("customer.service.existing_desc", "Application {code} is already recorded. Manage your current plan and payment details here.", { code: existingApplication.application_code })}
                 </p>
               </div>
               <div className="flex flex-col gap-2 sm:flex-row">
@@ -800,7 +808,7 @@ export default function ServiceRegistration() {
                     disabled={paymentLoading || redirectingPayment}
                     className="rounded-xl bg-teal-600 px-5 py-3 text-sm font-bold text-white shadow-[0_14px_30px_rgba(13,148,136,0.22)] transition hover:bg-teal-700 disabled:cursor-wait disabled:bg-slate-300 disabled:shadow-none dark:bg-teal-500 dark:hover:bg-teal-400"
                   >
-                    {paymentLoading || redirectingPayment ? "Preparing..." : "Pay Now"}
+                    {paymentLoading || redirectingPayment ? t("customer.service.preparing", "Preparing...") : t("customer.service.pay_now", "Pay Now")}
                   </button>
                 ) : null}
                 <button
@@ -808,22 +816,22 @@ export default function ServiceRegistration() {
                   onClick={() => navigate("/customer/dashboard")}
                   className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-bold text-slate-700 transition hover:border-teal-400 hover:text-teal-700 dark:border-white/10 dark:text-slate-200"
                 >
-                  View Dashboard
+                  {t("customer.service.view_dashboard", "View Dashboard")}
                 </button>
               </div>
             </div>
 
             <div className="mt-6 grid gap-4 md:grid-cols-3">
               <div className="rounded-xl border border-slate-200 p-4 dark:border-white/10">
-                <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">Application</p>
+                <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">{t("customer.service.card_application", "Application")}</p>
                 <p className="mt-2 text-lg font-bold capitalize text-slate-950 dark:text-white">{String(existingApplication.status || "-").replace(/_/g, " ")}</p>
               </div>
               <div className="rounded-xl border border-slate-200 p-4 dark:border-white/10">
-                <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">Payment</p>
+                <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">{t("customer.service.card_payment", "Payment")}</p>
                 <p className="mt-2 text-lg font-bold capitalize text-slate-950 dark:text-white">{String(existingApplication.payment_status || "-").replace(/_/g, " ")}</p>
               </div>
               <div className="rounded-xl border border-slate-200 p-4 dark:border-white/10">
-                <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">Subscription</p>
+                <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">{t("customer.service.card_subscription", "Subscription")}</p>
                 <p className="mt-2 text-lg font-bold capitalize text-slate-950 dark:text-white">{String(existingApplication.subscription_status || "-").replace(/_/g, " ")}</p>
               </div>
             </div>
@@ -832,9 +840,9 @@ export default function ServiceRegistration() {
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-slate-900/70">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div>
-                    <h3 className="text-lg font-bold text-slate-950 dark:text-white">Your Plan</h3>
+                    <h3 className="text-lg font-bold text-slate-950 dark:text-white">{t("customer.service.your_plan", "Your Plan")}</h3>
                     <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                      Current service package, pickup frequency, and service area.
+                      {t("customer.service.your_plan_desc", "Current service package, pickup frequency, and service area.")}
                     </p>
                   </div>
                   <span className="rounded-xl border border-teal-300 px-3 py-2 text-xs font-bold uppercase tracking-[0.14em] text-teal-700 dark:border-teal-300/30 dark:text-teal-100">
@@ -844,46 +852,46 @@ export default function ServiceRegistration() {
 
                 <div className="mt-5 space-y-4">
                   <div>
-                    <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">Plan</p>
+                    <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">{t("customer.service.plan", "Plan")}</p>
                     <p className="mt-1 text-xl font-bold text-slate-950 dark:text-white">
                       {existingPlanNames.length ? existingPlanNames.join(" + ") : formatReadable(existingApplication.service_type)}
                     </p>
                     <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                      {existingSubscriptionMonths || "-"} months subscription
+                      {t("customer.service.months_subscription", "{count} months subscription", { count: existingSubscriptionMonths || "-" })}
                     </p>
                   </div>
 
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-950/60">
-                      <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">Pickup frequency</p>
-                      <p className="mt-2 font-bold text-slate-950 dark:text-white">{existingApplication.frequency_per_week || "-"}x / week</p>
+                      <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">{t("customer.service.pickup_frequency", "Pickup frequency")}</p>
+                      <p className="mt-2 font-bold text-slate-950 dark:text-white">{t("customer.service.per_week", "{count}x / week", { count: existingApplication.frequency_per_week || "-" })}</p>
                     </div>
                     <div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-950/60">
-                      <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">Pickup day</p>
+                      <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">{t("customer.service.pickup_day", "Pickup day")}</p>
                       <p className="mt-2 font-bold capitalize text-slate-950 dark:text-white">
                         {existingPickupDays.length ? existingPickupDays.map(formatReadable).join(", ") : "-"}
                       </p>
                     </div>
                     <div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-950/60">
-                      <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">Service area</p>
+                      <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">{t("customer.service.service_area", "Service area")}</p>
                       <p className="mt-2 font-bold text-slate-950 dark:text-white">{existingApplication.service_area || existingApplication.district || "-"}</p>
                     </div>
                     <div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-950/60">
-                      <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">Start date</p>
+                      <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">{t("customer.service.start_date", "Start date")}</p>
                       <p className="mt-2 font-bold text-slate-950 dark:text-white">{existingApplication.preferred_start_date || "-"}</p>
                     </div>
                   </div>
 
                   <div className="rounded-xl border border-slate-200 p-4 dark:border-white/10">
-                    <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">Need to change your plan?</p>
+                    <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">{t("customer.service.change_plan", "Need to change your plan?")}</p>
                     <p className="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">
-                      Contact support for package changes, schedule questions, or upgrade requests.
+                      {t("customer.service.change_plan_desc", "Contact support for package changes, schedule questions, or upgrade requests.")}
                     </p>
                     <a
                       href={supportUrl}
                       className="mt-3 inline-flex rounded-xl bg-teal-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400"
                     >
-                      Contact Support
+                      {t("customer.service.contact_support", "Contact Support")}
                     </a>
                   </div>
                 </div>
@@ -892,9 +900,9 @@ export default function ServiceRegistration() {
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-slate-900/70">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                 <div>
-                  <h3 className="text-lg font-bold text-slate-950 dark:text-white">Invoice Summary</h3>
+                  <h3 className="text-lg font-bold text-slate-950 dark:text-white">{t("customer.service.invoice_summary", "Invoice Summary")}</h3>
                   <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                    Subscription duration and payment details for this registration.
+                    {t("customer.service.invoice_summary_desc", "Subscription duration and payment details for this registration.")}
                   </p>
                 </div>
                 <p className="text-2xl font-bold text-slate-950 dark:text-white">{formatCurrency(existingPaymentTotal)}</p>
@@ -902,37 +910,37 @@ export default function ServiceRegistration() {
               <div className="mt-5 grid gap-4 text-sm md:grid-cols-2">
                 <div className="space-y-3 rounded-xl bg-slate-50 p-4 dark:bg-slate-950/60">
                   <div className="flex justify-between gap-4">
-                    <span className="text-slate-500 dark:text-slate-400">Duration</span>
-                    <strong className="text-slate-900 dark:text-white">{existingSubscriptionMonths || "-"} months</strong>
+                    <span className="text-slate-500 dark:text-slate-400">{t("customer.service.duration", "Duration")}</span>
+                    <strong className="text-slate-900 dark:text-white">{t("customer.service.months", "{count} months", { count: existingSubscriptionMonths || "-" })}</strong>
                   </div>
                   <div className="flex justify-between gap-4">
-                    <span className="text-slate-500 dark:text-slate-400">Monthly amount</span>
+                    <span className="text-slate-500 dark:text-slate-400">{t("customer.service.monthly_amount", "Monthly amount")}</span>
                     <strong className="text-slate-900 dark:text-white">{formatCurrency(existingMonthlyAmount)}</strong>
                   </div>
                   <div className="flex justify-between gap-4">
-                    <span className="text-slate-500 dark:text-slate-400">Subtotal</span>
+                    <span className="text-slate-500 dark:text-slate-400">{t("customer.service.subtotal", "Subtotal")}</span>
                     <strong className="text-slate-900 dark:text-white">{formatCurrency(existingSubtotal)}</strong>
                   </div>
                   <div className="flex justify-between gap-4">
-                    <span className="text-slate-500 dark:text-slate-400">VAT 11%</span>
+                    <span className="text-slate-500 dark:text-slate-400">{t("customer.service.vat", "VAT 11%")}</span>
                     <strong className="text-slate-900 dark:text-white">{formatCurrency(existingVat)}</strong>
                   </div>
                 </div>
-                <div className="space-y-3 rounded-xl bg-slate-50 p-4 dark:bg-slate-950/60">
-                  <div className="flex justify-between gap-4">
-                    <span className="text-slate-500 dark:text-slate-400">Invoice ID</span>
-                    <strong className="max-w-[220px] truncate text-right text-slate-900 dark:text-white">{existingApplication.payment_invoice_id || "-"}</strong>
+                <div className="min-w-0 space-y-3 rounded-xl bg-slate-50 p-4 dark:bg-slate-950/60">
+                  <div className="flex min-w-0 justify-between gap-4">
+                    <span className="shrink-0 text-slate-500 dark:text-slate-400">{t("customer.service.invoice_id", "Invoice ID")}</span>
+                    <strong className="min-w-0 break-all text-right text-slate-900 dark:text-white">{existingApplication.payment_invoice_id || "-"}</strong>
+                  </div>
+                  <div className="flex min-w-0 justify-between gap-4">
+                    <span className="shrink-0 text-slate-500 dark:text-slate-400">{t("customer.service.reference", "Reference")}</span>
+                    <strong className="min-w-0 break-all text-right text-slate-900 dark:text-white">{existingApplication.payment_reference || "-"}</strong>
                   </div>
                   <div className="flex justify-between gap-4">
-                    <span className="text-slate-500 dark:text-slate-400">Reference</span>
-                    <strong className="max-w-[220px] truncate text-right text-slate-900 dark:text-white">{existingApplication.payment_reference || "-"}</strong>
-                  </div>
-                  <div className="flex justify-between gap-4">
-                    <span className="text-slate-500 dark:text-slate-400">Due date</span>
+                    <span className="text-slate-500 dark:text-slate-400">{t("customer.service.due_date", "Due date")}</span>
                     <strong className="text-right text-slate-900 dark:text-white">{formatDateTime(existingApplication.payment_due_at)}</strong>
                   </div>
                   <div className="flex justify-between gap-4">
-                    <span className="text-slate-500 dark:text-slate-400">Paid at</span>
+                    <span className="text-slate-500 dark:text-slate-400">{t("customer.service.paid_at", "Paid at")}</span>
                     <strong className="text-right text-slate-900 dark:text-white">{formatDateTime(existingApplication.paid_at)}</strong>
                   </div>
                 </div>
@@ -945,28 +953,28 @@ export default function ServiceRegistration() {
 
           <div className="grid gap-5">
             <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-slate-900/70">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white">Customer Details</h2>
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">{t("customer.service.customer_details", "Customer Details")}</h2>
               <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                These fields are used as service contact details. Editing them here does not change your login account.
+                {t("customer.service.customer_details_desc", "These fields are used as service contact details. Editing them here does not change your login account.")}
               </p>
               <div className="mt-4 grid gap-4 md:grid-cols-2">
-                <Field label="Full name" required>
+                <Field label={t("customer.service.full_name", "Full name")} required>
                   <input className={inputClass()} value={form.customer_name} onChange={(event) => updateField("customer_name", event.target.value)} />
                 </Field>
-                <Field label="Email address" required>
+                <Field label={t("customer.service.email", "Email address")} required>
                   <input type="email" className={inputClass()} value={form.email} onChange={(event) => updateField("email", event.target.value)} />
                 </Field>
-                <Field label="Whatsapp phone number" required>
+                <Field label={t("customer.service.phone", "Whatsapp phone number")} required>
                   <input className={inputClass()} value={form.phone} onChange={(event) => updateField("phone", event.target.value)} />
                 </Field>
-                <Field label="Customer type" required>
+                <Field label={t("customer.service.customer_type", "Customer type")} required>
                   <Select value={form.customer_type} onChange={(event) => updateField("customer_type", event.target.value)}>
-                    <option value="household">Household</option>
-                    <option value="business">Business</option>
+                    <option value="household">{t("customer.service.type_household", "Household")}</option>
+                    <option value="business">{t("customer.service.type_business", "Business")}</option>
                   </Select>
                 </Field>
                 {form.customer_type === "business" ? (
-                  <Field label="Business name" required full>
+                  <Field label={t("customer.service.business_name", "Business name")} required full>
                     <input className={inputClass()} value={form.business_name} onChange={(event) => updateField("business_name", event.target.value)} />
                   </Field>
                 ) : null}
@@ -974,52 +982,52 @@ export default function ServiceRegistration() {
             </section>
 
             <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-slate-900/70">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white">Pickup Location</h2>
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">{t("customer.service.pickup_location", "Pickup Location")}</h2>
               <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                Choose the service area first, then use your current location to capture the pickup point. The detected address remains editable.
+                {t("customer.service.pickup_location_desc", "Choose the service area first, then use your current location to capture the pickup point. The detected address remains editable.")}
               </p>
               <div className="mt-4 grid gap-4 md:grid-cols-2">
-                <Field label="Province" required>
+                <Field label={t("customer.service.province", "Province")} required>
                   <input className={inputClass()} value={form.province} readOnly />
                 </Field>
-                <Field label="City / Regency" required>
+                <Field label={t("customer.service.city_regency", "City / Regency")} required>
                   <Select value={form.city_regency} onChange={(event) => updateField("city_regency", event.target.value)}>
                     {cityOptions.map((city) => (
                       <option key={city} value={city}>{city}</option>
                     ))}
                   </Select>
                 </Field>
-                <Field label="District" required>
+                <Field label={t("customer.service.district", "District")} required>
                   <Select value={form.district} onChange={(event) => updateField("district", event.target.value)}>
                     {districtOptions.map((district) => (
                       <option key={district} value={district}>{district}</option>
                     ))}
                   </Select>
                 </Field>
-                <Field label="Village">
-                  <input className={inputClass()} value={form.village} onChange={(event) => updateField("village", event.target.value)} placeholder="Example: Canggu, Ubud, Jimbaran" />
+                <Field label={t("customer.service.village", "Village")}>
+                  <input className={inputClass()} value={form.village} onChange={(event) => updateField("village", event.target.value)} placeholder={t("customer.service.village_placeholder", "Example: Canggu, Ubud, Jimbaran")} />
                 </Field>
-                <Field label="Full address" required full>
-                  <textarea className={`${inputClass()} min-h-28 resize-y`} value={form.address} onChange={(event) => updateField("address", event.target.value)} placeholder="Road name, house number, building, landmark" />
+                <Field label={t("customer.service.full_address", "Full address")} required full>
+                  <textarea className={`${inputClass()} min-h-28 resize-y`} value={form.address} onChange={(event) => updateField("address", event.target.value)} placeholder={t("customer.service.full_address_placeholder", "Road name, house number, building, landmark")} />
                 </Field>
-                <Field label="Address note" full>
-                  <input className={inputClass()} value={form.address_note} onChange={(event) => updateField("address_note", event.target.value)} placeholder="Example: blue gate, first house from the corner" />
+                <Field label={t("customer.service.address_note", "Address note")} full>
+                  <input className={inputClass()} value={form.address_note} onChange={(event) => updateField("address_note", event.target.value)} placeholder={t("customer.service.address_note_placeholder", "Example: blue gate, first house from the corner")} />
                 </Field>
                 <div className="md:col-span-2">
                   <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-950/70 lg:flex-row lg:items-center lg:justify-between">
                     <div>
-                      <p className="text-sm font-bold text-slate-800 dark:text-white">Pickup point</p>
+                      <p className="text-sm font-bold text-slate-800 dark:text-white">{t("customer.service.pickup_point", "Pickup point")}</p>
                       <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                        {locationCaptured ? "Location captured for routing and pickup scheduling." : "Use current location to capture the exact pickup point."}
+                        {locationCaptured ? t("customer.service.pickup_point_captured", "Location captured for routing and pickup scheduling.") : t("customer.service.pickup_point_prompt", "Use current location to capture the exact pickup point.")}
                       </p>
                     </div>
                     <div className="flex flex-col gap-2 sm:flex-row">
                       <button type="button" onClick={useCurrentLocation} disabled={locationLoading} className="rounded-2xl border border-teal-500 px-5 py-3 text-sm font-bold text-teal-700 transition hover:bg-teal-50 disabled:cursor-wait disabled:opacity-60 dark:text-teal-200 dark:hover:bg-teal-500/10">
-                        {locationLoading ? "Detecting..." : locationCaptured ? "Update Location" : "Use Current Location"}
+                        {locationLoading ? t("customer.service.detecting", "Detecting...") : locationCaptured ? t("customer.service.update_location", "Update Location") : t("customer.service.use_current_location", "Use Current Location")}
                       </button>
                       {canUseTestLocation ? (
                         <button type="button" onClick={useBaliTestLocation} className="rounded-2xl border border-amber-400/70 px-5 py-3 text-sm font-bold text-amber-700 transition hover:bg-amber-50 dark:text-amber-200 dark:hover:bg-amber-400/10">
-                          Use Bali Test Location
+                          {t("customer.service.use_test_location", "Use Bali Test Location")}
                         </button>
                       ) : null}
                     </div>
@@ -1029,9 +1037,9 @@ export default function ServiceRegistration() {
             </section>
 
             <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-slate-900/70">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white">Service Package</h2>
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">{t("customer.service.service_package", "Service Package")}</h2>
               <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                Packages follow the customer-facing ecoBali service list, then map into operational capacity for routing.
+                {t("customer.service.service_package_desc", "Packages follow the customer-facing ecoBali service list, then map into operational capacity for routing.")}
               </p>
               <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
                 {packageCatalog.map((packageItem) => {
@@ -1042,32 +1050,33 @@ export default function ServiceRegistration() {
                       key={packageItem.code}
                       type="button"
                       onClick={() => togglePackage(packageItem)}
-                      className={`rounded-2xl border p-4 text-left transition ${
+                      data-selected={selected ? "true" : "false"}
+                      className={`customer-service-package-card rounded-2xl border p-4 text-left transition ${
                         selected
-                          ? "border-teal-400 bg-teal-50 shadow-[0_16px_34px_rgba(13,148,136,0.14)] dark:bg-teal-500/10"
+                          ? "border-teal-500 bg-teal-600 text-white shadow-[0_18px_38px_rgba(13,148,136,0.2)] dark:border-teal-300/70 dark:bg-teal-500/22"
                           : "border-slate-200 bg-white hover:border-teal-300 dark:border-slate-700 dark:bg-slate-950/80 dark:hover:border-teal-400/70"
                       }`}
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div>
-                          <p className="text-sm font-bold text-slate-900 dark:text-white">{packageItem.title}</p>
-                          <p className="mt-1 text-xs font-semibold uppercase tracking-[0.14em] text-teal-700 dark:text-teal-300">{packageItem.wasteType === "organic" ? "Organic" : "Non-organic"}</p>
+                          <p className={`text-sm font-bold ${selected ? "text-white" : "text-slate-900 dark:text-white"}`}>{packageItem.title}</p>
+                          <p className={`mt-1 text-xs font-semibold uppercase tracking-[0.14em] ${selected ? "text-teal-50" : "text-teal-700 dark:text-teal-300"}`}>{packageItem.wasteType === "organic" ? t("customer.service.waste_organic", "Organic") : t("customer.service.waste_non_organic", "Non-organic")}</p>
                         </div>
-                        <span className={`mt-1 h-4 w-4 rounded-full border ${selected ? "border-teal-500 bg-teal-500" : "border-slate-300 dark:border-slate-600"}`} />
+                        <span className={`mt-1 h-4 w-4 rounded-full border ${selected ? "border-teal-100 bg-teal-200/70 shadow-[0_0_0_4px_rgba(255,255,255,0.16)]" : "border-slate-300 dark:border-slate-600"}`} />
                       </div>
-                      <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">{packageItem.subtitle}</p>
-                      <div className="mt-4 space-y-1 text-sm font-semibold text-slate-700 dark:text-slate-200">
+                      <p className={`mt-3 text-sm ${selected ? "font-semibold text-teal-50/95" : "text-slate-500 dark:text-slate-400"}`}>{packageItem.subtitle}</p>
+                      <div className={`mt-4 space-y-1 text-sm font-semibold ${selected ? "text-white" : "text-slate-700 dark:text-slate-200"}`}>
                         <p>{packageItem.price}</p>
                         <p>{packageItem.pickup}</p>
                       </div>
-                      <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+                      <p className={`mt-3 text-xs ${selected ? "font-semibold text-teal-50/90" : "text-slate-500 dark:text-slate-400"}`}>
                         {packageItem.wasteType === "non_organic"
-                          ? `${packageItem.capacity} -> demand ${packageItem.demand}`
+                          ? t("customer.service.pkg_demand", "{capacity} -> demand {demand}", { capacity: packageItem.capacity, demand: packageItem.demand })
                           : organicReview
-                            ? "Operational review required outside Canggu/Ubud"
-                            : "Organic route review required"}
+                            ? t("customer.service.pkg_review_outside", "Operational review required outside Canggu/Ubud")
+                            : t("customer.service.pkg_review_route", "Organic route review required")}
                       </p>
-                      {packageItem.note ? <p className="mt-2 text-xs font-semibold text-amber-600 dark:text-amber-300">{packageItem.note}</p> : null}
+                      {packageItem.note ? <p className={`mt-2 text-xs font-semibold ${selected ? "text-amber-50" : "text-amber-600 dark:text-amber-300"}`}>{packageItem.note}</p> : null}
                     </button>
                   )
                 })}
@@ -1077,10 +1086,10 @@ export default function ServiceRegistration() {
                   <div className="flex items-start justify-between gap-4">
                     <div>
                       <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-200">
-                        Preferred pickup day(s) <span className="text-rose-500">*</span>
+                        {t("customer.service.preferred_days", "Preferred pickup day(s)")} <span className="text-rose-500">*</span>
                       </h3>
                       <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                        Select {requiredPickupDays} day{requiredPickupDays > 1 ? "s" : ""} based on the selected package frequency.
+                        {t("customer.service.preferred_days_desc", "Select {count} day(s) based on the selected package frequency.", { count: requiredPickupDays })}
                       </p>
                     </div>
                     <span className="rounded-full border border-teal-300 px-3 py-1 text-xs font-bold text-teal-700 dark:border-teal-300/50 dark:text-teal-200">
@@ -1106,22 +1115,26 @@ export default function ServiceRegistration() {
                           <span className={`grid h-5 w-5 place-items-center rounded-md border text-xs ${checked ? "border-teal-500 bg-teal-500 text-white" : "border-slate-300 dark:border-slate-600"}`}>
                             {checked ? "✓" : ""}
                           </span>
-                          {label}
+                          {t(`customer.service.day_${value}`, label)}
                         </button>
                       )
                     })}
                   </div>
                 </div>
-                <Field label="Pickup frequency">
-                  <input className={inputClass()} value={`${form.frequency_per_week}x / week`} readOnly />
+                <Field label={t("customer.service.pickup_frequency", "Pickup frequency")}>
+                  <input className={inputClass()} value={t("customer.service.per_week", "{count}x / week", { count: form.frequency_per_week })} readOnly />
                 </Field>
-                <Field label="Subscription duration" required>
+                <Field label={t("customer.service.subscription_duration", "Subscription duration")} required>
                   <Select value={form.subscription_duration_option} onChange={(event) => updateField("subscription_duration_option", event.target.value)}>
-                    {subscriptionOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                    {subscriptionOptions.map(([value]) => (
+                      <option key={value} value={value}>
+                        {value === "custom" ? t("customer.service.duration_option_custom", "Custom duration") : t("customer.service.months", "{count} months", { count: value })}
+                      </option>
+                    ))}
                   </Select>
                 </Field>
                 {form.subscription_duration_option === "custom" ? (
-                  <Field label="Custom duration in months" required>
+                  <Field label={t("customer.service.custom_duration", "Custom duration in months")} required>
                     <input
                       type="number"
                       min="6"
@@ -1130,59 +1143,59 @@ export default function ServiceRegistration() {
                       className={`${inputClass()} ${customDurationInvalid ? inputErrorClass() : ""}`}
                       value={form.custom_subscription_months}
                       onChange={(event) => updateField("custom_subscription_months", event.target.value)}
-                      placeholder="Minimum 6 months"
+                      placeholder={t("customer.service.custom_duration_placeholder", "Minimum 6 months")}
                     />
                     {customDurationInvalid ? (
                       <p className="mt-2 text-sm font-semibold text-rose-600 dark:text-rose-300">
                         {customDurationTouched
-                          ? "Minimum subscription is 6 months and maximum custom duration is 36 months."
-                          : "Please enter a custom duration. Minimum subscription is 6 months."}
+                          ? t("customer.service.custom_duration_error_touched", "Minimum subscription is 6 months and maximum custom duration is 36 months.")
+                          : t("customer.service.custom_duration_error_empty", "Please enter a custom duration. Minimum subscription is 6 months.")}
                       </p>
                     ) : (
                       <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-                        Custom duration must be between 6 and 36 months.
+                        {t("customer.service.custom_duration_hint", "Custom duration must be between 6 and 36 months.")}
                       </p>
                     )}
                   </Field>
                 ) : null}
-                <Field label="Preferred start date">
+                <Field label={t("customer.service.preferred_start_date", "Preferred start date")}>
                   <input type="date" className={inputClass()} value={form.preferred_start_date} onChange={(event) => updateField("preferred_start_date", event.target.value)} />
                 </Field>
-                <Field label="Where did you find us?">
+                <Field label={t("customer.service.discovery", "Where did you find us?")}>
                   <Select value={form.discovery_source || ""} onChange={(event) => updateField("discovery_source", event.target.value)}>
-                    {sourceOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                    {sourceOptions.map(([value]) => <option key={value} value={value}>{t(`customer.service.src_${value}`, value)}</option>)}
                   </Select>
                 </Field>
               </div>
               <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600 dark:border-slate-700 dark:bg-slate-950/70 dark:text-slate-300">
-                <p className="font-bold text-slate-800 dark:text-white">Package rules</p>
+                <p className="font-bold text-slate-800 dark:text-white">{t("customer.service.package_rules", "Package rules")}</p>
                 <div className="mt-2 grid gap-2 md:grid-cols-3">
-                  <span>Minimum subscription: 6 months</span>
-                  <span>Price excludes 11% VAT</span>
-                  <span>{selectedDemand ? `Routing demand: ${selectedDemand}` : "Organic service needs review"}</span>
+                  <span>{t("customer.service.rule_min", "Minimum subscription: 6 months")}</span>
+                  <span>{t("customer.service.rule_vat", "Price excludes 11% VAT")}</span>
+                  <span>{selectedDemand ? t("customer.service.rule_demand", "Routing demand: {demand}", { demand: selectedDemand }) : t("customer.service.rule_organic_review", "Organic service needs review")}</span>
                 </div>
                 {organicSelected ? (
                   <p className="mt-3 text-amber-600 dark:text-amber-300">
-                    Organic service follows the website rule: currently available around Canggu and Ubud, so it will be reviewed before activation.
+                    {t("customer.service.organic_notice", "Organic service follows the website rule: currently available around Canggu and Ubud, so it will be reviewed before activation.")}
                   </p>
                 ) : null}
               </div>
             </section>
 
             <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-slate-900/70">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white">Payment Estimate</h2>
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">{t("customer.service.payment_estimate", "Payment Estimate")}</h2>
               <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                Review your total before continuing to payment.
+                {t("customer.service.payment_estimate_desc", "Review your total before continuing to payment.")}
               </p>
               <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-900 dark:border-teal-400/20 dark:bg-teal-500/10 dark:text-teal-100 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <p className="font-bold">Payment method on the next page</p>
+                  <p className="font-bold">{t("customer.service.payment_next_title", "Payment method on the next page")}</p>
                   <p className="mt-1 text-teal-700 dark:text-teal-200/80">
-                    Continue after submitting this form, then choose QRIS, virtual account, or another available method.
+                    {t("customer.service.payment_next_desc", "Continue after submitting this form, then choose QRIS, virtual account, or another available method.")}
                   </p>
                 </div>
                 <span className="inline-flex shrink-0 items-center justify-center rounded-xl border border-teal-300 bg-white px-4 py-2 text-xs font-bold uppercase tracking-[0.14em] text-teal-700 dark:border-teal-300/30 dark:bg-teal-400/10 dark:text-teal-100">
-                  Next step
+                  {t("customer.service.next_step", "Next step")}
                 </span>
               </div>
               <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_0.8fr]">
@@ -1191,22 +1204,22 @@ export default function ServiceRegistration() {
                     {selectedPackages.length ? selectedPackages.map((item) => (
                       <div key={item.code} className="flex items-center justify-between gap-4">
                         <span className="font-semibold text-slate-700 dark:text-slate-200">{item.title}</span>
-                        <span className="text-slate-500 dark:text-slate-400">{formatCurrency(item.priceIdr)} / month</span>
+                        <span className="text-slate-500 dark:text-slate-400">{t("customer.service.per_month", "{price} / month", { price: formatCurrency(item.priceIdr) })}</span>
                       </div>
                     )) : (
-                      <p className="text-slate-500 dark:text-slate-400">Select a package to calculate payment.</p>
+                      <p className="text-slate-500 dark:text-slate-400">{t("customer.service.select_package_hint", "Select a package to calculate payment.")}</p>
                     )}
                   </div>
                 </div>
                 <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-950/80">
                   <div className="space-y-2 text-sm text-slate-600 dark:text-slate-300">
-                    <div className="flex justify-between gap-4"><span>Monthly subtotal</span><strong>{formatCurrency(monthlySubtotal)}</strong></div>
-                    <div className="flex justify-between gap-4"><span>Duration</span><strong>{subscriptionMonths} months</strong></div>
-                    <div className="flex justify-between gap-4"><span>Subtotal</span><strong>{formatCurrency(subscriptionSubtotal)}</strong></div>
-                    <div className="flex justify-between gap-4"><span>VAT 11%</span><strong>{formatCurrency(vatAmount)}</strong></div>
+                    <div className="flex justify-between gap-4"><span>{t("customer.service.monthly_subtotal", "Monthly subtotal")}</span><strong>{formatCurrency(monthlySubtotal)}</strong></div>
+                    <div className="flex justify-between gap-4"><span>{t("customer.service.duration", "Duration")}</span><strong>{t("customer.service.months", "{count} months", { count: subscriptionMonths })}</strong></div>
+                    <div className="flex justify-between gap-4"><span>{t("customer.service.subtotal", "Subtotal")}</span><strong>{formatCurrency(subscriptionSubtotal)}</strong></div>
+                    <div className="flex justify-between gap-4"><span>{t("customer.service.vat", "VAT 11%")}</span><strong>{formatCurrency(vatAmount)}</strong></div>
                     <div className="mt-3 border-t border-slate-200 pt-3 dark:border-slate-700">
                       <div className="flex justify-between gap-4 text-base text-slate-950 dark:text-white">
-                        <span className="font-bold">Estimated total</span>
+                        <span className="font-bold">{t("customer.service.estimated_total", "Estimated total")}</span>
                         <strong>{formatCurrency(paymentTotal)}</strong>
                       </div>
                     </div>
@@ -1216,26 +1229,26 @@ export default function ServiceRegistration() {
             </section>
 
             <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-slate-900/70">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white">Additional Information</h2>
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">{t("customer.service.additional_info", "Additional Information")}</h2>
               <div className="mt-4 grid gap-4 md:grid-cols-2">
-                <Field label="Referral code">
+                <Field label={t("customer.service.referral_code", "Referral code")}>
                   <input className={inputClass()} value={form.referral_code} onChange={(event) => updateField("referral_code", event.target.value)} />
                 </Field>
-                <Field label="Tax invoice">
+                <Field label={t("customer.service.tax_invoice", "Tax invoice")}>
                   <div className="flex h-[46px] items-center gap-3 rounded-xl border border-slate-200 px-4 dark:border-white/10">
                     <input type="checkbox" checked={form.tax_invoice_required} onChange={(event) => updateField("tax_invoice_required", event.target.checked)} />
-                    <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">I need a tax invoice</span>
+                    <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">{t("customer.service.tax_invoice_checkbox", "I need a tax invoice")}</span>
                   </div>
                 </Field>
                 {form.tax_invoice_required ? (
-                  <Field label="Tax information" required full>
+                  <Field label={t("customer.service.tax_information", "Tax information")} required full>
                     <textarea className={`${inputClass()} min-h-24 resize-y`} value={form.tax_information} onChange={(event) => updateField("tax_information", event.target.value)} />
                   </Field>
                 ) : null}
-                <Field label="Why are you interested?" full>
+                <Field label={t("customer.service.interest_reason", "Why are you interested?")} full>
                   <textarea className={`${inputClass()} min-h-24 resize-y`} value={form.interest_reason} onChange={(event) => updateField("interest_reason", event.target.value)} />
                 </Field>
-                <Field label="Other notes" full>
+                <Field label={t("customer.service.other_notes", "Other notes")} full>
                   <textarea className={`${inputClass()} min-h-24 resize-y`} value={form.additional_note} onChange={(event) => updateField("additional_note", event.target.value)} />
                 </Field>
               </div>
@@ -1244,7 +1257,7 @@ export default function ServiceRegistration() {
 
           <div className="flex flex-col gap-3 border-t border-slate-100 px-6 py-5 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-slate-500 dark:text-slate-400">
-              After submitting, you will continue to the payment page.
+              {t("customer.service.submit_footer", "After submitting, you will continue to the payment page.")}
             </p>
             <button
               type="submit"
@@ -1263,11 +1276,11 @@ export default function ServiceRegistration() {
   if (user) {
     return (
       <DriverLayout
-        brand="Customer Portal"
-        accountLabel="Waste Collection Customer"
+        brand={t("customer.profile.brand", "Customer Portal")}
+        accountLabel={t("customer.profile.account_label", "Waste Collection Customer")}
         menu={customerMenu}
-        mobileTitle="Service Registration"
-        mobileSubtitle="Waste Collection Customer"
+        mobileTitle={t("customer.service.mobile_title", "Service Registration")}
+        mobileSubtitle={t("customer.profile.account_label", "Waste Collection Customer")}
         shellClassName="customer-role-mobile-shell"
       >
         {content}

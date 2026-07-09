@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom"
 import Button from "../../components/ui/Button"
 import Input from "../../components/ui/Input"
 import NoticeBanner from "../../components/ui/NoticeBanner"
+import { usePreferences } from "../../hooks/usePreferences"
 import { supabase } from "../../lib/supabase"
 import {
   sanitizePhoneNumber,
@@ -15,6 +16,7 @@ import {
 
 export default function CustomerRegister() {
   const navigate = useNavigate()
+  const { t } = usePreferences()
   const [form, setForm] = useState({
     username: "",
     fullName: "",
@@ -37,14 +39,14 @@ export default function CustomerRegister() {
   }
 
   const errors = useMemo(() => ({
-    username: validateRequired(form.username, "Username is required."),
-    fullName: validateRequired(form.fullName, "Full name is required."),
-    email: validateEmail(form.email, (key, fallback) => fallback),
-    phone: validatePhoneNumber(form.phone, (key, fallback) => fallback),
-    password: validatePassword(form.password, (key, fallback) => fallback),
-    confirmPassword: validatePasswordConfirmation(form.password, form.confirmPassword, (key, fallback) => fallback),
+    username: validateRequired(form.username, t("customer.register.username_required", "Username is required.")),
+    fullName: validateRequired(form.fullName, t("customer.register.full_name_required", "Full name is required.")),
+    email: validateEmail(form.email, t),
+    phone: validatePhoneNumber(form.phone, t),
+    password: validatePassword(form.password, t),
+    confirmPassword: validatePasswordConfirmation(form.password, form.confirmPassword, t),
     // consent: form.consent ? "" : "Please agree to receive service updates before creating an account.",
-  }), [form])
+  }), [form, t])
 
   const isValid = Object.values(errors).every((error) => !error)
   const visibleError = Object.entries(errors).find(([field, error]) => error && touched[field])?.[1] || ""
@@ -74,7 +76,7 @@ export default function CustomerRegister() {
       })
 
       if (error) throw error
-      if (!data.user?.id) throw new Error("Customer account could not be created.")
+      if (!data.user?.id) throw new Error(t("customer.register.account_create_failed", "Customer account could not be created."))
 
       const { error: profileError } = await supabase.from("profiles").insert([
         {
@@ -98,7 +100,7 @@ export default function CustomerRegister() {
 
       navigate("/login?role=customer&notice=register-success", { replace: true })
     } catch (error) {
-      setFeedback({ tone: "error", message: error.message || "Customer registration failed." })
+      setFeedback({ tone: "error", message: error.message || t("customer.register.register_failed", "Customer registration failed.") })
     } finally {
       setLoading(false)
     }
@@ -113,7 +115,7 @@ export default function CustomerRegister() {
             Waste Collection Service
           </Link> */}
 
-          <h1 className="text-3xl font-bold text-slate-900 dark:text-white">Create Customer Account</h1>
+          <h1 className="text-3xl font-bold text-slate-900 dark:text-white">{t("customer.register.title", "Create Customer Account")}</h1>
           {/* <p className="mt-2 text-sm text-slate-500 dark:text-slate-300">
             Register once, then submit your pickup address, choose a collection package, and track activation from your dashboard.
           </p> */}
@@ -127,7 +129,7 @@ export default function CustomerRegister() {
 
           <div className="mt-6 grid gap-4 sm:grid-cols-2">
             <Input
-              placeholder="Username"
+              placeholder={t("customer.register.username", "Username")}
               value={form.username}
               onChange={(event) => updateField("username", event.target.value)}
               onBlur={() => setTouched((current) => ({ ...current, username: true }))}
@@ -135,7 +137,7 @@ export default function CustomerRegister() {
               error={touched.username ? errors.username : ""}
             />
             <Input
-              placeholder="Full name"
+              placeholder={t("customer.register.full_name", "Full name")}
               value={form.fullName}
               onChange={(event) => updateField("fullName", event.target.value)}
               onBlur={() => setTouched((current) => ({ ...current, fullName: true }))}
@@ -144,7 +146,7 @@ export default function CustomerRegister() {
             />
             <Input
               type="email"
-              placeholder="Email"
+              placeholder={t("customer.register.email", "Email")}
               value={form.email}
               onChange={(event) => updateField("email", event.target.value)}
               onBlur={() => setTouched((current) => ({ ...current, email: true }))}
@@ -153,7 +155,7 @@ export default function CustomerRegister() {
               error={touched.email ? errors.email : ""}
             />
             <Input
-              placeholder="WhatsApp phone number, e.g. 08123456789"
+              placeholder={t("customer.register.phone", "WhatsApp phone number, e.g. 08123456789")}
               value={form.phone}
               onChange={(event) => updateField("phone", event.target.value)}
               onBlur={() => setTouched((current) => ({ ...current, phone: true }))}
@@ -164,7 +166,7 @@ export default function CustomerRegister() {
             />
             <Input
               type="password"
-              placeholder="Password"
+              placeholder={t("customer.register.password", "Password")}
               value={form.password}
               onChange={(event) => updateField("password", event.target.value)}
               onBlur={() => setTouched((current) => ({ ...current, password: true }))}
@@ -175,7 +177,7 @@ export default function CustomerRegister() {
             />
             <Input
               type="password"
-              placeholder="Confirm password"
+              placeholder={t("customer.register.confirm_password", "Confirm password")}
               value={form.confirmPassword}
               onChange={(event) => updateField("confirmPassword", event.target.value)}
               onBlur={() => setTouched((current) => ({ ...current, confirmPassword: true }))}
@@ -202,10 +204,10 @@ export default function CustomerRegister() {
 
           <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <Link to="/login?role=customer" className="text-sm font-semibold text-teal-700 dark:text-teal-300">
-              Already have an account? Login
+              {t("customer.register.have_account", "Already have an account? Login")}
             </Link>
             <Button type="submit" loading={loading} disabled={!isValid}>
-              Create Account
+              {t("customer.register.submit", "Create Account")}
             </Button>
           </div>
         </form>

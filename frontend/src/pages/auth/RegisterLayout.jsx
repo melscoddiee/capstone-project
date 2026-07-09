@@ -23,6 +23,10 @@ export default function RegisterLayout({ role }) {
   const navigate = useNavigate()
   const { t } = usePreferences()
 
+  // Vendor mendaftar sebagai calon supplier eksternal, bukan ditempatkan di
+  // satu cabang seperti driver — jadi "Operational Site" tidak relevan buat vendor.
+  const isVendor = role === "vendor"
+
   function handleBack() {
     navigate("/", { replace: true })
   }
@@ -64,15 +68,21 @@ export default function RegisterLayout({ role }) {
     phone: validatePhoneNumber(form.phone, t),
     password: validatePassword(form.password, t),
     confirmPassword: validatePasswordConfirmation(form.password, form.confirmPassword, t),
-    site: validateRequired(
-      form.site,
-      t("validation.site_required", "Please select a site.")
-    ),
+    site: isVendor
+      ? ""
+      : validateRequired(
+          form.site,
+          t("validation.site_required", "Please select a site.")
+        ),
   }
 
+  // Untuk vendor, field site sengaja dikosongkan jadi jangan ikut disyaratkan terisi.
+  const requiredFieldsFilled = Object.entries(form).every(([field, value]) =>
+    field === "site" && isVendor ? true : String(value || "").trim()
+  )
+
   const isFormValid =
-    Object.values(fieldErrors).every((error) => !error) &&
-    Object.values(form).every((value) => String(value || "").trim())
+    Object.values(fieldErrors).every((error) => !error) && requiredFieldsFilled
 
   const visibleError =
     Object.entries(fieldErrors).find(([field, error]) => error && touched[field])?.[1] || ""
@@ -85,11 +95,12 @@ export default function RegisterLayout({ role }) {
     [form]
   )
   const registrationSnapshot = useMemo(() => {
+    const totalFields = isVendor ? 6 : 7
     const nextRecommendedStep = loading
       ? "Tunggu proses pembuatan akun selesai."
       : isFormValid
         ? "Klik Create Account untuk mengirim pendaftaran, lalu login setelah akun disetujui."
-        : form.site
+        : isVendor || form.site
           ? "Lengkapi field wajib dan pastikan password memenuhi aturan sebelum membuat akun."
           : "Pilih operational site lebih dulu, lalu lengkapi data akun."
 
@@ -97,13 +108,13 @@ export default function RegisterLayout({ role }) {
       pageTitle: `Register ${roleLabel}`,
       visibleActions: [
         "Create Account",
-        "Select Site",
+        ...(isVendor ? [] : ["Select Site"]),
         "Back",
       ],
       summaryCards: [
         { label: "Target role", value: roleLabel },
-        { label: "Selected site", value: form.site || "not selected" },
-        { label: "Completed fields", value: `${completedFields}/7` },
+        { label: "Selected site", value: isVendor ? "n/a" : form.site || "not selected" },
+        { label: "Completed fields", value: `${completedFields}/${totalFields}` },
         { label: "Form status", value: isFormValid ? "ready" : "incomplete" },
       ],
       pageState: {
@@ -125,6 +136,7 @@ export default function RegisterLayout({ role }) {
     feedback.message,
     form.site,
     isFormValid,
+    isVendor,
     loading,
     roleLabel,
     visibleError,
@@ -139,7 +151,7 @@ export default function RegisterLayout({ role }) {
     phone: form.phone,
     role: null,
     requested_role: role,
-    site: form.site,
+    site: isVendor ? null : form.site,
     status: APPROVAL_STATUS.DRAFT,
   })
 
@@ -303,26 +315,29 @@ export default function RegisterLayout({ role }) {
           className="mb-6"
         />
 
-        {/* SITE */}
-        <div className="mt-4">
-          <p className="text-gray-500 mb-2">
-                  {t("register.site_label", "Operational Site")}
-          </p>
+        {/* SITE — hanya untuk role yang penempatannya operasional (mis. driver).
+            Vendor mendaftar sebagai supplier eksternal, jadi tidak perlu memilih site. */}
+        {!isVendor ? (
+          <div className="mt-4">
+            <p className="text-gray-500 mb-2">
+                    {t("register.site_label", "Operational Site")}
+            </p>
 
-          <Select
-            value={form.site}
-            onChange={(e) => handleChange("site", e.target.value)}
-            className={touched.site && fieldErrors.site ? "border-rose-300 focus:border-rose-500 focus:ring-rose-100" : ""}
-          >
-            <option value="">{t("register.site_placeholder", "Select Site")}</option>
-            <option value="ecobali">EcoBali</option>
-            <option value="jakarta">Jakarta</option>
-            <option value="surabaya">Surabaya</option>
-          </Select>
-          {touched.site && fieldErrors.site ? (
-            <p className="mt-2 text-sm text-rose-600">{fieldErrors.site}</p>
-          ) : null}
-        </div>
+            <Select
+              value={form.site}
+              onChange={(e) => handleChange("site", e.target.value)}
+              className={touched.site && fieldErrors.site ? "border-rose-300 focus:border-rose-500 focus:ring-rose-100" : ""}
+            >
+              <option value="">{t("register.site_placeholder", "Select Site")}</option>
+              <option value="ecobali">EcoBali</option>
+              <option value="jakarta">Jakarta</option>
+              <option value="surabaya">Surabaya</option>
+            </Select>
+            {touched.site && fieldErrors.site ? (
+              <p className="mt-2 text-sm text-rose-600">{fieldErrors.site}</p>
+            ) : null}
+          </div>
+        ) : null}
 
         <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
           <Input
