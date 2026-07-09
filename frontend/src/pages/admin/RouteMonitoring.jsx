@@ -119,7 +119,7 @@ function IssueBadge({ route, t }) {
   )
 }
 
-function SummaryCard({ label, value, hint, tone = "slate" }) {
+function SummaryCard({ label, value, hint, tone = "slate", active = false, onClick }) {
   const tones = {
     slate: "border-slate-200 bg-white",
     sky: "border-sky-200 bg-sky-50/60",
@@ -127,13 +127,23 @@ function SummaryCard({ label, value, hint, tone = "slate" }) {
     emerald: "border-emerald-200 bg-emerald-50/60",
     rose: "border-rose-200 bg-rose-50/60",
   }
-
-  return (
-    <div className={`rounded-2xl border p-4 ${tones[tone] || tones.slate}`}>
+  const className = `rounded-2xl border p-4 text-left transition ${tones[tone] || tones.slate} ${
+    active ? "ring-2 ring-teal-300" : ""
+  } ${onClick ? "cursor-pointer hover:-translate-y-0.5 hover:shadow-sm" : ""}`
+  const content = (
+    <>
       <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">{label}</p>
       <p className="mt-2 text-2xl font-semibold leading-none text-slate-900">{value}</p>
       {hint ? <p className="mt-2 text-xs leading-5 text-slate-500">{hint}</p> : null}
-    </div>
+    </>
+  )
+
+  if (!onClick) return <div className={className}>{content}</div>
+
+  return (
+    <button type="button" onClick={onClick} className={className}>
+      {content}
+    </button>
   )
 }
 
@@ -593,31 +603,43 @@ export default function RouteMonitoringPage() {
           <SummaryCard
             label={t("monitoring.total_routes", "Total")}
             value={payload?.summary?.total_routes ?? 0}
+            active={boardView === "all"}
+            onClick={() => setBoardView("all")}
           />
           <SummaryCard
             label={t("monitoring.needs_attention", "Attention")}
             value={routeStats.attention}
             tone={routeStats.attention ? "amber" : "slate"}
+            active={boardView === "attention"}
+            onClick={() => setBoardView("attention")}
           />
           <SummaryCard
             label={t("monitoring.unassigned", "Unassigned")}
             value={routeStats.unassigned}
             tone={routeStats.unassigned ? "amber" : "slate"}
+            active={boardView === "unassigned"}
+            onClick={() => setBoardView("unassigned")}
           />
           <SummaryCard
             label={t("monitoring.pending_confirmation", "Pending Confirmation")}
             value={payload?.summary?.pending_driver_confirmation ?? 0}
             tone="amber"
+            active={boardView === "dispatch"}
+            onClick={() => setBoardView("dispatch")}
           />
           <SummaryCard
             label={t("monitoring.in_progress", "In Progress")}
             value={payload?.summary?.in_progress ?? 0}
             tone="sky"
+            active={boardView === "live"}
+            onClick={() => setBoardView("live")}
           />
           <SummaryCard
             label={t("issue.active_issues", "Issues")}
             value={payload?.summary?.active_issues ?? 0}
             tone={payload?.summary?.active_issues ? "rose" : "slate"}
+            active={boardView === "issues"}
+            onClick={() => setBoardView("issues")}
           />
         </section>
 
