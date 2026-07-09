@@ -15,6 +15,22 @@
   /* Keep the app bar visible without changing onboarding's dedicated header. */
   body:has(.role-mobile-shell):not(:has(.driver-mobile-onboarding)):not(
       :has(.driver-mobile-onboarding-home)
+    ) {
+    height: 100dvh;
+    overflow: hidden !important;
+  }
+
+  body:has(.role-mobile-shell):not(:has(.driver-mobile-onboarding)):not(
+      :has(.driver-mobile-onboarding-home)
+    )
+    .role-mobile-shell {
+    height: 100dvh;
+    min-height: 100dvh !important;
+    overflow: hidden !important;
+  }
+
+  body:has(.role-mobile-shell):not(:has(.driver-mobile-onboarding)):not(
+      :has(.driver-mobile-onboarding-home)
     )
     .role-mobile-header {
     position: fixed !important;
@@ -32,7 +48,121 @@
       :has(.driver-mobile-onboarding-home)
     )
     .role-mobile-content {
-    padding-top: 5.75rem !important;
+    position: fixed !important;
+    top: 4.5rem !important;
+    right: 0 !important;
+    bottom: max(env(safe-area-inset-bottom), 0.75rem) !important;
+    left: 0 !important;
+    min-height: 0 !important;
+    height: auto !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding-top: 1.25rem !important;
+    padding-bottom: 1.5rem !important;
+  }
+
+  body:has(.role-mobile-shell):has(.role-mobile-bottom-nav):not(
+      :has(.driver-mobile-onboarding)
+    ):not(:has(.driver-mobile-onboarding-home))
+    .role-mobile-content {
+    bottom: max(calc(env(safe-area-inset-bottom) + 5.35rem), 5.35rem) !important;
+  }
+
+  .driver-mobile-assignment-overlay {
+    top: calc(env(safe-area-inset-top) + 4.65rem) !important;
+    right: 0 !important;
+    bottom: max(calc(env(safe-area-inset-bottom) + 5.65rem), 5.65rem) !important;
+    left: 0 !important;
+    z-index: 10080 !important;
+    align-items: center !important;
+    padding: 0.75rem 1rem !important;
+  }
+
+  .driver-mobile-assignment-panel {
+    width: min(100%, 23rem) !important;
+    max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 11.5rem) !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    border-radius: 1.25rem !important;
+    padding: 1rem !important;
+  }
+
+  .driver-mobile-assignment-header {
+    position: sticky;
+    top: -1rem;
+    z-index: 2;
+    margin: -1rem -1rem 0 !important;
+    border-bottom: 1px solid color-mix(in srgb, var(--role-mobile-border) 64%, transparent);
+    background: var(--role-mobile-surface);
+    padding: 1rem 1rem 0.85rem;
+  }
+
+  .driver-mobile-assignment-close {
+    min-height: 2.4rem !important;
+    padding: 0 !important;
+  }
+
+  .driver-mobile-assignment-panel h2 {
+    margin-top: 0.35rem !important;
+    font-size: 1.55rem !important;
+    line-height: 1.08 !important;
+  }
+
+  .driver-mobile-assignment-stats {
+    margin-top: 0.75rem !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.6rem !important;
+  }
+
+  .driver-mobile-assignment-stats > div {
+    border-radius: 0.9rem !important;
+    min-height: 4.75rem !important;
+    padding: 0.65rem 0.75rem !important;
+  }
+
+  .driver-mobile-assignment-stats p:first-child {
+    font-size: 0.68rem !important;
+    letter-spacing: 0.11em !important;
+  }
+
+  .driver-mobile-assignment-stats p:nth-child(2) {
+    font-size: 1.18rem !important;
+    word-break: keep-all;
+  }
+
+  .driver-mobile-assignment-stop {
+    margin-top: 0.75rem !important;
+    border-radius: 1rem !important;
+    padding: 0.8rem 0.9rem !important;
+  }
+
+  .driver-mobile-assignment-stop p:nth-child(2) {
+    margin-top: 0.35rem !important;
+    font-size: 1.05rem !important;
+  }
+
+  .driver-mobile-assignment-stop p:last-child {
+    font-size: 0.88rem !important;
+    line-height: 1.35 !important;
+  }
+
+  .driver-mobile-assignment-actions {
+    position: sticky;
+    bottom: -1rem;
+    z-index: 2;
+    margin: 0.85rem -1rem -1rem !important;
+    gap: 0.55rem !important;
+    border-top: 1px solid color-mix(in srgb, var(--role-mobile-border) 64%, transparent);
+    background: var(--role-mobile-surface);
+    padding: 0.75rem 1rem 1rem !important;
+  }
+
+  .driver-mobile-assignment-actions button {
+    min-height: 2.7rem !important;
+    border-radius: 0.95rem !important;
+    padding: 0.55rem 0.85rem !important;
+    font-size: 0.86rem !important;
   }
 
   /* Shared light-weight surface used by the operational mobile pages. */
@@ -494,10 +624,68 @@
     margin-top: 0.25rem !important;
   }
 
+  body.driver-mobile-datepicker-open .driver-mobile-onboarding {
+    overflow: hidden !important;
+  }
+
+  /* A transformed ancestor turns the calendar's position:fixed into a
+     containing block relative to that ancestor instead of the viewport,
+     which pushes the panel off-screen. Neutralize transforms on the
+     onboarding ancestors while the picker is open so it truly floats. */
+  body.driver-mobile-datepicker-open .driver-mobile-onboarding-step,
+  body.driver-mobile-datepicker-open .driver-mobile-onboarding-field-card {
+    transform: none !important;
+  }
+
+  body.driver-mobile-datepicker-open .driver-mobile-onboarding-footer {
+    pointer-events: none !important;
+    transform: translateY(calc(100% + max(env(safe-area-inset-bottom), 0.75rem))) !important;
+    opacity: 0 !important;
+  }
+
+  body.driver-mobile-datepicker-open .driver-mobile-onboarding-datepicker [data-datepicker-panel] {
+    position: fixed !important;
+    top: calc(env(safe-area-inset-top) + 5.85rem) !important;
+    right: auto !important;
+    bottom: auto !important;
+    left: 50% !important;
+    width: min(21rem, calc(100vw - 1.75rem)) !important;
+    max-width: calc(100vw - 2rem) !important;
+    max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 6.6rem) !important;
+    transform: translateX(-50%) !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain !important;
+    padding: 0.8rem !important;
+    z-index: 10070 !important;
+  }
+
+  body.driver-mobile-datepicker-open .driver-mobile-onboarding-datepicker [data-datepicker-panel] > div:first-child {
+    z-index: 2;
+    background: var(--role-mobile-surface);
+    padding-bottom: 0.55rem;
+  }
+
+  body.driver-mobile-datepicker-open .driver-mobile-onboarding-datepicker [data-datepicker-title] {
+    margin-top: 0.6rem !important;
+    font-size: 0.95rem !important;
+  }
+
+  body.driver-mobile-datepicker-open .driver-mobile-onboarding-datepicker [data-datepicker-grid] {
+    margin-top: 0.6rem !important;
+    row-gap: 0.18rem !important;
+  }
+
+  body.driver-mobile-datepicker-open .driver-mobile-onboarding-datepicker [data-datepicker-panel] [data-datepicker-day] {
+    width: clamp(1.78rem, 7.2vw, 2rem) !important;
+    height: clamp(1.78rem, 7.2vw, 2rem) !important;
+    min-height: clamp(1.78rem, 7.2vw, 2rem) !important;
+  }
+
   .driver-mobile-onboarding-footer {
     border-top-color: var(--role-mobile-accent-border) !important;
     background: color-mix(in srgb, var(--role-mobile-nav) 90%, transparent) !important;
     backdrop-filter: blur(18px);
+    transition: transform 180ms ease, opacity 180ms ease;
   }
 
   .driver-mobile-onboarding-footer-main {
@@ -520,6 +708,30 @@
 
     .driver-mobile-current-stop {
       padding: 0.85rem !important;
+    }
+
+    body.driver-mobile-datepicker-open .driver-mobile-onboarding-datepicker [data-datepicker-panel] {
+      top: calc(env(safe-area-inset-top) + 5.1rem) !important;
+      width: min(20.25rem, calc(100vw - 1.35rem)) !important;
+      max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 5.7rem) !important;
+      padding: 0.65rem !important;
+    }
+
+    body.driver-mobile-datepicker-open .driver-mobile-onboarding-datepicker [data-datepicker-title] {
+      margin-top: 0.45rem !important;
+      font-size: 0.9rem !important;
+    }
+
+    body.driver-mobile-datepicker-open .driver-mobile-onboarding-datepicker [data-datepicker-grid] {
+      margin-top: 0.45rem !important;
+      row-gap: 0.05rem !important;
+    }
+
+    body.driver-mobile-datepicker-open .driver-mobile-onboarding-datepicker [data-datepicker-panel] [data-datepicker-day] {
+      width: 1.55rem !important;
+      height: 1.55rem !important;
+      min-height: 1.55rem !important;
+      border-radius: 0.5rem !important;
     }
   }
 }

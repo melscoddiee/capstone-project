@@ -175,6 +175,48 @@
   .role-mobile-bottom-nav svg { width: 1.45rem !important; height: 1.45rem !important; stroke-width: 2.25; }
 
   /* ========================================================
+     4B. FLOATING CHATBOT SAFE AREA
+  ======================================================== */
+  body:has(.role-mobile-shell) .floating-chatbot {
+    bottom: max(calc(env(safe-area-inset-bottom) + 6rem), 6rem) !important;
+    left: 0.75rem !important;
+    z-index: 10020 !important;
+  }
+
+  body:has(.role-mobile-shell) .floating-chatbot--closed {
+    left: 0 !important;
+    bottom: max(calc(env(safe-area-inset-bottom) + 5.55rem), 5.55rem) !important;
+  }
+
+  body:has(.role-mobile-shell) .floating-chatbot--closed .floating-chatbot-trigger {
+    width: 2.85rem !important;
+    height: 3rem !important;
+    border-left: 0 !important;
+    border-radius: 0 1.1rem 1.1rem 0 !important;
+  }
+
+  body:has(.role-mobile-shell) .floating-chatbot--closed .floating-chatbot-trigger svg {
+    width: 1.85rem !important;
+    height: 1.85rem !important;
+  }
+
+  body:has(.role-mobile-shell) .floating-chatbot--open {
+    right: 0.5rem !important;
+    bottom: max(calc(env(safe-area-inset-bottom) + 5.75rem), 5.75rem) !important;
+    left: 0.5rem !important;
+  }
+
+  body:has(.role-mobile-shell) .floating-chatbot--open > section {
+    width: 100% !important;
+    max-width: none !important;
+    max-height: calc(100dvh - 12rem - env(safe-area-inset-top)) !important;
+  }
+
+  body:has(.role-mobile-shell) .floating-chatbot--extended > section {
+    max-height: calc(100dvh - 10.5rem - env(safe-area-inset-top)) !important;
+  }
+
+  /* ========================================================
      5. KONTEN & BACKGROUND WARNA UMUM
   ======================================================== */
   .role-mobile-content {
