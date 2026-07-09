@@ -1,4 +1,5 @@
-# Supademo — Vendor Portal Tooltip Copy
+
+clar# Supademo — Vendor Portal Tooltip Copy
 
 > **Cara pakai**: Copy teks tooltip per step → paste ke Supademo tooltip box.
 > Format: setiap step punya **Action** (di mana hover/klik di Supademo) + **Tooltip text** (yang di-paste).
