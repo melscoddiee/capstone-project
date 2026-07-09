@@ -120,6 +120,14 @@ function formatServiceDate(value, language) {
   })
 }
 
+function formatHistoryMonth(value, language) {
+  if (!value) return language === "id" ? "Tanggal tidak tersedia" : "No date"
+  return new Date(value).toLocaleDateString(language === "id" ? "id-ID" : "en-US", {
+    month: "long",
+    year: "numeric",
+  })
+}
+
 function toUtcDate(value) {
   if (!value) return null
   const [year, month, day] = String(value).split("-").map(Number)
@@ -569,18 +577,26 @@ function IssueModal({ mode, onClose, onSubmit, loading }) {
   )
 }
 
-function AssignmentSheet({ route, nextStop, serviceDate, onReview, onReject, onStart, loading }) {
+function AssignmentSheet({ route, nextStop, serviceDate, onClose, onReview, onReject, onStart, loading }) {
   const { t, language } = usePreferences()
 
   return (
-    <div className="fixed inset-0 z-[75] flex items-end justify-center overflow-y-auto bg-slate-950/45 px-3 pb-[calc(env(safe-area-inset-bottom)+5.75rem)] pt-[calc(env(safe-area-inset-top)+4.75rem)] sm:items-center sm:px-4 sm:py-6">
-      <div className="w-full max-w-2xl rounded-[28px] border border-slate-200/80 bg-white p-5 shadow-2xl dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-[0_28px_80px_rgba(0,0,0,0.38)] sm:p-6">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-teal-700">
+    <div className="fixed inset-0 z-[75] flex items-end justify-center overflow-y-auto bg-slate-950/45 px-3 pb-[calc(env(safe-area-inset-bottom)+5.25rem)] pt-[calc(env(safe-area-inset-top)+4.25rem)] sm:items-center sm:px-4 sm:py-6">
+      <div className="relative max-h-[calc(100dvh-10rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-full max-w-2xl overflow-y-auto rounded-[24px] border border-slate-200/80 bg-white p-4 shadow-2xl dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-[0_28px_80px_rgba(0,0,0,0.38)] sm:max-h-[calc(100dvh-3rem)] sm:rounded-[28px] sm:p-6">
+        <button
+          type="button"
+          onClick={onClose}
+          className="absolute right-4 top-4 inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+          aria-label={t("common.close", "Close")}
+        >
+          <DashboardIcon name="x" className="h-4 w-4" />
+        </button>
+        <p className="pr-11 text-xs font-semibold uppercase tracking-[0.2em] text-teal-700">
           {route?.is_replacement_route
             ? t("driver.replacement_assignment_badge", "Replacement Route")
             : t("driver.assignment_badge", "New Assignment")}
         </p>
-        <h2 className="mt-2 text-3xl font-semibold text-slate-950 dark:text-white">
+        <h2 className="mt-2 pr-10 text-2xl font-semibold text-slate-950 dark:text-white sm:text-3xl">
           {t("driver.assignment_title", "Your route is ready")}
         </h2>
         <p className="mt-3 text-sm leading-6 text-slate-500 dark:text-slate-400">
@@ -592,7 +608,7 @@ function AssignmentSheet({ route, nextStop, serviceDate, onReview, onReject, onS
           )}
         </p>
 
-        <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:mt-5 sm:gap-3 lg:grid-cols-4">
           <StatTile label={t("driver.route_code", "Route")} value={route?.route_code || "-"} tone="teal" />
           <StatTile label={t("driver.total_stops", "Stops")} value={route?.stops?.length || 0} tone="amber" />
           <StatTile label={t("route_opt.distance", "Distance")} value={route ? `${route.total_distance_km ?? 0} km` : "-"} tone="sky" />
@@ -608,13 +624,13 @@ function AssignmentSheet({ route, nextStop, serviceDate, onReview, onReject, onS
           </p>
         ) : null}
 
-        <div className="mt-5 rounded-[24px] border border-slate-100 bg-slate-50 p-4 dark:border-slate-700/70 dark:bg-slate-950">
+        <div className="mt-4 rounded-[20px] border border-slate-100 bg-slate-50 p-3 dark:border-slate-700/70 dark:bg-slate-950 sm:mt-5 sm:rounded-[24px] sm:p-4">
           <p className="text-sm font-semibold text-slate-900 dark:text-white">{t("driver.first_stop", "First Stop")}</p>
           <p className="mt-2 text-lg font-semibold text-slate-950 dark:text-white">{nextStop?.node_name || "-"}</p>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{nextStop?.location || "-"}</p>
         </div>
 
-        <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <div className="sticky bottom-0 -mx-4 mt-4 flex flex-col-reverse gap-2 border-t border-slate-100 bg-white/95 px-4 pb-1 pt-3 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95 sm:static sm:mx-0 sm:mt-6 sm:flex-row sm:justify-end sm:gap-3 sm:border-t-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-0">
           <button
             type="button"
             onClick={onReview}
@@ -1605,6 +1621,21 @@ function MobileHistoryCalendarModal({ value, onChange, onClose, language, histor
   )
 }
 
+function getMobileHistoryStatus(route) {
+  const status = String(route?.route_status || "").toLowerCase()
+  const issueCount = Number(route?.issue_count ?? route?.issues_count ?? route?.route_issue_count ?? 0)
+  if (issueCount > 0 || ["interrupted", "cancelled", "rejected"].includes(status)) {
+    return { icon: "alert", tone: "issue" }
+  }
+  if (["in_progress", "pickup_completed", "pending_driver_confirmation", "confirmed"].includes(status)) {
+    return { icon: "clock", tone: "active" }
+  }
+  if (status === "completed") {
+    return { icon: "check", tone: "completed" }
+  }
+  return { icon: "clipboard", tone: "pending" }
+}
+
 function MobileHistoryPanel({
   routeHistoryGroups,
   selectedServiceDate,
@@ -1626,6 +1657,27 @@ function MobileHistoryPanel({
     ? routes.filter((route) => route.service_date === selectedServiceDate)
     : routes
   const firstRoute = visibleRoutes[0] || null
+  const groupedRoutes = useMemo(() => {
+    const groups = []
+    const groupIndex = new Map()
+    visibleRoutes.forEach((route) => {
+      const routeDate = route.service_date ? new Date(route.service_date) : null
+      const key = selectedServiceDate
+        ? "selected-date"
+        : routeDate
+          ? `${routeDate.getFullYear()}-${routeDate.getMonth()}`
+          : "no-date"
+      const label = selectedServiceDate
+        ? formatServiceDate(selectedServiceDate, language)
+        : formatHistoryMonth(route.service_date, language)
+      if (!groupIndex.has(key)) {
+        groupIndex.set(key, groups.length)
+        groups.push({ key, label, routes: [] })
+      }
+      groups[groupIndex.get(key)].routes.push(route)
+    })
+    return groups
+  }, [language, selectedServiceDate, visibleRoutes])
 
   return (
     <div className="driver-mobile-list-page md:hidden">
@@ -1682,30 +1734,43 @@ function MobileHistoryPanel({
         />
       ) : null}
       <div className="driver-mobile-history-list">
-        {visibleRoutes.length ? visibleRoutes.map((route) => (
-          <button
-            key={route.route_id || route.route_code}
-            type="button"
-            onClick={() => onOpenRoute(route)}
-            disabled={openingRouteId === route.route_id}
-            className={`${route.route_status === "completed" ? "" : "muted"}${openingRouteId === route.route_id ? " loading" : ""}`}
-          >
-            <div>
-              <h3>{route.route_code || route.run_code || "-"}</h3>
-              <p>
-                {openingRouteId === route.route_id
-                  ? t("driver.loading_route", "Membuka rute...")
-                  : `${route.total_stops ?? 0} Stops • ${route.total_distance_km ?? 0} km • ${route.vehicle_code || "-"}`}
-              </p>
+        {visibleRoutes.length ? groupedRoutes.map((group) => (
+          <section className="driver-mobile-history-month" key={group.key}>
+            {!selectedServiceDate ? (
+              <p className="driver-mobile-history-month-title">{group.label}</p>
+            ) : null}
+            <div className="driver-mobile-history-month-list">
+              {group.routes.map((route) => {
+                const statusIcon = getMobileHistoryStatus(route)
+                return (
+                  <button
+                    key={route.route_id || `${route.route_code}-${route.service_date}`}
+                    type="button"
+                    onClick={() => onOpenRoute(route)}
+                    disabled={openingRouteId === route.route_id}
+                    className={`${openingRouteId === route.route_id ? " loading" : ""}`}
+                  >
+                    <div>
+                      <h3>{route.route_code || route.run_code || "-"}</h3>
+                      <small>{formatServiceDate(route.service_date, language)}</small>
+                      <p>
+                        {openingRouteId === route.route_id
+                          ? t("driver.loading_route", "Membuka rute...")
+                          : `${route.total_stops ?? 0} Stops • ${route.total_distance_km ?? 0} km • ${route.vehicle_code || "-"}`}
+                      </p>
+                    </div>
+                    <span className={`driver-mobile-history-status-icon ${statusIcon.tone}`}>
+                      {openingRouteId === route.route_id ? (
+                        <span className="driver-mobile-loading-spinner" aria-hidden="true" />
+                      ) : (
+                        <DashboardIcon name={statusIcon.icon} />
+                      )}
+                    </span>
+                  </button>
+                )
+              })}
             </div>
-              <span>
-                {openingRouteId === route.route_id ? (
-                  <span className="driver-mobile-loading-spinner" aria-hidden="true" />
-                ) : (
-                  <DashboardIcon name={route.route_status === "completed" ? "check" : "clipboard"} />
-                )}
-              </span>
-          </button>
+          </section>
         )) : (
           <article className="muted">
             <div>
@@ -1718,7 +1783,6 @@ function MobileHistoryPanel({
     </div>
   )
 }
-
 function getNotificationTone(tone) {
   const normalized = String(tone || "").toLowerCase()
   if (["rose", "red", "danger", "error"].includes(normalized)) return "danger"
@@ -3133,6 +3197,7 @@ function DriverDashboardContent({ currentLocation }) {
           route={activeRoute}
           nextStop={nextStop}
           serviceDate={activeRoute?.service_date || selectedServiceDate}
+          onClose={() => setDismissedAssignmentRouteId(activeRoute?.route_id || "")}
           onReview={() => {
             setDismissedAssignmentRouteId(activeRoute?.route_id || "")
             navigate("/driver/route")
