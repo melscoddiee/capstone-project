@@ -3,8 +3,9 @@ import { useNavigate } from "react-router-dom"
 import DashboardIcon from "../../components/layout/DashboardIcon"
 import DriverLayout from "../../components/layout/DriverLayout"
 import NoticeBanner from "../../components/ui/NoticeBanner"
+import { usePreferences } from "../../hooks/usePreferences"
 import { useRegisterPageSnapshot } from "../../hooks/usePageSnapshot"
-import { createCustomerServicePayment, getCustomerServiceOverview } from "../../lib/serviceRegistrationApi"
+import { createCustomerServicePayment, getCustomerServiceOverview, verifyCustomerServicePayment } from "../../lib/serviceRegistrationApi"
 import { customerMenu } from "./customerNavigation"
 
 function StatusCard({ title, value, helper, tone = "slate" }) {
@@ -33,17 +34,17 @@ function formatPickupDays(value) {
   return days.length ? days.map((day) => String(day).replace(/_/g, " ")).join(", ") : "-"
 }
 
-function nextPickupHelper(nextPickup) {
-  if (!nextPickup) return "Available after activation"
-  if (nextPickup.source === "pickup_schedule") return "Calculated from active pickup schedule"
-  return nextPickup.optimization_status ? String(nextPickup.optimization_status).replace(/_/g, " ") : "Scheduled pickup job"
+function nextPickupHelper(nextPickup, t) {
+  if (!nextPickup) return t("customer.dashboard.available_after_activation", "Available after activation")
+  if (nextPickup.source === "pickup_schedule") return t("customer.dashboard.calc_from_schedule", "Calculated from active pickup schedule")
+  return nextPickup.optimization_status ? String(nextPickup.optimization_status).replace(/_/g, " ") : t("customer.dashboard.scheduled_pickup_job", "Scheduled pickup job")
 }
 
-function nextPickupDescription(nextPickup) {
-  if (!nextPickup) return "Pickup jobs are generated after service activation."
+function nextPickupDescription(nextPickup, t) {
+  if (!nextPickup) return t("customer.dashboard.jobs_after_activation", "Pickup jobs are generated after service activation.")
   if (nextPickup.job_code) return nextPickup.job_code
-  if (nextPickup.source === "pickup_schedule") return "Pickup job is not generated yet, but your active schedule is visible."
-  return "Pickup job is being prepared."
+  if (nextPickup.source === "pickup_schedule") return t("customer.dashboard.job_not_generated", "Pickup job is not generated yet, but your active schedule is visible.")
+  return t("customer.dashboard.job_preparing", "Pickup job is being prepared.")
 }
 
 function formatMobileDate(value, fallback = "-") {
@@ -57,10 +58,11 @@ function formatMobileDate(value, fallback = "-") {
   })
 }
 
-function formatMobileDay(value) {
-  if (!value) return "Jadwal menunggu aktivasi"
+function formatMobileDay(value, t) {
+  const fallback = t("customer.dashboard.waiting_activation_day", "Schedule awaiting activation")
+  if (!value) return fallback
   const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return "Jadwal menunggu aktivasi"
+  if (Number.isNaN(date.getTime())) return fallback
   return date.toLocaleDateString("id-ID", { weekday: "long" })
 }
 
@@ -100,11 +102,14 @@ function CustomerMobileDashboard({
   onRegister,
   onRefresh,
 }) {
+  const { t } = usePreferences()
   const nextDate = nextPickup?.service_date || application?.preferred_start_date
   const paymentDate = formatShortDate(application?.paid_at)
   const paymentLabel = application?.payment_status === "paid"
-    ? `Paid${paymentDate ? ` (${paymentDate})` : ""}`
-    : String(application?.payment_status || "Menunggu").replace(/_/g, " ")
+    ? `${t("customer.dashboard.paid", "Paid")}${paymentDate ? ` (${paymentDate})` : ""}`
+    : application?.payment_status
+      ? String(application.payment_status).replace(/_/g, " ")
+      : t("customer.dashboard.payment_pending", "Pending")
   const isActive = application?.subscription_status === "active"
 
   return (
@@ -117,48 +122,48 @@ function CustomerMobileDashboard({
         ) : null}
 
         {loading ? (
-          <div className="customer-mobile-card customer-mobile-loading">Memuat data layanan...</div>
+          <div className="customer-mobile-card customer-mobile-loading">{t("customer.dashboard.loading", "Loading service data...")}</div>
         ) : !application ? (
           <section className="customer-mobile-empty">
-            <p className="customer-mobile-section-title">STATUS PENJEMPUTAN</p>
+            <p className="customer-mobile-section-title">{t("customer.dashboard.section_pickup_status", "PICKUP STATUS")}</p>
             <div className="customer-mobile-card">
-              <h2>Mulai layanan penjemputan</h2>
-              <p>Lengkapi registrasi agar jadwal pickup dapat dibuat.</p>
+              <h2>{t("customer.dashboard.empty_title", "Start your pickup service")}</h2>
+              <p>{t("customer.dashboard.empty_desc", "Complete registration so a pickup schedule can be created.")}</p>
               <button type="button" onClick={onRegister} className="customer-mobile-primary-btn">
-                Daftar Layanan
+                {t("customer.dashboard.register_service", "Register Service")}
               </button>
             </div>
           </section>
         ) : (
           <>
-            <p className="customer-mobile-section-title customer-mobile-fade-in">STATUS PENJEMPUTAN</p>
+            <p className="customer-mobile-section-title customer-mobile-fade-in">{t("customer.dashboard.section_pickup_status", "PICKUP STATUS")}</p>
             <section className="customer-mobile-pickup-card customer-mobile-fade-in customer-mobile-fade-in-delay-1">
               <div className="customer-mobile-card-label">
                 <DashboardIcon name="calendar" className="h-7 w-7" />
-                <span>Jadwal Berikutnya</span>
+                <span>{t("customer.dashboard.next_schedule", "Next Schedule")}</span>
               </div>
-              <h2>{formatMobileDate(nextDate, "Menunggu Jadwal")}</h2>
+              <h2>{formatMobileDate(nextDate, t("customer.dashboard.waiting_schedule", "Awaiting Schedule"))}</h2>
               <div className="customer-mobile-pickup-meta">
-                <span>{formatMobileDay(nextDate)}, {application.frequency_per_week || 1}x seminggu</span>
+                <span>{formatMobileDay(nextDate, t)}, {t("customer.dashboard.per_week", "{count}x per week", { count: application.frequency_per_week || 1 })}</span>
                 <span className="customer-mobile-waiting-pill">
                   <DashboardIcon name="clock" className="h-5 w-5" />
-                  {nextPickup ? "Menunggu" : "Disiapkan"}
+                  {nextPickup ? t("customer.dashboard.waiting", "Waiting") : t("customer.dashboard.preparing_pill", "Preparing")}
                 </span>
               </div>
             </section>
 
             <section className="customer-mobile-subscription-card customer-mobile-fade-in customer-mobile-fade-in-delay-2">
               <div className="customer-mobile-subscription-head">
-                <span>Status Langganan</span>
-                <strong>{isActive ? "Active" : formatPackage(application.subscription_status)}</strong>
+                <span>{t("customer.dashboard.subscription_status", "Subscription Status")}</span>
+                <strong>{isActive ? t("customer.dashboard.status_active", "Active") : formatPackage(application.subscription_status)}</strong>
               </div>
               <div className="customer-mobile-subscription-grid">
                 <div>
-                  <span>Paket Layanan</span>
+                  <span>{t("customer.dashboard.service_package", "Service Package")}</span>
                   <strong>{packageSummary(application)}</strong>
                 </div>
                 <div>
-                  <span>Pembayaran</span>
+                  <span>{t("customer.dashboard.payment", "Payment")}</span>
                   <strong>{paymentLabel}</strong>
                 </div>
               </div>
@@ -174,7 +179,7 @@ function CustomerMobileDashboard({
                 <span>
                   <DashboardIcon name="clock" className="h-7 w-7" />
                 </span>
-                <strong>{paymentLoading ? "Menyiapkan pembayaran..." : "Lanjutkan Pembayaran"}</strong>
+                <strong>{paymentLoading ? t("customer.dashboard.preparing_payment", "Preparing payment...") : t("customer.dashboard.continue_payment", "Continue Payment")}</strong>
                 <DashboardIcon name="chevronRight" className="h-7 w-7" />
               </button>
             ) : (
@@ -187,8 +192,8 @@ function CustomerMobileDashboard({
                   <DashboardIcon name="plus" className="h-7 w-7" />
                 </span>
                 <span>
-                  <strong>Request Extra Pickup</strong>
-                  <small>Jadwalkan angkut tambahan</small>
+                  <strong>{t("customer.dashboard.request_extra", "Request Extra Pickup")}</strong>
+                  <small>{t("customer.dashboard.request_extra_desc", "Schedule an extra pickup")}</small>
                 </span>
                 <DashboardIcon name="chevronRight" className="h-7 w-7" />
               </button>
@@ -202,25 +207,72 @@ function CustomerMobileDashboard({
 
 export default function CustomerDashboard() {
   const navigate = useNavigate()
+  const { t } = usePreferences()
   const [overview, setOverview] = useState(null)
   const [loading, setLoading] = useState(true)
   const [paymentLoading, setPaymentLoading] = useState(false)
+  const [checkingPayment, setCheckingPayment] = useState(false)
+  const [paymentNotice, setPaymentNotice] = useState("")
   const [error, setError] = useState("")
 
-  async function loadOverview() {
+  function isPendingPayment(data) {
+    const app = data?.application
+    return Boolean(
+      app &&
+        app.payment_status !== "paid" &&
+        app.payment_invoice_id &&
+        app.subscription_status === "pending_payment",
+    )
+  }
+
+  async function loadOverview({ autoVerify = false } = {}) {
     setLoading(true)
     setError("")
     try {
-      setOverview(await getCustomerServiceOverview())
+      let data = await getCustomerServiceOverview()
+      // Fallback for the Mayar webhook: when the customer returns from the
+      // payment page (redirect), reconcile the invoice status directly with
+      // Mayar so the subscription activates even if the webhook never arrives.
+      if (autoVerify && isPendingPayment(data)) {
+        try {
+          const verified = await verifyCustomerServicePayment()
+          if (verified?.synced) {
+            setPaymentNotice(t("customer.dashboard.payment_synced", "Payment confirmed. Your subscription is now active."))
+          }
+          data = verified
+        } catch {
+          // Keep the base overview if verification fails; the manual button remains.
+        }
+      }
+      setOverview(data)
     } catch (loadError) {
-      setError(loadError.message || "Failed to load customer dashboard.")
+      setError(loadError.message || t("customer.dashboard.load_failed", "Failed to load customer dashboard."))
     } finally {
       setLoading(false)
     }
   }
 
+  async function checkPaymentStatus() {
+    setCheckingPayment(true)
+    setError("")
+    setPaymentNotice("")
+    try {
+      const verified = await verifyCustomerServicePayment()
+      setOverview(verified)
+      setPaymentNotice(
+        verified?.synced
+          ? t("customer.dashboard.payment_synced", "Payment confirmed. Your subscription is now active.")
+          : t("customer.dashboard.payment_still_pending", "Payment has not been confirmed by Mayar yet. Please try again in a moment."),
+      )
+    } catch (verifyError) {
+      setError(verifyError.message || t("customer.dashboard.payment_check_failed", "Failed to check payment status."))
+    } finally {
+      setCheckingPayment(false)
+    }
+  }
+
   useEffect(() => {
-    void loadOverview()
+    void loadOverview({ autoVerify: true })
   }, [])
 
   useEffect(() => {
@@ -249,9 +301,9 @@ export default function CustomerDashboard() {
         return
       }
       await loadOverview()
-      setError("Payment link could not be created yet. Please try again.")
+      setError(t("customer.dashboard.payment_link_failed", "Payment link could not be created yet. Please try again."))
     } catch (paymentError) {
-      setError(paymentError.message || "Failed to prepare Mayar payment.")
+      setError(paymentError.message || t("customer.dashboard.payment_prepare_failed", "Failed to prepare Mayar payment."))
     } finally {
       setPaymentLoading(false)
     }
@@ -314,11 +366,11 @@ export default function CustomerDashboard() {
 
   return (
     <DriverLayout
-      brand="Customer Portal"
-      accountLabel="Waste Collection Customer"
+      brand={t("customer.profile.brand", "Customer Portal")}
+      accountLabel={t("customer.profile.account_label", "Waste Collection Customer")}
       menu={customerMenu}
-      mobileTitle={`Hi, ${formatCustomerName(application?.business_name || application?.customer_name || "Customer")}! 👋`}
-      mobileSubtitle="Customer Portal"
+      mobileTitle={`${t("customer.profile.greeting", "Hi, {name}!", { name: formatCustomerName(application?.business_name || application?.customer_name || "Customer") })} 👋`}
+      mobileSubtitle={t("customer.profile.brand", "Customer Portal")}
       shellClassName="customer-role-mobile-shell"
     >
       <CustomerMobileDashboard
@@ -338,29 +390,38 @@ export default function CustomerDashboard() {
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-sm font-semibold uppercase tracking-[0.18em] text-teal-600 dark:text-teal-300">
-                Customer Dashboard
+                {t("customer.dashboard.desktop_eyebrow", "Customer Dashboard")}
               </p>
-              <h1 className="mt-2 text-2xl font-bold text-slate-950 dark:text-white">Service Overview</h1>
+              <h1 className="mt-2 text-2xl font-bold text-slate-950 dark:text-white">{t("customer.dashboard.overview_title", "Service Overview")}</h1>
               <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-                Track registration, payment activation, schedule, and pickup status.
+                {t("customer.dashboard.overview_desc", "Track registration, payment activation, schedule, and pickup status.")}
               </p>
             </div>
             <div className="flex gap-2">
               <button onClick={loadOverview} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold text-slate-700 hover:border-teal-400 hover:text-teal-700 dark:border-white/10 dark:text-slate-200">
-                Refresh
+                {t("customer.profile.refresh", "Refresh")}
               </button>
               {canContinuePayment ? (
-                <button
-                  onClick={continuePayment}
-                  disabled={paymentLoading}
-                  className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-bold text-white hover:bg-teal-700 disabled:cursor-wait disabled:bg-slate-300"
-                >
-                  {paymentLoading ? "Preparing..." : "Pay Now"}
-                </button>
+                <>
+                  <button
+                    onClick={checkPaymentStatus}
+                    disabled={checkingPayment}
+                    className="rounded-xl border border-teal-500 px-4 py-2 text-sm font-bold text-teal-700 hover:bg-teal-50 disabled:cursor-wait disabled:opacity-60 dark:text-teal-300 dark:hover:bg-teal-500/10"
+                  >
+                    {checkingPayment ? t("customer.dashboard.checking_payment", "Checking...") : t("customer.dashboard.check_payment", "Check Payment Status")}
+                  </button>
+                  <button
+                    onClick={continuePayment}
+                    disabled={paymentLoading}
+                    className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-bold text-white hover:bg-teal-700 disabled:cursor-wait disabled:bg-slate-300"
+                  >
+                    {paymentLoading ? t("customer.dashboard.preparing", "Preparing...") : t("customer.dashboard.pay_now", "Pay Now")}
+                  </button>
+                </>
               ) : null}
               {!application ? (
                 <button onClick={() => navigate("/customer/service-registration")} className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-bold text-white hover:bg-teal-700">
-                  Register Service
+                  {t("customer.dashboard.register_service", "Register Service")}
                 </button>
               ) : null}
             </div>
@@ -368,58 +429,59 @@ export default function CustomerDashboard() {
         </div>
 
         {error ? <NoticeBanner message={error} tone="error" onClose={() => setError("")} /> : null}
+        {paymentNotice ? <NoticeBanner message={paymentNotice} tone="info" onClose={() => setPaymentNotice("")} /> : null}
 
         {loading ? (
           <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm font-semibold text-slate-500 dark:border-white/10 dark:bg-slate-900 dark:text-slate-300">
-            Loading customer service data...
+            {t("customer.dashboard.loading_desktop", "Loading customer service data...")}
           </div>
         ) : !application ? (
           <div className="rounded-2xl border border-dashed border-teal-300 bg-teal-50 p-8 text-center dark:border-teal-500/30 dark:bg-teal-500/10">
-            <h2 className="text-xl font-bold text-teal-900 dark:text-teal-100">No service application yet</h2>
+            <h2 className="text-xl font-bold text-teal-900 dark:text-teal-100">{t("customer.dashboard.empty_desktop_title", "No service application yet")}</h2>
             <p className="mx-auto mt-2 max-w-2xl text-sm text-teal-700 dark:text-teal-200">
-              Submit your waste collection registration first. After validation, the system will prepare your draft pickup node and schedule.
+              {t("customer.dashboard.empty_desktop_desc", "Submit your waste collection registration first. After validation, the system will prepare your draft pickup node and schedule.")}
             </p>
             <button onClick={() => navigate("/customer/service-registration")} className="mt-5 rounded-xl bg-teal-600 px-5 py-3 text-sm font-bold text-white hover:bg-teal-700">
-              Register Waste Collection Service
+              {t("customer.dashboard.register_full", "Register Waste Collection Service")}
             </button>
           </div>
         ) : (
           <>
             <div className="grid gap-4 md:grid-cols-4">
-              <StatusCard title="Application Status" value={application.status} helper={application.application_code} tone="teal" />
-              <StatusCard title="Payment Status" value={application.payment_status} helper={application.payment_status === "paid" ? "Payment completed" : "Waiting for payment"} tone={application.payment_status === "paid" ? "emerald" : "amber"} />
-              <StatusCard title="Subscription" value={application.subscription_status} helper={application.activated_at ? `Activated ${application.activated_at}` : "Waiting activation"} tone={application.subscription_status === "active" ? "emerald" : "amber"} />
-              <StatusCard title="Next Pickup" value={nextPickup?.service_date || "Not scheduled"} helper={nextPickupHelper(nextPickup)} />
+              <StatusCard title={t("customer.dashboard.card_application_status", "Application Status")} value={application.status} helper={application.application_code} tone="teal" />
+              <StatusCard title={t("customer.dashboard.card_payment_status", "Payment Status")} value={application.payment_status} helper={application.payment_status === "paid" ? t("customer.dashboard.payment_completed", "Payment completed") : t("customer.dashboard.waiting_payment", "Waiting for payment")} tone={application.payment_status === "paid" ? "emerald" : "amber"} />
+              <StatusCard title={t("customer.dashboard.card_subscription", "Subscription")} value={application.subscription_status} helper={application.activated_at ? t("customer.dashboard.activated_on", "Activated {date}", { date: application.activated_at }) : t("customer.dashboard.waiting_activation", "Waiting activation")} tone={application.subscription_status === "active" ? "emerald" : "amber"} />
+              <StatusCard title={t("customer.dashboard.card_next_pickup", "Next Pickup")} value={nextPickup?.service_date || t("customer.dashboard.not_scheduled", "Not scheduled")} helper={nextPickupHelper(nextPickup, t)} />
             </div>
 
             <div className="grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
               <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-slate-900">
-                <h2 className="text-lg font-bold text-slate-950 dark:text-white">Service Application</h2>
+                <h2 className="text-lg font-bold text-slate-950 dark:text-white">{t("customer.dashboard.service_application", "Service Application")}</h2>
                 <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-                  <p><span className="font-semibold text-slate-500">Customer:</span> {application.business_name || application.customer_name}</p>
-                  <p><span className="font-semibold text-slate-500">Type:</span> {application.customer_type}</p>
-                  <p><span className="font-semibold text-slate-500">Service:</span> {application.service_type}</p>
-                  <p><span className="font-semibold text-slate-500">Area:</span> {application.service_area || "-"}</p>
-                  <p><span className="font-semibold text-slate-500">Non-organic:</span> {formatPackage(application.non_organic_package)}</p>
-                  <p><span className="font-semibold text-slate-500">Organic:</span> {formatPackage(application.organic_package)}</p>
-                  <p><span className="font-semibold text-slate-500">Preferred day(s):</span> {formatPickupDays(application.pickup_day_preferences || [application.pickup_day])}</p>
-                  <p><span className="font-semibold text-slate-500">Frequency:</span> {application.frequency_per_week}x / week</p>
-                  <p className="sm:col-span-2"><span className="font-semibold text-slate-500">Address:</span> {application.address}</p>
+                  <p><span className="font-semibold text-slate-500">{t("customer.dashboard.field_customer", "Customer:")}</span> {application.business_name || application.customer_name}</p>
+                  <p><span className="font-semibold text-slate-500">{t("customer.dashboard.field_type", "Type:")}</span> {application.customer_type}</p>
+                  <p><span className="font-semibold text-slate-500">{t("customer.dashboard.field_service", "Service:")}</span> {application.service_type}</p>
+                  <p><span className="font-semibold text-slate-500">{t("customer.dashboard.field_area", "Area:")}</span> {application.service_area || "-"}</p>
+                  <p><span className="font-semibold text-slate-500">{t("customer.dashboard.field_non_organic", "Non-organic:")}</span> {formatPackage(application.non_organic_package)}</p>
+                  <p><span className="font-semibold text-slate-500">{t("customer.dashboard.field_organic", "Organic:")}</span> {formatPackage(application.organic_package)}</p>
+                  <p><span className="font-semibold text-slate-500">{t("customer.dashboard.field_preferred_days", "Preferred day(s):")}</span> {formatPickupDays(application.pickup_day_preferences || [application.pickup_day])}</p>
+                  <p><span className="font-semibold text-slate-500">{t("customer.dashboard.field_frequency", "Frequency:")}</span> {t("customer.dashboard.per_week_slash", "{count}x / week", { count: application.frequency_per_week })}</p>
+                  <p className="sm:col-span-2"><span className="font-semibold text-slate-500">{t("customer.dashboard.field_address", "Address:")}</span> {application.address}</p>
                 </div>
               </section>
 
               <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-slate-900">
-                <h2 className="text-lg font-bold text-slate-950 dark:text-white">Pickup Status</h2>
+                <h2 className="text-lg font-bold text-slate-950 dark:text-white">{t("customer.dashboard.pickup_status", "Pickup Status")}</h2>
                 <div className="mt-4 space-y-3 text-sm">
                   <div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-950/50">
-                    <p className="font-semibold text-slate-500">Next pickup</p>
-                    <p className="mt-1 text-lg font-bold text-slate-900 dark:text-white">{nextPickup?.service_date || "Not available yet"}</p>
-                    <p className="mt-1 text-slate-500">{nextPickupDescription(nextPickup)}</p>
+                    <p className="font-semibold text-slate-500">{t("customer.dashboard.next_pickup_label", "Next pickup")}</p>
+                    <p className="mt-1 text-lg font-bold text-slate-900 dark:text-white">{nextPickup?.service_date || t("customer.dashboard.not_available_yet", "Not available yet")}</p>
+                    <p className="mt-1 text-slate-500">{nextPickupDescription(nextPickup, t)}</p>
                   </div>
                   <div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-950/50">
-                    <p className="font-semibold text-slate-500">Last pickup</p>
-                    <p className="mt-1 text-lg font-bold text-slate-900 dark:text-white">{lastPickup?.service_date || "No completed pickup yet"}</p>
-                    <p className="mt-1 text-slate-500">{lastPickup?.request_status || "Driver completion will appear here later."}</p>
+                    <p className="font-semibold text-slate-500">{t("customer.dashboard.last_pickup_label", "Last pickup")}</p>
+                    <p className="mt-1 text-lg font-bold text-slate-900 dark:text-white">{lastPickup?.service_date || t("customer.dashboard.no_completed_pickup", "No completed pickup yet")}</p>
+                    <p className="mt-1 text-slate-500">{lastPickup?.request_status || t("customer.dashboard.driver_completion_note", "Driver completion will appear here later.")}</p>
                   </div>
                 </div>
               </section>

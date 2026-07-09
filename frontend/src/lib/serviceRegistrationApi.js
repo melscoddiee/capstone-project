@@ -20,6 +20,11 @@ export async function createCustomerServicePayment() {
   return response.data
 }
 
+export async function verifyCustomerServicePayment() {
+  const response = await api.post("/service-applications/customer/me/payment/verify")
+  return response.data
+}
+
 export async function getAdminServiceApplications() {
   const response = await api.get("/service-applications/admin")
   return response.data.data || []

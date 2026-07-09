@@ -16,6 +16,7 @@ from app.services.service_application_service import (
     list_service_applications_for_admin,
     reject_service_application_for_admin,
     retry_service_application_mayar_invoice,
+    verify_customer_mayar_payment,
 )
 from app.services.payments.mayar_webhook import verify_mayar_webhook_request
 
@@ -50,6 +51,14 @@ def post_customer_service_payment(user=Depends(get_current_user)):
         raise HTTPException(status_code=403, detail="Customer account is required")
 
     return create_customer_mayar_payment(user["id"])
+
+
+@router.post("/customer/me/payment/verify")
+def post_customer_service_payment_verify(user=Depends(get_current_user)):
+    if not has_assigned_role(user, "customer"):
+        raise HTTPException(status_code=403, detail="Customer account is required")
+
+    return verify_customer_mayar_payment(user["id"])
 
 
 def operations_only(user=Depends(get_current_user)):

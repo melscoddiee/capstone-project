@@ -1264,3 +1264,72 @@ def create_customer_mayar_payment(customer_profile_id: str) -> dict:
         pickup_schedule_id=application.get("pickup_schedule_id"),
         message="Mayar invoice has been created.",
     )
+
+
+def verify_customer_mayar_payment(customer_profile_id: str) -> dict:
+    """Reconcile a customer's payment status directly against Mayar.
+
+    This is a fallback for the webhook (``handle_mayar_webhook``): when the
+    customer returns to the app via the Mayar redirect URL, the frontend can
+    call this to pull the live invoice status from Mayar and activate the
+    subscription even if the webhook has not (or cannot) reach the backend.
+    """
+    response = _execute_with_retry(
+        supabase_admin.table("service_applications")
+        .select("*")
+        .eq("customer_profile_id", customer_profile_id)
+        .order("submitted_at", desc=True)
+        .limit(1),
+        "loading customer service application for payment verification",
+    )
+    applications = response.data or []
+    if not applications:
+        raise HTTPException(status_code=404, detail="No service application was found for this customer.")
+
+    application = applications[0]
+
+    # Already reconciled — nothing to do, just report the current overview.
+    if application.get("payment_status") == "paid":
+        return {**get_customer_service_overview(customer_profile_id), "synced": False, "already_paid": True}
+
+    invoice_id = application.get("payment_invoice_id")
+    if not invoice_id:
+        return {**get_customer_service_overview(customer_profile_id), "synced": False, "already_paid": False}
+
+    if not is_mayar_enabled():
+        raise HTTPException(status_code=503, detail="Mayar payment is not enabled.")
+
+    expected_amount = int(application.get("payment_amount_idr") or 0)
+    invoice_body = MayarClient().get_invoice(invoice_id)
+    invoice_paid, external_status = _is_mayar_invoice_paid(invoice_body, expected_amount)
+
+    if not invoice_paid:
+        # Record the latest external status but leave the subscription pending.
+        _update_row(
+            "service_applications",
+            application["id"],
+            {"payment_external_status": external_status or "unverified"},
+        )
+        return {**get_customer_service_overview(customer_profile_id), "synced": False, "already_paid": False}
+
+    now = _now_iso()
+    updated_application = _update_row(
+        "service_applications",
+        application["id"],
+        {
+            "payment_status": "paid",
+            "subscription_status": "active",
+            "paid_at": application.get("paid_at") or now,
+            "activated_at": application.get("activated_at") or now,
+            "payment_external_status": external_status or "paid",
+            "payment_last_error": None,
+            "payment_metadata_json": {
+                **(application.get("payment_metadata_json") or {}),
+                "mayar_invoice_status_response": invoice_body,
+                "reconciled_via": "customer_return_url",
+                "reconciled_at": now,
+            },
+        },
+    )
+    _activate_pickup_resources(updated_application)
+    return {**get_customer_service_overview(customer_profile_id), "synced": True, "already_paid": False}
