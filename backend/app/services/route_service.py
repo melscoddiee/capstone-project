@@ -1363,6 +1363,7 @@ def _build_driver_dashboard_payload(driver: dict, service_date: str | None = Non
         active_route["original_service_date"] = active_route_service_date
         active_route["assigned_at"] = active_route_row.get("updated_at")
         active_route["is_replacement_route"] = is_replacement_route
+        active_route["is_carry_over_route"] = active_route_service_date != selected_service_date
         active_route["tracking"] = {
             **get_tracking_runtime_config(),
             "latest_location": latest_location,

@@ -1182,6 +1182,9 @@ function MobileDashboardHome({
   routeStops,
   completedStops,
   progressPercent,
+  unfinishedPreviousRoutes = [],
+  language,
+  onOpenPreviousRoute,
   onPrimary,
   primaryLabel,
   primaryDisabled,
@@ -1191,6 +1194,9 @@ function MobileDashboardHome({
   const { t } = usePreferences()
   const isPendingAssignment = activeRoute?.route_status === "pending_driver_confirmation"
   const totalStops = routeStops.length
+  const carryOverRoutes = activeRoute?.is_carry_over_route
+    ? [activeRoute]
+    : unfinishedPreviousRoutes
   const nextStopOrder = nextStop?.stop_order || Math.min(completedStops + 1, totalStops || 1)
   const progressLabel = t("driver.progress_hint", "{done}/{total} stops completed", {
     done: completedStops,
@@ -1204,11 +1210,22 @@ function MobileDashboardHome({
           {isPendingAssignment
             ? activeRoute?.is_replacement_route
               ? t("driver.replacement_assignment_badge", "Replacement Route")
+              : activeRoute?.is_carry_over_route
+              ? t("driver.unfinished_previous_route", "Unfinished previous route")
               : t("driver.new_assignment", "New Assignment")
+            : activeRoute?.is_carry_over_route
+            ? t("driver.unfinished_previous_route", "Unfinished previous route")
             : t("driver.today_route", "Today's Route")}
         </h2>
         <StatusPill value={activeRoute?.route_status} />
       </div>
+
+      <UnfinishedPreviousRouteNotice
+        routes={carryOverRoutes}
+        language={language}
+        t={t}
+        onOpen={onOpenPreviousRoute}
+      />
 
       <section className="driver-mobile-progress-card">
         <div className="flex items-center justify-between gap-4">
@@ -2939,20 +2956,15 @@ function DriverDashboardContent({ currentLocation }) {
               routeStops={routeStops}
               completedStops={completedStops}
               progressPercent={progressPercent}
+              unfinishedPreviousRoutes={unfinishedPreviousRoutes}
+              language={language}
+              onOpenPreviousRoute={(route) => handleOpenHistoryRoute(route, "list")}
               onPrimary={handleStartRoute}
               primaryLabel={t("driver.accept_and_start", "Accept & Start Route")}
               primaryDisabled={!activeRoute || activeRoute.route_status === "completed"}
               primaryLoading={submitting === "start"}
               showStickyAction={false}
             />
-            <div className="md:hidden">
-              <UnfinishedPreviousRouteNotice
-                routes={unfinishedPreviousRoutes}
-                language={language}
-                t={t}
-                onOpen={(route) => handleOpenHistoryRoute(route, "list")}
-              />
-            </div>
             <div className="hidden md:block">
               <UnfinishedPreviousRouteNotice
                 routes={unfinishedPreviousRoutes}
@@ -2988,19 +3000,14 @@ function DriverDashboardContent({ currentLocation }) {
             routeStops={routeStops}
             completedStops={completedStops}
             progressPercent={progressPercent}
+            unfinishedPreviousRoutes={unfinishedPreviousRoutes}
+            language={language}
+            onOpenPreviousRoute={(route) => handleOpenHistoryRoute(route, "list")}
             onPrimary={() => navigate("/driver/route")}
             primaryLabel={t("driver.continue_route", "Continue Route")}
             primaryDisabled={!activeRoute}
             primaryLoading={false}
           />
-          <div className="md:hidden">
-            <UnfinishedPreviousRouteNotice
-              routes={unfinishedPreviousRoutes}
-              language={language}
-              t={t}
-              onOpen={(route) => handleOpenHistoryRoute(route, "list")}
-            />
-          </div>
           <div className="hidden md:block">
             <UnfinishedPreviousRouteNotice
               routes={unfinishedPreviousRoutes}
