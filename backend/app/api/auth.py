@@ -8,6 +8,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import PyJWKClient
 
 from app.core.supabase_client import SUPABASE_URL, supabase_admin
+from app.core.profile_cache import cache_profile, read_cached_profile
 from app.core.rbac import normalize_role
 from app.services.resource_service import sync_driver_master_records
 from app.services.optimization.common import _execute_with_retry, _is_transient_supabase_error
@@ -16,8 +17,6 @@ from app.services.optimization.common import _execute_with_retry, _is_transient_
 logger = logging.getLogger(__name__)
 security = HTTPBearer(auto_error=False)
 _TOKEN_CACHE: dict[str, dict] = {}
-_PROFILE_CACHE: dict[str, dict] = {}
-_PROFILE_CACHE_TTL_SECONDS = 300
 _LOCAL_JWT_SECRET = os.getenv("SUPABASE_JWT_SECRET")
 _LOCAL_JWT_ISSUER = os.getenv("SUPABASE_JWT_ISSUER", f"{SUPABASE_URL}/auth/v1")
 _LOCAL_JWT_AUDIENCE = os.getenv("SUPABASE_JWT_AUDIENCE", "authenticated")
@@ -59,25 +58,6 @@ def _cache_auth_user(token: str, claims: dict, user_id: str):
         "id": user_id,
         "claims": claims,
         "expires_at": expires_at,
-    }
-
-
-def _read_cached_profile(user_id: str):
-    cached = _PROFILE_CACHE.get(user_id)
-    if not cached:
-        return None
-
-    if cached["cached_until"] <= time.time():
-        _PROFILE_CACHE.pop(user_id, None)
-        return None
-
-    return cached["profile"]
-
-
-def _cache_profile(user_id: str, profile: dict):
-    _PROFILE_CACHE[user_id] = {
-        "profile": profile,
-        "cached_until": time.time() + _PROFILE_CACHE_TTL_SECONDS,
     }
 
 
@@ -221,6 +201,14 @@ def get_current_user(
     if not user_id:
         raise HTTPException(status_code=401, detail="Invalid token payload")
 
+    # Read-through cache: skip the per-request profile query when a fresh copy is
+    # cached. Write paths that change auth-relevant fields (status/role) call
+    # invalidate_profile_cache, so approvals surface immediately; the short TTL
+    # bounds staleness for any other change.
+    cached_profile = read_cached_profile(user_id)
+    if cached_profile is not None:
+        return cached_profile
+
     try:
         profile = _execute_with_retry(
             lambda: (
@@ -234,15 +222,15 @@ def get_current_user(
     except Exception as exc:
         logger.exception("PROFILE LOOKUP FAILED FOR USER %s", user_id)
         if _is_transient_supabase_error(exc):
-            cached_profile = _read_cached_profile(user_id)
-            if cached_profile:
+            stale_profile = read_cached_profile(user_id)
+            if stale_profile:
                 logger.info("PROFILE CACHE HIT AFTER TRANSIENT PROFILE LOOKUP FAILURE")
-                return cached_profile
+                return stale_profile
         raise HTTPException(status_code=500, detail="Failed to load user profile") from exc
 
     if not profile.data:
         raise HTTPException(status_code=401, detail="User profile not found")
 
     enriched_profile = _attach_driver_code(profile.data)
-    _cache_profile(user_id, enriched_profile)
+    cache_profile(user_id, enriched_profile)
     return enriched_profile

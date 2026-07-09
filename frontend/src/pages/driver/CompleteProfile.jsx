@@ -12,13 +12,13 @@ import NoticeBanner from "../../components/ui/NoticeBanner"
 import Select from "../../components/ui/Select"
 import UploadBox from "../../components/ui/UploadBox"
 import { useAuth } from "../../hooks/useAuth"
+import { useApprovalStatusWatch } from "../../hooks/useApprovalStatusWatch"
 import { useRegisterPageSnapshot } from "../../hooks/usePageSnapshot"
 import { usePreferences } from "../../hooks/usePreferences"
 import { updateDriverProfile } from "../../lib/driverApi"
 import {
   LOW_EGRESS_MODE_ENABLED,
   LOW_EGRESS_NOTICE,
-  LOW_EGRESS_PROFILE_POLL_INTERVAL_MS,
 } from "../../lib/egressMode"
 import {
   createSignedDocumentUrl,
@@ -26,6 +26,11 @@ import {
   prepareFileForUpload,
 } from "../../lib/storage"
 import { supabase } from "../../lib/supabase"
+import {
+  getDefaultBirthdateView,
+  getTodayInJakartaDate,
+  isFutureIsoDate,
+} from "../../lib/date"
 import {
   DRIVER_DOCUMENT_ACCEPT,
   getCapacityOptionsByVehicleType,
@@ -56,24 +61,51 @@ import {
   getPendingRequiredFields,
 } from "../../utils/pendingAccess"
 
-const fallbackTranslate = (_key, fallback) => fallback
-
 const REQUIRED_FIELD_LABELS = {
-  full_name: "Full Name",
-  username: "Username",
-  phone: "Phone Number",
-  date_of_birth: "Date of Birth",
-  address_province: "Province",
-  address_city_regency: "City / Regency",
-  address_district: "District",
-  address_detail: "Full Address",
-  emergency_contact_name: "Emergency Contact Name",
-  emergency_contact_phone: "Emergency Contact Phone",
-  plate: "License Plate",
-  vehicle_type: "Vehicle Type",
-  fuel_type: "Fuel Type",
-  capacity_bag: "Capacity (Bags)",
-  fuel_efficiency_kmpl: "Fuel Efficiency (km/L)",
+  full_name: { key: "common.full_name", fallback: "Full Name" },
+  username: { key: "common.username", fallback: "Username" },
+  phone: { key: "common.phone_number", fallback: "Phone Number" },
+  date_of_birth: { key: "driver.onboarding.date_of_birth", fallback: "Date of Birth" },
+  address_province: { key: "driver.onboarding.province", fallback: "Province" },
+  address_city_regency: { key: "driver.onboarding.city_regency", fallback: "City / Regency" },
+  address_district: { key: "driver.onboarding.district", fallback: "District" },
+  address_detail: { key: "driver.onboarding.full_address", fallback: "Full Address" },
+  emergency_contact_name: {
+    key: "driver.onboarding.emergency_contact_name",
+    fallback: "Emergency Contact Name",
+  },
+  emergency_contact_phone: {
+    key: "driver.onboarding.emergency_contact_phone",
+    fallback: "Emergency Contact Phone",
+  },
+  plate: { key: "driver.vehicle_plate", fallback: "License Plate" },
+  vehicle_type: { key: "driver.vehicle_type_label", fallback: "Vehicle Type" },
+  fuel_type: { key: "driver.vehicle_fuel_type", fallback: "Fuel Type" },
+  capacity_bag: { key: "driver.vehicle_capacity_bag", fallback: "Capacity (Bags)" },
+  fuel_efficiency_kmpl: { key: "driver.vehicle_fuel_efficiency", fallback: "Fuel Efficiency (km/L)" },
+}
+
+const DOCUMENT_LABELS = {
+  KTP: { key: "driver.document_ktp", fallback: "KTP" },
+  SIM: { key: "driver.document_sim", fallback: "SIM" },
+  Photo: { key: "driver.document_photo", fallback: "Photo" },
+  "Business License": { key: "vendor.document.business_license", fallback: "Business License" },
+  "Environmental Permit": { key: "vendor.document.environmental_permit", fallback: "Environmental Permit" },
+  "Safety Certification": { key: "vendor.document.safety_certification", fallback: "Safety Certification" },
+  "Employee ID / Assignment Letter": {
+    key: "procurement.document.employee_assignment",
+    fallback: "Employee ID / Assignment Letter",
+  },
+}
+
+function translateFieldLabel(t, fieldKey) {
+  const label = REQUIRED_FIELD_LABELS[fieldKey]
+  return label ? t(label.key, label.fallback) : fieldKey
+}
+
+function translateDocumentLabel(t, document) {
+  const label = DOCUMENT_LABELS[document?.label]
+  return label ? t(label.key, label.fallback) : document?.label || ""
 }
 
 function createInitialForm(user) {
@@ -529,6 +561,10 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
   const roleLabel = getRoleLabel(role)
   const siteLabel = formatSiteLabel(user?.site)
   const isDriver = role === "driver"
+  // Date of birth cannot be in the future; open the calendar on a realistic
+  // birth-era month instead of the current month.
+  const dobMaxDate = getTodayInJakartaDate()
+  const dobDefaultView = getDefaultBirthdateView()
   const isDriverOnboardingWorkspace = isPendingWorkspace && workspace === "pending"
   const isDriverOutOfScope = isDriver && !canAccessEcoBaliRouteModule(user)
   const documents = useMemo(() => getPendingDocumentDefinitions(role), [role])
@@ -605,30 +641,19 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
     return () => window.clearTimeout(timeoutId)
   }, [approvedTransition, isPendingWorkspace, navigate, user])
 
-  useEffect(() => {
-    if (
-      !isPendingWorkspace ||
-      !user?.id ||
-      approvedTransition ||
-      editMode ||
-      user?.status === APPROVAL_STATUS.APPROVED
-    ) {
-      return
-    }
-
-    const intervalId = window.setInterval(() => {
-      void refreshUser()
-    }, LOW_EGRESS_PROFILE_POLL_INTERVAL_MS)
-
-    return () => window.clearInterval(intervalId)
-  }, [
-    approvedTransition,
-    editMode,
-    isPendingWorkspace,
-    refreshUser,
-    user?.id,
-    user?.status,
-  ])
+  // Realtime push replaces polling: the pending driver is notified the moment
+  // their own profile row changes (approval), with a safety-net fallback inside
+  // the hook. See useApprovalStatusWatch.
+  useApprovalStatusWatch({
+    userId: user?.id,
+    enabled:
+      isPendingWorkspace &&
+      Boolean(user?.id) &&
+      !approvedTransition &&
+      !editMode &&
+      user?.status !== APPROVAL_STATUS.APPROVED,
+    onProfileChange: refreshUser,
+  })
 
   useEffect(() => {
     if (isPendingWorkspace && user?.status === APPROVAL_STATUS.SUBMITTED) {
@@ -710,32 +735,62 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
       : signedDocumentUrls[user?.photo_url] || ""
 
   const fieldErrors = {
-    full_name: validateRequired(form.full_name, "Full name is required."),
-    username: validateRequired(form.username, "Username is required."),
-    phone: validatePhoneNumber(form.phone, fallbackTranslate),
+    full_name: validateRequired(
+      form.full_name,
+      t("validation.full_name_required", "Full name is required.")
+    ),
+    username: validateRequired(
+      form.username,
+      t("validation.username_required", "Username is required.")
+    ),
+    phone: validatePhoneNumber(form.phone, t),
     date_of_birth: isDriver
-      ? validateRequired(form.date_of_birth, "Date of birth is required.")
+      ? validateRequired(
+          form.date_of_birth,
+          t("driver.onboarding.validation.date_of_birth_required", "Date of birth is required.")
+        ) ||
+        (isFutureIsoDate(form.date_of_birth)
+          ? t(
+              "driver.onboarding.validation.date_of_birth_future",
+              "Date of birth cannot be in the future."
+            )
+          : "")
       : "",
     address_province: isDriver
-      ? validateRequired(form.address_province, "Province is required.")
+      ? validateRequired(
+          form.address_province,
+          t("driver.onboarding.validation.province_required", "Province is required.")
+        )
       : "",
     address_city_regency: isDriver
-      ? validateRequired(form.address_city_regency, "City / regency is required.")
+      ? validateRequired(
+          form.address_city_regency,
+          t("driver.onboarding.validation.city_required", "City / regency is required.")
+        )
       : "",
     address_district: isDriver
-      ? validateRequired(form.address_district, "District is required.")
+      ? validateRequired(
+          form.address_district,
+          t("driver.onboarding.validation.district_required", "District is required.")
+        )
       : "",
     address_detail: isDriver
-      ? validateRequired(form.address_detail, "Full address is required.")
+      ? validateRequired(
+          form.address_detail,
+          t("driver.onboarding.validation.address_required", "Full address is required.")
+        )
       : "",
     emergency_contact_name: isDriver
       ? validateRequired(
           form.emergency_contact_name,
-          "Emergency contact name is required."
+          t(
+            "driver.onboarding.validation.emergency_name_required",
+            "Emergency contact name is required."
+          )
         )
       : "",
     emergency_contact_phone: isDriver
-      ? validatePhoneNumber(form.emergency_contact_phone, fallbackTranslate)
+      ? validatePhoneNumber(form.emergency_contact_phone, t)
       : "",
     // Plate + vehicle specs belong to the fleet vehicle record (admin-managed),
     // not the driver — no longer collected in onboarding.
@@ -746,11 +801,17 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
     fuel_efficiency_kmpl: "",
   }
   const draftFieldErrors = {
-    full_name: validateRequired(form.full_name, "Full name is required."),
-    username: validateRequired(form.username, "Username is required."),
-    phone: validatePhoneNumber(form.phone, fallbackTranslate),
+    full_name: validateRequired(
+      form.full_name,
+      t("validation.full_name_required", "Full name is required.")
+    ),
+    username: validateRequired(
+      form.username,
+      t("validation.username_required", "Username is required.")
+    ),
+    phone: validatePhoneNumber(form.phone, t),
     emergency_contact_phone: form.emergency_contact_phone
-      ? validatePhoneNumber(form.emergency_contact_phone, fallbackTranslate)
+      ? validatePhoneNumber(form.emergency_contact_phone, t)
       : "",
     plate: "",
   }
@@ -767,7 +828,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
   function getMissingRequirements() {
     const missingFields = requiredFieldKeys
       .filter((key) => fieldErrors[key])
-      .map((key) => REQUIRED_FIELD_LABELS[key] || key)
+      .map((key) => translateFieldLabel(t, key))
 
     const missingDocuments = documents
       .filter(
@@ -776,7 +837,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
           !files[document.key] &&
           !localProfileSnapshot?.[document.column]
       )
-      .map((document) => document.label)
+      .map((document) => translateDocumentLabel(t, document))
 
     return {
       missingFields,
@@ -904,8 +965,9 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
 
     const accept = document.kind === "image" ? DRIVER_IMAGE_ACCEPT : DRIVER_DOCUMENT_ACCEPT
     const validationError = validateDriverUploadFile(file, {
-      label: document.label,
+      label: translateDocumentLabel(t, document),
       accept,
+      t,
     })
 
     setTouched((current) => ({
@@ -989,7 +1051,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
 
     if (!availabilityError) {
       if (!isAvailable) {
-        throw new Error("Username is already registered.")
+        throw new Error(t("validation.username_taken", "Username is already registered."))
       }
       return
     }
@@ -1006,7 +1068,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
     }
 
     if (data?.id) {
-      throw new Error("Username is already registered.")
+      throw new Error(t("validation.username_taken", "Username is already registered."))
     }
   }
 
@@ -1033,7 +1095,11 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
     if (isDriverOutOfScope && submitForReview) {
       setFeedback({
         tone: "error",
-        message: `Driver onboarding is currently limited to EcoBali. Your selected site is ${siteLabel}.`,
+        message: t(
+          "driver.onboarding.error_site_scope",
+          "Driver onboarding is currently limited to EcoBali. Your selected site is {site}.",
+          { site: siteLabel }
+        ),
       })
       return
     }
@@ -1057,24 +1123,36 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
         const messageParts = []
 
         if (missingFields.length) {
-          messageParts.push(`Required fields: ${missingFields.join(", ")}`)
+          messageParts.push(
+            t("driver.onboarding.required_fields_list", "Required fields: {fields}", {
+              fields: missingFields.join(", "),
+            })
+          )
         }
 
         if (missingDocuments.length) {
-          messageParts.push(`Required documents: ${missingDocuments.join(", ")}`)
+          messageParts.push(
+            t("driver.onboarding.required_documents_list", "Required documents: {documents}", {
+              documents: missingDocuments.join(", "),
+            })
+          )
         }
 
         setTouched(nextTouched)
         setFeedback({
           tone: "error",
           message: messageParts.length
-            ? `Please complete the missing onboarding requirements. ${messageParts.join(" | ")}`
-            : "Please fix the highlighted fields first.",
+            ? t(
+                "driver.onboarding.error_missing_requirements",
+                "Please complete the missing onboarding requirements. {requirements}",
+                { requirements: messageParts.join(" | ") }
+              )
+            : t("validation.form_invalid", "Please fix the highlighted fields first."),
         })
         return
       }
 
-      const draftErrorLabels = activeErrorKeys.map((key) => REQUIRED_FIELD_LABELS[key] || key)
+      const draftErrorLabels = activeErrorKeys.map((key) => translateFieldLabel(t, key))
 
       setTouched((current) => ({
         ...current,
@@ -1083,8 +1161,15 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
       setFeedback({
         tone: "error",
         message: draftErrorLabels.length
-          ? `Draft belum bisa disimpan. Tolong periksa field inti ini dulu: ${draftErrorLabels.join(", ")}.`
-          : "Draft belum bisa disimpan. Tolong periksa field yang sedang diisi.",
+          ? t(
+              "driver.onboarding.error_draft_core_fields",
+              "Draft cannot be saved yet. Please check these core fields: {fields}.",
+              { fields: draftErrorLabels.join(", ") }
+            )
+          : t(
+              "driver.onboarding.error_draft_fields",
+              "Draft cannot be saved yet. Please check the fields you are filling in."
+            ),
       })
       return
     }
@@ -1092,7 +1177,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
     if (!user?.id) {
       setFeedback({
         tone: "error",
-        message: "Profile session is not available.",
+        message: t("driver.onboarding.error_session", "Profile session is not available."),
       })
       return
     }
@@ -1170,13 +1255,30 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
       setFeedback({
         tone: "success",
         message: isPendingWorkspace
-          ? "Draft berhasil disimpan. Kamu bisa lanjut lagi nanti."
-          : "Profile changes saved successfully.",
+          ? t(
+              "driver.onboarding.success_draft_saved",
+              "Draft saved successfully. You can continue later."
+            )
+          : t("driver.onboarding.success_profile_saved", "Profile changes saved successfully."),
       })
     } catch (error) {
+      const message = String(error?.message || "")
+      const lowerMessage = message.toLowerCase()
+      const knownErrorMessage = lowerMessage.includes("username is already registered")
+        ? t("validation.username_taken", "Username is already registered.")
+        : lowerMessage.includes("mime type image/webp")
+          ? t(
+              "driver.onboarding.error_webp_upload",
+              "This WebP image could not be uploaded. Please try saving again or choose a JPG/PNG file."
+            )
+          : ""
+
       setFeedback({
         tone: "error",
-        message: error.message || "Failed to save profile changes.",
+        message: knownErrorMessage || t(
+          "driver.onboarding.error_save_profile",
+          "Failed to save profile changes."
+        ),
       })
     } finally {
       setSaving(false)
@@ -1186,10 +1288,10 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
   const openDocument = async (path) => {
     try {
       await openSignedDocument(path, { bucketName: "documents" })
-    } catch (error) {
+    } catch {
       setFeedback({
         tone: "error",
-        message: error.message || "Failed to open document.",
+        message: t("driver.onboarding.error_open_document", "Failed to open document."),
       })
     }
   }
@@ -1409,6 +1511,8 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
                       error={touched.date_of_birth ? fieldErrors.date_of_birth : ""}
                       containerClassName="driver-mobile-onboarding-datepicker"
                       placeholder="dd/mm/yyyy"
+                      maxDate={dobMaxDate}
+                      defaultViewDate={dobDefaultView}
                     />
                   </FieldBlock>
                 </div>
@@ -1535,7 +1639,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
                       file={files[document.key]}
                       previewUrl={previewUrl}
                       accept={accept}
-                      helperText={document.kind === "image" ? "JPG, PNG" : "JPG, PNG, PDF"}
+                      helperText={document.kind === "image" ? "JPG, PNG, WebP" : "JPG, PNG, PDF"}
                       actionLabel={t("driver.onboarding.change", "Change")}
                       emptyActionLabel={`Tap to upload ${document.label}`}
                       statusLabel={files[document.key] || previewUrl ? "Uploaded" : ""}
@@ -1606,7 +1710,9 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
                 disabled={saving || isDriverOutOfScope}
                 className="driver-mobile-onboarding-footer-primary"
               >
-                {saving ? "Submitting..." : "Submit Application"}
+                {saving
+                  ? t("driver.onboarding.submitting", "Submitting...")
+                  : t("driver.onboarding.submit_application", "Submit Application")}
               </button>
             )}
           </div>
@@ -1677,7 +1783,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
                 <div>
                   <p className="text-2xl font-semibold text-slate-900 dark:text-white">{overviewTitle}</p>
                   <p className="mt-2 text-sm text-slate-400">
-                    {showProfilePhotoSection ? "JPG, PNG" : `${roleLabel} onboarding`}
+                    {showProfilePhotoSection ? "JPG, PNG, WebP" : `${roleLabel} onboarding`}
                   </p>
 
                   {showProfilePhotoSection ? (
@@ -1801,6 +1907,8 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
                       error={touched.date_of_birth ? fieldErrors.date_of_birth : ""}
                       className="rounded-2xl px-4 py-3"
                       placeholder="dd/mm/yyyy"
+                      maxDate={dobMaxDate}
+                      defaultViewDate={dobDefaultView}
                     />
                   </FieldBlock>
 
@@ -1934,7 +2042,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
                     file={files[document.key]}
                     previewUrl={previewUrl}
                     accept={accept}
-                    helperText={document.kind === "image" ? "JPG, PNG" : "JPG, PNG, PDF"}
+                    helperText={document.kind === "image" ? "JPG, PNG, WebP" : "JPG, PNG, PDF"}
                     actionLabel={t("driver.onboarding.change", "Change")}
                     emptyActionLabel={t("driver.onboarding.upload", "Upload")}
                     statusLabel={
@@ -2306,7 +2414,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
                       : "border border-teal-300 bg-teal-50 text-teal-700 ring-1 ring-teal-200 hover:bg-teal-100 dark:bg-transparent dark:text-teal-100 dark:ring-teal-300/70 dark:hover:bg-teal-400/10"
                   }`}
                 >
-                  Submit for Review
+                  {t("driver.onboarding.submit_for_review", "Submit for Review")}
                 </button>
               ) : null}
             </div>

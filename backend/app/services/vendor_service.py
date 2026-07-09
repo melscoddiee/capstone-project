@@ -8,6 +8,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session, selectinload
 
+from app.core.profile_cache import invalidate_profile_cache
 from app.core.supabase_client import supabase_admin
 from app.models.procurement import VendorPerformance, VendorReviewLog
 from app.models.vendor import Company, Vendor, VendorCapability, VendorDocument
@@ -98,6 +99,7 @@ def _sync_profile_status(user_id: str, vendor_status: str) -> None:
         payload.update({"status": "submitted"})
 
     supabase_admin.table("profiles").update(payload).eq("id", user_id).execute()
+    invalidate_profile_cache(user_id)
 
 
 def _sync_vendor_review_state(
@@ -122,6 +124,7 @@ def _sync_vendor_review_state(
         payload.update({"status": "rejected"})
 
     supabase_admin.table("profiles").update(payload).eq("id", user_id).execute()
+    invalidate_profile_cache(user_id)
 
 
 def _normalize_document_type(document_type: str) -> str:

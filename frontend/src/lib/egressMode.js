@@ -29,7 +29,16 @@ export const LOW_EGRESS_MONITORING_POLL_INTERVAL_MS = LOW_EGRESS_MODE_ENABLED
 
 export const LOW_EGRESS_OPTIMIZATION_POLL_INTERVAL_MS = LOW_EGRESS_MODE_ENABLED
   ? readNumberEnv(import.meta.env.VITE_LOW_EGRESS_OPTIMIZATION_POLL_MS, 15000)
-  : 3000
+  // Baseline raised from 3s → 8s: polling now only hits the lightweight status
+  // endpoint, and the heavy run detail is hydrated once on status transition.
+  : 8000
+
+// Realtime is the primary signal for approval status; this poll is only a
+// safety net if the realtime channel drops or the profiles table is not yet in
+// the realtime publication. Kept intentionally long to minimize egress.
+export const LOW_EGRESS_APPROVAL_FALLBACK_POLL_INTERVAL_MS = LOW_EGRESS_MODE_ENABLED
+  ? readNumberEnv(import.meta.env.VITE_LOW_EGRESS_APPROVAL_FALLBACK_POLL_MS, 120000)
+  : 60000
 
 export const LOW_EGRESS_DISABLE_MONITORING_REALTIME = LOW_EGRESS_MODE_ENABLED
   ? readBooleanEnv(import.meta.env.VITE_LOW_EGRESS_DISABLE_MONITORING_REALTIME, true)

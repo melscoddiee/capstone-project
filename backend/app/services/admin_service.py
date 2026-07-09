@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from fastapi import HTTPException
 from supabase_auth.errors import AuthApiError
 
+from app.core.profile_cache import invalidate_profile_cache
 from app.core.rbac import expand_role_aliases, normalize_role
 from app.core.supabase_client import supabase_admin
 from app.schemas.admin import AdminCreateUserRequest
@@ -211,6 +212,10 @@ def approve_user_by_admin(user_id: str, role: str, reviewer_id: str | None = Non
     if not updated.data:
         raise HTTPException(status_code=500, detail="Failed to approve user")
 
+    # Approval changes auth-relevant fields; drop the cached profile so the next
+    # request (and the user's realtime-triggered refresh) sees "approved" at once.
+    invalidate_profile_cache(user_id)
+
     approved_user = updated.data[0]
     if normalized_role == "driver":
         approved_user = _attach_driver_code(approved_user)
@@ -265,6 +270,8 @@ def apply_account_action(user_id: str, role: str, action: str, reason: str | Non
 
     if not updated.data:
         raise HTTPException(status_code=500, detail="Failed to apply account action")
+
+    invalidate_profile_cache(user_id)
 
     updated_user = updated.data[0]
     if normalized_role == "driver" and action == "accept":
@@ -341,4 +348,5 @@ def update_account_detail(user_id: str, payload: dict):
     if not updated.data:
         raise HTTPException(status_code=500, detail="Failed to update profile")
 
+    invalidate_profile_cache(user_id)
     return updated.data[0]

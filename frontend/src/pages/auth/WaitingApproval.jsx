@@ -8,13 +8,13 @@ import ConfirmDialog from "../../components/ui/ConfirmDialog"
 import NoticeBanner from "../../components/ui/NoticeBanner"
 import { useAuth } from "../../hooks/useAuth"
 import { supabase } from "../../lib/supabase"
+import { useApprovalStatusWatch } from "../../hooks/useApprovalStatusWatch"
 import { useRegisterPageSnapshot } from "../../hooks/usePageSnapshot"
 import { usePreferences } from "../../hooks/usePreferences"
 import { getMyVendorProfile } from "../../lib/vendorsApi"
 import {
   LOW_EGRESS_MODE_ENABLED,
   LOW_EGRESS_NOTICE,
-  LOW_EGRESS_PROFILE_POLL_INTERVAL_MS,
 } from "../../lib/egressMode"
 import {
   APPROVAL_STATUS,
@@ -436,50 +436,51 @@ function MobileWaitingApprovalDashboard({ user, progress, onContinue, onLogout }
 }
 
 function MobileVendorWaitingDashboard({ user, progress, onContinue, onLogout }) {
+  const { t } = usePreferences()
   const isSubmitted = user?.status === APPROVAL_STATUS.SUBMITTED
   const isRevision =
     user?.status === APPROVAL_STATUS.SEND_BACK ||
     user?.status === APPROVAL_STATUS.REJECTED
   const isReadyForReview = progress.profileComplete && progress.documentsComplete
   const title = isSubmitted
-    ? "Menunggu review vendor"
+    ? t("vendor.pending.title_submitted", "Vendor review in progress")
     : isRevision
-      ? "Perlu revisi data"
-      : "Lengkapi akses vendor"
+      ? t("vendor.pending.title_revision", "Revision needed")
+      : t("vendor.pending.title_default", "Complete vendor access")
   const description = isSubmitted
-    ? "Tim admin sedang mengecek data perusahaan, dokumen, dan kesiapan operasional Anda."
+    ? t("vendor.pending.desc_submitted", "The admin team is reviewing your company data, documents, and operational readiness.")
     : isRevision
-      ? "Buka profil vendor, perbaiki catatan admin, lalu kirim ulang untuk review."
-      : "Selesaikan profil perusahaan dan dokumen agar workspace vendor bisa diverifikasi."
+      ? t("vendor.pending.desc_revision", "Open your vendor profile, fix the admin notes, then resubmit for review.")
+      : t("vendor.pending.desc_default", "Complete your company profile and documents so the vendor workspace can be verified.")
   const buttonLabel = isSubmitted
-    ? "Sedang direview"
+    ? t("vendor.pending.btn_submitted", "Under review")
     : isRevision
-      ? "Perbaiki profil"
+      ? t("vendor.pending.btn_revision", "Fix profile")
       : isReadyForReview
-        ? "Cek profil vendor"
-        : "Lengkapi profil"
+        ? t("vendor.pending.btn_check", "Review vendor profile")
+        : t("vendor.pending.btn_complete", "Complete profile")
   const items = [
     {
-      title: "Akun vendor dibuat",
-      subtitle: user?.email || "Akun siap digunakan",
+      title: t("vendor.pending.item_account_title", "Vendor account created"),
+      subtitle: user?.email || t("vendor.pending.item_account_sub", "Account ready to use"),
       state: "done",
       icon: "check",
     },
     {
-      title: "Info perusahaan",
-      subtitle: "Data legal, kontak, dan cakupan layanan.",
+      title: t("vendor.pending.item_company_title", "Company info"),
+      subtitle: t("vendor.pending.item_company_sub", "Legal data, contacts, and service coverage."),
       state: progress.profileComplete ? "done" : "active",
       icon: progress.profileComplete ? "check" : "",
     },
     {
-      title: "Dokumen pendukung",
-      subtitle: "Upload dokumen wajib untuk proses seleksi.",
+      title: t("vendor.pending.item_docs_title", "Supporting documents"),
+      subtitle: t("vendor.pending.item_docs_sub", "Upload the required documents for the selection process."),
       state: progress.documentsComplete ? "done" : progress.profileComplete ? "active" : "pending",
       icon: progress.documentsComplete ? "check" : "",
     },
     {
-      title: "Review admin",
-      subtitle: "Akses workspace dibuka setelah disetujui.",
+      title: t("vendor.pending.item_review_title", "Admin review"),
+      subtitle: t("vendor.pending.item_review_sub", "Workspace access opens once approved."),
       state: isSubmitted ? "active" : "locked",
       icon: isSubmitted ? "clock" : "lock",
     },
@@ -489,13 +490,13 @@ function MobileVendorWaitingDashboard({ user, progress, onContinue, onLogout }) 
     <div className="vendor-mobile-pending-home">
       <div className="driver-mobile-onboarding-workspace-header">
         <div className="driver-mobile-workspace-brand">
-          <strong>Vendor Workspace</strong>
+          <strong>{t("vendor.pending.workspace", "Vendor Workspace")}</strong>
         </div>
         <button
           type="button"
           onClick={onLogout}
-          aria-label="Logout"
-          title="Logout"
+          aria-label={t("workspace.logout", "Logout")}
+          title={t("workspace.logout", "Logout")}
           className="driver-mobile-workspace-logout"
         >
           <DashboardIcon name="logout" />
@@ -503,7 +504,7 @@ function MobileVendorWaitingDashboard({ user, progress, onContinue, onLogout }) 
       </div>
 
       <section className="vendor-mobile-pending-status-card">
-        <p>VENDOR WORKSPACE</p>
+        <p>{t("vendor.pending.section", "VENDOR WORKSPACE")}</p>
         <h1>{title}</h1>
         <span>{description}</span>
         <button type="button" onClick={onContinue} disabled={isSubmitted}>
@@ -513,7 +514,7 @@ function MobileVendorWaitingDashboard({ user, progress, onContinue, onLogout }) 
       </section>
 
       <section className="vendor-mobile-pending-checklist">
-        <p className="vendor-mobile-pending-section-title">PROGRESS SETUP</p>
+        <p className="vendor-mobile-pending-section-title">{t("vendor.pending.progress_setup", "PROGRESS SETUP")}</p>
         <div className="vendor-mobile-pending-checklist-card">
           {items.map((item) => (
             <div key={item.title} className={`vendor-mobile-pending-checkitem ${item.state}`}>
@@ -687,18 +688,14 @@ export default function WaitingApproval() {
     return () => window.clearTimeout(timeoutId)
   }, [isApproved, navigate, user])
 
-  useEffect(() => {
-    if (!user?.id || isApproved) {
-      return
-    }
-
-    // NOTE: Low-egress mode slows down background status checks before plan upgrade.
-    const intervalId = window.setInterval(() => {
-      void refreshUser()
-    }, LOW_EGRESS_PROFILE_POLL_INTERVAL_MS)
-
-    return () => window.clearInterval(intervalId)
-  }, [isApproved, refreshUser, user?.id])
+  // Realtime push replaces polling: the pending user is notified the moment
+  // their own profile row changes (approval), with a safety-net fallback inside
+  // the hook. See useApprovalStatusWatch.
+  useApprovalStatusWatch({
+    userId: user?.id,
+    enabled: Boolean(user?.id) && !isApproved,
+    onProfileChange: refreshUser,
+  })
 
   function handleCloseVerificationDialog() {
     setDismissedVerificationKey(verificationDialogKey)
