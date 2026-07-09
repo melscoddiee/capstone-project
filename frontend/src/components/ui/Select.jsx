@@ -29,6 +29,8 @@ export default function Select({
   ...props
 }) {
   const [open, setOpen] = useState(false)
+  const [openUp, setOpenUp] = useState(false)
+  const [listMaxHeight, setListMaxHeight] = useState(288)
   const isControlled = value !== undefined
   const [internalValue, setInternalValue] = useState(value ?? "")
   const containerRef = useRef(null)
@@ -86,6 +88,35 @@ export default function Select({
     }
   }, [open])
 
+  function computePlacement() {
+    const container = containerRef.current
+    if (!container) return
+    const rect = container.getBoundingClientRect()
+    const margin = 12
+    // Fixed bottom bars (onboarding footer, role bottom nav) sit above the dropdown's
+    // stacking context, so treat their top edge as the usable bottom boundary.
+    let bottomBoundary = window.innerHeight
+    document
+      .querySelectorAll(".driver-mobile-onboarding-footer, .role-mobile-bottom-nav")
+      .forEach((bar) => {
+        const barRect = bar.getBoundingClientRect()
+        if (barRect.bottom >= window.innerHeight - 2 && barRect.top < bottomBoundary) {
+          bottomBoundary = barRect.top
+        }
+      })
+    const spaceBelow = bottomBoundary - rect.bottom - margin
+    const spaceAbove = rect.top - margin
+    const preferUp = spaceBelow < 220 && spaceAbove > spaceBelow
+    setOpenUp(preferUp)
+    const available = preferUp ? spaceAbove : spaceBelow
+    setListMaxHeight(Math.max(144, Math.min(288, available)))
+  }
+
+  function handleToggle() {
+    if (!open) computePlacement()
+    setOpen((current) => !current)
+  }
+
   function handleSelect(nextValue) {
     setOpen(false)
     if (!isControlled) {
@@ -104,7 +135,7 @@ export default function Select({
       <button
         type="button"
         disabled={disabled}
-        onClick={() => setOpen((current) => !current)}
+        onClick={handleToggle}
         className={`flex w-full items-center justify-between gap-3 rounded-2xl border bg-white px-4 py-3 text-left text-sm text-slate-700 outline-none transition disabled:cursor-not-allowed disabled:opacity-60 dark:bg-slate-950 dark:text-slate-100 ${
           error
             ? "border-rose-500 focus:border-rose-500 focus:ring-2 focus:ring-rose-100 dark:focus:ring-rose-500/20"
@@ -119,8 +150,8 @@ export default function Select({
       </button>
 
       {open && !disabled ? (
-        <div className="absolute left-0 right-0 top-[calc(100%+8px)] z-50 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_18px_50px_rgba(15,23,42,0.12)] dark:border-slate-700/80 dark:bg-slate-950 dark:shadow-[0_18px_50px_rgba(0,0,0,0.34)]">
-          <div ref={listRef} className="max-h-72 overflow-y-auto overscroll-contain py-2">
+        <div className={`absolute left-0 right-0 z-50 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_18px_50px_rgba(15,23,42,0.12)] dark:border-slate-700/80 dark:bg-slate-950 dark:shadow-[0_18px_50px_rgba(0,0,0,0.34)] ${openUp ? "bottom-[calc(100%+8px)]" : "top-[calc(100%+8px)]"}`}>
+          <div ref={listRef} style={{ maxHeight: listMaxHeight }} className="overflow-y-auto overscroll-contain py-2">
             {options.map((option) => {
               const active = String(option.value) === String(selectedValue)
               return (

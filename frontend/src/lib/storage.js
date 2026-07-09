@@ -7,6 +7,7 @@ import {
 
 const DEFAULT_DOCUMENT_BUCKET = "documents"
 const LEGACY_VENDOR_BUCKET = "vendor-docs"
+const STORAGE_SAFE_IMAGE_TYPES = new Set(["image/jpeg", "image/jpg", "image/png"])
 const DEFAULT_SIGNED_URL_EXPIRES_SECONDS = Number(
   import.meta.env.VITE_DOCUMENT_SIGNED_URL_EXPIRES_SECONDS || 600
 )
@@ -163,12 +164,17 @@ export async function prepareFileForUpload(file) {
     return file
   }
 
-  if (file.size <= LOW_EGRESS_IMAGE_MAX_ORIGINAL_SIZE_BYTES) {
+  const shouldConvertToJpeg = !STORAGE_SAFE_IMAGE_TYPES.has(file.type.toLowerCase())
+  const shouldResize = file.size > LOW_EGRESS_IMAGE_MAX_ORIGINAL_SIZE_BYTES
+
+  if (!shouldConvertToJpeg && !shouldResize) {
     return file
   }
 
   const image = await loadImageElement(file)
-  const scale = Math.min(1, LOW_EGRESS_IMAGE_MAX_DIMENSION / Math.max(image.width, image.height))
+  const scale = shouldResize
+    ? Math.min(1, LOW_EGRESS_IMAGE_MAX_DIMENSION / Math.max(image.width, image.height))
+    : 1
   const targetWidth = Math.max(1, Math.round(image.width * scale))
   const targetHeight = Math.max(1, Math.round(image.height * scale))
 
@@ -188,7 +194,11 @@ export async function prepareFileForUpload(file) {
     canvas.toBlob(resolve, outputType, LOW_EGRESS_IMAGE_QUALITY)
   })
 
-  if (!blob || blob.size >= file.size) {
+  if (!blob) {
+    return file
+  }
+
+  if (!shouldConvertToJpeg && blob.size >= file.size) {
     return file
   }
 

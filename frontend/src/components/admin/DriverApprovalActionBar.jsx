@@ -9,15 +9,15 @@ const ACTION_CONFIG = {
   },
   send_back: {
     label: "Send Back",
-    className: "border-amber-300/70 bg-ambergit -300/10 text-amber-100 hover:border-amber-200 hover:bg-amber-300/15",
+    className: "border-amber-300 bg-amber-50 text-amber-700 hover:border-amber-400 hover:bg-amber-100 dark:border-amber-300/70 dark:bg-amber-300/10 dark:text-amber-100 dark:hover:border-amber-200 dark:hover:bg-amber-300/15",
   },
   reject: {
     label: "Reject",
-    className: "border-rose-300/70 bg-rose-300/10 text-rose-100 hover:border-rose-200 hover:bg-rose-300/15",
+    className: "border-rose-300 bg-rose-50 text-rose-700 hover:border-rose-400 hover:bg-rose-100 dark:border-rose-300/70 dark:bg-rose-300/10 dark:text-rose-100 dark:hover:border-rose-200 dark:hover:bg-rose-300/15",
   },
   hold: {
     label: "Hold",
-    className: "border-violet-300/70 bg-violet-300/10 text-violet-100 hover:border-violet-200 hover:bg-violet-300/15",
+    className: "border-violet-300 bg-violet-50 text-violet-700 hover:border-violet-400 hover:bg-violet-100 dark:border-violet-300/70 dark:bg-violet-300/10 dark:text-violet-100 dark:hover:border-violet-200 dark:hover:bg-violet-300/15",
   },
 }
 
@@ -62,7 +62,7 @@ export default function DriverApprovalActionBar({
 
   return (
     <>
-      <div className="rounded-[26px] border border-slate-800 bg-slate-900/90 p-3 shadow-[0_12px_34px_rgba(0,0,0,0.2)]">
+      <div className="rounded-[26px] border border-slate-200 bg-white p-3 shadow-[0_12px_34px_rgba(15,23,42,0.06)] dark:border-slate-800 dark:bg-slate-900/90 dark:shadow-[0_12px_34px_rgba(0,0,0,0.2)]">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
           <div className="pr-2">
             {/* <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
@@ -89,7 +89,7 @@ export default function DriverApprovalActionBar({
                   setReason("")
                   setError("")
                 }}
-                className={`inline-flex min-h-12 items-center justify-center rounded-2xl border px-4 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:border-slate-800 disabled:bg-slate-900 disabled:text-slate-600 ${config.className}`}
+                className={`inline-flex min-h-12 items-center justify-center rounded-2xl border px-4 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 dark:disabled:border-slate-800 dark:disabled:bg-slate-900 dark:disabled:text-slate-600 ${config.className}`}
               >
                 {config.label}
               </button>

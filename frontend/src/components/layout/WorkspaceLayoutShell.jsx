@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 import { useLocation, useNavigate } from "react-router-dom"
 
 import logo from "../../assets/images/logo.jpg"
@@ -303,6 +304,53 @@ function WorkspaceSidebar({
   )
 }
 
+// Tombol logout khusus untuk header mobile (mis. pending workspace vendor/driver),
+// menggantikan ikon lonceng yang selama ini hanya hiasan tanpa aksi.
+function WorkspaceMobileHeaderLogout() {
+  const navigate = useNavigate()
+  const { t } = usePreferences()
+  const [logoutDialogOpen, setLogoutDialogOpen] = useState(false)
+
+  async function confirmLogout() {
+    await supabase.auth.signOut()
+    navigate("/login", { replace: true })
+  }
+
+  const dialog = (
+    <ConfirmDialog
+      open={logoutDialogOpen}
+      title={t("common.logout_title", "Logout now?")}
+      message={t("common.logout_message_generic", "You will end the current session and return to the login page.")}
+      confirmLabel={t("common.logout", "Logout")}
+      cancelLabel={t("common.cancel", "Cancel")}
+      onConfirm={() => void confirmLogout()}
+      onClose={() => setLogoutDialogOpen(false)}
+      tone="slate"
+    />
+  )
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setLogoutDialogOpen(true)}
+        title={t("common.logout", "Logout")}
+        aria-label={t("common.logout", "Logout")}
+        className="role-mobile-header-logout"
+      >
+        <DashboardIcon name="logout" className="h-6 w-6" />
+      </button>
+
+      {/* Header mobile punya backdrop-filter, yang bikin containing block untuk
+          position:fixed. Portal ke body supaya dialog benar-benar center di viewport,
+          bukan nyangkut di dalam header. */}
+      {typeof document !== "undefined"
+        ? createPortal(dialog, document.body)
+        : dialog}
+    </>
+  )
+}
+
 function WorkspaceActions({ homePath, sidebarCollapsed, onToggleSidebar, extraActions = null }) {
   const navigate = useNavigate()
   const location = useLocation()
@@ -474,6 +522,7 @@ export default function WorkspaceLayoutShell({
   homePath,
   headerActions,
   mobileNavVariant = "chips",
+  mobileHeaderAction = "bell",
   children,
 }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
@@ -520,9 +569,13 @@ export default function WorkspaceLayoutShell({
                 {accountLabel}
               </p>
             </div>
-            <span className="inline-flex h-11 w-11 items-center justify-center rounded-full text-slate-400 dark:text-slate-300">
-              <DashboardIcon name="bell" className="h-7 w-7" />
-            </span>
+            {mobileHeaderAction === "logout" ? (
+              <WorkspaceMobileHeaderLogout />
+            ) : (
+              <span className="inline-flex h-11 w-11 items-center justify-center rounded-full text-slate-400 dark:text-slate-300">
+                <DashboardIcon name="bell" className="h-7 w-7" />
+              </span>
+            )}
           </div>
         </header>
         {mobileNavVariant === "bottom" ? (

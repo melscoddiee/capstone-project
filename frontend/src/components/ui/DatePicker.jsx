@@ -83,6 +83,16 @@ function buildYearOptions(anchorYear) {
   return Array.from({ length: endYear - startYear + 1 }, (_, index) => startYear + index)
 }
 
+function clampMonthToRange(monthDate, minDate, maxDate) {
+  if (minDate && monthDate.getTime() < startOfMonth(minDate).getTime()) {
+    return startOfMonth(minDate)
+  }
+  if (maxDate && monthDate.getTime() > startOfMonth(maxDate).getTime()) {
+    return startOfMonth(maxDate)
+  }
+  return monthDate
+}
+
 export default function DatePicker({
   value,
   onChange,
@@ -96,17 +106,35 @@ export default function DatePicker({
   dropdownMode = "popover",
   controlsVariant = "select",
   showCloseButton = false,
+  minDate = "",
+  maxDate = "",
+  defaultViewDate = "",
 }) {
   const { language } = usePreferences()
   const [open, setOpen] = useState(false)
   const containerRef = useRef(null)
   const selectedDate = useMemo(() => toUtcDate(value), [value])
+  const minDateObj = useMemo(() => toUtcDate(minDate), [minDate])
+  const maxDateObj = useMemo(() => toUtcDate(maxDate), [maxDate])
+  const defaultViewObj = useMemo(() => toUtcDate(defaultViewDate), [defaultViewDate])
   const todayIso = getTodayInJakartaDate()
   const todayDate = useMemo(() => toUtcDate(todayIso), [todayIso])
   const baseMonth = useMemo(
-    () => startOfMonth(selectedDate || todayDate || toUtcDate(getTodayInJakartaDate())),
-    [selectedDate, todayDate]
+    () =>
+      clampMonthToRange(
+        startOfMonth(selectedDate || defaultViewObj || todayDate || toUtcDate(getTodayInJakartaDate())),
+        minDateObj,
+        maxDateObj
+      ),
+    [selectedDate, defaultViewObj, todayDate, minDateObj, maxDateObj]
   )
+
+  function isDateDisabled(date) {
+    if (!date) return false
+    if (minDateObj && date.getTime() < minDateObj.getTime()) return true
+    if (maxDateObj && date.getTime() > maxDateObj.getTime()) return true
+    return false
+  }
   const [visibleMonth, setVisibleMonth] = useState(baseMonth)
   const days = useMemo(() => buildCalendarDays(visibleMonth), [visibleMonth])
   const dayLabels = DAY_LABELS[language] || DAY_LABELS.en
@@ -129,10 +157,16 @@ export default function DatePicker({
       ),
     [language]
   )
-  const yearOptions = useMemo(
-    () => buildYearOptions((selectedDate || todayDate || visibleMonth).getUTCFullYear()),
-    [selectedDate, todayDate, visibleMonth]
-  )
+  const yearOptions = useMemo(() => {
+    const years = buildYearOptions(
+      (selectedDate || defaultViewObj || todayDate || visibleMonth).getUTCFullYear()
+    )
+    return years.filter((year) => {
+      if (minDateObj && year < minDateObj.getUTCFullYear()) return false
+      if (maxDateObj && year > maxDateObj.getUTCFullYear()) return false
+      return true
+    })
+  }, [selectedDate, defaultViewObj, todayDate, visibleMonth, minDateObj, maxDateObj])
 
   useEffect(() => {
     function handlePointerDown(event) {
@@ -147,7 +181,9 @@ export default function DatePicker({
 
   useEffect(() => {
     const isDriverMobileHistoryPicker = containerClassName.includes("driver-mobile-history-picker")
-    if (!isDriverMobileHistoryPicker || typeof document === "undefined") return undefined
+    const isDriverMobileOnboardingPicker = containerClassName.includes("driver-mobile-onboarding-datepicker")
+    const shouldLockMobileOverlay = isDriverMobileHistoryPicker || isDriverMobileOnboardingPicker
+    if (!shouldLockMobileOverlay || typeof document === "undefined") return undefined
 
     document.body.classList.toggle("driver-mobile-datepicker-open", open && !disabled)
 
@@ -157,6 +193,7 @@ export default function DatePicker({
   }, [containerClassName, disabled, open])
 
   function selectDate(nextDate) {
+    if (isDateDisabled(nextDate)) return
     onChange?.({
       target: {
         value: toIsoDate(nextDate),
@@ -274,11 +311,14 @@ export default function DatePicker({
             <ChevronButton direction="right" onClick={() => setVisibleMonth((current) => addMonths(current, 1))} />
           </div>
 
-          <p className={`mt-4 text-center text-sm font-semibold text-slate-900 dark:text-white ${controlsVariant === "stepper" ? "sr-only" : ""}`}>
+          <p
+            className={`mt-4 text-center text-sm font-semibold text-slate-900 dark:text-white ${controlsVariant === "stepper" ? "sr-only" : ""}`}
+            data-datepicker-title
+          >
             {monthFormatter.format(visibleMonth)}
           </p>
 
-          <div className="mt-4 grid grid-cols-7 gap-y-2.5 text-center text-sm">
+          <div className="mt-4 grid grid-cols-7 gap-y-2.5 text-center text-sm" data-datepicker-grid>
             {dayLabels.map((label) => (
               <span key={label} className="text-slate-500 dark:text-slate-400">
                 {label}
@@ -290,17 +330,20 @@ export default function DatePicker({
               const inMonth = day.getUTCMonth() === visibleMonth.getUTCMonth()
               const isSelected = value === iso
               const isToday = todayDate && iso === toIsoDate(todayDate)
+              const isOutOfRange = isDateDisabled(day)
 
               return (
                 <button
                   key={iso}
                   type="button"
                   onClick={() => selectDate(day)}
+                  disabled={isOutOfRange}
                   data-datepicker-day
                   data-selected={isSelected ? "true" : "false"}
                   data-in-month={inMonth ? "true" : "false"}
                   data-today={isToday ? "true" : "false"}
-                  className={`mx-auto flex h-9 w-9 items-center justify-center rounded-xl text-sm transition ${
+                  data-disabled={isOutOfRange ? "true" : "false"}
+                  className={`mx-auto flex h-9 w-9 items-center justify-center rounded-xl text-sm transition disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent ${
                     isSelected
                       ? "bg-teal-500 font-semibold text-white dark:bg-teal-500/20 dark:text-teal-100 dark:ring-1 dark:ring-teal-300/70"
                       : inMonth

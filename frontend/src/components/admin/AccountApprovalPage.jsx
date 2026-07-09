@@ -277,16 +277,6 @@ export default function AccountApprovalPage({
           }
           action={
             <div className="flex flex-wrap gap-3">
-              {canCreateAccounts ? (
-                <button
-                  type="button"
-                  onClick={() => setShowAddModal(true)}
-                  className="rounded-xl bg-teal-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-teal-700"
-                >
-                  Add {roleLabel}
-                </button>
-              ) : null}
-
               <button
                 type="button"
                 onClick={fetchUsers}
@@ -317,7 +307,7 @@ export default function AccountApprovalPage({
               <label className="relative flex-1">
                 <Input
                   type="search"
-                  placeholder={`Search ${roleLabel.toLowerCase()} by name, ID, email, phone, site, role, or status`}
+                  placeholder="Search"
                   value={filters.search}
                   onChange={(e) => handleFilterChange("search", e.target.value)}
                   className="w-full rounded-[28px] border-slate-200 bg-slate-50 py-4 pl-6 pr-16 text-base text-slate-700 placeholder:text-slate-400 focus:border-teal-500 focus:ring-4 focus:ring-teal-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-teal-300 dark:focus:ring-teal-300/10"
@@ -343,9 +333,22 @@ export default function AccountApprovalPage({
               </button>
             </div>
 
-            <div className="text-sm text-slate-500 dark:text-slate-400 lg:text-right">
-              Showing <span className="font-semibold text-slate-700 dark:text-slate-200">{filteredUsers.length}</span> of{" "}
-              <span className="font-semibold text-slate-700 dark:text-slate-200">{users.length}</span> rows
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end lg:gap-4">
+              {canCreateAccounts ? (
+                <button
+                  type="button"
+                  onClick={() => setShowAddModal(true)}
+                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-teal-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-700"
+                >
+                  <DashboardIcon name="plus" className="h-4 w-4" />
+                  Add {roleLabel}
+                </button>
+              ) : null}
+
+              <div className="text-sm text-slate-500 dark:text-slate-400 sm:text-right">
+                Showing <span className="font-semibold text-slate-700 dark:text-slate-200">{filteredUsers.length}</span> of{" "}
+                <span className="font-semibold text-slate-700 dark:text-slate-200">{users.length}</span> rows
+              </div>
             </div>
           </div>
         </ApprovalFiltersCard>
@@ -448,25 +451,25 @@ export default function AccountApprovalPage({
 
         {isFilterOpen && (
           <div
-            className="fixed inset-0 z-50 flex justify-end bg-slate-950/60 backdrop-blur-[1px]"
+            className="fixed inset-0 z-50 flex justify-end bg-slate-950/40 backdrop-blur-[1px]"
             onClick={() => setIsFilterOpen(false)}
           >
             <div
-              className="flex h-full w-full max-w-[520px] flex-col border-l border-slate-800 bg-slate-950 shadow-2xl"
+              className="flex h-full w-full max-w-[520px] flex-col border-l border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-950"
               onClick={(event) => event.stopPropagation()}
             >
-              <div className="sticky top-0 z-10 border-b border-slate-800 bg-slate-950 px-6 py-5">
+              <div className="sticky top-0 z-10 border-b border-slate-200 bg-white px-6 py-5 dark:border-slate-800 dark:bg-slate-950">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h2 className="text-2xl font-semibold text-slate-50">Filters</h2>
-                    <p className="mt-1 text-sm text-slate-400">
+                    <h2 className="text-2xl font-semibold text-slate-900 dark:text-slate-50">Filters</h2>
+                    <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                       Narrow the approval list by date and status.
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setIsFilterOpen(false)}
-                    className="inline-flex h-12 w-11 items-center justify-center rounded-2xl border border-slate-700 text-teal-200 transition hover:border-teal-300 hover:bg-teal-300/10"
+                    className="inline-flex h-12 w-11 items-center justify-center rounded-2xl border border-slate-200 text-teal-600 transition hover:border-teal-300 hover:bg-teal-50 dark:border-slate-700 dark:text-teal-200 dark:hover:border-teal-300 dark:hover:bg-teal-300/10"
                     aria-label="Close filters"
                   >
                     <DashboardIcon name="x" className="h-5 w-5" />
@@ -476,7 +479,7 @@ export default function AccountApprovalPage({
 
               <div className="flex-1 space-y-6 overflow-y-auto px-6 py-6">
                 <div className="space-y-2">
-                  <label className="text-sm font-semibold text-slate-200">
+                  <label className="text-sm font-semibold text-slate-700 dark:text-slate-200">
                     Created Date
                   </label>
                   <DatePicker
@@ -487,12 +490,12 @@ export default function AccountApprovalPage({
                         created_at: e.target.value,
                       }))
                     }
-                    className="w-full rounded-[22px] border-slate-700 bg-slate-950 px-5 py-4 text-slate-100"
+                    className="w-full rounded-[22px] border-slate-200 bg-white px-5 py-4 text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                   />
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-sm font-semibold text-slate-200">
+                  <label className="text-sm font-semibold text-slate-700 dark:text-slate-200">
                     Status
                   </label>
                   <Select
@@ -503,7 +506,7 @@ export default function AccountApprovalPage({
                         status: e.target.value,
                       }))
                     }
-                    className="w-full rounded-[22px] border-slate-700 bg-slate-950 px-5 py-4 text-slate-100"
+                    className="w-full rounded-[22px] border-slate-200 bg-white px-5 py-4 text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                   >
                     {STATUS_FILTERS.map((item) => (
                       <option key={item.value} value={item.value}>
@@ -514,18 +517,18 @@ export default function AccountApprovalPage({
                 </div>
               </div>
 
-              <div className="sticky bottom-0 grid grid-cols-2 gap-3 border-t border-slate-800 bg-slate-950 px-6 py-5">
+              <div className="sticky bottom-0 grid grid-cols-2 gap-3 border-t border-slate-200 bg-white px-6 py-5 dark:border-slate-800 dark:bg-slate-950">
                 <button
                   type="button"
                   onClick={resetFilters}
-                  className="rounded-[20px] border border-slate-700 px-5 py-4 text-base font-semibold text-slate-200 transition hover:border-slate-500 hover:bg-slate-900"
+                  className="rounded-[20px] border border-slate-200 px-5 py-4 text-base font-semibold text-slate-700 transition hover:border-slate-400 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:border-slate-500 dark:hover:bg-slate-900"
                 >
                   Reset
                 </button>
                 <button
                   type="button"
                   onClick={applyFilters}
-                  className="rounded-[20px] bg-teal-500 px-5 py-4 text-base font-semibold text-white transition hover:bg-teal-400"
+                  className="rounded-[20px] bg-teal-600 px-5 py-4 text-base font-semibold text-white transition hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400"
                 >
                   Apply
                 </button>
