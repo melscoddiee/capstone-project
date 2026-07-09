@@ -116,6 +116,8 @@ const commonId = {
   "driver.notice_reject_sent": "Penolakan rute dikirim ke admin. Rute ini dapat ditugaskan ulang.",
   "driver.history_title": "Riwayat Rute",
   "driver.history_empty": "Belum ada riwayat rute yang ditugaskan.",
+  "driver.unfinished_previous_route": "Rute sebelumnya belum selesai",
+  "driver.unfinished_previous_route_hint": "Ada rute sebelumnya yang belum selesai",
   "driver.month_completed_summary": "Bulan ini: {count} rute selesai",
   "driver.last_update": "Update terakhir",
   "driver.notifications_empty": "Belum ada notifikasi rute aktif.",

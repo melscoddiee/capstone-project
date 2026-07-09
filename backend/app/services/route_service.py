@@ -594,6 +594,11 @@ def compute_driver_workload(reference_date=None, exclude_route_id=None):
                 "date_route_count": 0,
                 "selected_date_active_route_count": 0,
                 "selected_date_active_route_code": None,
+                "unfinished_previous_route_count": 0,
+                "unfinished_previous_route_code": None,
+                "unfinished_previous_route_service_date": None,
+                "unfinished_previous_route_completed_stops": 0,
+                "unfinished_previous_route_total_stops": 0,
             },
         )
 
@@ -634,6 +639,55 @@ def compute_driver_workload(reference_date=None, exclude_route_id=None):
                     entry["selected_date_active_route_count"] += 1
                     if entry["selected_date_active_route_code"] is None:
                         entry["selected_date_active_route_code"] = row.get("route_code")
+
+    if reference_date:
+        previous_route_rows = _fetch_rows(
+            "routes",
+            filters=[("in", "route_status", list(DRIVER_ASSIGNMENT_HARD_BLOCK_STATUSES))],
+            select_query="id,route_code,driver_id,optimization_run_id,route_status",
+        )
+        previous_run_ids = list({row.get("optimization_run_id") for row in previous_route_rows if row.get("optimization_run_id")})
+        previous_run_map = {}
+        if previous_run_ids:
+            previous_runs = _fetch_rows(
+                "optimization_runs",
+                filters=[("in", "id", previous_run_ids)],
+                select_query="id,service_date",
+            )
+            previous_run_map = {row["id"]: str(row.get("service_date") or "") for row in previous_runs}
+        previous_route_ids = [
+            row.get("id")
+            for row in previous_route_rows
+            if row.get("id") != exclude_route_id
+            and previous_run_map.get(row.get("optimization_run_id"))
+            and previous_run_map.get(row.get("optimization_run_id")) != reference_date
+        ]
+        stop_summary = {}
+        if previous_route_ids:
+            previous_stops = _fetch_rows(
+                "route_stops",
+                filters=[("in", "route_id", previous_route_ids)],
+                select_query="route_id,stop_status",
+            )
+            for stop in previous_stops:
+                summary = stop_summary.setdefault(stop["route_id"], {"total": 0, "completed": 0})
+                summary["total"] += 1
+                if stop.get("stop_status") == "completed":
+                    summary["completed"] += 1
+        for row in previous_route_rows:
+            driver_id = row.get("driver_id")
+            route_id = row.get("id")
+            route_service_date = previous_run_map.get(row.get("optimization_run_id"))
+            if not driver_id or not route_id or route_id == exclude_route_id or not route_service_date or route_service_date == reference_date:
+                continue
+            entry = _entry(driver_id)
+            summary = stop_summary.get(route_id, {"total": 0, "completed": 0})
+            entry["unfinished_previous_route_count"] += 1
+            if entry["unfinished_previous_route_code"] is None:
+                entry["unfinished_previous_route_code"] = row.get("route_code")
+                entry["unfinished_previous_route_service_date"] = route_service_date
+                entry["unfinished_previous_route_completed_stops"] = summary["completed"]
+                entry["unfinished_previous_route_total_stops"] = summary["total"]
 
     return workload
 
@@ -873,6 +927,7 @@ def get_route_driver_recommendations(route_id: str):
         active_route_code = driver_workload.get("selected_date_active_route_code")
         active_route = active_route_code if driver_workload.get("selected_date_active_route_count", 0) else None
         same_date_assignment_count = driver_workload.get("date_route_count", 0)
+        unfinished_previous_route_count = driver_workload.get("unfinished_previous_route_count", 0)
         is_unavailable = driver_id in unavailable_driver_ids
         default_vehicle_match = bool(
             route.get("vehicle_id")
@@ -928,6 +983,11 @@ def get_route_driver_recommendations(route_id: str):
             "default_vehicle_match": default_vehicle_match,
             "same_date_assignment_count": same_date_assignment_count,
             "active_route_code": active_route,
+            "unfinished_previous_route_count": unfinished_previous_route_count,
+            "unfinished_previous_route_code": driver_workload.get("unfinished_previous_route_code"),
+            "unfinished_previous_route_service_date": driver_workload.get("unfinished_previous_route_service_date"),
+            "unfinished_previous_route_completed_stops": driver_workload.get("unfinished_previous_route_completed_stops", 0),
+            "unfinished_previous_route_total_stops": driver_workload.get("unfinished_previous_route_total_stops", 0),
             "already_assigned": already_assigned,
             "availability": availability,
             "score": score,
@@ -1231,6 +1291,8 @@ def _build_driver_dashboard_payload(driver: dict, service_date: str | None = Non
         for row in route_rows
         if row.get("driver_id") == driver["id"] and row.get("route_status") in ACTIVE_ROUTE_STATUSES
     ]
+    for row in active_route_candidates:
+        row["_service_date"] = str(run_map.get(row.get("optimization_run_id"), {}).get("service_date") or "")
     active_route_priority = {
         "pending_driver_confirmation": 0,
         "pickup_completed": 1,
@@ -1239,6 +1301,7 @@ def _build_driver_dashboard_payload(driver: dict, service_date: str | None = Non
     }
     active_route_candidates.sort(key=lambda row: str(row.get("updated_at") or ""), reverse=True)
     active_route_candidates.sort(key=lambda row: active_route_priority.get(row.get("route_status"), 9))
+    active_route_candidates.sort(key=lambda row: 0 if row.get("_service_date") == selected_service_date else 1)
     active_route_row = active_route_candidates[0] if active_route_candidates else None
     active_route = optimization_service.get_route_detail(active_route_row["id"]) if active_route_row else None
     latest_location_map = _get_latest_driver_locations([active_route_row["id"]]) if active_route_row else {}
@@ -1353,6 +1416,13 @@ def _build_driver_dashboard_payload(driver: dict, service_date: str | None = Non
             route_history_groups.append({"service_date": row["service_date"], "routes": []})
         route_history_groups[-1]["routes"].append(row)
 
+    unfinished_previous_routes = [
+        row
+        for row in route_history_flat
+        if row.get("service_date") != selected_service_date
+        and row.get("route_status") in {"pending_driver_confirmation", "confirmed", "in_progress", "pickup_completed"}
+    ]
+
     notifications = []
     if active_route:
         notification_type = "replacement_route_assigned" if active_route.get("is_replacement_route") else "route_assigned"
@@ -1425,6 +1495,7 @@ def _build_driver_dashboard_payload(driver: dict, service_date: str | None = Non
         "recent_routes": route_history_flat[:5],
         "route_history": route_history_groups,
         "route_history_flat": route_history_flat,
+        "unfinished_previous_routes": unfinished_previous_routes,
         "tracking_config": get_tracking_runtime_config(),
         "notifications": notifications,
     }

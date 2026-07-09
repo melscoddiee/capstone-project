@@ -207,6 +207,31 @@ function InfoRow({ label, value }) {
   )
 }
 
+function UnfinishedPreviousRouteNotice({ routes = [], language, t, onOpen }) {
+  if (!routes.length) return null
+  const route = routes[0]
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen?.(route)}
+      className="mt-3 flex w-full items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-left text-sm text-amber-900 transition hover:border-amber-300 hover:bg-amber-100/70 md:mb-4 md:mt-0"
+      title={t("driver.unfinished_previous_route_hint", "Has unfinished previous route")}
+    >
+      <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-amber-300 bg-white text-xs font-bold text-amber-700">
+        !
+      </span>
+      <span className="min-w-0">
+        <span className="block font-semibold">
+          {t("driver.unfinished_previous_route", "Unfinished previous route")}
+        </span>
+        <span className="mt-0.5 block text-xs font-medium text-amber-800">
+          {route.route_code} · {formatServiceDate(route.service_date, language)} · {route.completed_stops ?? 0}/{route.total_stops ?? 0}
+        </span>
+      </span>
+    </button>
+  )
+}
+
 function PhotoPreviewTile({ file, onRemove }) {
   const previewUrl = useMemo(() => {
     if (!file) return ""
@@ -2067,6 +2092,7 @@ function DriverDashboardContent({ currentLocation }) {
       vehicle_plate: plate,
     }
   }, [dashboard])
+  const unfinishedPreviousRoutes = dashboard?.unfinished_previous_routes || []
   const nextStop = dashboard?.next_stop || null
   const routeStops = activeRoute?.stops || []
   const availableServiceDates = useMemo(
@@ -2919,7 +2945,21 @@ function DriverDashboardContent({ currentLocation }) {
               primaryLoading={submitting === "start"}
               showStickyAction={false}
             />
+            <div className="md:hidden">
+              <UnfinishedPreviousRouteNotice
+                routes={unfinishedPreviousRoutes}
+                language={language}
+                t={t}
+                onOpen={(route) => handleOpenHistoryRoute(route, "list")}
+              />
+            </div>
             <div className="hidden md:block">
+              <UnfinishedPreviousRouteNotice
+                routes={unfinishedPreviousRoutes}
+                language={language}
+                t={t}
+                onOpen={(route) => handleOpenHistoryRoute(route, "list")}
+              />
               <AssignmentPreparationCard
                 route={activeRoute}
                 nextStop={nextStop}
@@ -2953,7 +2993,21 @@ function DriverDashboardContent({ currentLocation }) {
             primaryDisabled={!activeRoute}
             primaryLoading={false}
           />
+          <div className="md:hidden">
+            <UnfinishedPreviousRouteNotice
+              routes={unfinishedPreviousRoutes}
+              language={language}
+              t={t}
+              onOpen={(route) => handleOpenHistoryRoute(route, "list")}
+            />
+          </div>
           <div className="hidden md:block">
+            <UnfinishedPreviousRouteNotice
+              routes={unfinishedPreviousRoutes}
+              language={language}
+              t={t}
+              onOpen={(route) => handleOpenHistoryRoute(route, "list")}
+            />
             <ActiveMissionCard
               activeRoute={activeRoute}
               nextStop={nextStop}

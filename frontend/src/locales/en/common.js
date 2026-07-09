@@ -116,6 +116,8 @@ const commonEn = {
   "driver.notice_reject_sent": "Route rejection sent to admin. This route can be reassigned.",
   "driver.history_title": "Route History",
   "driver.history_empty": "No assigned route history yet.",
+  "driver.unfinished_previous_route": "Unfinished previous route",
+  "driver.unfinished_previous_route_hint": "Has unfinished previous route",
   "driver.month_completed_summary": "This Month: {count} Routes Completed",
   "driver.last_update": "Last update",
   "driver.notifications_empty": "No active route notifications right now.",

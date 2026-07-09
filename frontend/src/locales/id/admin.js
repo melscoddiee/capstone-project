@@ -340,6 +340,7 @@ const adminId = {
     "Tugaskan rute ini ke satu driver aktif agar rute dapat muncul di workspace driver.",
   "route_detail.assignment_final_route": "Rute ini sudah selesai/dibatalkan dan tidak bisa ditugaskan ulang.",
   "route_detail.recommendation_title": "Rekomendasi Driver",
+  "route_detail.unfinished_previous_route_hint": "Ada rute sebelumnya yang belum selesai",
   "route_detail.recommendation_help":
     "Gunakan shortlist ini lebih dulu, lalu tetap konfirmasi manual jika kondisi operasional membutuhkan driver yang berbeda.",
   "route_detail.recommendation_loading": "Memuat rekomendasi driver...",

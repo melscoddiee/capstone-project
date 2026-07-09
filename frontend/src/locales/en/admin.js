@@ -341,6 +341,7 @@ const adminEn = {
     "Assign this route to one active driver so the route becomes visible in the driver workspace.",
   "route_detail.assignment_final_route": "This route is already completed/cancelled and cannot be reassigned.",
   "route_detail.recommendation_title": "Recommended Drivers",
+  "route_detail.unfinished_previous_route_hint": "Has unfinished previous route",
   "route_detail.recommendation_help":
     "Use this shortlist first, then confirm manually if operational conditions require a different driver.",
   "route_detail.recommendation_loading": "Loading recommendations...",

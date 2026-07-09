@@ -20,6 +20,14 @@ function formatDateTime(value, language) {
   })
 }
 
+function unfinishedPreviousRouteHint(driver, t) {
+  if (!driver?.unfinished_previous_route_count) return ""
+  return t(
+    "route_detail.unfinished_previous_route_hint",
+    "Has unfinished previous route"
+  )
+}
+
 function minutesToText(value, language) {
   if (!value && value !== 0) return "-"
   const hours = Math.floor(value / 60)
@@ -726,6 +734,7 @@ export default function RouteDetailPage() {
 
                     {driverRecommendations.map((driver) => {
                       const isSelected = selectedDriverId === driver.driver_id
+                      const unfinishedHint = unfinishedPreviousRouteHint(driver, t)
                       return (
                         <button
                           key={driver.driver_id}
@@ -742,6 +751,15 @@ export default function RouteDetailPage() {
                             <div>
                               <p className="text-base font-semibold text-slate-900 dark:text-white">
                                 {driver.driver_code} - {driver.full_name}
+                                {unfinishedHint ? (
+                                  <span
+                                    className="ml-2 inline-flex h-5 w-5 items-center justify-center rounded-full border border-amber-300 bg-amber-50 text-xs font-bold text-amber-700 align-middle"
+                                    title={unfinishedHint}
+                                    aria-label={unfinishedHint}
+                                  >
+                                    !
+                                  </span>
+                                ) : null}
                               </p>
                               <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                                 {t("route_detail.default_vehicle", "Default Vehicle")}: {driver.default_vehicle_code || "-"}
