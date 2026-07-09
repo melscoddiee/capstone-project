@@ -1627,8 +1627,11 @@ function getMobileHistoryStatus(route) {
   if (issueCount > 0 || ["interrupted", "cancelled", "rejected"].includes(status)) {
     return { icon: "alert", tone: "issue" }
   }
-  if (["in_progress", "pickup_completed", "pending_driver_confirmation", "confirmed"].includes(status)) {
+  if (["in_progress", "pickup_completed"].includes(status)) {
     return { icon: "clock", tone: "active" }
+  }
+  if (["pending_driver_confirmation", "confirmed"].includes(status)) {
+    return { icon: "clipboard", tone: "waiting" }
   }
   if (status === "completed") {
     return { icon: "check", tone: "completed" }

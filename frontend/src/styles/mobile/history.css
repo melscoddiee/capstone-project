@@ -270,6 +270,7 @@
   .driver-mobile-history-month-list > button > span svg { width: 1.7rem; height: 1.7rem; }
   .driver-mobile-history-status-icon.completed { color: #10b981 !important; }
   .driver-mobile-history-status-icon.active { color: #f59e0b !important; }
+  .driver-mobile-history-status-icon.waiting { color: #38bdf8 !important; }
   .driver-mobile-history-status-icon.issue { color: #ef4444 !important; }
   .driver-mobile-history-status-icon.pending { color: color-mix(in srgb, var(--role-mobile-muted) 82%, transparent) !important; }
   .driver-mobile-history-list > button.loading,
