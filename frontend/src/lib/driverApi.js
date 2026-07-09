@@ -97,6 +97,11 @@ export async function interruptAssignedRoute(routeId, payload) {
   return response.data.data || null
 }
 
+export async function closeAssignedRoute(routeId) {
+  const response = await api.post(`/driver/me/routes/${routeId}/close`)
+  return response.data.data || null
+}
+
 export async function completeAssignedStop(routeId, stopId, payload = {}) {
   const response = await api.post(`/driver/me/routes/${routeId}/stops/${stopId}/complete`, payload)
   return response.data.data || null

@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react"
 import { createPortal } from "react-dom"
 import {
-  cancelMyUnavailability,
   getMyUnavailability,
   reportMyUnavailability,
 } from "../../lib/driverApi"
@@ -78,17 +77,6 @@ export default function DriverUnavailabilitySection() {
       setError(err?.response?.data?.detail || err.message || t("driver.leave_error", "Failed to record leave"))
     } finally {
       setSubmitting(false)
-    }
-  }
-
-  async function handleCancel(id) {
-    setError("")
-    setMessage("")
-    try {
-      await cancelMyUnavailability(id)
-      await load()
-    } catch (err) {
-      setError(err?.response?.data?.detail || err.message || t("driver.leave_cancel_error", "Failed to cancel leave"))
     }
   }
 
@@ -220,13 +208,9 @@ export default function DriverUnavailabilitySection() {
                       {row.reason_note ? ` — ${row.reason_note}` : ""}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => handleCancel(row.id)}
-                    className="rounded-full border border-slate-200 px-3 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
-                  >
-                    {t("driver.leave_cancel", "Cancel")}
-                  </button>
+                  <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:border-emerald-400/40 dark:bg-emerald-500/10 dark:text-emerald-200">
+                    {t("driver.leave_submitted_status", "Submitted")}
+                  </span>
                 </li>
               ))}
             </ul>

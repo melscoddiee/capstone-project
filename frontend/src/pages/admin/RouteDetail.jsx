@@ -37,7 +37,9 @@ function StatusBadge({ value }) {
     pending_driver_confirmation: "bg-amber-100 text-amber-700",
     confirmed: "bg-emerald-100 text-emerald-700",
     in_progress: "bg-sky-100 text-sky-700",
+    pickup_completed: "bg-amber-100 text-amber-700",
     completed: "bg-teal-100 text-teal-700",
+    interrupted: "bg-rose-100 text-rose-700",
     cancelled: "bg-rose-100 text-rose-700",
     pending: "bg-slate-100 text-slate-700",
   }
@@ -121,6 +123,7 @@ export default function RouteDetailPage() {
   const [runRoutes, setRunRoutes] = useState([])
   const backSearch = searchParams.toString()
   const mapSectionRef = useRef(null)
+  const assignmentSectionRef = useRef(null)
   const focusTarget = searchParams.get("focus")
 
   useEffect(() => {
@@ -181,7 +184,7 @@ export default function RouteDetailPage() {
 
     async function loadDrivers() {
       try {
-        const rows = await getDrivers()
+        const rows = await getDrivers(routeDetail?.service_date || undefined)
         if (!active) return
         setDrivers(rows.filter((row) => row.status === "active"))
       } catch {
@@ -195,7 +198,7 @@ export default function RouteDetailPage() {
     return () => {
       active = false
     }
-  }, [])
+  }, [routeDetail?.service_date])
 
   useEffect(() => {
     let active = true
@@ -239,10 +242,11 @@ export default function RouteDetailPage() {
   }, [driverRecommendations, routeDetail?.driver_code, selectedDriverId])
 
   useEffect(() => {
-    if (focusTarget !== "map" || loading) return
+    if (!["map", "assignment"].includes(focusTarget) || loading) return
 
     window.requestAnimationFrame(() => {
-      mapSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+      const targetRef = focusTarget === "assignment" ? assignmentSectionRef : mapSectionRef
+      targetRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
     })
   }, [focusTarget, loading])
 
@@ -370,18 +374,40 @@ export default function RouteDetailPage() {
 
   const recommendedTop = driverRecommendations[0] || null
   const selectedRanked = selectedDriverId ? rankedByDriverId.get(selectedDriverId) : null
+  const selectedHardBlocked = Boolean(
+    selectedRanked &&
+      (selectedRanked.availability === "unavailable" ||
+        (selectedRanked.availability === "busy" && selectedRanked.active_route_code))
+  )
   const isRiskySelection = Boolean(
     selectedRanked &&
+      !selectedHardBlocked &&
       (selectedRanked.availability !== "available" ||
         selectedRanked.rank > 5 ||
         selectedRanked.same_date_assignment_count >= 2)
   )
   const overrideReasonRequired = isRiskySelection
   const overrideReasonMissing = overrideReasonRequired && !overrideReason
+  const assignmentBlockedByStatus = ["completed", "cancelled"].includes(routeDetail?.route_status)
+  const assignmentDisabledReason = assignmentBlockedByStatus
+    ? t("route_detail.assignment_final_route", "This route is already completed/cancelled and cannot be reassigned.")
+    : ""
 
   async function handleAssignDriver() {
     if (!selectedDriverId || !routeDetail?.route_id) return
     if (overrideReasonMissing) return
+    if (assignmentBlockedByStatus) {
+      setError(assignmentDisabledReason)
+      return
+    }
+    if (selectedHardBlocked) {
+      setError(
+        selectedRanked?.availability === "unavailable"
+          ? t("route_detail.assignment_driver_on_leave", "This driver is on leave for the route service date.")
+          : t("route_detail.assignment_driver_in_route", "This driver is currently executing another route.")
+      )
+      return
+    }
 
     setAssigning(true)
     setError("")
@@ -659,7 +685,7 @@ export default function RouteDetailPage() {
           </div>
 
           <div className="space-y-6">
-            <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
+            <div ref={assignmentSectionRef} className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
               <h2 className="text-xl font-semibold text-slate-900 dark:text-white">{t("route_detail.driver_assignment", "Driver Assignment")}</h2>
               <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
                 {t(
@@ -709,7 +735,8 @@ export default function RouteDetailPage() {
                             isSelected
                               ? "border-teal-500 bg-white shadow-sm ring-2 ring-teal-100 dark:bg-slate-950 dark:ring-teal-400/25"
                               : "border-teal-200 bg-white hover:border-teal-300 hover:bg-teal-50/60 dark:border-teal-400/35 dark:bg-slate-950 dark:hover:bg-teal-400/10"
-                          }`}
+                          } ${assignmentBlockedByStatus ? "cursor-not-allowed opacity-60" : ""}`}
+                          disabled={assignmentBlockedByStatus}
                         >
                           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                             <div>
@@ -750,6 +777,7 @@ export default function RouteDetailPage() {
                   value={selectedDriverId}
                   onChange={(event) => setSelectedDriverId(event.target.value)}
                   className="w-full rounded-2xl px-4 py-3 text-sm"
+                  disabled={assignmentBlockedByStatus}
                 >
                   <option value="">{t("route_detail.select_active_driver", "Select active driver")}</option>
                   {drivers.map((driver) => {
@@ -758,8 +786,8 @@ export default function RouteDetailPage() {
                     if (ranked) {
                       if (ranked.availability === "unavailable") {
                         suffix = ` · ${t("route_detail.dropdown_on_leave", "on leave (locked)")}`
-                      } else if (ranked.availability !== "available") {
-                        suffix = ` · ${t("route_detail.dropdown_locked", "on duty (locked)")}`
+                      } else if (ranked.availability === "busy" && ranked.active_route_code) {
+                        suffix = ` · ${t("route_detail.dropdown_in_route", "in route now (locked)")}`
                       } else {
                         suffix = ` · #${ranked.rank} · ${t("route_detail.dropdown_score", "score")} ${ranked.score} · ${ranked.same_date_assignment_count} ${t("route_detail.dropdown_today", "routes today")}`
                       }
@@ -809,15 +837,28 @@ export default function RouteDetailPage() {
                   </div>
                 ) : null}
 
+                {selectedHardBlocked ? (
+                  <p className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700 dark:border-rose-400/50 dark:bg-rose-500/10 dark:text-rose-200">
+                    {selectedRanked?.availability === "unavailable"
+                      ? t("route_detail.assignment_driver_on_leave", "This driver is on leave for the route service date.")
+                      : t("route_detail.assignment_driver_in_route", "This driver is currently executing another route.")}
+                  </p>
+                ) : null}
+
                 <div className="max-w-xs">
                   <Button
                     onClick={handleAssignDriver}
                     loading={assigning}
-                    disabled={!selectedDriverId || overrideReasonMissing}
+                    disabled={!selectedDriverId || overrideReasonMissing || assignmentBlockedByStatus || selectedHardBlocked}
                   >
                     {t("route_detail.assign_route", "Assign Route to Driver")}
                   </Button>
                 </div>
+                {assignmentBlockedByStatus ? (
+                  <p className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800 dark:border-amber-400/50 dark:bg-amber-500/10 dark:text-amber-200">
+                    {assignmentDisabledReason}
+                  </p>
+                ) : null}
                 <p className="text-xs text-slate-400 dark:text-slate-500">
                   {t("route_detail.decision_logged_note", "This decision is recorded: recommendation vs. choice, score, and reason.")}
                 </p>

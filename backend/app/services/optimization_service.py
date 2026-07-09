@@ -1532,6 +1532,18 @@ def get_route_detail(route_id: str):
         )
         driver = (driver_response.data or [None])[0]
 
+    run_record = None
+    if route_record.get("optimization_run_id"):
+        run_response = _execute_with_retry(
+            lambda: (
+                supabase_admin.table("optimization_runs")
+                .select("id,run_code,service_date")
+                .eq("id", route_record["optimization_run_id"])
+                .execute()
+            )
+        )
+        run_record = (run_response.data or [None])[0]
+
     depot = {"depot_code": "DPT-01", "latitude": 0.0, "longitude": 0.0}
     if route_record.get("depot_id"):
         depot_response = _execute_with_retry(
@@ -1628,6 +1640,8 @@ def get_route_detail(route_id: str):
     return {
         "route_id": route_record["id"],
         "route_code": _display_code(route_record.get("route_code")),
+        "run_code": run_record.get("run_code") if run_record else None,
+        "service_date": str(run_record.get("service_date")) if run_record and run_record.get("service_date") else None,
         "cluster_code": _display_code(cluster.get("cluster_code")) if cluster else "-",
         "depot_code": depot["depot_code"],
         "depot": {

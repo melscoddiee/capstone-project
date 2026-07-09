@@ -1,4 +1,4 @@
-import { useCallback } from "react"
+import { useCallback, useMemo, useState } from "react"
 import ResourceDataPage from "../../components/admin/ResourceDataPage"
 import { usePreferences } from "../../hooks/usePreferences"
 import {
@@ -10,6 +10,7 @@ import {
 
 export default function DriverManagementPage() {
   const { t } = usePreferences()
+  const [availabilityDate, setAvailabilityDate] = useState(() => new Date().toISOString().slice(0, 10))
 
   const driverStatusOptions = [
     { value: "active", label: t("status.active", "Active") },
@@ -33,30 +34,68 @@ export default function DriverManagementPage() {
       label: t("resource.availability_unavailable", "Cuti"),
       className: "bg-purple-100 text-purple-700",
     },
+    emergency_unavailable: {
+      label: t("resource.availability_emergency_unavailable", "Emergency Unavailable"),
+      className: "bg-rose-100 text-rose-700",
+    },
   }
 
   const renderAvailability = (row) => {
-    const meta = availabilityMeta[row.availability] || availabilityMeta.available
+    const emergencyReasons = new Set(["accident", "medical_emergency", "driver_cannot_continue", "driver_emergency_stop"])
+    const isEmergencyUnavailable =
+      row.availability === "unavailable" &&
+      (row.unavailability_source === "route_issue" || emergencyReasons.has(row.unavailability_reason_type))
+    const meta = isEmergencyUnavailable
+      ? availabilityMeta.emergency_unavailable
+      : availabilityMeta[row.availability] || availabilityMeta.available
+
     return (
-      <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${meta.className}`}>
-        {meta.label}
-      </span>
+      <div className="flex flex-col gap-1">
+        <span className={`inline-flex w-fit rounded-full px-3 py-1 text-xs font-semibold ${meta.className}`}>
+          {meta.label}
+        </span>
+        {row.availability === "unavailable" && row.unavailability_reason_type ? (
+          <span className="text-xs text-slate-500">
+            {t(`driver.leave_reason_${row.unavailability_reason_type}`, row.unavailability_reason_type.replaceAll("_", " "))}
+          </span>
+        ) : null}
+      </div>
     )
   }
 
+  const loadDrivers = useCallback(() => getDrivers(availabilityDate), [availabilityDate])
   const loadContext = useCallback(async () => ({
     vehicleOptions: await getVehicleOptions(),
   }), [])
+  const availabilityToolbar = useMemo(
+    () => (
+      <label className="flex flex-col gap-1 text-xs font-semibold uppercase tracking-[0.16em] text-slate-400 md:min-w-[190px]">
+        {t("resource.availability_date", "Availability Date")}
+        <input
+          type="date"
+          value={availabilityDate}
+          onChange={(event) => setAvailabilityDate(event.target.value)}
+          className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium normal-case tracking-normal text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+        />
+        <span className="text-[11px] font-medium normal-case tracking-normal text-slate-500">
+          {t("resource.selected_date_iso", "Selected")}: {availabilityDate}
+        </span>
+      </label>
+    ),
+    [availabilityDate, t]
+  )
 
   return (
     <ResourceDataPage
+      key={availabilityDate}
       title={t("resource.driver_title", "Driver Management")}
       description={t(
         "resource.driver_desc",
         "Operational driver master data used for route assignment, confirmation, and route monitoring. New drivers should ideally still come from the account approval flow."
       )}
-      fetcher={getDrivers}
+      fetcher={loadDrivers}
       loadContext={loadContext}
+      toolbarExtra={availabilityToolbar}
       canCreate={false}
       updateAction={updateDriver}
       toggleActiveAction={toggleDriverStatus}
@@ -68,8 +107,9 @@ export default function DriverManagementPage() {
       searchPlaceholder={t("resource.driver_search", "Search driver ID, name, phone, or vehicle")}
       stats={[
         { label: t("resource.total_active", "Total aktif"), getValue: (rows) => rows.filter((item) => item.status === "active").length },
-        { label: t("resource.available_now", "Tersedia sekarang"), getValue: (rows) => rows.filter((item) => item.status === "active" && item.availability === "available").length },
-        { label: t("resource.on_duty", "Sedang bertugas"), getValue: (rows) => rows.filter((item) => item.status === "active" && item.availability && item.availability !== "available").length },
+        { label: t("resource.available_selected_date", "Available on selected date"), getValue: (rows) => rows.filter((item) => item.status === "active" && item.availability === "available").length },
+        { label: t("resource.on_duty_selected_date", "On duty on selected date"), getValue: (rows) => rows.filter((item) => item.status === "active" && item.selected_date_active_route_count > 0).length },
+        { label: t("resource.emergency_unavailable", "Emergency unavailable"), getValue: (rows) => rows.filter((item) => item.status === "active" && item.availability === "unavailable" && (item.unavailability_source === "route_issue" || ["accident", "medical_emergency", "driver_cannot_continue", "driver_emergency_stop"].includes(item.unavailability_reason_type))).length },
       ]}
       columns={[
         { label: "Driver ID", accessor: "driver_code" },
@@ -77,8 +117,8 @@ export default function DriverManagementPage() {
         { label: t("common.phone_number", "Phone Number"), accessor: "phone" },
         { label: t("route_opt.status", "Status"), accessor: "status", type: "status" },
         { label: t("resource.availability", "Ketersediaan"), accessor: renderAvailability },
-        { label: t("resource.active_routes", "Rute aktif"), accessor: (row) => row.active_route_count ?? 0 },
-        { label: t("resource.routes_today", "Hari ini"), accessor: (row) => row.today_route_count ?? 0 },
+        { label: t("resource.active_routes_now", "Active routes now"), accessor: (row) => row.active_route_count ?? 0 },
+        { label: t("resource.routes_selected_date", "Selected date routes"), accessor: (row) => row.today_route_count ?? 0 },
       ]}
       formFields={[
         { name: "driver_code", label: "Driver ID", readOnly: true, placeholder: "DRV-ECO-001" },

@@ -13,6 +13,7 @@ from app.schemas.route import (
 from app.services.driver_service import update_driver_profile
 from app.services.route_service import (
     cancel_driver_unavailability_for_profile,
+    close_driver_route,
     complete_driver_stop,
     get_driver_dashboard,
     interrupt_driver_route,
@@ -97,6 +98,11 @@ def interrupt_route(route_id: str, payload: DriverRouteIssueRequest, user=Depend
             also_unavailable=payload.also_unavailable,
         )
     }
+
+
+@router.post("/me/routes/{route_id}/close")
+def close_route(route_id: str, user=Depends(driver_only)):
+    return {"data": close_driver_route(user["id"], route_id)}
 
 
 @router.get("/me/unavailability")

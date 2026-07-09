@@ -17,6 +17,10 @@ function formatDateTime(value, language) {
   })
 }
 
+function todayIsoDate() {
+  return new Date().toISOString().slice(0, 10)
+}
+
 function SummaryCard({ label, value, hint, tone = "slate" }) {
   const tones = {
     slate: "border-slate-200",
@@ -49,6 +53,125 @@ function SeverityBadge({ value, t }) {
   )
 }
 
+function needsReplacementDriver(issue) {
+  return Boolean(issue.issue_actionable && issue.route_can_reassign && issue.issue_status === "open")
+}
+
+const FINAL_ROUTE_STATUSES = new Set(["completed", "cancelled"])
+
+function hasDisplayValue(value) {
+  return value !== undefined && value !== null && String(value).trim() !== "" && String(value).trim() !== "-"
+}
+
+function displayValue(value, fallback = "-") {
+  return hasDisplayValue(value) ? String(value).trim() : fallback
+}
+
+function formatDriverIdentity(name, code, fallback = "-") {
+  const cleanName = displayValue(name, "")
+  const cleanCode = displayValue(code, "")
+  if (cleanName && cleanCode) return `${cleanName} (${cleanCode})`
+  return cleanName || cleanCode || fallback
+}
+
+function deriveIssueStatus(issue, currentDriverCode, reportedDriverCode) {
+  if (hasDisplayValue(issue.issue_status)) return issue.issue_status
+
+  const routeStatus = issue.route_status || "optimized"
+  if (FINAL_ROUTE_STATUSES.has(routeStatus)) return "closed"
+  if (routeStatus === "pending_driver_confirmation") return hasDisplayValue(currentDriverCode) ? "reassigned" : "open"
+  if (["confirmed", "in_progress", "pickup_completed"].includes(routeStatus)) {
+    return hasDisplayValue(currentDriverCode) &&
+      hasDisplayValue(reportedDriverCode) &&
+      currentDriverCode !== reportedDriverCode
+      ? "accepted_by_replacement"
+      : "resolved"
+  }
+  if (routeStatus === "interrupted") return "open"
+  return hasDisplayValue(currentDriverCode) ? "reassigned" : "open"
+}
+
+function normalizeIssue(issue) {
+  const routeStatus = issue.route_status || "optimized"
+  const reportedDriverCode = displayValue(issue.reported_by_driver_code || issue.reported_by, "-")
+  const reportedDriverName = displayValue(issue.reported_by_driver_name, "-")
+  const currentDriverCode = displayValue(issue.current_driver_code || issue.driver_code, "-")
+  const currentDriverName = displayValue(issue.current_driver_name || issue.driver_name, "-")
+  const replacementCodeFromPayload = displayValue(issue.replacement_driver_code, "")
+  const replacementNameFromPayload = displayValue(issue.replacement_driver_name, "")
+  const replacementDriverCode =
+    replacementCodeFromPayload ||
+    (hasDisplayValue(currentDriverCode) &&
+    hasDisplayValue(reportedDriverCode) &&
+    currentDriverCode !== reportedDriverCode
+      ? currentDriverCode
+      : "-")
+  const replacementDriverName =
+    replacementNameFromPayload ||
+    (replacementDriverCode !== "-" ? currentDriverName : "-")
+  const issueStatus = deriveIssueStatus(issue, currentDriverCode, reportedDriverCode)
+  const routeCanReassign = issue.route_can_reassign ?? !FINAL_ROUTE_STATUSES.has(routeStatus)
+
+  return {
+    ...issue,
+    route_status: routeStatus,
+    service_date: displayValue(issue.service_date),
+    cluster_code: displayValue(issue.cluster_code),
+    area_label: displayValue(issue.area_label),
+    vehicle_code: displayValue(issue.vehicle_code),
+    driver_code: currentDriverCode,
+    driver_name: currentDriverName,
+    reported_by_driver_code: reportedDriverCode,
+    reported_by_driver_name: reportedDriverName,
+    current_driver_code: currentDriverCode,
+    current_driver_name: currentDriverName,
+    replacement_driver_code: replacementDriverCode,
+    replacement_driver_name: replacementDriverName,
+    issue_status: issueStatus,
+    route_can_reassign: routeCanReassign,
+    issue_actionable: issue.issue_actionable ?? (issueStatus === "open" && routeCanReassign),
+  }
+}
+
+function isActiveBoardIssue(issue) {
+  return ["open", "reassigned"].includes(issue.issue_status) && !FINAL_ROUTE_STATUSES.has(issue.route_status)
+}
+
+function StatusBadge({ value, t }) {
+  const tones = {
+    optimized: "bg-slate-100 text-slate-700",
+    pending_driver_confirmation: "bg-amber-100 text-amber-700",
+    confirmed: "bg-emerald-100 text-emerald-700",
+    in_progress: "bg-sky-100 text-sky-700",
+    pickup_completed: "bg-amber-100 text-amber-700",
+    completed: "bg-emerald-100 text-emerald-700",
+    interrupted: "bg-rose-100 text-rose-700",
+    cancelled: "bg-rose-100 text-rose-700",
+  }
+
+  return (
+    <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold capitalize ${tones[value] || "bg-slate-100 text-slate-700"}`}>
+      {t(`status.${value}`, value ? value.replaceAll("_", " ") : "-")}
+    </span>
+  )
+}
+
+function IssueStatusBadge({ value, t }) {
+  const tones = {
+    open: "bg-rose-100 text-rose-700",
+    reassigned: "bg-amber-100 text-amber-700",
+    accepted_by_replacement: "bg-sky-100 text-sky-700",
+    resolved: "bg-emerald-100 text-emerald-700",
+    closed: "bg-slate-100 text-slate-700",
+  }
+
+  return (
+    <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${tones[value] || tones.open}`}>
+      {t(`issue.status_${value}`, value ? value.replaceAll("_", " ") : "-")}
+    </span>
+  )
+}
+
 function issueTypeLabel(issueType, t) {
   const keys = {
     driver_emergency_stop: "issue.type_driver_emergency_stop",
@@ -64,14 +187,16 @@ function issueTypeLabel(issueType, t) {
   return t(keys[issueType] || "issue.type_unknown", issueType?.replaceAll("_", " ") || "-")
 }
 
-function EvidenceInlineGallery({ images = [] }) {
-  if (!images.length) {
-    return <p className="mt-2 text-xs text-slate-400">No photo evidence</p>
+function EvidenceInlineGallery({ images = [], t }) {
+  const validImages = (Array.isArray(images) ? images : []).filter((imageUrl) => hasDisplayValue(imageUrl))
+
+  if (!validImages.length) {
+    return <p className="mt-2 text-xs text-slate-400">{t("issue.no_photo_evidence", "No photo evidence")}</p>
   }
 
   return (
     <div className="mt-3 flex flex-wrap gap-2">
-      {images.map((imageUrl, index) => (
+      {validImages.map((imageUrl, index) => (
         <a
           key={`${imageUrl}-${index}`}
           href={imageUrl}
@@ -79,7 +204,14 @@ function EvidenceInlineGallery({ images = [] }) {
           rel="noreferrer"
           className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50 transition hover:border-teal-300"
         >
-          <img src={imageUrl} alt={`Issue evidence ${index + 1}`} className="h-16 w-16 object-cover" />
+          <img
+            src={imageUrl}
+            alt={`Issue evidence ${index + 1}`}
+            className="h-16 w-16 object-cover"
+            onError={(event) => {
+              event.currentTarget.closest("a")?.remove()
+            }}
+          />
         </a>
       ))}
     </div>
@@ -94,7 +226,7 @@ export default function IssueSummaryPage() {
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState("")
-  const [selectedServiceDate, setSelectedServiceDate] = useState(searchParams.get("date") || "")
+  const [selectedServiceDate, setSelectedServiceDate] = useState(searchParams.get("date") || todayIsoDate())
   const [searchText, setSearchText] = useState("")
 
   const loadIssues = useCallback(async ({ silent = false } = {}) => {
@@ -132,7 +264,23 @@ export default function IssueSummaryPage() {
     }
   }, [searchParams, selectedServiceDate, setSearchParams])
 
-  const issues = useMemo(() => payload?.issues || [], [payload?.issues])
+  const issues = useMemo(
+    () => (payload?.issues || []).map(normalizeIssue).filter(isActiveBoardIssue),
+    [payload?.issues]
+  )
+  const issueSummary = useMemo(
+    () => ({
+      total_issues: issues.length,
+      high_severity: issues.filter((issue) => issue.severity === "high").length,
+      emergency_stops: issues.filter((issue) => issue.issue_type === "driver_emergency_stop").length,
+      route_rejections: issues.filter((issue) => issue.issue_type === "driver_rejected_route").length,
+    }),
+    [issues]
+  )
+  const serviceDateOptions = useMemo(() => {
+    const dates = payload?.available_service_dates || []
+    return [...new Set([selectedServiceDate, ...dates].filter(Boolean))]
+  }, [payload?.available_service_dates, selectedServiceDate])
   const filteredIssues = useMemo(() => {
     const query = searchText.trim().toLowerCase()
     if (!query) return issues
@@ -142,10 +290,17 @@ export default function IssueSummaryPage() {
         issue.route_code,
         issue.driver_code,
         issue.driver_name,
+        issue.reported_by_driver_code,
+        issue.reported_by_driver_name,
+        issue.current_driver_code,
+        issue.current_driver_name,
+        issue.replacement_driver_code,
+        issue.replacement_driver_name,
         issue.vehicle_code,
         issue.cluster_code,
         issue.area_label,
         issue.issue_type,
+        issue.issue_status,
         issue.severity,
         issue.note,
         issue.reported_by,
@@ -182,7 +337,7 @@ export default function IssueSummaryPage() {
                   className="h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
                 >
                   <option value="">{t("monitoring.all_dates", "All Available Dates")}</option>
-                  {(payload?.available_service_dates || []).map((serviceDate) => (
+                  {serviceDateOptions.map((serviceDate) => (
                     <option key={serviceDate} value={serviceDate}>
                       {serviceDate}
                     </option>
@@ -213,24 +368,24 @@ export default function IssueSummaryPage() {
         <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <SummaryCard
             label={t("issue.total_issues", "Total Issues")}
-            value={payload?.summary?.total_issues ?? 0}
-            hint={t("issue.total_issues_hint", "All driver-reported route issues for the selected filter.")}
+            value={issueSummary.total_issues}
+            hint={t("issue.total_issues_hint", "Active unresolved route issues for the selected filter.")}
           />
           <SummaryCard
             label={t("issue.high_severity", "High Severity")}
-            value={payload?.summary?.high_severity ?? 0}
+            value={issueSummary.high_severity}
             hint={t("issue.high_severity_hint", "Issues that need fast operational attention.")}
             tone="rose"
           />
           <SummaryCard
             label={t("issue.emergency_stops", "Emergency Stops")}
-            value={payload?.summary?.emergency_stops ?? 0}
+            value={issueSummary.emergency_stops}
             hint={t("issue.emergency_stops_hint", "Routes interrupted after the driver started execution.")}
             tone="amber"
           />
           <SummaryCard
             label={t("issue.route_rejections", "Route Rejections")}
-            value={payload?.summary?.route_rejections ?? 0}
+            value={issueSummary.route_rejections}
             hint={t("issue.route_rejections_hint", "Assignments rejected before route execution.")}
             tone="teal"
           />
@@ -243,7 +398,7 @@ export default function IssueSummaryPage() {
                 {t("issue.board_title", "Issue Board")}
               </h2>
               <p className="mt-1 text-sm text-slate-500">
-                {t("issue.board_desc", "Use this board to triage route issues before reassignment or follow-up.")}
+                {t("issue.board_desc", "Active unresolved issues that still need admin follow-up or replacement confirmation.")}
               </p>
             </div>
             <div className="w-full xl:max-w-sm">
@@ -276,7 +431,7 @@ export default function IssueSummaryPage() {
                   {filteredIssues.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="px-4 py-10 text-center text-sm text-slate-500">
-                        {t("issue.empty", "No route issues match the selected filters.")}
+                        {t("issue.empty", "No active route issues require action.")}
                       </td>
                     </tr>
                   ) : (
@@ -284,34 +439,80 @@ export default function IssueSummaryPage() {
                       <tr key={issue.issue_id} className="bg-white transition hover:bg-slate-50">
                         <td className="px-4 py-3">
                           <p className="font-semibold text-slate-900">{issue.route_code}</p>
+                          <div className="mt-2">
+                            <StatusBadge value={issue.route_status} t={t} />
+                          </div>
                           <p className="text-xs text-slate-500">{issue.service_date} · {issue.cluster_code} · {issue.area_label}</p>
                         </td>
                         <td className="px-4 py-3">
-                          <p className="font-medium text-slate-900">{issue.driver_name}</p>
+                          <p className="font-medium text-slate-900">
+                            {formatDriverIdentity(issue.current_driver_name, issue.current_driver_code, t("route_detail.not_assigned", "Not assigned"))}
+                          </p>
+                          {/*
+                            <p>
+                              <span className="font-semibold text-slate-700">{t("issue.reported_by", "Reported by")}:</span>{" "}
+                              {formatDriverIdentity(issue.reported_by_driver_name, issue.reported_by_driver_code)}
+                            </p>
+                            <p>
+                              <span className="font-semibold text-slate-700">{t("issue.current_driver", "Current driver")}:</span>{" "}
+                              {formatDriverIdentity(issue.current_driver_name, issue.current_driver_code, t("route_detail.not_assigned", "Not assigned"))}
+                            </p>
+                            {hasDisplayValue(issue.replacement_driver_code) ? (
+                              <p className="rounded-lg bg-sky-50 px-2 py-1 font-semibold text-sky-700">
+                                {t("issue.replacement_driver", "Replacement driver")}:{" "}
+                                {formatDriverIdentity(issue.replacement_driver_name, issue.replacement_driver_code)}
+                              </p>
+                            ) : null}
+                          */}
                           <p className="text-xs text-slate-500">{issue.driver_code} · {issue.vehicle_code}</p>
                         </td>
                         <td className="px-4 py-3">
                           <p className="font-medium text-slate-900">{issueTypeLabel(issue.issue_type, t)}</p>
-                          <div className="mt-2">
+                          <div className="mt-2 flex flex-wrap gap-2">
                             <SeverityBadge value={issue.severity} t={t} />
+                            <IssueStatusBadge value={issue.issue_status} t={t} />
                           </div>
                         </td>
                         <td className="max-w-md px-4 py-3 text-slate-600">
                           <p className="line-clamp-3 leading-6">{issue.note}</p>
-                          <p className="mt-1 text-xs text-slate-400">{t("issue.reported_by", "Reported by")}: {issue.reported_by}</p>
-                          <EvidenceInlineGallery images={issue.evidence_photo_urls || []} />
+                          <p className="mt-1 text-xs text-slate-400">
+                            {t("issue.reported_by", "Reported by")}:{" "}
+                            {formatDriverIdentity(issue.reported_by_driver_name, issue.reported_by_driver_code)}
+                          </p>
+                          {needsReplacementDriver(issue) ? (
+                            <p className="mt-2 rounded-xl border border-rose-100 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
+                              {t("issue.replacement_hint", "Action needed: assign a replacement driver or reassign remaining pickups.")}
+                            </p>
+                          ) : null}
+                          {/*
+                            <p className="mt-2 rounded-xl border border-amber-100 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700">
+                              {t("issue.waiting_replacement_acceptance", "Replacement driver assigned. Waiting for driver confirmation.")}
+                            </p>
+                          */}
+                          <EvidenceInlineGallery images={issue.evidence_photo_urls || []} t={t} />
                         </td>
                         <td className="px-4 py-3 text-slate-600">
                           {formatDateTime(issue.reported_at, language)}
                         </td>
                         <td className="px-4 py-3">
-                          <button
-                            type="button"
-                            onClick={() => navigate(`/admin/route/${issue.route_id}?run=${issue.run_code}&focus=map`)}
-                            className="rounded-xl bg-teal-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-teal-700"
-                          >
-                            {t("monitoring.view_detail", "View Detail")}
-                          </button>
+                          <div className="flex flex-col gap-2">
+                            {needsReplacementDriver(issue) ? (
+                              <button
+                                type="button"
+                                onClick={() => navigate(`/admin/route/${issue.route_id}?run=${issue.run_code}&focus=assignment`)}
+                                className="rounded-xl bg-rose-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-rose-700"
+                              >
+                                {t("monitoring.assign_replacement_driver", "Assign Replacement Driver")}
+                              </button>
+                            ) : null}
+                            <button
+                              type="button"
+                              onClick={() => navigate(`/admin/route/${issue.route_id}?run=${issue.run_code}&focus=map`)}
+                              className="rounded-xl bg-teal-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-teal-700"
+                            >
+                              {t("monitoring.view_detail", "View Detail")}
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))
