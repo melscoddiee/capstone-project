@@ -245,13 +245,13 @@ function MobileDriverProfileHome({
           )}
         </div>
         <h1>{form.full_name || roleLabel}</h1>
-        <p>Driver ID: {driverCode} • {siteLabel}</p>
-        <span className="driver-status-pill-green">{t("driver.available_online", "Tersedia & Online")}</span>
+        <p>{t("driver.driver_id_label", "Driver ID")}: {driverCode} • {siteLabel}</p>
+        <span className="driver-status-pill-green">{t("driver.available_online", "Available & Online")}</span>
       </section>
 
       {/* 2. Area Kendaraan Aktif */}
       <section className="driver-mobile-profile-section">
-        <p className="driver-mobile-section-title">{t("driver.active_vehicle_section", "KENDARAAN AKTIF")}</p>
+        <p className="driver-mobile-section-title">{t("driver.active_vehicle_section", "ACTIVE VEHICLE")}</p>
         <div className="driver-mobile-menu-card">
           <div className="flex items-center gap-4">
             <span className="driver-mobile-profile-icon">
@@ -259,7 +259,7 @@ function MobileDriverProfileHome({
             </span>
             <div className="flex-1 min-w-0">
               <strong className="block text-slate-900 dark:text-white font-bold text-base truncate">
-                {t("driver.set_by_operations", "Ditetapkan operasional")}
+                {t("driver.set_by_operations", "Assigned by operations")}
               </strong>
               {/* <small className="block text-slate-500 dark:text-slate-400 text-sm mt-0.5">
                 Kendaraan, plat &amp; kapasitas diatur tim operasional. Truk untuk tugasmu (beserta platnya) tampil di rute aktif.
@@ -271,13 +271,13 @@ function MobileDriverProfileHome({
 
       {/* 3. Area Pengaturan Akun (Stacked Buttons) */}
       <section className="driver-mobile-profile-section">
-        <p className="driver-mobile-section-title">{t("driver.account_settings_section", "PENGATURAN AKUN")}</p>
+        <p className="driver-mobile-section-title">{t("driver.account_settings_section", "ACCOUNT SETTINGS")}</p>
         <div className="flex flex-col gap-3">
 
           <button type="button" onClick={onEdit} disabled={!canEdit} className="driver-mobile-menu-item">
             <div className="flex items-center gap-3">
               <DashboardIcon name="user" className="w-5 h-5 text-slate-400" />
-              <span className="font-semibold">{t("driver.personal_info_documents", "Informasi Pribadi & Dokumen")}</span>
+              <span className="font-semibold">{t("driver.personal_info_documents", "Personal Info & Documents")}</span>
             </div>
             <DashboardIcon name="chevronRight" className="w-5 h-5 text-slate-500" />
           </button>
@@ -295,7 +295,7 @@ function MobileDriverProfileHome({
           <button type="button" onClick={onLogout} className="driver-mobile-menu-item logout-variant">
             <div className="flex items-center gap-3">
               <DashboardIcon name="logout" className="w-5 h-5" />
-              <span className="font-semibold">{t("driver.end_shift_logout", "Akhiri Shift & Keluar")}</span>
+              <span className="font-semibold">{t("driver.end_shift_logout", "End Shift & Log Out")}</span>
             </div>
           </button>
 
@@ -2173,11 +2173,11 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
 
                 {isDriver && showStatusField ? (
                   <p className="mt-2 text-base text-white/85">
-                    Driver ID: {readDriverCode(user)}
+                    {t("driver.driver_id_label", "Driver ID")}: {readDriverCode(user)}
                   </p>
                 ) : !isDriver ? (
                   <p className="mt-2 text-base text-white/85">
-                    {roleLabel} onboarding account
+                    {t("driver.onboarding_account_label", "{role} onboarding account", { role: roleLabel })}
                   </p>
                 ) : null}
 

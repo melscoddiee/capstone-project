@@ -663,6 +663,12 @@ function AssignmentSheet({ route, nextStop, serviceDate, onClose, onReview, onRe
 
 function StopCompletionSheet({ stop, loading, onClose, onSubmit }) {
   const { t } = usePreferences()
+  const issueOptions = [
+    { value: "Lokasi Tutup", label: t("driver.pickup_issue_location_closed", "Location closed") },
+    { value: "Akses Terhalang", label: t("driver.pickup_issue_access_blocked", "Access blocked") },
+    { value: "Kendaraan Rusak", label: t("driver.pickup_issue_vehicle_broken", "Vehicle issue") },
+    { value: "Lainnya", label: t("driver.pickup_issue_other", "Other") },
+  ]
 
   const [isReportingIssue, setIsReportingIssue] = useState(false)
   const [actualBagCount, setActualBagCount] = useState("")
@@ -730,7 +736,7 @@ function StopCompletionSheet({ stop, loading, onClose, onSubmit }) {
           {!isReportingIssue && (
             <div className="animate-[fadeSlideUp_0.2s_ease-out]">
               <div className="flex items-center justify-between gap-3 bg-white p-1">
-                <p className="text-sm font-bold text-slate-800">{t("driver.pickup_quantity", "Jumlah Karung:")}</p>
+                <p className="text-sm font-bold text-slate-800">{t("driver.pickup_quantity", "Bag quantity:")}</p>
                 <div className="flex items-center gap-1.5">
                   <button type="button" onClick={() => updateCount((Number(actualBagCount) || 0) - 1)} className="h-10 w-10 rounded-lg border border-slate-200 text-lg font-bold text-slate-600 bg-slate-50 active:bg-slate-100">-</button>
                   <input inputMode="numeric" value={actualBagCount} onChange={(event) => setActualBagCount(event.target.value.replace(/[^\d]/g, ""))} placeholder="0" className="h-10 w-16 rounded-lg border border-slate-200 bg-white text-center text-lg font-bold text-slate-900 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100" />
@@ -743,23 +749,23 @@ function StopCompletionSheet({ stop, loading, onClose, onSubmit }) {
           {isReportingIssue && (
             <div className="animate-[fadeSlideUp_0.2s_ease-out] space-y-3">
               <div className="grid grid-cols-2 gap-2">
-                {["Lokasi Tutup", "Akses Terhalang", "Kendaraan Rusak", "Lainnya"].map((alasan) => (
-                  <button key={alasan} type="button" onClick={() => setIssueReason(alasan)} className={`min-h-[2.5rem] rounded-lg border text-xs font-bold transition ${issueReason === alasan ? "border-rose-500 bg-rose-50 text-rose-700" : "border-slate-200 text-slate-600"}`}>
-                    {alasan}
+                {issueOptions.map((option) => (
+                  <button key={option.value} type="button" onClick={() => setIssueReason(option.value)} className={`min-h-[2.5rem] rounded-lg border text-xs font-bold transition ${issueReason === option.value ? "border-rose-500 bg-rose-50 text-rose-700" : "border-slate-200 text-slate-600"}`}>
+                    {option.label}
                   </button>
                 ))}
               </div>
-              <textarea value={issueNote} onChange={(event) => setIssueNote(event.target.value)} rows={2} placeholder="Penjelasan (Wajib)..." className="w-full resize-none rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" />
+              <textarea value={issueNote} onChange={(event) => setIssueNote(event.target.value)} rows={2} placeholder={t("driver.pickup_issue_note_placeholder", "Explanation (required)...")} className="w-full resize-none rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" />
             </div>
           )}
 
           <div>
             {proofFiles.length > 0 ? (
               <div className="flex items-center gap-3 rounded-xl border border-teal-200 bg-teal-50 p-2">
-                <img src={URL.createObjectURL(proofFiles[0])} alt="Bukti" className="h-10 w-10 rounded-lg object-cover border border-teal-100" />
+                <img src={URL.createObjectURL(proofFiles[0])} alt={t("driver.pickup_proof_alt", "Proof photo")} className="h-10 w-10 rounded-lg object-cover border border-teal-100" />
                 <div className="flex-1">
-                  <p className="text-xs font-bold text-teal-800">Foto Tersimpan</p>
-                  <p className="text-[10px] text-teal-600">Ketuk X untuk foto ulang</p>
+                  <p className="text-xs font-bold text-teal-800">{t("driver.pickup_photo_saved", "Photo saved")}</p>
+                  <p className="text-[10px] text-teal-600">{t("driver.pickup_photo_retake_hint", "Tap X to retake")}</p>
                 </div>
                 <button
                   type="button"
@@ -773,7 +779,7 @@ function StopCompletionSheet({ stop, loading, onClose, onSubmit }) {
               <>
                 <label htmlFor="driver-native-camera" className="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 text-sm font-bold text-slate-600 active:bg-slate-100">
                   <DashboardIcon name="camera" className="w-5 h-5 text-slate-400" />
-                  Ambil Foto Bukti <span className="text-rose-500">*</span>
+                  {t("driver.pickup_take_proof_photo", "Take Proof Photo")} <span className="text-rose-500">*</span>
                 </label>
                 {/* Atribut capture="environment" akan memaksa HP membuka kamera belakang */}
                 <input type="file" id="driver-native-camera" accept="image/*" capture="environment" className="hidden" onChange={handleNativeCamera} />
@@ -792,16 +798,20 @@ function StopCompletionSheet({ stop, loading, onClose, onSubmit }) {
               isReportingIssue ? "bg-rose-600 hover:bg-rose-700" : "bg-emerald-600 hover:bg-emerald-700"
             }`}
           >
-            {loading ? "Processing..." : (isReportingIssue ? "Submit Laporan" : "Selesaikan Pickup")}
+            {loading
+              ? t("common.processing", "Processing...")
+              : isReportingIssue
+                ? t("driver.pickup_submit_issue", "Submit Report")
+                : t("driver.pickup_complete", "Complete Pickup")}
           </button>
 
           <div className="flex items-center justify-between px-1 mt-1">
             <button type="button" onClick={onClose} className="text-xs font-bold text-slate-400 hover:text-slate-600">
-              Batal
+              {t("common.cancel", "Cancel")}
             </button>
             {!isReportingIssue && (
               <button type="button" onClick={() => setIsReportingIssue(true)} className="text-xs font-bold text-slate-400 underline decoration-slate-300 underline-offset-4 hover:text-slate-600">
-                Ada kendala? Lapor di sini
+                {t("driver.pickup_report_issue_link", "Issue at this stop? Report here")}
               </button>
             )}
           </div>
