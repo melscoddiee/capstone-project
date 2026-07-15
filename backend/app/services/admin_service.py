@@ -330,6 +330,7 @@ def update_account_detail(user_id: str, payload: dict):
     if not payload:
         raise HTTPException(status_code=400, detail="No profile fields to update")
 
+    current_profile = None
     if "email" in payload or "username" in payload:
         current_profile = _get_profile_by_id(user_id)
         _ensure_unique_profile_fields(
@@ -337,6 +338,32 @@ def update_account_detail(user_id: str, payload: dict):
             payload.get("username", current_profile["username"]),
             exclude_user_id=user_id,
         )
+
+    # Email is the login identity. Change it in Supabase Auth as well, otherwise
+    # profiles.email drifts from the real auth credential and password reset /
+    # login-by-username resolve to the wrong (or a non-existent) auth user.
+    if payload.get("email"):
+        new_email = payload["email"].strip().lower()
+        payload = {**payload, "email": new_email}
+        # Always push the email to Supabase Auth (not just when it differs from
+        # profiles.email) so an already-desynced account gets repaired too.
+        try:
+            supabase_admin.auth.admin.update_user_by_id(
+                user_id, {"email": new_email, "email_confirm": True}
+            )
+        except AuthApiError as exc:
+            message = str(exc).lower()
+            if (
+                "already been registered" in message
+                or "already exists" in message
+                or "email_exists" in message
+                or "error updating user" in message
+            ):
+                raise HTTPException(
+                    status_code=409,
+                    detail="This email is already used by another account. Please use a different email.",
+                ) from exc
+            raise HTTPException(status_code=400, detail=f"Failed to update email: {exc}") from exc
 
     updated = (
         supabase_admin.table("profiles")

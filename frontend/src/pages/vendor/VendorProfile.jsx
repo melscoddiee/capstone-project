@@ -129,6 +129,41 @@ function serializeMultiValue(value) {
   return value.length ? value.join(", ") : null
 }
 
+// Build the editable form state from a vendor profile record. Shared by the
+// initial load and the save-error path, so a rejected save can reset the form
+// back to what is actually stored instead of keeping unsaved edits on screen.
+function mapVendorToForm(data, fallbackEmail = "", fallbackPhone = "") {
+  return {
+    company_name: data.company_name || data.name || "",
+    contact_person: data.contact_person || "",
+    email: data.email || fallbackEmail || "",
+    phone: data.phone || fallbackPhone || "",
+    address: data.address || "",
+    business_type: data.business_type || "",
+    tax_number: data.tax_number || "",
+    service_coverage: data.service_coverage || "",
+    price_range_min: data.price_range_min ?? "",
+    price_range_max: data.price_range_max ?? "",
+    pricing_model: data.pricing_model || "",
+    payment_term: data.payment_term || "",
+    lead_time_commitment: data.lead_time_commitment || "",
+    backup_unit_available:
+      typeof data.backup_unit_available === "boolean"
+        ? data.backup_unit_available
+          ? "yes"
+          : "no"
+        : "",
+    years_in_operation: data.years_in_operation ?? "",
+    project_reference_count: data.project_reference_count ?? "",
+    certification_details: data.certification_details || "",
+    project_history: data.project_history || "",
+    vehicle_type: parseMultiValue(data.capability?.vehicle_type),
+    service_type: parseMultiValue(data.capability?.service_type),
+    capacity_unit: data.capability?.capacity_unit || "",
+    fleet_count: data.capability?.fleet_count ?? "",
+  }
+}
+
 function getDocumentPreviewUrl(document, signedDocumentUrls) {
   return signedDocumentUrls[document?.file_url] || ""
 }
@@ -441,35 +476,7 @@ export default function VendorProfile() {
       try {
         const data = await getMyVendorProfile()
         setVendor(data)
-        setForm({
-          company_name: data.company_name || data.name || "",
-          contact_person: data.contact_person || "",
-          email: data.email || userEmail || "",
-          phone: data.phone || userPhone || "",
-          address: data.address || "",
-          business_type: data.business_type || "",
-          tax_number: data.tax_number || "",
-          service_coverage: data.service_coverage || "",
-          price_range_min: data.price_range_min ?? "",
-          price_range_max: data.price_range_max ?? "",
-          pricing_model: data.pricing_model || "",
-          payment_term: data.payment_term || "",
-          lead_time_commitment: data.lead_time_commitment || "",
-          backup_unit_available:
-            typeof data.backup_unit_available === "boolean"
-              ? data.backup_unit_available
-                ? "yes"
-                : "no"
-              : "",
-          years_in_operation: data.years_in_operation ?? "",
-          project_reference_count: data.project_reference_count ?? "",
-          certification_details: data.certification_details || "",
-          project_history: data.project_history || "",
-          vehicle_type: parseMultiValue(data.capability?.vehicle_type),
-          service_type: parseMultiValue(data.capability?.service_type),
-          capacity_unit: data.capability?.capacity_unit || "",
-          fleet_count: data.capability?.fleet_count ?? "",
-        })
+        setForm(mapVendorToForm(data, userEmail, userPhone))
       } catch (nextError) {
         if (!nextError.message.toLowerCase().includes("not found")) {
           setFeedback({ tone: "error", message: nextError.message })
@@ -622,7 +629,8 @@ export default function VendorProfile() {
 
       addText("company_name", form.company_name)
       addText("contact_person", form.contact_person)
-      addText("email", form.email)
+      // Email is read-only (account identity, changed only by admin) — never
+      // send it from the profile form.
       addText("phone", form.phone)
       addText("address", form.address)
       addText("business_type", form.business_type)
@@ -677,8 +685,21 @@ export default function VendorProfile() {
     } catch (nextError) {
       setFeedback({
         tone: "error",
-        message: nextError.message || "Failed to save vendor profile.",
+        message:
+          nextError.response?.data?.detail ||
+          nextError.message ||
+          "Failed to save vendor profile.",
       })
+      // The save was rejected server-side, so nothing was committed. Reset the
+      // form to the stored values so the UI stops showing unsaved edits (e.g. a
+      // rejected email change must not linger on screen as if it were saved).
+      try {
+        const currentVendor = await getMyVendorProfile()
+        setVendor(currentVendor)
+        setForm(mapVendorToForm(currentVendor, userEmail, userPhone))
+      } catch {
+        // Keep the original error feedback if the refetch also fails.
+      }
     } finally {
       setSaving(false)
     }
@@ -763,8 +784,8 @@ export default function VendorProfile() {
         <FieldBlock label="Contact Person" required>
           <Input value={form.contact_person} placeholder="Contact Person" onChange={(event) => updateField("contact_person", event.target.value)} />
         </FieldBlock>
-        <FieldBlock label="Business Email" required>
-          <Input type="email" value={form.email} placeholder="Business Email" onChange={(event) => updateField("email", event.target.value)} />
+        <FieldBlock label="Email">
+          <Input type="email" value={user?.email || form.email || ""} readOnly hint="Email login. Hubungi admin untuk mengubah." />
         </FieldBlock>
         <FieldBlock label="Phone Number" required>
           <Input value={form.phone} placeholder="Phone Number" onChange={(event) => updateField("phone", event.target.value)} />

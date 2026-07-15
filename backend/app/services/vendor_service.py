@@ -1097,8 +1097,9 @@ def update_vendor_profile(db: Session, current_user: dict, data: VendorProfileUp
         vendor.name = clean
         vendor.company_name = clean
     set_text("contact_person", provided.get("contact_person"))
-    if "email" in provided and provided["email"]:
-        vendor.email = provided["email"].lower()
+    # Email is the account/login identity and is read-only in the vendor profile
+    # (changed only by an admin), so it is intentionally ignored here even if the
+    # payload still carries it.
     set_text("phone", provided.get("phone"))
     set_text("address", provided.get("address"))
     set_text("business_type", provided.get("business_type"))
