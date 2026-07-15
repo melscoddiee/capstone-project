@@ -23,6 +23,7 @@ const authId = {
   "login.notice_reset_success": "Kata sandi berhasil diperbarui. Silakan masuk dengan kata sandi baru.",
   "login.error_identifier_required": "Nama pengguna atau email wajib diisi.",
   "login.error_username_not_found": "Nama pengguna tidak ditemukan.",
+  "login.error_invalid_credentials": "Email atau kata sandi salah.",
   "login.error_failed": "Login gagal. Silakan coba lagi.",
   "login.error_role_mismatch": "Akun ini terdaftar sebagai {role}.",
   "login.error_not_admin": "Akun ini bukan akun admin.",

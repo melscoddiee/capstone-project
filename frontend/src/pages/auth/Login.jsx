@@ -102,6 +102,12 @@ export default function Login() {
     return message.includes("Lock was stolen by another request")
   }
 
+  const isInvalidCredentialsError = (error) => {
+    const code = String(error?.code || "").toLowerCase()
+    const message = String(error?.message || error || "").toLowerCase()
+    return code === "invalid_credentials" || message.includes("invalid login credentials")
+  }
+
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
   const resolveEmail = async (value) => {
@@ -130,7 +136,11 @@ export default function Login() {
       .single()
 
     if (fallbackError || !fallbackData?.email) {
-      throw new Error(t("login.error_username_not_found", "Username was not found."))
+      const invalidError = new Error(
+        t("login.error_invalid_credentials", "Email or password is incorrect.")
+      )
+      invalidError.code = "invalid_credentials"
+      throw invalidError
     }
 
     return fallbackData.email
@@ -299,10 +309,10 @@ export default function Login() {
       setAuthenticatedUser(profile, authResult.session?.access_token)
       navigate(getPendingRoute(profile))
     } catch (err) {
-      setFeedback({
-        tone: "error",
-        message: err.message || t("login.error_failed", "Login failed. Please try again."),
-      })
+      const message = isInvalidCredentialsError(err)
+        ? t("login.error_invalid_credentials", "Email or password is incorrect.")
+        : err.message || t("login.error_failed", "Login failed. Please try again.")
+      setFeedback({ tone: "error", message })
       console.error(err)
     } finally {
       setLoading(false)

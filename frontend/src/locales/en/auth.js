@@ -23,6 +23,7 @@ const authEn = {
   "login.notice_reset_success": "Password updated successfully. Please sign in with your new password.",
   "login.error_identifier_required": "Username or email is required.",
   "login.error_username_not_found": "Username was not found.",
+  "login.error_invalid_credentials": "Email or password is incorrect.",
   "login.error_failed": "Login failed. Please try again.",
   "login.error_role_mismatch": "This account is registered as {role}.",
   "login.error_not_admin": "This account is not an admin account.",
