@@ -631,6 +631,7 @@ const commonEn = {
 
   "vendor.pending.workspace": "Vendor Workspace",
   "vendor.pending.section": "VENDOR WORKSPACE",
+  "vendor.pending.review_note_title": "Reviewer note",
   "vendor.pending.progress_setup": "PROGRESS SETUP",
   "vendor.pending.title_submitted": "Vendor review in progress",
   "vendor.pending.title_revision": "Revision needed",

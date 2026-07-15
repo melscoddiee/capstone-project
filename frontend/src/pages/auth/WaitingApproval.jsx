@@ -513,6 +513,18 @@ function MobileVendorWaitingDashboard({ user, progress, onContinue, onLogout }) 
         </button>
       </section>
 
+      {progress.reviewNote ? (
+        <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4 text-amber-900 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-100">
+          <DashboardIcon name="info" className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-300" />
+          <div>
+            <p className="text-sm font-semibold">
+              {t("vendor.pending.review_note_title", "Reviewer note")}
+            </p>
+            <p className="mt-1 text-sm leading-6">{progress.reviewNote}</p>
+          </div>
+        </div>
+      ) : null}
+
       <section className="vendor-mobile-pending-checklist">
         <p className="vendor-mobile-pending-section-title">{t("vendor.pending.progress_setup", "PROGRESS SETUP")}</p>
         <div className="vendor-mobile-pending-checklist-card">
@@ -661,6 +673,7 @@ export default function WaitingApproval() {
           siteBlocked: false,
           profileComplete: Boolean(vendor?.profile_complete),
           documentsComplete: Boolean(vendor?.required_documents_uploaded),
+          reviewNote: vendor?.review_note || null,
         })
       } catch {
         if (active) {
@@ -808,6 +821,12 @@ export default function WaitingApproval() {
           </section>
         ) : null}
 
+        {/* Vendor uses the simpler status-card + checklist view (styled for
+            desktop in waiting-approval.css), so skip the desktop hero + stepper
+            for vendors to avoid duplicating the same onboarding steps. Other
+            roles (driver) keep this desktop design. */}
+        {!isVendorWaitingWorkspace ? (
+          <>
         <section className="overflow-hidden rounded-[32px] bg-[linear-gradient(135deg,#0f7b8a_0%,#0b5f73_100%)] px-6 py-7 text-white shadow-[0_22px_60px_rgba(15,118,135,0.24)] lg:px-8">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-3xl">
@@ -902,6 +921,8 @@ export default function WaitingApproval() {
             </div>
           </div>
         </section>
+          </>
+        ) : null}
       </div>
 
       <ConfirmDialog

@@ -406,3 +406,257 @@
     line-height: 1.42;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Desktop / tablet (>=768px) layout for the vendor pending workspace. */
+/* The vendor-mobile-pending-* markup is shared across breakpoints, but */
+/* the rules above are gated to <768px, so without this block the page  */
+/* renders as unstyled text on desktop. Colors mirror the mobile view.  */
+/* ------------------------------------------------------------------ */
+@media (min-width: 768px) {
+  /* The workspace shell already renders a header on desktop, so hide the
+     in-content mobile header to avoid a duplicated/raw one. */
+  .vendor-mobile-pending-home > .driver-mobile-onboarding-workspace-header {
+    display: none;
+  }
+
+  .vendor-mobile-pending-home {
+    display: grid;
+    gap: 1.25rem;
+    max-width: 72rem;
+  }
+
+  .vendor-mobile-pending-status-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+    border: 1px solid rgba(20, 184, 166, 0.22);
+    border-radius: 1.5rem;
+    background: linear-gradient(145deg, #ffffff, #eefdfb);
+    padding: 1.75rem 2rem;
+    box-shadow: 0 18px 42px rgba(15, 23, 42, 0.06);
+  }
+  html.dark .vendor-mobile-pending-status-card {
+    border-color: rgba(20, 184, 166, 0.28);
+    background: linear-gradient(145deg, #0f172a, #102a30);
+    box-shadow: none;
+  }
+
+  .vendor-mobile-pending-status-card p,
+  .vendor-mobile-pending-section-title {
+    color: #0f9f93;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  .vendor-mobile-pending-status-card h1 {
+    color: #0f172a;
+    font-size: 2rem;
+    font-weight: 800;
+    line-height: 1.1;
+  }
+  html.dark .vendor-mobile-pending-status-card h1 { color: #f1f5f9; }
+
+  .vendor-mobile-pending-status-card span {
+    color: #475569;
+    font-size: 0.98rem;
+    font-weight: 500;
+    line-height: 1.5;
+  }
+  html.dark .vendor-mobile-pending-status-card span { color: #94a3b8; }
+
+  .vendor-mobile-pending-status-card button {
+    display: inline-flex;
+    align-self: flex-start;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.9rem;
+    margin-top: 0.35rem;
+    padding: 0 1.5rem;
+    border: 0;
+    border-radius: 0.9rem;
+    background: #0f9f93;
+    color: #ffffff;
+    font-size: 0.95rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.2s ease;
+  }
+  .vendor-mobile-pending-status-card button:hover:not(:disabled) { background: #0c8579; }
+  .vendor-mobile-pending-status-card button:disabled {
+    background: rgba(15, 159, 147, 0.14);
+    color: #0f9f93;
+    cursor: not-allowed;
+  }
+
+  .vendor-mobile-pending-checklist { display: grid; gap: 0.75rem; }
+
+  .vendor-mobile-pending-checklist-card {
+    border: 1px solid #e2e8f0;
+    border-radius: 1.35rem;
+    background: #ffffff;
+    padding: 1.5rem 1.75rem;
+  }
+  html.dark .vendor-mobile-pending-checklist-card {
+    border-color: #1e293b;
+    background: #0f172a;
+  }
+
+  .vendor-mobile-pending-checkitem {
+    position: relative;
+    display: grid;
+    grid-template-columns: 2rem minmax(0, 1fr);
+    gap: 1rem;
+    padding-bottom: 1.5rem;
+  }
+  .vendor-mobile-pending-checkitem:last-child { padding-bottom: 0; }
+
+  .vendor-mobile-pending-checkitem:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    left: 0.95rem;
+    top: 2rem;
+    bottom: 0.25rem;
+    width: 2px;
+    background: #e2e8f0;
+  }
+  html.dark .vendor-mobile-pending-checkitem:not(:last-child)::after { background: #1e293b; }
+
+  .vendor-mobile-pending-checkitem > span {
+    z-index: 1;
+    display: inline-flex;
+    width: 2rem;
+    height: 2rem;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid #e2e8f0;
+    border-radius: 50%;
+    background: #ffffff;
+    color: #94a3b8;
+  }
+  html.dark .vendor-mobile-pending-checkitem > span {
+    border-color: #1e293b;
+    background: #0f172a;
+  }
+  .vendor-mobile-pending-checkitem > span svg { width: 1.05rem; height: 1.05rem; }
+
+  .vendor-mobile-pending-checkitem.done > span {
+    border-color: #10b981; background: #10b981; color: #ffffff;
+  }
+  .vendor-mobile-pending-checkitem.active > span {
+    border-color: #0f9f93; background: rgba(15, 159, 147, 0.12); color: #0f9f93;
+  }
+  .vendor-mobile-pending-checkitem.active > span:empty::after {
+    content: ""; width: 0.72rem; height: 0.72rem; border-radius: 50%; background: #0f9f93;
+  }
+  .vendor-mobile-pending-checkitem.pending > span { color: transparent; }
+  .vendor-mobile-pending-checkitem.locked > span { border-color: transparent; background: transparent; }
+
+  .vendor-mobile-pending-checkitem strong {
+    display: block; color: #0f172a; font-size: 1rem; font-weight: 700; line-height: 1.25;
+  }
+  html.dark .vendor-mobile-pending-checkitem strong { color: #f1f5f9; }
+
+  .vendor-mobile-pending-checkitem p {
+    margin-top: 0.25rem; color: #64748b; font-size: 0.88rem; font-weight: 500; line-height: 1.45;
+  }
+  html.dark .vendor-mobile-pending-checkitem p { color: #94a3b8; }
+}
+
+/* ------------------------------------------------------------------ */
+/* Desktop polish for the vendor pending dashboard (layered on top of  */
+/* the base desktop rules above).                                      */
+/* ------------------------------------------------------------------ */
+@media (min-width: 768px) {
+  /* Clear the floating hamburger / header buttons so the card label
+     (e.g. "WORKSPACE VENDOR") isn't hidden underneath them, and give the
+     column a more contained, designed width. */
+  .vendor-mobile-pending-home {
+    padding-top: 2.75rem;
+    gap: 1.5rem;
+    max-width: none;
+  }
+
+  .vendor-mobile-pending-status-card {
+    position: relative;
+    overflow: hidden;
+    border-radius: 1.85rem;
+    padding: 2rem 2.25rem;
+    background: linear-gradient(135deg, #ffffff 0%, #f0fdfb 55%, #e6faf6 100%);
+    box-shadow: 0 24px 55px rgba(15, 118, 135, 0.12);
+  }
+  .vendor-mobile-pending-status-card::after {
+    content: "";
+    position: absolute;
+    top: -45%;
+    right: -6%;
+    width: 22rem;
+    height: 22rem;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(15, 159, 147, 0.16), transparent 70%);
+    pointer-events: none;
+  }
+  html.dark .vendor-mobile-pending-status-card {
+    background: linear-gradient(135deg, #0f172a 0%, #102a30 100%);
+    box-shadow: 0 24px 55px rgba(0, 0, 0, 0.35);
+  }
+  html.dark .vendor-mobile-pending-status-card::after {
+    background: radial-gradient(circle, rgba(20, 184, 166, 0.2), transparent 70%);
+  }
+  .vendor-mobile-pending-status-card > * {
+    position: relative;
+    z-index: 1;
+  }
+  .vendor-mobile-pending-status-card h1 {
+    font-size: 2.15rem;
+    letter-spacing: -0.01em;
+  }
+
+  /* Turn the disabled CTA (e.g. "Sedang direview") into a live status pill. */
+  .vendor-mobile-pending-status-card button:disabled {
+    align-self: flex-start;
+    gap: 0.55rem;
+    min-height: 2.5rem;
+    padding: 0 1.1rem;
+    border-radius: 999px;
+    background: rgba(15, 159, 147, 0.12);
+    color: #0c8579;
+    font-weight: 800;
+  }
+  .vendor-mobile-pending-status-card button:disabled::before {
+    content: "";
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 50%;
+    background: #0f9f93;
+    animation: pendingPulse 1.8s ease-out infinite;
+  }
+  @keyframes pendingPulse {
+    0%   { box-shadow: 0 0 0 0 rgba(15, 159, 147, 0.45); }
+    70%  { box-shadow: 0 0 0 0.5rem rgba(15, 159, 147, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(15, 159, 147, 0); }
+  }
+
+  .vendor-mobile-pending-checklist-card {
+    padding: 1.85rem 2rem;
+    border-radius: 1.6rem;
+    box-shadow: 0 16px 40px rgba(15, 23, 42, 0.05);
+  }
+  html.dark .vendor-mobile-pending-checklist-card {
+    box-shadow: none;
+  }
+  .vendor-mobile-pending-checkitem strong {
+    font-size: 1.05rem;
+  }
+  /* Soft tint on the step that is currently active (no geometry change so the
+     timeline connector stays aligned). */
+  .vendor-mobile-pending-checkitem.active {
+    background: rgba(15, 159, 147, 0.05);
+    border-radius: 0.85rem;
+  }
+  html.dark .vendor-mobile-pending-checkitem.active {
+    background: rgba(20, 184, 166, 0.08);
+  }
+}

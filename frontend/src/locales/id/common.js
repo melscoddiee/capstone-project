@@ -631,6 +631,7 @@ const commonId = {
 
   "vendor.pending.workspace": "Workspace Vendor",
   "vendor.pending.section": "WORKSPACE VENDOR",
+  "vendor.pending.review_note_title": "Catatan dari reviewer",
   "vendor.pending.progress_setup": "PROGRES SETUP",
   "vendor.pending.title_submitted": "Menunggu review vendor",
   "vendor.pending.title_revision": "Perlu revisi data",

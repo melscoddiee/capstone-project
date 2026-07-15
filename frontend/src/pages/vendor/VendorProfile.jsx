@@ -1202,7 +1202,7 @@ export default function VendorProfile() {
           </div>
           <div className="flex flex-col items-end gap-2">
             <StatusBadge status={vendor?.status || "pending"} />
-            {vendor?.selection_status === "consider_with_caution" ? (
+            {vendor?.status === "approved" && vendor?.selection_status === "consider_with_caution" ? (
               <span className="inline-flex items-center gap-2 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800 ring-1 ring-amber-200 dark:bg-amber-400/15 dark:text-amber-100 dark:ring-amber-300/40">
                 <DashboardIcon name="layers" className="h-3 w-3" />
                 Backup vendor
