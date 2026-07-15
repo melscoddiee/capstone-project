@@ -215,7 +215,10 @@ def get_current_user(
                 supabase_admin.table("profiles")
                 .select("*")
                 .eq("id", user_id)
-                .single()
+                # maybe_single() returns data=None for 0 rows instead of raising
+                # PGRST116, so a missing profile becomes a clean 401 below rather
+                # than a 500 (a stale/valid token without a profiles row).
+                .maybe_single()
                 .execute()
             )
         )
@@ -228,7 +231,7 @@ def get_current_user(
                 return stale_profile
         raise HTTPException(status_code=500, detail="Failed to load user profile") from exc
 
-    if not profile.data:
+    if not getattr(profile, "data", None):
         raise HTTPException(status_code=401, detail="User profile not found")
 
     enriched_profile = _attach_driver_code(profile.data)
