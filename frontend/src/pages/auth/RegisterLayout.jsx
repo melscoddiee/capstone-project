@@ -293,7 +293,7 @@ export default function RegisterLayout({ role }) {
         <button
                         type="button"
                         onClick={handleBack}
-                        className="fixed left-5 top-5 z-30 inline-flex min-h-11 items-center gap-2 rounded-2xl border-teal-400/55 bg-slate-950/82 px-4 py-2 text-sm font-semibold text-teal-100 shadow-none transition hover:border-teal-300 hover:bg-teal-400/10"
+                        className="fixed left-4 top-4 z-30 inline-flex min-h-10 items-center gap-2 rounded-full px-3 py-2 text-sm font-semibold text-teal-700 transition hover:bg-teal-600/10 dark:text-teal-100 dark:hover:bg-white/8 sm:left-6 sm:top-6"
                         aria-label="Back"
                       >
                         <DashboardIcon name="arrowLeft" className="h-4 w-4" />

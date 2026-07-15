@@ -6,6 +6,7 @@ import Button from "../../components/ui/Button"
 import NoticeBanner from "../../components/ui/NoticeBanner"
 import { usePreferences } from "../../hooks/usePreferences"
 import { validatePassword, validatePasswordConfirmation } from "../../utils/authValidation"
+import DashboardIcon from "../../components/layout/DashboardIcon"
 
 export default function ResetPassword() {
   const { t } = usePreferences()
@@ -57,9 +58,11 @@ export default function ResetPassword() {
       <button
         type="button"
         onClick={() => navigate("/login")}
-        className="text-teal-600 hover:underline"
+        className="fixed left-4 top-4 z-30 inline-flex min-h-10 items-center gap-2 rounded-full px-3 py-2 text-sm font-semibold text-teal-700 transition hover:bg-teal-600/10 dark:text-teal-100 dark:hover:bg-white/8 sm:left-6 sm:top-6"
+        aria-label={t("reset.back_to_login", "Back to Login")}
       >
-        ← {t("reset.back_to_login", "Back to Login")}
+        <DashboardIcon name="arrowLeft" className="h-4 w-4" />
+        <span>{t("reset.back_to_login", "Back to Login")}</span>
       </button>
 
       <div className="mx-auto mt-12 max-w-xl rounded-[2rem] border border-teal-100 bg-white p-8 shadow-[0_24px_80px_rgba(42,124,136,0.12)] md:p-10">
