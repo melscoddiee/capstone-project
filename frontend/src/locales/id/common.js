@@ -14,7 +14,7 @@ const commonId = {
   "common.phone_number": "Nomor Telepon",
   "common.password": "Kata Sandi",
   "common.confirm_password": "Konfirmasi Kata Sandi",
-  "common.username_or_email": "Nama Pengguna atau Email",
+  "common.username_or_email": "Email",
   "common.search_portal": "Cari di portal",
   "common.soon": "Segera",
   "common.pending_review": "Menunggu Review",

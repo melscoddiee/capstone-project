@@ -165,12 +165,12 @@ export default function ForgotPassword() {
               />
 
               <div className="mt-8 space-y-5 sm:mt-10 sm:space-y-6">
-                <p className="rounded-2xl border border-teal-500/20 bg-teal-500/8 px-4 py-3 text-sm font-semibold leading-6 text-teal-700 dark:text-teal-200">
+                {/* <p className="rounded-2xl border border-teal-500/20 bg-teal-500/8 px-4 py-3 text-sm font-semibold leading-6 text-teal-700 dark:text-teal-200">
                   {t(
                     "forgot.card_help",
                     "For security, we will show the same response whether the account is found or not."
                   )}
-                </p>
+                </p> */}
 
                 <div>
                   <label className="mb-2 block text-sm font-semibold text-slate-700 dark:text-slate-200 sm:text-base">

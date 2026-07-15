@@ -34,7 +34,7 @@ const authId = {
   "forgot.identifier_placeholder": "Masukkan nama pengguna atau email",
   "forgot.send_reset_link": "Kirim Tautan Reset",
   "forgot.card_help": "Untuk keamanan, kami akan menampilkan respons yang sama baik akun ditemukan maupun tidak.",
-  "forgot.success_generic": "Jika akun terdaftar, tautan reset kata sandi sudah dikirim ke email yang terhubung.",
+  "forgot.success_generic": "Apabila email/username terdaftar, link reset sudah dikirim. Cek juga folder spam dan tunggu beberapa menit. Jika tidak ada email yang masuk, kemungkinan akun belum terdaftar. Silakan periksa lagi email/username kamu.",
   "forgot.error_identifier_required": "Nama pengguna atau email wajib diisi.",
   "forgot.error_failed": "Gagal mengirim tautan reset.",
   "register.title": "Buat Akun",

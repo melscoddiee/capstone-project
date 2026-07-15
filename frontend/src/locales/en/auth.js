@@ -34,7 +34,7 @@ const authEn = {
   "forgot.identifier_placeholder": "Enter your username or email",
   "forgot.send_reset_link": "Send Reset Link",
   "forgot.card_help": "For security, we will show the same response whether the account is found or not.",
-  "forgot.success_generic": "If the account exists, a password reset link has been sent to the registered email.",
+  "forgot.success_generic": "If your email/username is registered, the reset link has been sent. Also check your spam folder and wait a few minutes. If no email arrives, the account may not be registered — please double-check the spelling of your email/username.",
   "forgot.error_identifier_required": "Username or email is required.",
   "forgot.error_failed": "Failed to send reset link.",
   "register.title": "Create an Account",
