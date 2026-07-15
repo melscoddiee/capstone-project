@@ -583,7 +583,7 @@ export default function WorkspaceLayoutShell({
         ) : (
           <WorkspaceMobileMenu items={navItems} />
         )}
-        <main className="role-mobile-content min-h-screen px-4 py-6 pb-28 lg:px-5 lg:py-7 lg:pb-8 xl:px-5 xl:py-8 xl:pb-8 2xl:px-6">
+        <main className="role-mobile-content min-h-screen px-4 py-6 pb-28 lg:px-5 lg:py-7 lg:pb-24 xl:px-5 xl:py-8 xl:pb-24 2xl:px-6">
           <WorkspaceActions
             homePath={homePath || navItems[0]?.path || "/"}
             sidebarCollapsed={sidebarCollapsed}
