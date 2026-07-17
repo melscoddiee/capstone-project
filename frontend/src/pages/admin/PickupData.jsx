@@ -156,6 +156,7 @@ export default function PickupDataPage() {
   const [draftFilters, setDraftFilters] = useState(filters)
   const [editingRowId, setEditingRowId] = useState("")
   const [showRegenerateConfirm, setShowRegenerateConfirm] = useState(false)
+  const [regenerateReason, setRegenerateReason] = useState("")
   const [editForm, setEditForm] = useState({
     node_name: "",
     location: "",
@@ -657,28 +658,24 @@ export default function PickupDataPage() {
       return
     }
 
+    setRegenerateReason("")
     setShowRegenerateConfirm(true)
   }
 
   async function confirmRegenerateBatch() {
-    setShowRegenerateConfirm(false)
-    const reason = window.prompt(
-      t(
-        "pickup.regenerate_reason_prompt",
-        "Enter the audit reason for regenerating this pickup batch."
-      )
-    )
-    if (!reason?.trim()) {
+    const reason = regenerateReason.trim()
+    if (!reason) {
       setError(t("pickup.regenerate_reason_required", "Regeneration cancelled. Audit reason is required."))
       return
     }
 
+    setShowRegenerateConfirm(false)
     setBatchActionLoading("regenerate")
     setError("")
     setSuccess("")
 
     try {
-      const result = await regeneratePickupBatch(serviceDateInput, { dryRun: false, reason: reason.trim() })
+      const result = await regeneratePickupBatch(serviceDateInput, { dryRun: false, reason })
       const generatedJobCodes = result.generated_job_codes || []
       setSuccess(
         result.inserted_count > 0
@@ -705,6 +702,7 @@ export default function PickupDataPage() {
       setError(err.message || t("pickup.error_regenerate", "Failed to regenerate pickup batch"))
     } finally {
       setBatchActionLoading("")
+      setRegenerateReason("")
     }
   }
 
@@ -927,14 +925,43 @@ export default function PickupDataPage() {
           confirmLabel={t("pickup.regenerate_title", "Regenerate Jobs")}
           cancelLabel={t("admin.cancel", "Cancel")}
           loading={batchActionLoading === "regenerate"}
+          confirmDisabled={!regenerateReason.trim()}
           onConfirm={() => void confirmRegenerateBatch()}
           onClose={() => {
             if (batchActionLoading !== "regenerate") {
               setShowRegenerateConfirm(false)
+              setRegenerateReason("")
             }
           }}
           tone="slate"
-        />
+        >
+          <div>
+            <label
+              htmlFor="regenerate-reason"
+              className="block text-xs font-semibold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400"
+            >
+              {t("pickup.regenerate_reason_label", "Audit reason")}
+            </label>
+            <textarea
+              id="regenerate-reason"
+              rows={3}
+              value={regenerateReason}
+              onChange={(event) => setRegenerateReason(event.target.value)}
+              autoFocus
+              placeholder={t(
+                "pickup.regenerate_reason_prompt",
+                "Enter the audit reason for regenerating this pickup batch."
+              )}
+              className="mt-2 w-full resize-none rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 shadow-sm outline-none transition focus:border-teal-400 focus:ring-2 focus:ring-teal-100 dark:border-white/10 dark:bg-slate-900 dark:text-slate-200 dark:focus:ring-teal-500/20"
+            />
+            <p className="mt-2 text-xs text-slate-400 dark:text-slate-500">
+              {t(
+                "pickup.regenerate_reason_help",
+                "This reason is stored in the audit log."
+              )}
+            </p>
+          </div>
+        </ConfirmDialog>
 
         {success && (
           <div className="flex items-start justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">

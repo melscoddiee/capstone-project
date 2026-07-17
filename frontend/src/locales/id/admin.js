@@ -129,6 +129,10 @@ const adminId = {
   "pickup.error_generate": "Gagal membuat pickup batch",
   "pickup.regenerate_confirm":
     "Regenerate pickup job terjadwal untuk {serviceDate}? Pickup job terjadwal yang sudah ada beserta hasil optimasinya akan dibangun ulang.",
+  "pickup.regenerate_reason_label": "Alasan audit",
+  "pickup.regenerate_reason_prompt": "Masukkan alasan audit untuk membangun ulang pickup batch ini.",
+  "pickup.regenerate_reason_help": "Alasan ini disimpan di log audit.",
+  "pickup.regenerate_reason_required": "Regenerate dibatalkan. Alasan audit wajib diisi.",
   "pickup.regenerate_success":
     "{count} pickup job terjadwal berhasil dibangun ulang untuk {serviceDate}. Batch terbaru sekarang otomatis dipilih untuk proses kirim ke optimasi.",
   "pickup.regenerate_empty":

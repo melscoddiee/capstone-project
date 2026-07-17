@@ -129,6 +129,10 @@ const adminEn = {
   "pickup.error_generate": "Failed to generate pickup batch",
   "pickup.regenerate_confirm":
     "Regenerate scheduled pickup jobs for {serviceDate}? Existing scheduled jobs and related optimization outputs for that date will be rebuilt.",
+  "pickup.regenerate_reason_label": "Audit reason",
+  "pickup.regenerate_reason_prompt": "Enter the audit reason for regenerating this pickup batch.",
+  "pickup.regenerate_reason_help": "This reason is stored in the audit log.",
+  "pickup.regenerate_reason_required": "Regeneration cancelled. Audit reason is required.",
   "pickup.regenerate_success":
     "{count} scheduled pickup jobs were regenerated for {serviceDate}. The rebuilt batch is now preselected for optimization send.",
   "pickup.regenerate_empty":

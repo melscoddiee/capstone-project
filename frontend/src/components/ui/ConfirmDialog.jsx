@@ -21,6 +21,8 @@ export default function ConfirmDialog({
   onClose,
   loading = false,
   tone = "teal",
+  children = null,
+  confirmDisabled = false,
 }) {
   if (!open) return null
 
@@ -56,6 +58,8 @@ export default function ConfirmDialog({
           </button>
         </div>
 
+        {children ? <div className="mt-5">{children}</div> : null}
+
         <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <button
             type="button"
@@ -65,7 +69,7 @@ export default function ConfirmDialog({
             {cancelLabel}
           </button>
           <div className="sm:w-44">
-            <Button onClick={onConfirm} loading={loading} className={confirmClassName}>
+            <Button onClick={onConfirm} loading={loading} disabled={confirmDisabled} className={confirmClassName}>
               {confirmLabel}
             </Button>
           </div>
