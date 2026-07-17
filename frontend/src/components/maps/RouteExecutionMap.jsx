@@ -184,7 +184,7 @@ export default function RouteExecutionMap({ routeDetail, compact = false, progre
     .filter((stop) => stop.stop_status === "completed")
     .sort((a, b) => Number(a.stop_order || 0) - Number(b.stop_order || 0))
   const lastCompletedStop = completedStops[completedStops.length - 1]
-  const nextPendingStop = stops.find((stop) => stop.stop_status !== "completed")
+  const nextPendingStop = stops.find((stop) => !["completed", "cancelled"].includes(stop.stop_status))
   const manualStartPoint = depotPoint || routePath[0]
   const manualDriverPosition = hasValidCoordinates(lastCompletedStop?.latitude, lastCompletedStop?.longitude)
     ? lastCompletedStop

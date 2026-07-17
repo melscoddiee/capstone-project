@@ -100,8 +100,8 @@ def put_vehicle_toggle(row_id: str, user=Depends(admin_only)):
 
 
 @router.get("/drivers")
-def get_drivers(user=Depends(admin_only)):
-    return {"data": list_drivers()}
+def get_drivers(availability_date: str | None = None, user=Depends(admin_only)):
+    return {"data": list_drivers(reference_date=availability_date)}
 
 
 @router.put("/drivers/{row_id}")

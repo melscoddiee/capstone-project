@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react"
 import { createPortal } from "react-dom"
 import {
-  cancelMyUnavailability,
   getMyUnavailability,
   reportMyUnavailability,
 } from "../../lib/driverApi"
@@ -66,11 +65,10 @@ export default function DriverUnavailabilitySection() {
         released.length
           ? t(
               "driver.leave_submitted_released",
-              "Leave recorded. {count} route(s) were released for reassignment: {codes}."
+              "Thanks, your report has been sent. {count} assigned route(s) for this date were returned to admin for reassignment."
             )
               .replace("{count}", released.length)
-              .replace("{codes}", released.map((r) => r.route_code).join(", "))
-          : t("driver.leave_submitted", "Leave recorded. Admin will see your unavailability.")
+          : t("driver.leave_submitted", "Thanks, your report has been sent. Admin will see that you are unavailable.")
       )
       setNote("")
       await load()
@@ -78,17 +76,6 @@ export default function DriverUnavailabilitySection() {
       setError(err?.response?.data?.detail || err.message || t("driver.leave_error", "Failed to record leave"))
     } finally {
       setSubmitting(false)
-    }
-  }
-
-  async function handleCancel(id) {
-    setError("")
-    setMessage("")
-    try {
-      await cancelMyUnavailability(id)
-      await load()
-    } catch (err) {
-      setError(err?.response?.data?.detail || err.message || t("driver.leave_cancel_error", "Failed to cancel leave"))
     }
   }
 
@@ -139,7 +126,7 @@ export default function DriverUnavailabilitySection() {
         <p className="text-sm leading-6 text-slate-500 dark:text-slate-400">
           {t(
             "driver.leave_help",
-            "If you cannot work on a date (sick, accident, personal), report it here. Any route already scheduled that day is released so admin can reassign it."
+            "Tell admin when you cannot work. If you already have a route on that date, it will be returned to admin so another driver can be assigned."
           )}
         </p>
 
@@ -220,13 +207,9 @@ export default function DriverUnavailabilitySection() {
                       {row.reason_note ? ` — ${row.reason_note}` : ""}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => handleCancel(row.id)}
-                    className="rounded-full border border-slate-200 px-3 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
-                  >
-                    {t("driver.leave_cancel", "Cancel")}
-                  </button>
+                  <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:border-emerald-400/40 dark:bg-emerald-500/10 dark:text-emerald-200">
+                    {t("driver.leave_submitted_status", "Submitted")}
+                  </span>
                 </li>
               ))}
             </ul>

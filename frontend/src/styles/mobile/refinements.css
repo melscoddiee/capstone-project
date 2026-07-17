@@ -411,8 +411,13 @@
     gap: 0.75rem !important;
   }
 
+  .driver-mobile-history-month-list {
+    gap: 0.75rem !important;
+  }
+
   .driver-mobile-history-list article,
-  .driver-mobile-history-list > button {
+  .driver-mobile-history-list > button,
+  .driver-mobile-history-month-list > button {
     min-height: 5.2rem !important;
     padding: 0.95rem 1rem !important;
   }
@@ -424,6 +429,11 @@
   .driver-mobile-history-list p {
     margin-top: 0.3rem !important;
     font-size: 0.84rem !important;
+  }
+
+  .driver-mobile-history-list small {
+    margin-top: 0.25rem !important;
+    font-size: 0.74rem !important;
   }
 
   /* Notifications retain their semantic edge color on a softer surface. */

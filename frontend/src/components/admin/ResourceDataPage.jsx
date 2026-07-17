@@ -304,6 +304,7 @@ export default function ResourceDataPage({
   afterSubmit,
   activeResolver,
   loadingMessage,
+  toolbarExtra,
 }) {
   const { t } = usePreferences()
   const [rows, setRows] = useState([])
@@ -542,11 +543,14 @@ export default function ResourceDataPage({
               onChange={(event) => setSearch(event.target.value)}
               className="rounded-xl border-gray-200 px-3 py-2.5 text-sm"
             />
-            <div className="text-sm text-slate-500 md:text-right">
-              {t("admin.showing_rows", "Showing {filtered} of {total} rows", {
-                filtered: filteredRows.length,
-                total: rows.length,
-              })}
+            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-end">
+              {toolbarExtra}
+              <div className="text-sm text-slate-500 md:text-right">
+                {t("admin.showing_rows", "Showing {filtered} of {total} rows", {
+                  filtered: filteredRows.length,
+                  total: rows.length,
+                })}
+              </div>
             </div>
           </div>
         </div>

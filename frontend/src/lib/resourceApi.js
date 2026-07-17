@@ -44,8 +44,10 @@ export async function toggleVehicleActive(row) {
   return response.data.data || null
 }
 
-export async function getDrivers() {
-  const response = await api.get("/resources/drivers")
+export async function getDrivers(availabilityDate) {
+  const response = await api.get("/resources/drivers", {
+    params: availabilityDate ? { availability_date: availabilityDate } : {},
+  })
   return unwrap(response)
 }
 

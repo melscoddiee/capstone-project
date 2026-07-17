@@ -26,6 +26,17 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _normalize_date_filter(value: str | None) -> str | None:
+    if not value:
+        return None
+
+    cleaned = str(value).strip()
+    try:
+        return datetime.strptime(cleaned[:10], "%Y-%m-%d").date().isoformat()
+    except ValueError:
+        return None
+
+
 def _execute_with_retry(query, action_label: str):
     last_error = None
 
@@ -294,7 +305,7 @@ def toggle_vehicle_active(row_id: str):
     return _update_row("vehicles", row_id, {"active": not bool(row.get("active"))})
 
 
-def list_drivers():
+def list_drivers(reference_date: str | None = None):
     # Local import avoids a circular dependency: route_service already imports
     # sync_driver_master_records from this module at load time.
     from app.services.route_service import (
@@ -308,27 +319,51 @@ def list_drivers():
     vehicles = _fetch_all_rows("vehicles", "id,vehicle_code")
     vehicle_map = {item["id"]: item["vehicle_code"] for item in vehicles}
 
-    today = _operational_today_iso()
+    today = _normalize_date_filter(reference_date) or _operational_today_iso()
     try:
         workload = compute_driver_workload(reference_date=today)
     except Exception:
         workload = {}
     unavailable_ids = get_unavailable_driver_ids(today)
+    try:
+        unavailable_rows = (
+            supabase_admin.table("driver_unavailability")
+            .select("driver_id,reason_type,reason_note,source")
+            .eq("unavailable_date", today)
+            .eq("status", "active")
+            .execute()
+            .data
+            or []
+        )
+    except Exception:
+        unavailable_rows = []
+    unavailable_by_driver_id = {
+        row.get("driver_id"): row
+        for row in unavailable_rows
+        if row.get("driver_id")
+    }
 
     enriched = []
     for item in drivers:
         driver_workload = workload.get(item.get("id"), {})
         active_route_count = driver_workload.get("active_route_count", 0)
         today_route_count = driver_workload.get("date_route_count", 0)
+        selected_date_active_route_count = driver_workload.get("selected_date_active_route_count", 0)
         is_unavailable = item.get("id") in unavailable_ids
+        unavailability = unavailable_by_driver_id.get(item.get("id"), {})
         enriched.append(
             {
                 **item,
                 "default_vehicle_code": vehicle_map.get(item.get("default_vehicle_id"), "-"),
+                "availability_date": today,
                 "active_route_count": active_route_count,
+                "selected_date_active_route_count": selected_date_active_route_count,
                 "today_route_count": today_route_count,
                 "active_route_code": driver_workload.get("active_route_code"),
-                "availability": derive_availability(active_route_count, today_route_count, is_unavailable),
+                "availability": derive_availability(selected_date_active_route_count, today_route_count, is_unavailable),
+                "unavailability_reason_type": unavailability.get("reason_type"),
+                "unavailability_reason_note": unavailability.get("reason_note"),
+                "unavailability_source": unavailability.get("source"),
             }
         )
     return enriched

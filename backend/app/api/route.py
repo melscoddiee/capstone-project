@@ -15,6 +15,7 @@ from app.services.optimization_service import (
     optimize_run,
 )
 from app.services.route_service import assign_route_to_driver
+from app.services.route_service import create_route_evidence_signed_url
 from app.services.route_service import get_route_history
 from app.services.route_service import get_route_issues
 from app.services.route_service import get_route_monitoring
@@ -123,3 +124,11 @@ def route_history(service_date: Optional[str] = None, user=Depends(operations_on
 @router.get("/issues")
 def route_issues(service_date: Optional[str] = None, user=Depends(operations_only)):
     return {"data": get_route_issues(service_date)}
+
+
+@router.post("/issues/evidence-url")
+def route_issue_evidence_url(payload: dict, user=Depends(operations_only)):
+    file_reference = str(payload.get("file_reference") or "").strip()
+    if not file_reference:
+        raise HTTPException(status_code=422, detail="file_reference is required")
+    return {"data": create_route_evidence_signed_url(file_reference)}

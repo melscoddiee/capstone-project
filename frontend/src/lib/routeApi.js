@@ -134,5 +134,12 @@ export async function getRouteIssues(serviceDate) {
   const response = await api.get("/route/issues", {
     params: serviceDate ? { service_date: serviceDate } : {},
   })
-  return hydrateRouteIssueEvidence(response.data.data || null)
+  return response.data.data || null
+}
+
+export async function getRouteIssueEvidenceUrl(fileReference) {
+  const response = await api.post("/route/issues/evidence-url", {
+    file_reference: fileReference,
+  })
+  return response.data.data?.signed_url || ""
 }
