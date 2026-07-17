@@ -50,6 +50,31 @@ const PICKUP_CONDITIONS = [
 
 const DRIVER_LOCATION_SEND_INTERVAL_MS = 16_000
 const DRIVER_NOTIFICATION_READ_KEY = "driver_notification_read_ids"
+const FINISHED_STOP_STATUSES = new Set(["completed", "cancelled"])
+
+function isFinishedStop(stop) {
+  return FINISHED_STOP_STATUSES.has(stop?.stop_status)
+}
+
+function isPendingWorkStop(stop) {
+  return !isFinishedStop(stop)
+}
+
+function shouldFocusRemainingRoute(route, stops) {
+  return Boolean(
+    route?.is_replacement_route &&
+      stops.some((stop) => stop?.stop_status === "completed") &&
+      stops.some(isPendingWorkStop)
+  )
+}
+
+function buildRemainingRouteDetail(route, stops) {
+  if (!route || !shouldFocusRemainingRoute(route, route?.stops || [])) return route
+  return {
+    ...route,
+    stops,
+  }
+}
 
 function toOptionalNumber(value) {
   return Number.isFinite(value) ? value : null
@@ -448,6 +473,8 @@ function IssueModal({ mode, onClose, onSubmit, loading }) {
   const [alsoUnavailable, setAlsoUnavailable] = useState(false)
   const isEmergency = mode === "interrupt"
   const autoUnavailable = isEmergency && ["accident", "medical_emergency"].includes(issueType)
+  const selectedIssue = ISSUE_TYPES.find((item) => item.value === issueType) || ISSUE_TYPES[0]
+  const reasonForSubmit = reason.trim() || t(selectedIssue.labelKey, selectedIssue.fallback)
 
   function handleAddFiles(event) {
     const selectedFiles = Array.from(event.target.files || []).filter((file) => file.type.startsWith("image/"))
@@ -500,7 +527,7 @@ function IssueModal({ mode, onClose, onSubmit, loading }) {
 
           <label className="block">
             <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-              {t("common.reason", "Reason")}
+              {t("common.reason", "Reason")} <span className="font-medium text-slate-400">({t("common.optional", "optional")})</span>
             </span>
             <textarea
               value={reason}
@@ -557,8 +584,8 @@ function IssueModal({ mode, onClose, onSubmit, loading }) {
           </button>
           <button
             type="button"
-            onClick={() => onSubmit({ reason, issue_type: issueType, evidenceFiles: proofFiles, also_unavailable: alsoUnavailable || autoUnavailable })}
-            disabled={loading || !reason.trim() || !proofFiles.length}
+            onClick={() => onSubmit({ reason: reasonForSubmit, issue_type: issueType, evidenceFiles: proofFiles, also_unavailable: alsoUnavailable || autoUnavailable })}
+            disabled={loading || !proofFiles.length}
             className={`min-h-12 rounded-2xl border px-5 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-100 disabled:text-slate-400 dark:disabled:border-slate-700 dark:disabled:bg-transparent dark:disabled:text-slate-500 ${
               isEmergency
                 ? "border-rose-300 bg-rose-50 text-rose-700 ring-1 ring-rose-200 hover:bg-rose-100 dark:bg-transparent dark:text-rose-100 dark:ring-rose-300/70 dark:hover:bg-rose-400/10"
@@ -579,38 +606,48 @@ function IssueModal({ mode, onClose, onSubmit, loading }) {
 
 function AssignmentSheet({ route, nextStop, serviceDate, onClose, onReview, onReject, onStart, loading }) {
   const { t, language } = usePreferences()
+  const routeStops = route?.stops || []
+  const remainingStopCount = routeStops.filter(isPendingWorkStop).length
+  const totalStopCount = routeStops.length
+  const focusRemainingRoute = shouldFocusRemainingRoute(route, routeStops)
 
   return (
-    <div className="fixed inset-0 z-[75] flex items-end justify-center overflow-y-auto bg-slate-950/45 px-3 pb-[calc(env(safe-area-inset-bottom)+5.25rem)] pt-[calc(env(safe-area-inset-top)+4.25rem)] sm:items-center sm:px-4 sm:py-6">
-      <div className="relative max-h-[calc(100dvh-10rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-full max-w-2xl overflow-y-auto rounded-[24px] border border-slate-200/80 bg-white p-4 shadow-2xl dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-[0_28px_80px_rgba(0,0,0,0.38)] sm:max-h-[calc(100dvh-3rem)] sm:rounded-[28px] sm:p-6">
+    <div className="driver-mobile-assignment-overlay fixed inset-0 z-[75] flex items-end justify-center overflow-y-auto bg-slate-950/45 px-3 pb-[calc(env(safe-area-inset-bottom)+5.25rem)] pt-[calc(env(safe-area-inset-top)+4.25rem)] sm:items-center sm:px-4 sm:py-6">
+      <div className="driver-mobile-assignment-panel relative max-h-[calc(100dvh-10rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-full max-w-2xl overflow-y-auto rounded-[24px] border border-slate-200/80 bg-white p-4 shadow-2xl dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-[0_28px_80px_rgba(0,0,0,0.38)] sm:max-h-[calc(100dvh-3rem)] sm:rounded-[28px] sm:p-6">
         <button
           type="button"
           onClick={onClose}
-          className="absolute right-4 top-4 inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+          className="driver-mobile-assignment-close absolute right-4 top-4 inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
           aria-label={t("common.close", "Close")}
         >
           <DashboardIcon name="x" className="h-4 w-4" />
         </button>
-        <p className="pr-11 text-xs font-semibold uppercase tracking-[0.2em] text-teal-700">
-          {route?.is_replacement_route
-            ? t("driver.replacement_assignment_badge", "Replacement Route")
-            : t("driver.assignment_badge", "New Assignment")}
-        </p>
-        <h2 className="mt-2 pr-10 text-2xl font-semibold text-slate-950 dark:text-white sm:text-3xl">
-          {t("driver.assignment_title", "Your route is ready")}
-        </h2>
-        <p className="mt-3 text-sm leading-6 text-slate-500 dark:text-slate-400">
-          {t(
-            route?.is_replacement_route ? "driver.replacement_assignment_desc" : "driver.assignment_desc",
-            route?.is_replacement_route
-              ? "This route was reassigned from an earlier service date. Please confirm whether you accept this route."
-              : "Review the route summary first. Because the current system starts the route when you accept it, the main action below will immediately begin execution."
-          )}
-        </p>
+        <div className="driver-mobile-assignment-header">
+          <p className="pr-11 text-xs font-semibold uppercase tracking-[0.2em] text-teal-700">
+            {route?.is_replacement_route
+              ? t("driver.replacement_assignment_badge", "Replacement Route")
+              : t("driver.assignment_badge", "New Assignment")}
+          </p>
+          <h2 className="mt-2 pr-10 text-2xl font-semibold text-slate-950 dark:text-white sm:text-3xl">
+            {t("driver.assignment_title", "Your route is ready")}
+          </h2>
+          <p className="mt-3 text-sm leading-6 text-slate-500 dark:text-slate-400">
+            {t(
+              route?.is_replacement_route ? "driver.replacement_assignment_desc" : "driver.assignment_desc",
+              route?.is_replacement_route
+                ? "This route was reassigned from an earlier service date. Please confirm whether you accept this route."
+                : "Review the route summary first. Because the current system starts the route when you accept it, the main action below will immediately begin execution."
+            )}
+          </p>
+        </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-2 sm:mt-5 sm:gap-3 lg:grid-cols-4">
+        <div className="driver-mobile-assignment-stats mt-4 grid grid-cols-2 gap-2 sm:mt-5 sm:gap-3 lg:grid-cols-4">
           <StatTile label={t("driver.route_code", "Route")} value={route?.route_code || "-"} tone="teal" />
-          <StatTile label={t("driver.total_stops", "Stops")} value={route?.stops?.length || 0} tone="amber" />
+          <StatTile
+            label={focusRemainingRoute ? t("driver.remaining_stops_label", "Remaining Stops") : t("driver.total_stops", "Stops")}
+            value={focusRemainingRoute ? `${remainingStopCount} / ${totalStopCount}` : totalStopCount}
+            tone="amber"
+          />
           <StatTile label={t("route_opt.distance", "Distance")} value={route ? `${route.total_distance_km ?? 0} km` : "-"} tone="sky" />
           <StatTile
             label={route?.is_replacement_route ? t("driver.original_service_date", "Original Service Date") : t("driver.service_date", "Service Date")}
@@ -620,17 +657,17 @@ function AssignmentSheet({ route, nextStop, serviceDate, onClose, onReview, onRe
         </div>
         {route?.is_replacement_route ? (
           <p className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800">
-            {t("driver.assigned_today", "Assigned today")}: {route?.assigned_at ? formatDateTime(route.assigned_at, language).split(",")[0] : serviceDate || "-"}
+            {t("driver.assigned_date", "Assigned date")}: {route?.assigned_at ? formatDateTime(route.assigned_at, language).split(",")[0] : serviceDate || "-"}
           </p>
         ) : null}
 
-        <div className="mt-4 rounded-[20px] border border-slate-100 bg-slate-50 p-3 dark:border-slate-700/70 dark:bg-slate-950 sm:mt-5 sm:rounded-[24px] sm:p-4">
+        <div className="driver-mobile-assignment-stop mt-4 rounded-[20px] border border-slate-100 bg-slate-50 p-3 dark:border-slate-700/70 dark:bg-slate-950 sm:mt-5 sm:rounded-[24px] sm:p-4">
           <p className="text-sm font-semibold text-slate-900 dark:text-white">{t("driver.first_stop", "First Stop")}</p>
           <p className="mt-2 text-lg font-semibold text-slate-950 dark:text-white">{nextStop?.node_name || "-"}</p>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{nextStop?.location || "-"}</p>
         </div>
 
-        <div className="sticky bottom-0 -mx-4 mt-4 flex flex-col-reverse gap-2 border-t border-slate-100 bg-white/95 px-4 pb-1 pt-3 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95 sm:static sm:mx-0 sm:mt-6 sm:flex-row sm:justify-end sm:gap-3 sm:border-t-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-0">
+        <div className="driver-mobile-assignment-actions sticky bottom-0 -mx-4 mt-4 flex flex-col-reverse gap-2 border-t border-slate-100 bg-white/95 px-4 pb-1 pt-3 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95 sm:static sm:mx-0 sm:mt-6 sm:flex-row sm:justify-end sm:gap-3 sm:border-t-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-0">
           <button
             type="button"
             onClick={onReview}
@@ -998,6 +1035,9 @@ function LocationSharingOverlay({
 
 function AssignmentPreparationCard({ route, nextStop, progressPercent, completedStops, totalStops, onOpenRoute, onStart, onReject, starting, canReject }) {
   const { t } = usePreferences()
+  const routeStops = route?.stops || []
+  const remainingStopCount = routeStops.filter(isPendingWorkStop).length
+  const focusRemainingRoute = shouldFocusRemainingRoute(route, routeStops)
 
   return (
     <div className="grid gap-4 xl:grid-cols-[1.15fr_0.85fr]">
@@ -1017,7 +1057,11 @@ function AssignmentPreparationCard({ route, nextStop, progressPercent, completed
 
         <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <StatTile label={t("driver.route_code", "Route")} value={route?.route_code || "-"} tone="teal" />
-          <StatTile label={t("driver.total_stops", "Total Stops")} value={totalStops} tone="amber" />
+          <StatTile
+            label={focusRemainingRoute ? t("driver.remaining_stops_label", "Remaining Stops") : t("driver.total_stops", "Total Stops")}
+            value={focusRemainingRoute ? `${remainingStopCount} / ${totalStops}` : totalStops}
+            tone="amber"
+          />
           <StatTile label={t("route_opt.distance", "Distance")} value={`${route?.total_distance_km ?? 0} km`} tone="sky" />
           <StatTile label={t("driver.progress", "Progress")} value={`${progressPercent}%`} hint={`${completedStops}/${totalStops}`} tone="indigo" />
         </div>
@@ -1070,6 +1114,7 @@ function AssignmentPreparationCard({ route, nextStop, progressPercent, completed
 
 function ActiveMissionCard({
   activeRoute,
+  displayRouteDetail,
   nextStop,
   completedStops,
   remainingStops,
@@ -1182,7 +1227,7 @@ function ActiveMissionCard({
       <div className="space-y-4">
         <ContentCard className="p-0 overflow-hidden">
           <div className="h-[280px]">
-            <RouteExecutionMap routeDetail={activeRoute} compact progressMode={mapProgressMode} />
+            <RouteExecutionMap routeDetail={displayRouteDetail || activeRoute} compact progressMode={mapProgressMode} />
           </div>
         </ContentCard>
 
@@ -1334,12 +1379,16 @@ function MobileDashboardHome({
 
 function MobileRoutePanel({
   activeRoute,
+  displayRouteDetail,
   nextStop,
   routeStops,
   completedStops,
   remainingStops,
+  totalStops,
+  focusRemainingRoute = false,
   submitting,
   mapProgressMode = "manual",
+  onStart,
   onArrive,
   onCloseRoute,
   onIssue,
@@ -1356,6 +1405,9 @@ function MobileRoutePanel({
   const timelineCardRef = useRef(null)
   const currentStopRef = useRef(null)
   const nextDistance = nextStop?.distance_from_prev_km ?? activeRoute?.remaining_distance_km ?? activeRoute?.total_distance_km ?? 0
+  const routeStatus = activeRoute?.route_status
+  const isPendingConfirmation = routeStatus === "pending_driver_confirmation"
+  const routeIsStarted = ["in_progress", "pickup_completed"].includes(routeStatus)
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
@@ -1391,7 +1443,7 @@ function MobileRoutePanel({
       <section className="driver-mobile-route-stats">
         <div>
           <span>{t("driver.completed", "Completed")}</span>
-          <strong>{completedStops} / {routeStops.length || 0}</strong>
+          <strong>{completedStops} / {totalStops || routeStops.length || 0}</strong>
         </div>
         <div>
           <span>{t("driver.remaining", "Remaining")}</span>
@@ -1404,11 +1456,28 @@ function MobileRoutePanel({
       </section>
 
       <section ref={currentStopCardRef} className="driver-mobile-current-stop relative">
+        {focusRemainingRoute ? (
+          <p className="mb-3 rounded-2xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-semibold leading-5 text-sky-800">
+            {t("driver.remaining_route_notice", "Previous driver completed {done} stops. Continue the remaining {remaining} stops.", {
+              done: completedStops,
+              remaining: remainingStops,
+            })}
+          </p>
+        ) : null}
         <div className="mb-3 flex items-center justify-between gap-2">
           <span className="driver-mobile-current-badge whitespace-nowrap">
-            {t("driver.current_stop", "Current Stop")}
+            {isPendingConfirmation
+              ? t("driver.first_stop", "First Stop")
+              : t("driver.current_stop", "Current Stop")}
           </span>
-          {onEnableLocation ? (
+          {isPendingConfirmation ? (
+            <span
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sky-50 text-sky-600 ring-1 ring-sky-200 dark:bg-sky-500/10 dark:text-sky-300 dark:ring-sky-400/40"
+              title={t("driver.waiting_to_start", "Waiting to start")}
+            >
+              <DashboardIcon name="clipboard" className="h-4 w-4" />
+            </span>
+          ) : routeIsStarted && onEnableLocation ? (
             <button
               type="button"
               onClick={locationActive ? undefined : onEnableLocation}
@@ -1442,7 +1511,7 @@ function MobileRoutePanel({
 
         <div className="driver-mobile-route-map-area">
           <div className={`driver-mobile-map-frame relative${mapExpanded ? " expanded" : ""}`}>
-            <RouteExecutionMap routeDetail={activeRoute} compact progressMode={mapProgressMode} />
+            <RouteExecutionMap routeDetail={displayRouteDetail || activeRoute} compact progressMode={mapProgressMode} />
             <button
               type="button"
               onClick={() => setMapExpanded((current) => !current)}
@@ -1464,17 +1533,31 @@ function MobileRoutePanel({
               {t("driver.open_navigation_maps", "Open Navigation (Maps)")}
             </button>
 
-            <button
-              type="button"
-              onClick={onArrive}
-              disabled={!nextStop || submitting === "confirm"}
-              className="driver-mobile-complete-button"
-            >
-              <DashboardIcon name="check" />
-              {submitting === "confirm"
-                ? t("common.processing", "Processing...")
-                : t("driver.confirm_pickup", "Confirm Pickup")}
-            </button>
+            {isPendingConfirmation ? (
+              <button
+                type="button"
+                onClick={onStart}
+                disabled={submitting === "start"}
+                className="driver-mobile-complete-button"
+              >
+                <DashboardIcon name="route" />
+                {submitting === "start"
+                  ? t("common.processing", "Processing...")
+                  : t("driver.accept_and_start", "Accept & Start Route")}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onArrive}
+                disabled={!nextStop || submitting === "confirm"}
+                className="driver-mobile-complete-button"
+              >
+                <DashboardIcon name="check" />
+                {submitting === "confirm"
+                  ? t("common.processing", "Processing...")
+                  : t("driver.confirm_pickup", "Confirm Pickup")}
+              </button>
+            )}
 
             {canCloseRoute ? (
               <button
@@ -1634,19 +1717,43 @@ function MobileHistoryCalendarModal({ value, onChange, onClose, language, histor
 function getMobileHistoryStatus(route) {
   const status = String(route?.route_status || "").toLowerCase()
   const issueCount = Number(route?.issue_count ?? route?.issues_count ?? route?.route_issue_count ?? 0)
-  if (issueCount > 0 || ["interrupted", "cancelled", "rejected"].includes(status)) {
-    return { icon: "alert", tone: "issue" }
+
+  if (["pending_driver_confirmation", "confirmed"].includes(status)) {
+    return { icon: "clipboard", tone: "waiting" }
   }
   if (["in_progress", "pickup_completed"].includes(status)) {
     return { icon: "clock", tone: "active" }
   }
-  if (["pending_driver_confirmation", "confirmed"].includes(status)) {
-    return { icon: "clipboard", tone: "waiting" }
-  }
   if (status === "completed") {
     return { icon: "check", tone: "completed" }
   }
+  if (issueCount > 0 || ["interrupted", "cancelled", "rejected"].includes(status)) {
+    return { icon: "alert", tone: "issue" }
+  }
   return { icon: "clipboard", tone: "pending" }
+}
+
+function formatRouteIssueSummary(route, t) {
+  const type = String(route?.latest_issue_type || "").trim()
+  const note = String(route?.latest_issue_note || "").trim()
+  if (!type && !note) return ""
+
+  const labels = {
+    driver_emergency_stop: t("driver.issue_driver_emergency_stop", "Emergency Stop"),
+    driver_rejected_route: t("driver.issue_driver_rejected_route", "Route Rejected"),
+    driver_cannot_continue: t("driver.issue_driver_cannot_continue", "Cannot Continue"),
+    driver_unavailable: t("driver.issue_route_reassignment", "Route reassignment"),
+    vehicle_problem: t("driver.issue_vehicle", "Vehicle problem"),
+    accident: t("driver.issue_accident", "Accident or safety incident"),
+    medical_emergency: t("driver.issue_medical", "Medical emergency"),
+    other: t("driver.issue_other", "Other"),
+    "Lokasi Tutup": t("driver.pickup_issue_location_closed", "Location closed"),
+    "Akses Terhalang": t("driver.pickup_issue_access_blocked", "Access blocked"),
+    "Kendaraan Rusak": t("driver.pickup_issue_vehicle_broken", "Vehicle issue"),
+    "Lainnya": t("driver.pickup_issue_other", "Other"),
+  }
+
+  return labels[type] || note || type.replaceAll("_", " ")
 }
 
 function MobileHistoryPanel({
@@ -1655,7 +1762,6 @@ function MobileHistoryPanel({
   onDateChange,
   onShowAllHistory,
   onOpenRoute,
-  onOpenSelectedDate,
   openingRouteId,
   language,
   t,
@@ -1669,7 +1775,6 @@ function MobileHistoryPanel({
   const visibleRoutes = selectedServiceDate
     ? routes.filter((route) => route.service_date === selectedServiceDate)
     : routes
-  const firstRoute = visibleRoutes[0] || null
   const groupedRoutes = useMemo(() => {
     const groups = []
     const groupIndex = new Map()
@@ -1698,21 +1803,9 @@ function MobileHistoryPanel({
         <div>
           <span>{t("driver.pick_date", "Pick Date")}</span>
           <div className="driver-mobile-history-date-row">
-            <button
-              type="button"
-              onClick={() => firstRoute && onOpenSelectedDate(firstRoute)}
-              disabled={!firstRoute || openingRouteId === "__date__"}
-              className={`driver-mobile-history-date-trigger${openingRouteId === "__date__" ? " loading" : ""}`}
-            >
-              {openingRouteId === "__date__" ? (
-                <>
-                  <span className="driver-mobile-loading-spinner" aria-hidden="true" />
-                  {t("driver.loading_route", "Membuka rute...")}
-                </>
-              ) : (
-                selectedServiceDate ? formatServiceDate(selectedServiceDate, language) : t("driver.all_history", "Semua History")
-              )}
-            </button>
+            <p className="driver-mobile-history-date-trigger">
+              {selectedServiceDate ? formatServiceDate(selectedServiceDate, language) : t("driver.all_history", "Semua History")}
+            </p>
             <div className="driver-mobile-history-picker-shell">
               <button
                 type="button"
@@ -1755,6 +1848,7 @@ function MobileHistoryPanel({
             <div className="driver-mobile-history-month-list">
               {group.routes.map((route) => {
                 const statusIcon = getMobileHistoryStatus(route)
+                const issueSummary = formatRouteIssueSummary(route, t)
                 return (
                   <button
                     key={route.route_id || `${route.route_code}-${route.service_date}`}
@@ -1769,7 +1863,9 @@ function MobileHistoryPanel({
                       <p>
                         {openingRouteId === route.route_id
                           ? t("driver.loading_route", "Membuka rute...")
-                          : `${route.total_stops ?? 0} Stops • ${route.total_distance_km ?? 0} km • ${route.vehicle_code || "-"}`}
+                          : issueSummary
+                            ? `${issueSummary} • ${route.total_stops ?? 0} Stops • ${route.total_distance_km ?? 0} km`
+                            : `${route.total_stops ?? 0} Stops • ${route.total_distance_km ?? 0} km • ${route.vehicle_code || "-"}`}
                       </p>
                     </div>
                     <span className={`driver-mobile-history-status-icon ${statusIcon.tone}`}>
@@ -1826,10 +1922,10 @@ function buildDriverNotificationItem(item, index, language, t) {
 
   const localized = {
     replacement_route_assigned: {
-      title: t("driver.notification_replacement_title", "Replacement route assigned"),
+      title: t("driver.notification_replacement_title", "Route reassigned to you"),
       body: t(
         "driver.notification_replacement_body",
-        "Replacement route assigned: {route} for {area}. Original service date: {date}.",
+        "Route reassigned to you: {route} for {area}. Original service date: {date}. Use this date to find the route in History.",
         { route: routeCode, area: areaLabel, date: item.original_service_date || "-" }
       ),
     },
@@ -1865,21 +1961,20 @@ function buildDriverNotificationItem(item, index, language, t) {
   }
 }
 
-function MobileNotificationsPanel({ notifications = [], language, t, readIds = [], onOpen }) {
+function MobileNotificationsPanel({ notifications = [], language, t, onOpen }) {
   const items = notifications.map((item, index) => buildDriverNotificationItem(item, index, language, t))
-  const unreadCount = items.filter((item) => !readIds.includes(item.id)).length
 
   return (
     <div className="driver-mobile-notifications md:hidden">
       <div className="flex items-center justify-between gap-4">
         <p className="driver-mobile-section-title">{t("driver.latest_notifications", "Latest Notifications")}</p>
-        <span>{unreadCount > 0 ? t("driver.notifications_unread_count", "{count} unread", { count: unreadCount }) : `${items.length} ${t("driver.notifications_count", "Updates")}`}</span>
+        <span>{items.length} {t("driver.notifications_count", "Updates")}</span>
       </div>
       {items.length ? items.map((item) => (
         <article key={item.id} className={item.tone} onClick={() => onOpen?.(item)} role="button" tabIndex={0}>
           <div className="flex items-start justify-between gap-4">
             <h3>{item.title}</h3>
-            <span>{readIds.includes(item.id) ? item.time : t("driver.notification_unread", "Unread")}</span>
+            <span>{item.time}</span>
           </div>
           <p>{item.body}</p>
         </article>
@@ -1897,6 +1992,7 @@ function MobileNotificationsPanel({ notifications = [], language, t, readIds = [
 
 function RouteExecutionPanel({
   activeRoute,
+  displayRouteDetail,
   nextStop,
   routeStops,
   completedStops,
@@ -1914,6 +2010,8 @@ function RouteExecutionPanel({
   canCloseRoute,
 }) {
   const { t } = usePreferences()
+  const totalStops = activeRoute?.stops?.length || routeStops.length
+  const focusRemainingRoute = shouldFocusRemainingRoute(activeRoute, activeRoute?.stops || routeStops)
 
   return (
     <div className="grid gap-4 xl:grid-cols-[1.15fr_0.85fr]">
@@ -1952,7 +2050,11 @@ function RouteExecutionPanel({
             <StatTile label={t("driver.assigned_vehicle", "Assigned Vehicle")} value={[activeRoute?.vehicle_code || "-", activeRoute?.vehicle_plate].filter(Boolean).join(" • ")} tone="teal" />
             <StatTile label={t("route_opt.cluster", "Cluster")} value={activeRoute?.cluster_code || "-"} tone="indigo" />
             <StatTile label={t("route_opt.distance", "Distance")} value={activeRoute ? `${activeRoute.total_distance_km ?? 0} km` : "-"} tone="sky" />
-            <StatTile label={t("driver.total_stops", "Total Stops")} value={routeStops.length} tone="amber" />
+            <StatTile
+              label={focusRemainingRoute ? t("driver.remaining_stops_label", "Remaining Stops") : t("driver.total_stops", "Total Stops")}
+              value={focusRemainingRoute ? `${routeStops.length} / ${totalStops}` : routeStops.length}
+              tone="amber"
+            />
           </div>
 
           <div className="mt-5">
@@ -1964,7 +2066,7 @@ function RouteExecutionPanel({
               <div className="h-full rounded-full bg-teal-600" style={{ width: `${progressPercent}%` }} />
             </div>
             <p className="mt-2 text-sm text-slate-500">
-              {t("driver.progress_hint", "{done}/{total} stops completed", { done: completedStops, total: routeStops.length })}
+              {t("driver.progress_hint", "{done}/{total} stops completed", { done: completedStops, total: totalStops })}
             </p>
           </div>
         </ContentCard>
@@ -1980,7 +2082,7 @@ function RouteExecutionPanel({
               </h3>
             </div>
             <p className="text-sm font-semibold text-slate-600">
-              {t("driver.progress_hint", "{done}/{total} stops completed", { done: completedStops, total: routeStops.length })}
+              {t("driver.progress_hint", "{done}/{total} stops completed", { done: completedStops, total: totalStops })}
             </p>
           </div>
 
@@ -2022,7 +2124,7 @@ function RouteExecutionPanel({
 
         <ContentCard className="p-0 overflow-hidden">
           <div className="h-[280px]">
-            <RouteExecutionMap routeDetail={activeRoute} compact progressMode={mapProgressMode} />
+            <RouteExecutionMap routeDetail={displayRouteDetail || activeRoute} compact progressMode={mapProgressMode} />
           </div>
         </ContentCard>
 
@@ -2033,7 +2135,7 @@ function RouteExecutionPanel({
           <div className="mt-4 space-y-3">
             <InfoRow label={t("driver.completed", "Completed")} value={completedStops} />
             <InfoRow label={t("driver.remaining", "Remaining")} value={activeRoute ? remainingStops : 0} />
-            <InfoRow label={t("driver.total_stops", "Total Stops")} value={routeStops.length} />
+            <InfoRow label={t("driver.total_stops", "Total Stops")} value={totalStops} />
           </div>
           <div className="mt-4 grid gap-3">
             {canCloseRoute ? (
@@ -2189,12 +2291,18 @@ function DriverDashboardContent({ currentLocation }) {
   const unfinishedPreviousRoutes = dashboard?.unfinished_previous_routes || []
   const nextStop = dashboard?.next_stop || null
   const routeStops = activeRoute?.stops || []
+  const focusRemainingRoute = shouldFocusRemainingRoute(activeRoute, routeStops)
+  const visibleRouteStops = focusRemainingRoute ? routeStops.filter(isPendingWorkStop) : routeStops
+  const focusedRouteDetail = useMemo(
+    () => buildRemainingRouteDetail(activeRoute, visibleRouteStops),
+    [activeRoute, visibleRouteStops]
+  )
   const availableServiceDates = useMemo(
     () => dashboard?.available_service_dates || [],
     [dashboard?.available_service_dates]
   )
   const completedStops = routeStops.filter((stop) => stop.stop_status === "completed").length
-  const remainingStops = routeStops.filter((stop) => stop.stop_status !== "completed").length
+  const remainingStops = routeStops.filter(isPendingWorkStop).length
   const progressPercent = routeStops.length ? Math.round((completedStops / routeStops.length) * 100) : 0
   const canCloseRoute = Boolean(activeRoute && activeRoute.route_status === "pickup_completed")
   const canReject = Boolean(activeRoute && !["in_progress", "pickup_completed", "completed"].includes(activeRoute.route_status))
@@ -2231,7 +2339,6 @@ function DriverDashboardContent({ currentLocation }) {
     () => (dashboard?.notifications || []).map((item, index) => buildDriverNotificationItem(item, index, language, t)),
     [dashboard?.notifications, language, t]
   )
-  const unreadNotificationCount = notificationItems.filter((item) => !notificationReadIds.includes(item.id)).length
   const driverName = driverProfile.full_name || user?.full_name || user?.username || t("role.driver", "Driver")
   const driverSiteLabel = formatSiteLabel(driverProfile.site || user?.site)
   const routeModuleEnabled = canAccessEcoBaliRouteModule({ site: driverProfile.site || user?.site })
@@ -2242,6 +2349,7 @@ function DriverDashboardContent({ currentLocation }) {
   const showAssignmentSheet = Boolean(
     activeRoute &&
       activeRoute.route_status === "pending_driver_confirmation" &&
+      !historyRoutePreview &&
       dismissedAssignmentRouteId !== activeRoute.route_id &&
       ["dashboard", "route"].includes(activePanel)
   )
@@ -2607,17 +2715,6 @@ function DriverDashboardContent({ currentLocation }) {
     const flatHistory = dashboard?.route_history_flat || []
     return flatHistory.find((route) => route.route_id === historyRoutePreview.route_id) || historyRoutePreview
   }, [dashboard?.route_history_flat, historyRoutePreview])
-  const currentMonthCompletedRoutes = useMemo(() => {
-    const now = new Date()
-    const currentMonth = now.getMonth()
-    const currentYear = now.getFullYear()
-    return (dashboard?.route_history_flat || []).filter((route) => {
-      if (route.route_status !== "completed") return false
-      const finishedDate = route.finished_at ? new Date(route.finished_at) : new Date(route.service_date)
-      if (Number.isNaN(finishedDate.getTime())) return false
-      return finishedDate.getMonth() === currentMonth && finishedDate.getFullYear() === currentYear
-    }).length
-  }, [dashboard?.route_history_flat])
 
   async function handleOpenHistoryRoute(route, source = "list") {
     if (!route) return
@@ -2821,7 +2918,6 @@ function DriverDashboardContent({ currentLocation }) {
             onDateChange={(event) => setHistoryFilterDate(event.target.value)}
             onShowAllHistory={() => setHistoryFilterDate("")}
             onOpenRoute={(route) => handleOpenHistoryRoute(route, "list")}
-            onOpenSelectedDate={(route) => handleOpenHistoryRoute(route, "date")}
             openingRouteId={historyOpeningRouteId}
             language={language}
             t={t}
@@ -2862,8 +2958,8 @@ function DriverDashboardContent({ currentLocation }) {
                               <div className="flex flex-wrap items-center gap-2">
                                 {route.has_warning ? (
                                   <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-700">
-                                    {route.issue_count > 0
-                                      ? t("driver.issue_report_badge", "{count} report", { count: route.issue_count })
+                                    {formatRouteIssueSummary(route, t)
+                                      ? formatRouteIssueSummary(route, t)
                                       : t("driver.warning_badge", "Needs Review")}
                                   </span>
                                 ) : null}
@@ -2874,7 +2970,7 @@ function DriverDashboardContent({ currentLocation }) {
                             <div className="mt-4 grid gap-2 text-sm text-slate-600 sm:grid-cols-2 xl:grid-cols-3">
                               <span>{t("driver.completed", "Completed")}: <strong className="text-slate-900">{route.completed_stops ?? 0}/{route.total_stops ?? 0}</strong></span>
                               <span>{t("route_opt.distance", "Distance")}: <strong className="text-slate-900">{route.total_distance_km ?? 0} km</strong></span>
-                              <span>{t("driver.issue_count", "Issues")}: <strong className="text-slate-900">{route.issue_count ?? 0}</strong></span>
+                              <span>{t("driver.issue_latest", "Latest Issue")}: <strong className="text-slate-900">{formatRouteIssueSummary(route, t) || "-"}</strong></span>
                               <span>{t("driver.started_at", "Started")}: <strong className="text-slate-900">{formatDateTime(route.started_at, language)}</strong></span>
                               <span>{t("driver.finished_at", "Finished")}: <strong className="text-slate-900">{formatDateTime(route.finished_at, language)}</strong></span>
                             </div>
@@ -2898,7 +2994,6 @@ function DriverDashboardContent({ currentLocation }) {
             notifications={dashboard?.notifications || []}
             language={language}
             t={t}
-            readIds={notificationReadIds}
             onOpen={openDriverNotification}
           />
           <div className="hidden md:block">
@@ -2930,7 +3025,7 @@ function DriverDashboardContent({ currentLocation }) {
                       <div className="flex items-start justify-between gap-4">
                         <p className="font-semibold text-slate-900">{item.title}</p>
                         <span className={`rounded-full px-3 py-1 text-xs font-semibold ${unread ? "bg-teal-100 text-teal-700" : "bg-slate-100 text-slate-500"}`}>
-                          {unread ? t("driver.notification_unread", "Unread") : item.time}
+                          {item.time}
                         </span>
                       </div>
                       <p className="mt-2 text-sm leading-6 text-slate-500">{item.body}</p>
@@ -2978,8 +3073,8 @@ function DriverDashboardContent({ currentLocation }) {
                 <strong>{historicalRouteDetail.vehicle_code || "-"}</strong>
               </div>
               <div>
-                <span>{t("driver.issue_count", "Issues")}</span>
-                <strong>{historicalRouteDetail.issue_count ?? 0}</strong>
+                <span>{t("driver.issue_latest", "Latest Issue")}</span>
+                <strong>{formatRouteIssueSummary(historicalRouteDetail, t) || "-"}</strong>
               </div>
             </div>
             <button
@@ -3094,6 +3189,7 @@ function DriverDashboardContent({ currentLocation }) {
             />
             <ActiveMissionCard
               activeRoute={activeRoute}
+              displayRouteDetail={focusedRouteDetail}
               nextStop={nextStop}
               completedStops={completedStops}
               remainingStops={remainingStops}
@@ -3118,12 +3214,16 @@ function DriverDashboardContent({ currentLocation }) {
       <>
         <MobileRoutePanel
           activeRoute={activeRoute}
+          displayRouteDetail={focusedRouteDetail}
           nextStop={nextStop}
-          routeStops={routeStops}
+          routeStops={visibleRouteStops}
           completedStops={completedStops}
           remainingStops={remainingStops}
+          totalStops={routeStops.length}
+          focusRemainingRoute={focusRemainingRoute}
           submitting={submitting}
           mapProgressMode={mapProgressMode}
+          onStart={handleStartRoute}
           onArrive={() => setCompletionOpen(true)}
           onCloseRoute={handleCloseRoute}
           onIssue={() => setIssueMode(canInterrupt ? "interrupt" : "reject")}
@@ -3135,8 +3235,9 @@ function DriverDashboardContent({ currentLocation }) {
         <div className="hidden md:block">
           <RouteExecutionPanel
             activeRoute={activeRoute}
+            displayRouteDetail={focusedRouteDetail}
             nextStop={nextStop}
-            routeStops={routeStops}
+            routeStops={visibleRouteStops}
             completedStops={completedStops}
             remainingStops={remainingStops}
             progressPercent={progressPercent}
@@ -3181,11 +3282,9 @@ function DriverDashboardContent({ currentLocation }) {
           : activePanel === "profile"
           ? `${driverName} • ${driverProfile?.driver_code || "Driver Profile"}`
           : activePanel === "history"
-          ? t("driver.month_completed_summary", "This Month: {count} Routes Completed", { count: currentMonthCompletedRoutes })
+          ? ""
           : activePanel === "notifications"
-          ? unreadNotificationCount > 0
-            ? t("driver.notifications_unread_count", "{count} unread", { count: unreadNotificationCount })
-            : t("driver.notification_updates_summary", "{count} Route Updates", { count: notificationItems.length })
+          ? t("driver.notification_updates_summary", "{count} Route Updates", { count: notificationItems.length })
           : t("driver.account_label", "Operational Driver")
       }
     >

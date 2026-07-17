@@ -30,6 +30,51 @@ import {
   runRouteOptimization,
 } from "../../lib/routeApi"
 
+const ROUTE_OPTIMIZATION_CACHE_TTL_MS = 60_000
+const ROUTE_OPTIMIZATION_CACHE_INVALIDATION_KEY = "route_optimization_cache_invalidated_dates"
+const routeOptimizationRunCache = new Map()
+
+function getRouteOptimizationCacheKey(serviceDate) {
+  return serviceDate || "__no_service_date__"
+}
+
+function getCachedOptimizationRun(serviceDate) {
+  const cacheEntry = routeOptimizationRunCache.get(getRouteOptimizationCacheKey(serviceDate))
+  if (!cacheEntry) return null
+  if (Date.now() - cacheEntry.cachedAt > ROUTE_OPTIMIZATION_CACHE_TTL_MS) {
+    routeOptimizationRunCache.delete(getRouteOptimizationCacheKey(serviceDate))
+    return null
+  }
+  return cacheEntry.run
+}
+
+function setCachedOptimizationRun(serviceDate, run) {
+  if (!serviceDate || !run) return
+  routeOptimizationRunCache.set(getRouteOptimizationCacheKey(serviceDate), {
+    cachedAt: Date.now(),
+    run,
+  })
+}
+
+function clearOptimizationCache(serviceDate) {
+  if (serviceDate) {
+    routeOptimizationRunCache.delete(getRouteOptimizationCacheKey(serviceDate))
+    return
+  }
+  routeOptimizationRunCache.clear()
+}
+
+function consumeRouteOptimizationInvalidations() {
+  try {
+    const raw = window.sessionStorage.getItem(ROUTE_OPTIMIZATION_CACHE_INVALIDATION_KEY)
+    const dates = JSON.parse(raw || "[]")
+    window.sessionStorage.removeItem(ROUTE_OPTIMIZATION_CACHE_INVALIDATION_KEY)
+    return Array.isArray(dates) ? dates.filter(Boolean) : []
+  } catch {
+    return []
+  }
+}
+
 function formatDateTime(value, language) {
   if (!value) return "-"
   return new Date(value).toLocaleString(language === "id" ? "id-ID" : "en-US", {
@@ -740,6 +785,10 @@ export default function RouteOptimizationPage() {
     })
   }, [])
 
+  useEffect(() => {
+    consumeRouteOptimizationInvalidations().forEach(clearOptimizationCache)
+  }, [])
+
   const loadPageData = useCallback(async () => {
     setLoading(true)
     setError("")
@@ -860,6 +909,14 @@ export default function RouteOptimizationPage() {
 
     const hydrateRunForSelectedDate = async () => {
       try {
+        const cachedRun = getCachedOptimizationRun(selectedServiceDate)
+        if (cachedRun && (!selectedRunId || cachedRun.run_id === selectedRunId)) {
+          resolvedRun = cachedRun
+          setCurrentRun(cachedRun)
+          setSelectedRunId(cachedRun.run_id)
+          return
+        }
+
         if (selectedRunId) {
           let explicitRun = null
           try {
@@ -872,6 +929,7 @@ export default function RouteOptimizationPage() {
           if (explicitRun?.service_date === selectedServiceDate) {
             resolvedRun = explicitRun
             setCurrentRun(explicitRun || null)
+            setCachedOptimizationRun(selectedServiceDate, explicitRun)
             return
           }
 
@@ -884,6 +942,7 @@ export default function RouteOptimizationPage() {
         resolvedRun = runForDate || null
         setCurrentRun(runForDate || null)
         setSelectedRunId(runForDate?.run_id || "")
+        setCachedOptimizationRun(selectedServiceDate, runForDate)
       } catch (err) {
         if (cancelled) return
         setError(
@@ -942,6 +1001,7 @@ export default function RouteOptimizationPage() {
           if (runResponse) {
             setCurrentRun(runResponse)
             setSelectedRunId(runResponse.run_id)
+            setCachedOptimizationRun(runResponse.service_date, runResponse)
             // Advance the marker only after a successful hydrate so a failed
             // fetch is retried on the next tick.
             lastPolledStatusRef.current = newStatus
@@ -1182,6 +1242,7 @@ export default function RouteOptimizationPage() {
     setSuccess("")
 
     try {
+      clearOptimizationCache(selectedServiceDate)
       const run = await createOptimizationRun({
         service_date: selectedServiceDate,
         trigger_type: "manual",
@@ -1192,6 +1253,7 @@ export default function RouteOptimizationPage() {
       const queuedRun = await generateClusters(run.run_id)
       setCurrentRun(queuedRun)
       setSelectedRunId(queuedRun.run_id)
+      setCachedOptimizationRun(queuedRun.service_date, queuedRun)
       setSuccess(
         t(
           "route_opt.success_generate_started",
@@ -1232,9 +1294,11 @@ export default function RouteOptimizationPage() {
     setSuccess("")
 
     try {
+      clearOptimizationCache(currentRun.service_date || selectedServiceDate)
       const optimizingRun = await runRouteOptimization(currentRun.run_id)
       setCurrentRun(optimizingRun)
       setSelectedRunId(optimizingRun.run_id)
+      setCachedOptimizationRun(optimizingRun.service_date, optimizingRun)
       setSuccess(
         t(
           "route_opt.success_optimization_started",
@@ -1268,10 +1332,12 @@ export default function RouteOptimizationPage() {
     setError("")
 
     try {
+      clearOptimizationCache(currentRun.service_date || selectedServiceDate)
       const refreshedRun = await getOptimizationRun(currentRun.run_id)
       const refreshedStatus = await getOptimizationStatus()
       setCurrentRun(refreshedRun)
       setSelectedRunId(refreshedRun.run_id)
+      setCachedOptimizationRun(refreshedRun.service_date, refreshedRun)
       setOptimizationStatus(refreshedStatus)
     } catch (err) {
       setError(
@@ -1305,6 +1371,7 @@ export default function RouteOptimizationPage() {
     setSuccess("")
 
     try {
+      clearOptimizationCache(selectedServiceDate)
       const result = await resetPickupBatch(selectedServiceDate)
       setCurrentRun(null)
       setSelectedRunId("")
@@ -1358,6 +1425,7 @@ export default function RouteOptimizationPage() {
     setSuccess("")
 
     try {
+      clearOptimizationCache(selectedServiceDate)
       const result = await validatePickupBatch(selectedServiceDate)
       setSuccess(
         t(
@@ -1385,10 +1453,12 @@ export default function RouteOptimizationPage() {
     setSuccess("")
 
     try {
+      clearOptimizationCache(currentRun.service_date || selectedServiceDate)
       await adjustCluster(adjustingCluster.cluster_id, payload)
       const refreshedRun = await getOptimizationRun(currentRun.run_id)
       setCurrentRun(refreshedRun)
       setSelectedRunId(refreshedRun.run_id)
+      setCachedOptimizationRun(refreshedRun.service_date, refreshedRun)
       setSuccess(
         t(
           "route_opt.success_adjust_applied",

@@ -10,6 +10,20 @@ import { getDrivers } from "../../lib/resourceApi"
 import { assignRouteDriver, getOptimizationRun, getRouteDetail, getRouteDriverRecommendations } from "../../lib/routeApi"
 import { usePreferences } from "../../hooks/usePreferences"
 
+const ROUTE_OPTIMIZATION_CACHE_INVALIDATION_KEY = "route_optimization_cache_invalidated_dates"
+
+function markRouteOptimizationCacheStale(serviceDate) {
+  if (!serviceDate) return
+  try {
+    const raw = window.sessionStorage.getItem(ROUTE_OPTIMIZATION_CACHE_INVALIDATION_KEY)
+    const dates = JSON.parse(raw || "[]")
+    const nextDates = [...new Set([...(Array.isArray(dates) ? dates : []), serviceDate])]
+    window.sessionStorage.setItem(ROUTE_OPTIMIZATION_CACHE_INVALIDATION_KEY, JSON.stringify(nextDates))
+  } catch {
+    // Cache invalidation is a convenience; assignment itself remains the source of truth.
+  }
+}
+
 function formatDateTime(value, language) {
   if (!value) return "-"
   return new Date(value).toLocaleString(language === "id" ? "id-ID" : "en-US", {
@@ -430,6 +444,7 @@ export default function RouteDetailPage() {
         getRouteDetail(routeDetail.route_id),
         getRouteDriverRecommendations(routeDetail.route_id),
       ])
+      markRouteOptimizationCacheStale(refreshed?.service_date || routeDetail?.service_date)
       setRouteDetail(refreshed)
       setDriverRecommendations(refreshedRecommendations?.recommended || [])
       setAllRankedDrivers(refreshedRecommendations?.all_ranked || [])
@@ -807,7 +822,7 @@ export default function RouteDetailPage() {
                       } else if (ranked.availability === "busy" && ranked.active_route_code) {
                         suffix = ` · ${t("route_detail.dropdown_in_route", "in route now (locked)")}`
                       } else {
-                        suffix = ` · #${ranked.rank} · ${t("route_detail.dropdown_score", "score")} ${ranked.score} · ${ranked.same_date_assignment_count} ${t("route_detail.dropdown_today", "routes today")}`
+                        suffix = ` · #${ranked.rank} · ${t("route_detail.dropdown_score", "score")} ${ranked.score} · ${ranked.same_date_assignment_count} ${t("route_detail.dropdown_today", "other routes on this date")}`
                       }
                     }
                     return (

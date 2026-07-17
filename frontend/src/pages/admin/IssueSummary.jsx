@@ -3,8 +3,40 @@ import { useNavigate, useSearchParams } from "react-router-dom"
 import AdminLayout from "../../components/layout/AdminLayout"
 import Button from "../../components/ui/Button"
 import Input from "../../components/ui/Input"
+import DashboardIcon from "../../components/layout/DashboardIcon"
 import { usePreferences } from "../../hooks/usePreferences"
-import { getRouteIssues } from "../../lib/routeApi"
+import { getRouteIssueEvidenceUrl, getRouteIssues } from "../../lib/routeApi"
+import { createSignedDocumentUrl } from "../../lib/storage"
+
+const EVIDENCE_URL_TIMEOUT_MS = 12000
+const UNRESOLVED_EVIDENCE_PREFIX = "storage-ref:"
+
+function withTimeout(promise, timeoutMs = EVIDENCE_URL_TIMEOUT_MS) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => {
+      window.setTimeout(() => reject(new Error("Evidence URL timeout")), timeoutMs)
+    }),
+  ])
+}
+
+async function resolveEvidenceUrl(reference) {
+  if (!reference) return ""
+  const normalizedReference = String(reference)
+  if (/^https?:\/\//i.test(normalizedReference)) return normalizedReference
+
+  try {
+    return await withTimeout(getRouteIssueEvidenceUrl(normalizedReference))
+  } catch {
+    // Fall back to client-side signing for older deployments.
+  }
+
+  try {
+    return await withTimeout(createSignedDocumentUrl(normalizedReference))
+  } catch {
+    return `${UNRESOLVED_EVIDENCE_PREFIX}${normalizedReference}`
+  }
+}
 
 function formatDateTime(value, language) {
   if (!value) return "-"
@@ -78,7 +110,14 @@ function deriveIssueStatus(issue, currentDriverCode, reportedDriverCode) {
   if (hasDisplayValue(issue.issue_status)) return issue.issue_status
 
   const routeStatus = issue.route_status || "optimized"
-  if (FINAL_ROUTE_STATUSES.has(routeStatus)) return "closed"
+  if (FINAL_ROUTE_STATUSES.has(routeStatus)) {
+    return routeStatus === "completed" &&
+      hasDisplayValue(currentDriverCode) &&
+      hasDisplayValue(reportedDriverCode) &&
+      currentDriverCode !== reportedDriverCode
+      ? "completed_by_replacement"
+      : "closed"
+  }
   if (routeStatus === "pending_driver_confirmation") return hasDisplayValue(currentDriverCode) ? "reassigned" : "open"
   if (["confirmed", "in_progress", "pickup_completed"].includes(routeStatus)) {
     return hasDisplayValue(currentDriverCode) &&
@@ -134,7 +173,7 @@ function normalizeIssue(issue) {
 }
 
 function isActiveBoardIssue(issue) {
-  return ["open", "reassigned"].includes(issue.issue_status) && !FINAL_ROUTE_STATUSES.has(issue.route_status)
+  return ["open", "reassigned", "accepted_by_replacement", "completed_by_replacement"].includes(issue.issue_status)
 }
 
 function StatusBadge({ value, t }) {
@@ -161,6 +200,7 @@ function IssueStatusBadge({ value, t }) {
     open: "bg-rose-100 text-rose-700",
     reassigned: "bg-amber-100 text-amber-700",
     accepted_by_replacement: "bg-sky-100 text-sky-700",
+    completed_by_replacement: "bg-emerald-100 text-emerald-700",
     resolved: "bg-emerald-100 text-emerald-700",
     closed: "bg-slate-100 text-slate-700",
   }
@@ -172,12 +212,23 @@ function IssueStatusBadge({ value, t }) {
   )
 }
 
-function issueTypeLabel(issueType, t) {
+function issueTypeLabel(issue, t) {
+  const issueType = typeof issue === "string" ? issue : issue?.issue_type
+  const note = typeof issue === "string" ? "" : issue?.note || ""
+  if (issueType === "driver_unavailable") {
+    const reasonMatch = String(note).match(/Driver unavailable \(([^)]+)\)/i)
+    const reasonLabel = reasonMatch?.[1]
+    const reasonKey = reasonLabel ? reasonLabel.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") : ""
+    const localizedReason = reasonKey ? t(`driver.leave_reason_${reasonKey}`, reasonLabel) : ""
+    return reasonLabel
+      ? t("issue.type_driver_unavailable_with_reason", "Driver unavailable: {reason}", { reason: localizedReason })
+      : t("issue.type_driver_unavailable", "Driver unavailable")
+  }
+
   const keys = {
     driver_emergency_stop: "issue.type_driver_emergency_stop",
     driver_rejected_route: "issue.type_driver_rejected_route",
     driver_cannot_continue: "issue.type_driver_cannot_continue",
-    driver_unavailable: "driver.issue_unavailable",
     vehicle_problem: "driver.issue_vehicle",
     accident: "driver.issue_accident",
     medical_emergency: "driver.issue_medical",
@@ -187,7 +238,7 @@ function issueTypeLabel(issueType, t) {
   return t(keys[issueType] || "issue.type_unknown", issueType?.replaceAll("_", " ") || "-")
 }
 
-function EvidenceInlineGallery({ images = [], t }) {
+function EvidenceInlineGallery({ images = [], t, onOpenImage }) {
   const validImages = (Array.isArray(images) ? images : []).filter((imageUrl) => hasDisplayValue(imageUrl))
 
   if (!validImages.length) {
@@ -195,25 +246,54 @@ function EvidenceInlineGallery({ images = [], t }) {
   }
 
   return (
-    <div className="mt-3 flex flex-wrap gap-2">
-      {validImages.map((imageUrl, index) => (
-        <a
-          key={`${imageUrl}-${index}`}
-          href={imageUrl}
-          target="_blank"
-          rel="noreferrer"
-          className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50 transition hover:border-teal-300"
-        >
-          <img
-            src={imageUrl}
-            alt={`Issue evidence ${index + 1}`}
-            className="h-16 w-16 object-cover"
-            onError={(event) => {
-              event.currentTarget.closest("a")?.remove()
-            }}
-          />
-        </a>
-      ))}
+    <div className="mt-3">
+      <p className="mb-2 text-xs font-semibold text-slate-500">{t("issue.photo_proof", "Photo Proof")}</p>
+      <div className="flex flex-wrap gap-2">
+        {validImages.map((imageUrl, index) => (
+            <button
+              key={`${imageUrl}-${index}`}
+              type="button"
+              onClick={() => onOpenImage?.(imageUrl)}
+              className="flex h-16 w-16 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-500 transition hover:border-teal-300 hover:text-teal-700"
+              title={t("issue.open_photo", "Open Photo")}
+            >
+              <DashboardIcon name="image" className="h-7 w-7" />
+            </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function EvidencePreviewModal({ imageUrl, loading, error, onClose, t }) {
+  if (!imageUrl && !loading && !error) return null
+
+  return (
+    <div className="fixed inset-0 z-[3000] flex items-center justify-center bg-slate-950/70 px-4 py-6">
+      <div className="relative w-full max-w-3xl overflow-hidden rounded-[24px] bg-white shadow-2xl">
+        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+          <p className="text-sm font-semibold text-slate-900">{t("issue.photo_proof", "Photo Proof")}</p>
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-500 transition hover:bg-slate-200 hover:text-slate-900"
+            aria-label={t("common.close", "Close")}
+          >
+            <DashboardIcon name="x" className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="flex min-h-[320px] items-center justify-center bg-slate-50 p-4">
+          {loading ? (
+            <p className="text-sm font-semibold text-slate-500">{t("common.loading", "Loading...")}</p>
+          ) : error ? (
+            <p className="rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">
+              {error}
+            </p>
+          ) : (
+            <img src={imageUrl} alt={t("issue.photo_proof", "Photo Proof")} className="max-h-[75vh] max-w-full rounded-2xl object-contain" />
+          )}
+        </div>
+      </div>
     </div>
   )
 }
@@ -228,6 +308,22 @@ export default function IssueSummaryPage() {
   const [error, setError] = useState("")
   const [selectedServiceDate, setSelectedServiceDate] = useState(searchParams.get("date") || todayIsoDate())
   const [searchText, setSearchText] = useState("")
+  const [previewImage, setPreviewImage] = useState({ open: false, loading: false, url: "", error: "" })
+
+  const openEvidencePreview = useCallback(async (reference) => {
+    setPreviewImage({ open: true, loading: true, url: "", error: "" })
+    const signedUrl = await resolveEvidenceUrl(reference)
+    if (signedUrl && !String(signedUrl).startsWith(UNRESOLVED_EVIDENCE_PREFIX)) {
+      setPreviewImage({ open: true, loading: false, url: signedUrl, error: "" })
+      return
+    }
+    setPreviewImage({
+      open: true,
+      loading: false,
+      url: "",
+      error: t("issue.photo_open_error", "Photo could not be opened."),
+    })
+  }, [t])
 
   const loadIssues = useCallback(async ({ silent = false } = {}) => {
     if (silent) {
@@ -467,7 +563,7 @@ export default function IssueSummaryPage() {
                           <p className="text-xs text-slate-500">{issue.driver_code} · {issue.vehicle_code}</p>
                         </td>
                         <td className="px-4 py-3">
-                          <p className="font-medium text-slate-900">{issueTypeLabel(issue.issue_type, t)}</p>
+                          <p className="font-medium text-slate-900">{issueTypeLabel(issue, t)}</p>
                           <div className="mt-2 flex flex-wrap gap-2">
                             <SeverityBadge value={issue.severity} t={t} />
                             <IssueStatusBadge value={issue.issue_status} t={t} />
@@ -481,15 +577,19 @@ export default function IssueSummaryPage() {
                           </p>
                           {needsReplacementDriver(issue) ? (
                             <p className="mt-2 rounded-xl border border-rose-100 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
-                              {t("issue.replacement_hint", "Action needed: assign a replacement driver or reassign remaining pickups.")}
+                              {t("issue.replacement_hint", "Needs reassignment")}
                             </p>
                           ) : null}
-                          {/*
-                            <p className="mt-2 rounded-xl border border-amber-100 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700">
-                              {t("issue.waiting_replacement_acceptance", "Replacement driver assigned. Waiting for driver confirmation.")}
+                          {issue.issue_status === "accepted_by_replacement" ? (
+                            <p className="mt-2 rounded-xl border border-sky-100 bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-700">
+                              {t("issue.replacement_accepted_hint", "Replacement accepted")}
                             </p>
-                          */}
-                          <EvidenceInlineGallery images={issue.evidence_photo_urls || []} t={t} />
+                          ) : issue.issue_status === "reassigned" ? (
+                            <p className="mt-2 rounded-xl border border-amber-100 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700">
+                              {t("issue.waiting_replacement_acceptance", "Waiting confirmation")}
+                            </p>
+                          ) : null}
+                          <EvidenceInlineGallery images={issue.evidence_photo_urls || []} t={t} onOpenImage={openEvidencePreview} />
                         </td>
                         <td className="px-4 py-3 text-slate-600">
                           {formatDateTime(issue.reported_at, language)}
@@ -504,14 +604,15 @@ export default function IssueSummaryPage() {
                               >
                                 {t("monitoring.assign_replacement_driver", "Assign Replacement Driver")}
                               </button>
-                            ) : null}
-                            <button
-                              type="button"
-                              onClick={() => navigate(`/admin/route/${issue.route_id}?run=${issue.run_code}&focus=map`)}
-                              className="rounded-xl bg-teal-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-teal-700"
-                            >
-                              {t("monitoring.view_detail", "View Detail")}
-                            </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => navigate(`/admin/route/${issue.route_id}?run=${issue.run_code}&focus=map`)}
+                                className="rounded-xl bg-teal-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-teal-700"
+                              >
+                                {t("monitoring.view_detail", "View Detail")}
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -523,6 +624,13 @@ export default function IssueSummaryPage() {
           </div>
         </section>
       </div>
+      <EvidencePreviewModal
+        imageUrl={previewImage.url}
+        loading={previewImage.loading}
+        error={previewImage.error}
+        t={t}
+        onClose={() => setPreviewImage({ open: false, loading: false, url: "", error: "" })}
+      />
     </AdminLayout>
   )
 }

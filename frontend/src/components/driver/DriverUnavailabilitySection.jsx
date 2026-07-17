@@ -65,11 +65,10 @@ export default function DriverUnavailabilitySection() {
         released.length
           ? t(
               "driver.leave_submitted_released",
-              "Leave recorded. {count} route(s) were released for reassignment: {codes}."
+              "Thanks, your report has been sent. {count} assigned route(s) for this date were returned to admin for reassignment."
             )
               .replace("{count}", released.length)
-              .replace("{codes}", released.map((r) => r.route_code).join(", "))
-          : t("driver.leave_submitted", "Leave recorded. Admin will see your unavailability.")
+          : t("driver.leave_submitted", "Thanks, your report has been sent. Admin will see that you are unavailable.")
       )
       setNote("")
       await load()
@@ -127,7 +126,7 @@ export default function DriverUnavailabilitySection() {
         <p className="text-sm leading-6 text-slate-500 dark:text-slate-400">
           {t(
             "driver.leave_help",
-            "If you cannot work on a date (sick, accident, personal), report it here. Any route already scheduled that day is released so admin can reassign it."
+            "Tell admin when you cannot work. If you already have a route on that date, it will be returned to admin so another driver can be assigned."
           )}
         </p>
 

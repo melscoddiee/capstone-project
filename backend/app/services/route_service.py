@@ -114,6 +114,25 @@ def _validate_driver_evidence_list(file_references: list[str] | None, route_id: 
     return normalized_references
 
 
+def create_route_evidence_signed_url(file_reference: str, expires_in: int = 600) -> dict:
+    normalized = _normalize_storage_reference(file_reference)
+    parts = normalized.split("/")
+    if len(parts) < 3 or parts[0] != "driver-route-evidence":
+        raise HTTPException(status_code=422, detail="Evidence file must point to internal driver route evidence storage")
+
+    last_error = None
+    for bucket_name in ("documents", "vendor-docs"):
+        try:
+            data = supabase_admin.storage.from_(bucket_name).create_signed_url(normalized, expires_in)
+            signed_url = data.get("signedURL") or data.get("signedUrl") or data.get("signed_url")
+            if signed_url:
+                return {"signed_url": signed_url, "bucket": bucket_name, "path": normalized}
+        except Exception as exc:
+            last_error = exc
+
+    raise HTTPException(status_code=404, detail=f"Evidence photo could not be opened: {last_error or 'file not found'}")
+
+
 def _fetch_single(table_name: str, filters: list[tuple[str, str, object]], select_query: str = "*"):
     query = supabase_admin.table(table_name).select(select_query)
 
@@ -531,12 +550,13 @@ def assign_route_to_driver(route_id: str, driver_id: str, override_reason: str =
         raise HTTPException(status_code=400, detail="Completed or cancelled routes cannot be reassigned")
 
     service_date = _route_service_date(route)
-    _ensure_driver_has_no_other_active_route(driver["id"], route["id"], service_date)
+    availability_date = _assignment_availability_date(service_date)
+    _ensure_driver_has_no_other_active_route(driver["id"], route["id"], availability_date)
 
-    if driver["id"] in get_unavailable_driver_ids(service_date):
+    if driver["id"] in get_unavailable_driver_ids(availability_date):
         raise HTTPException(
             status_code=409,
-            detail="Driver is on leave (unavailable) for this service date. Choose another driver.",
+            detail="Driver is on leave (unavailable) for this assignment date. Choose another driver.",
         )
 
     # Capture the decision snapshot BEFORE mutating the route, so recommended vs.
@@ -731,7 +751,28 @@ def _route_service_date(route):
     return str(run.get("service_date")) if run and run.get("service_date") else None
 
 
-def _release_driver_routes_for_date(driver, unavailable_date, reason_note):
+def _assignment_availability_date(service_date: str | None) -> str | None:
+    """Use today's leave status for old routes being reassigned now."""
+    if not service_date:
+        return _operational_today_iso()
+    today = _operational_today_iso()
+    return today if str(service_date) < today else str(service_date)
+
+
+def _format_unavailability_reason(reason_type: str | None) -> str:
+    labels = {
+        "sick": "Sick",
+        "accident": "Accident",
+        "medical_emergency": "Medical emergency",
+        "driver_cannot_continue": "Cannot continue route",
+        "driver_emergency_stop": "Emergency stop",
+        "personal": "Personal / family",
+        "other": "Other",
+    }
+    return labels.get(reason_type or "other", str(reason_type or "other").replace("_", " ").title())
+
+
+def _release_driver_routes_for_date(driver, unavailable_date, reason_type, reason_note):
     """Release the driver's not-yet-finished routes on ``unavailable_date`` back
     to the assignable pool (status ``optimized``) and log a route issue so admin
     sees a "needs replacement" alert. Mirrors interrupt/reject release semantics."""
@@ -752,6 +793,12 @@ def _release_driver_routes_for_date(driver, unavailable_date, reason_note):
     )
     released = []
     now_iso = _now_iso()
+    reason_label = _format_unavailability_reason(reason_type)
+    issue_note = (
+        f"Driver unavailable ({reason_label}). {reason_note.strip()}"
+        if reason_note and reason_note.strip()
+        else f"Driver unavailable ({reason_label}). Route returned to admin for reassignment."
+    )
     for route in routes:
         if route.get("route_status") in {"completed", "cancelled"}:
             continue
@@ -767,7 +814,7 @@ def _release_driver_routes_for_date(driver, unavailable_date, reason_note):
             driver,
             "driver_unavailable",
             "high",
-            reason_note or "Driver reported unavailable (leave) — route needs a replacement driver.",
+            issue_note,
         )
         _update_route_cache(route["id"], driver_code="", route_status="optimized")
         released.append(route)
@@ -797,7 +844,7 @@ def create_driver_unavailability(
     if existing:
         raise HTTPException(status_code=409, detail="Driver is already marked unavailable for this date")
 
-    released = _release_driver_routes_for_date(driver, unavailable_date, reason_note)
+    released = _release_driver_routes_for_date(driver, unavailable_date, reason_type, reason_note)
     record = {
         "driver_id": driver["id"],
         "unavailable_date": unavailable_date,
@@ -904,6 +951,7 @@ def get_route_driver_recommendations(route_id: str):
         select_query="id,service_date",
     )
     service_date = str(run.get("service_date")) if run and run.get("service_date") else None
+    availability_date = _assignment_availability_date(service_date)
 
     drivers = [
         driver
@@ -914,10 +962,10 @@ def get_route_driver_recommendations(route_id: str):
     vehicle_code_by_id = {row["id"]: row.get("vehicle_code") for row in vehicles}
 
     workload = compute_driver_workload(
-        reference_date=service_date,
+        reference_date=availability_date,
         exclude_route_id=route["id"],
     )
-    unavailable_driver_ids = get_unavailable_driver_ids(service_date)
+    unavailable_driver_ids = get_unavailable_driver_ids(availability_date)
 
     recommendations = []
     busy_drivers = []
@@ -1028,6 +1076,7 @@ def get_route_driver_recommendations(route_id: str):
     return {
         "route_id": route["id"],
         "service_date": service_date,
+        "availability_date": availability_date,
         "recommended": recommendations[:5],
         "all_ranked": all_ranked,
         "busy_driver_count": len(busy_drivers),
@@ -1869,6 +1918,8 @@ def get_route_monitoring(service_date: str | None = None):
 def _derive_route_issue_status(route_status: str, reported_driver_code: str | None, current_driver_code: str | None) -> str:
     normalized_status = route_status or "optimized"
     if normalized_status in {"completed", "cancelled"}:
+        if normalized_status == "completed" and current_driver_code and reported_driver_code and current_driver_code != reported_driver_code:
+            return "completed_by_replacement"
         return "closed"
     if normalized_status == "pending_driver_confirmation":
         return "reassigned" if current_driver_code else "open"
@@ -1882,6 +1933,8 @@ def _derive_route_issue_status(route_status: str, reported_driver_code: str | No
 
 
 def _route_issue_action_note(issue_status: str, route_status: str) -> str | None:
+    if issue_status == "completed_by_replacement":
+        return "completed_after_reassignment"
     if route_status in {"completed", "cancelled"}:
         return "route_closed"
     if issue_status == "accepted_by_replacement":
@@ -1927,7 +1980,36 @@ def get_route_issues(service_date: str | None = None, active_only: bool = True):
     )
     route_ids = [row["id"] for row in route_rows]
 
-    if not route_ids:
+    all_issue_rows = _fetch_rows(
+        "issues",
+        select_query="id,route_id,pickup_job_id,issue_type,severity,note,reported_by,reported_at,evidence_photo_urls",
+        order_by="reported_at",
+        desc=True,
+    )
+    if service_date:
+        issue_rows = [
+            issue
+            for issue in all_issue_rows
+            if issue.get("route_id") in route_ids or str(issue.get("reported_at") or "").startswith(service_date)
+        ]
+    elif route_ids:
+        issue_rows = [issue for issue in all_issue_rows if issue.get("route_id") in route_ids]
+    else:
+        issue_rows = all_issue_rows
+
+    extra_issue_route_ids = list({issue.get("route_id") for issue in issue_rows if issue.get("route_id") and issue.get("route_id") not in route_ids})
+    if extra_issue_route_ids:
+        extra_route_rows = _fetch_rows(
+            "routes",
+            filters=[("in", "id", extra_issue_route_ids)],
+            select_query="id,route_code,optimization_run_id,cluster_id,vehicle_id,driver_id,route_status",
+            order_by="updated_at",
+            desc=True,
+        )
+        route_rows.extend(extra_route_rows)
+        route_ids.extend([row["id"] for row in extra_route_rows])
+
+    if not route_ids or not issue_rows:
         return {
             "selected_service_date": service_date,
             "available_service_dates": available_service_dates,
@@ -1936,17 +2018,20 @@ def get_route_issues(service_date: str | None = None, active_only: bool = True):
                 "high_severity": 0,
                 "emergency_stops": 0,
                 "route_rejections": 0,
+                "historical_issues": 0,
             },
             "issues": [],
         }
 
-    issue_rows = _fetch_rows(
-        "issues",
-        filters=[("in", "route_id", route_ids)],
-        select_query="id,route_id,pickup_job_id,issue_type,severity,note,reported_by,reported_at,evidence_photo_urls",
-        order_by="reported_at",
-        desc=True,
-    )
+    missing_run_ids = list({row.get("optimization_run_id") for row in route_rows if row.get("optimization_run_id") and row.get("optimization_run_id") not in run_ids})
+    if missing_run_ids:
+        run_rows.extend(
+            _fetch_rows(
+                "optimization_runs",
+                filters=[("in", "id", missing_run_ids)],
+                select_query="id,run_code,service_date",
+            )
+        )
     run_map = {row["id"]: row for row in run_rows}
     route_map = {row["id"]: row for row in route_rows}
     cluster_ids = list({row.get("cluster_id") for row in route_rows if row.get("cluster_id")})
@@ -2045,7 +2130,7 @@ def get_route_issues(service_date: str | None = None, active_only: bool = True):
     board_issues = [
         issue
         for issue in serialized_issues
-        if not active_only or issue["issue_status"] in {"open", "reassigned"}
+        if not active_only or issue["issue_status"] in {"open", "reassigned", "accepted_by_replacement", "completed_by_replacement"}
     ]
 
     return {

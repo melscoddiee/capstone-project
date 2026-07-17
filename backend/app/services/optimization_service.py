@@ -475,7 +475,7 @@ def _optimize_run_sync(run_id: str):
             **route_geometry,
             "optimization_evidence": optimization_evidence,
         }
-        route_status = "optimized" if cluster["cluster_status"] != "adjusted" else "pending_driver_confirmation"
+        route_status = "optimized"
         cluster["jobs"] = jobs
 
         route_rows.append(
