@@ -41,6 +41,17 @@ CONTAINER_FIELD_MAP = {
     "Hitam XL": "hitam_xl",
     "Bucket 20L": "bucket_20l",
 }
+# Bobot "setara M" (capacity_equivalent_m) PER BIN. Katalog paket non-organik
+# mendefinisikan capacity_equivalent_m per SET: M=2, L=4, XL=12. Satu set M/L =
+# 2 bin (merah + hijau), jadi per bin = setengahnya (M=1, L=2). Set XL = 1 bin
+# hitam, jadi per bin = 12. Bucket 20L (organik) tidak dihitung di sini.
+CONTAINER_WEIGHT_MAP = {
+    "Merah M": 1,
+    "Hijau M": 1,
+    "Merah L": 2,
+    "Hijau L": 2,
+    "Hitam XL": 12,
+}
 
 
 def parse_args():
@@ -161,7 +172,12 @@ def normalize_weekday(raw_value: str | None):
 
 
 def estimate_bag_count(row: dict):
-    total = sum(max(safe_int(row.get(source_field)), 0) for source_field in CONTAINER_FIELD_MAP)
+    # Demand rute = "setara M" (volume-weighted), bukan jumlah wadah mentah.
+    # Lama: Σ jumlah wadah (M=L=XL dihitung 1). Baru: Σ (jumlah wadah × bobot ukuran).
+    total = sum(
+        max(safe_int(row.get(field)), 0) * weight
+        for field, weight in CONTAINER_WEIGHT_MAP.items()
+    )
     return total or 1
 
 
