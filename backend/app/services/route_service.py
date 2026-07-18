@@ -1737,42 +1737,62 @@ def update_driver_location(profile_id: str, route_id: str, *, latitude: float, l
 
 def get_route_monitoring(service_date: str | None = None):
     available_service_dates = _get_available_run_service_dates()
-    route_rows = _fetch_rows(
-        "routes",
-        select_query="id,route_code,optimization_run_id,cluster_id,vehicle_id,driver_id,route_status,total_distance_km,estimated_duration_min,estimated_fuel_l,dispatched_at,confirmed_at,updated_at",
-        order_by="updated_at",
-        desc=True,
+
+    # Monitoring is always read one service date at a time: every dashboard
+    # tile scopes itself to a single date, and the monitoring board asks the
+    # operator to pick one before it shows anything useful. Resolving the date
+    # here lets the database do the filtering. Previously this pulled every
+    # route ever created and discarded all but one day of it in Python, so the
+    # endpoint grew heavier with each day the system ran.
+    selected_service_date = service_date or (
+        available_service_dates[0] if available_service_dates else None
+    )
+
+    run_rows = (
+        _fetch_rows(
+            "optimization_runs",
+            filters=[("eq", "service_date", selected_service_date)],
+            select_query="id,service_date,run_code",
+        )
+        if selected_service_date
+        else []
+    )
+    run_map = {row["id"]: row for row in run_rows}
+    run_ids = list(run_map.keys())
+
+    route_rows = (
+        _fetch_rows(
+            "routes",
+            filters=[("in", "optimization_run_id", run_ids)],
+            select_query="id,route_code,optimization_run_id,cluster_id,vehicle_id,driver_id,route_status,total_distance_km,estimated_duration_min,estimated_fuel_l,dispatched_at,confirmed_at,updated_at",
+            order_by="updated_at",
+            desc=True,
+        )
+        if run_ids
+        else []
     )
 
     if not route_rows:
         return {
-            "selected_service_date": service_date,
+            "selected_service_date": selected_service_date,
             "available_service_dates": available_service_dates,
             "summary": {
                 "total_routes": 0,
                 "in_progress": 0,
                 "pending_driver_confirmation": 0,
                 "completed": 0,
+                "active_issues": 0,
             },
+            "tracking_config": get_tracking_runtime_config(),
             "routes": [],
         }
 
-    run_ids = list({row["optimization_run_id"] for row in route_rows if row.get("optimization_run_id")})
+    # Derived from the already-filtered routes, so the lookup queries below
+    # only carry ids for the selected date.
     cluster_ids = list({row["cluster_id"] for row in route_rows if row.get("cluster_id")})
     vehicle_ids = list({row["vehicle_id"] for row in route_rows if row.get("vehicle_id")})
     driver_ids = list({row["driver_id"] for row in route_rows if row.get("driver_id")})
     route_ids = [row["id"] for row in route_rows]
-
-    run_rows = _fetch_rows(
-        "optimization_runs",
-        filters=[("in", "id", run_ids)] if run_ids else None,
-        select_query="id,service_date,run_code",
-    )
-    if service_date:
-        allowed_run_ids = {row["id"] for row in run_rows if str(row.get("service_date")) == service_date}
-        route_rows = [row for row in route_rows if row.get("optimization_run_id") in allowed_run_ids]
-        route_ids = [row["id"] for row in route_rows]
-    run_map = {row["id"]: row for row in run_rows}
 
     cluster_rows = _fetch_rows(
         "clusters",
@@ -1909,7 +1929,7 @@ def get_route_monitoring(service_date: str | None = None):
         )
 
     return {
-        "selected_service_date": service_date,
+        "selected_service_date": selected_service_date,
         "available_service_dates": available_service_dates,
         "summary": {
             "total_routes": len(serialized_routes),

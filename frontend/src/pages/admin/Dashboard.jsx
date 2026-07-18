@@ -536,7 +536,10 @@ export default function AdminDashboard() {
       const [pickupResult, statusResult, monitoringResult] = await Promise.all([
         getPickupJobs(),
         getOptimizationStatus(),
-        getRouteMonitoring(),
+        // Every tile below scopes itself to focusServiceDate, so ask the API
+        // for that date only instead of pulling every route ever optimized and
+        // throwing all but one day away in scopedRoutes.
+        getRouteMonitoring(selectedDashboardDate || undefined),
       ])
 
       setPickupRows(pickupResult || [])
@@ -551,7 +554,7 @@ export default function AdminDashboard() {
       setLoading(false)
       setRefreshing(false)
     }
-  }, [t])
+  }, [selectedDashboardDate, t])
 
   useEffect(() => {
     void loadDashboard()
