@@ -105,6 +105,17 @@ export default function LandingPage() {
               >
                 Vendor
               </button>
+
+              {/* Sends people to the customer landing rather than straight to
+                  the form: that page carries both the customer login and the
+                  waste-collection registration. Without this entry point a new
+                  customer landing on the root had no way to reach it. */}
+              <button
+                onClick={() => navigate("/customer")}
+                className="w-full rounded-2xl border border-teal-500/70 bg-white/40 px-4 py-3.5 text-base font-semibold text-teal-700 transition duration-300 hover:-translate-y-0.5 hover:bg-teal-50 hover:shadow-[0_14px_30px_rgba(13,148,136,0.12)] dark:bg-transparent dark:text-teal-300 dark:hover:bg-teal-500/10"
+              >
+                Customer
+              </button>
             </div>
           </div>
         </div>
