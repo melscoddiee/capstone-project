@@ -297,6 +297,8 @@ export default function ResourceDataPage({
   toggleActiveAction,
   canCreate = true,
   canEdit = true,
+  showSearch = true,
+  showRowCount = true,
   formFields = [],
   loadContext,
   formDescription,
@@ -520,7 +522,7 @@ export default function ResourceDataPage({
         </div>
 
         {loading && statValues.length === 0 && stats.length > 0 && (
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
             {stats.map((item) => (
               <StatCardSkeleton key={item.label} />
             ))}
@@ -528,32 +530,44 @@ export default function ResourceDataPage({
         )}
 
         {!loading && statValues.length > 0 && (
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
             {statValues.map((item) => (
               <StatCard key={item.label} label={item.label} value={item.value} />
             ))}
           </div>
         )}
 
-        <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-100">
-          <div className="grid gap-3 md:grid-cols-[minmax(0,420px)_auto] md:items-center">
-            <Input
-              placeholder={searchPlaceholder}
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              className="rounded-xl border-gray-200 px-3 py-2.5 text-sm"
-            />
-            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-end">
-              {toolbarExtra}
-              <div className="text-sm text-slate-500 md:text-right">
-                {t("admin.showing_rows", "Showing {filtered} of {total} rows", {
-                  filtered: filteredRows.length,
-                  total: rows.length,
-                })}
+        {(showSearch || toolbarExtra || showRowCount) && (
+          <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-100">
+            <div
+              className={
+                showSearch
+                  ? "grid gap-3 md:grid-cols-[minmax(0,420px)_auto] md:items-center"
+                  : "flex flex-col gap-3 md:flex-row md:items-center md:justify-end"
+              }
+            >
+              {showSearch ? (
+                <Input
+                  placeholder={searchPlaceholder}
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  className="rounded-xl border-gray-200 px-3 py-2.5 text-sm"
+                />
+              ) : null}
+              <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-end">
+                {toolbarExtra}
+                {showRowCount && (
+                  <div className="text-sm text-slate-500 md:text-right">
+                    {t("admin.showing_rows", "Showing {filtered} of {total} rows", {
+                      filtered: filteredRows.length,
+                      total: rows.length,
+                    })}
+                  </div>
+                )}
               </div>
             </div>
           </div>
-        </div>
+        )}
 
         <ErrorAlert
           message={error}
