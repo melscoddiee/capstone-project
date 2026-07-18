@@ -752,11 +752,8 @@ def _route_service_date(route):
 
 
 def _assignment_availability_date(service_date: str | None) -> str | None:
-    """Use today's leave status for old routes being reassigned now."""
-    if not service_date:
-        return _operational_today_iso()
-    today = _operational_today_iso()
-    return today if str(service_date) < today else str(service_date)
+    """Use the route service date so resource views and recommendations agree."""
+    return str(service_date) if service_date else _operational_today_iso()
 
 
 def _format_unavailability_reason(reason_type: str | None) -> str:
@@ -1022,6 +1019,10 @@ def get_route_driver_recommendations(route_id: str):
         else:
             reasons.append("same_date_load")
 
+        if unfinished_previous_route_count > 0:
+            score -= 20 * unfinished_previous_route_count
+            reasons.append("unfinished_previous_route")
+
         payload = {
             "driver_id": driver_id,
             "driver_code": driver.get("driver_code"),
@@ -1057,7 +1058,14 @@ def get_route_driver_recommendations(route_id: str):
     )
     busy_drivers.sort(key=lambda item: (item["driver_code"] or ""))
 
-    if recommendations:
+    # Only flag "best_match" when the top driver is genuinely ahead — a strictly
+    # higher score than the runner-up. On a tie (e.g. every driver is idle with the
+    # same score) there is no single best, so we skip the badge instead of letting
+    # the alphabetical tiebreak masquerade as a real recommendation.
+    if recommendations and (
+        len(recommendations) == 1
+        or recommendations[0]["score"] > recommendations[1]["score"]
+    ):
         recommendations[0]["highlights"] = ["best_match", *recommendations[0]["highlights"]]
 
     # Full ranked list (available + busy) so the manual dropdown can show every
