@@ -32,6 +32,7 @@ export default function Input({
   error = "",
   hint = "",
   canTogglePassword = false,
+  leadingIcon = null,
   toggleButtonClassName = "",
   toggleLabels = {
     show: "Show password",
@@ -46,6 +47,13 @@ export default function Input({
   return (
     <div className={`w-full ${containerClassName}`}>
       <div className="relative">
+        {leadingIcon ? (
+          // pointer-events-none so clicking the icon still focuses the field.
+          <span className="pointer-events-none absolute inset-y-0 left-3 inline-flex items-center text-slate-400 dark:text-slate-500">
+            {leadingIcon}
+          </span>
+        ) : null}
+
         <input
           type={effectiveType}
           placeholder={placeholder}
@@ -54,7 +62,7 @@ export default function Input({
           aria-invalid={Boolean(error)}
           className={`w-full rounded-xl border bg-white px-4 py-3 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 dark:bg-slate-900/70 dark:text-slate-100 dark:placeholder:text-slate-500 ${
             hasPasswordToggle ? "pr-14" : ""
-          } ${className} ${
+          } ${leadingIcon ? "pl-11" : ""} ${className} ${
             error
               ? "border-rose-500 focus:border-rose-500 focus:ring-rose-200 dark:focus:ring-rose-500/20"
               : "border-teal-500 focus:border-teal-500 focus:ring-teal-400 dark:focus:ring-teal-400/20"

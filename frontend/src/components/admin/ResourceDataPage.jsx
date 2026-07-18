@@ -6,6 +6,17 @@ import Input from "../ui/Input"
 import Select from "../ui/Select"
 import { usePreferences } from "../../hooks/usePreferences"
 
+function SearchIcon() {
+  return (
+    <svg viewBox="0 0 20 20" className="h-5 w-5" aria-hidden="true">
+      <path
+        d="M9 3.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11Zm0 1.5a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm4.03 7.47 3.5 3.5a.75.75 0 0 1-1.06 1.06l-3.5-3.5a.75.75 0 0 1 1.06-1.06Z"
+        fill="currentColor"
+      />
+    </svg>
+  )
+}
+
 function StatCard({ label, value }) {
   return (
     <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-100">
@@ -287,7 +298,10 @@ export default function ResourceDataPage({
   title,
   description,
   fetcher,
-  searchPlaceholder = "Search data",
+  // Describes what the field matches on. Too long to sit in the input without
+  // being clipped, so it is exposed as the accessible name and hover tooltip
+  // while the visible placeholder stays a single word.
+  searchLabel = "Search data",
   columns = [],
   stats = [],
   rowKey = "id",
@@ -548,10 +562,16 @@ export default function ResourceDataPage({
             >
               {showSearch ? (
                 <Input
-                  placeholder={searchPlaceholder}
+                  type="search"
+                  leadingIcon={<SearchIcon />}
+                  placeholder={t("resource.search", "Search")}
+                  aria-label={searchLabel}
+                  title={searchLabel}
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  className="rounded-xl border-gray-200 px-3 py-2.5 text-sm"
+                  // pr-3 rather than px-3: the left padding comes from the
+                  // icon offset, and px-3 would fight it.
+                  className="rounded-xl border-gray-200 pr-3 py-2.5 text-sm"
                 />
               ) : null}
               <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-end">

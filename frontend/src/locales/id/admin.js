@@ -402,6 +402,9 @@ const adminId = {
     "Data master driver operasional yang dipakai untuk penugasan rute, konfirmasi, dan monitoring rute. Driver baru idealnya tetap berasal dari alur persetujuan akun.",
   "resource.driver_form_desc":
     "Detail driver operasional bisa diperbarui di sini, tetapi pembuatan akun tetap lebih aman melalui alur persetujuan.",
+  // Placeholder yang terlihat di semua kotak pencarian resource. String
+  // "*_search" di bawah tetap dipakai sebagai nama aksesibilitas + tooltip.
+  "resource.search": "Cari",
   "resource.driver_search": "Cari Driver ID, nama, telepon, atau kendaraan",
   "resource.total_active": "Total aktif",
   "resource.available_now": "Tersedia sekarang",

@@ -43,7 +43,7 @@ export default function PickupNodesPage() {
         "resource.node_loading",
         "Loading pickup nodes from the backend. Please wait while we prepare the latest master data."
       )}
-      searchPlaceholder={t("resource.node_search", "Search node code, node name, address, area, latitude, longitude, or service type")}
+      searchLabel={t("resource.node_search", "Search node code, node name, address, area, latitude, longitude, or service type")}
       stats={[
         { label: t("pickup.total_jobs", "Total Jobs"), getValue: (rows) => rows.length },
         { label: "Active Nodes", getValue: (rows) => rows.filter((item) => item.active).length },

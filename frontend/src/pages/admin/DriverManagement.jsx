@@ -104,7 +104,7 @@ export default function DriverManagementPage() {
         "resource.driver_form_desc",
         "Operational driver details can be updated here, but account creation is still safer through the approval flow."
       )}
-      searchPlaceholder={t("resource.driver_search", "Search driver ID, name, phone, or vehicle")}
+      searchLabel={t("resource.driver_search", "Search driver ID, name, phone, or vehicle")}
       stats={[
         { label: t("resource.total_active", "Total aktif"), getValue: (rows) => rows.filter((item) => item.status === "active").length },
         { label: t("resource.available_selected_date", "Available on selected date"), getValue: (rows) => rows.filter((item) => item.status === "active" && item.availability === "available").length },

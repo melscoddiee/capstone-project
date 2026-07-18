@@ -27,7 +27,7 @@ export default function DepotManagementPage() {
         "resource.depot_form_desc",
         "Use this page to keep depot master data clean and consistent. Updating the active status is safer than hard deleting a record."
       )}
-      searchPlaceholder={t("resource.depot_search", "Search depot code, depot name, address, latitude, or longitude")}
+      searchLabel={t("resource.depot_search", "Search depot code, depot name, address, latitude, or longitude")}
       stats={[
         { label: t("resource.total_depots", "Total Depots"), getValue: (rows) => rows.length },
         { label: t("resource.active_depots", "Active Depot"), getValue: (rows) => rows.filter((item) => item.active).length },

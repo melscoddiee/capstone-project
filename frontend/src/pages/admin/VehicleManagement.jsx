@@ -48,7 +48,7 @@ export default function VehicleManagementPage() {
         "resource.vehicle_form_desc",
         "Vehicles are stored as operational fleet master data. If a vehicle is no longer used, setting it inactive is safer than deleting it."
       )}
-      searchPlaceholder={t("resource.vehicle_search", "Search vehicle code, plate number, depot, type, or status")}
+      searchLabel={t("resource.vehicle_search", "Search vehicle code, plate number, depot, type, or status")}
       stats={[
         { label: t("pickup.total_jobs", "Total Jobs"), getValue: (rows) => rows.length },
         { label: t("status.available", "Available"), getValue: (rows) => rows.filter((item) => item.status === "available").length },

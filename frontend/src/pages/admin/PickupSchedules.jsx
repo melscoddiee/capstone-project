@@ -47,7 +47,7 @@ export default function PickupSchedulesPage() {
         "resource.schedule_form_desc",
         "Schedules are linked directly to pickup nodes. Changes here will affect how daily pickup jobs are generated."
       )}
-      searchPlaceholder={t("resource.schedule_search", "Search node, customer, application, pickup day, payment status, or area")}
+      searchLabel={t("resource.schedule_search", "Search node, customer, application, pickup day, payment status, or area")}
       stats={[
         { label: t("pickup.total_jobs", "Total Jobs"), getValue: (rows) => rows.length },
         { label: t("status.active", "Active"), getValue: (rows) => rows.filter((item) => item.active).length },
