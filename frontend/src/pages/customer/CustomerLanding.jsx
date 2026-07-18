@@ -24,7 +24,9 @@ export default function CustomerLanding() {
               ))}
             </div>
 
-            <h1 className="mx-auto max-w-[15rem] text-[clamp(2rem,8vw,3.9rem)] font-extrabold leading-[0.98] text-teal-600 drop-shadow-sm dark:text-teal-300 sm:max-w-none md:text-[clamp(2.25rem,3.55vw,3.35rem)] xl:whitespace-nowrap xl:text-[clamp(3rem,3.45vw,3.85rem)]">
+            {/* Same wrapping fix as the root landing: this headline is longer,
+                so the forced single line overran the column even sooner. */}
+            <h1 className="mx-auto max-w-[15rem] text-[clamp(2rem,8vw,3.9rem)] font-extrabold leading-[0.98] text-teal-600 drop-shadow-sm dark:text-teal-300 sm:max-w-none md:text-[clamp(2.25rem,3.55vw,3.35rem)] xl:text-[clamp(3rem,3.45vw,3.85rem)]">
               {t("customer.landing.brand", "Responsible Waste Management")}
             </h1>
 

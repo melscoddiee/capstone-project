@@ -40,7 +40,11 @@ export default function LandingPage() {
               ))}
             </div>
 
-            <h1 className="mx-auto max-w-[15rem] text-[clamp(2rem,8vw,3.9rem)] font-extrabold leading-[0.98] text-teal-600 drop-shadow-sm dark:text-teal-300 sm:max-w-none md:text-[clamp(2.25rem,3.55vw,3.35rem)] xl:whitespace-nowrap xl:text-[clamp(3rem,3.45vw,3.85rem)]">
+            {/* No whitespace-nowrap here: forcing one line from xl up made the
+                title overrun its grid column and collide with the right-hand
+                panel between roughly 1280px and 1430px. Left to wrap on its
+                own it still sits on one line wherever it fits. */}
+            <h1 className="mx-auto max-w-[15rem] text-[clamp(2rem,8vw,3.9rem)] font-extrabold leading-[0.98] text-teal-600 drop-shadow-sm dark:text-teal-300 sm:max-w-none md:text-[clamp(2.25rem,3.55vw,3.35rem)] xl:text-[clamp(3rem,3.45vw,3.85rem)]">
               {title}
             </h1>
 
