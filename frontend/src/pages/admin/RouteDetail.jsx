@@ -138,6 +138,7 @@ export default function RouteDetailPage() {
   const [drivers, setDrivers] = useState([])
   const [driverRecommendations, setDriverRecommendations] = useState([])
   const [allRankedDrivers, setAllRankedDrivers] = useState([])
+  const [driverSearch, setDriverSearch] = useState("")
   const [selectedDriverId, setSelectedDriverId] = useState("")
   const [overrideReason, setOverrideReason] = useState("")
   const [assigning, setAssigning] = useState(false)
@@ -394,6 +395,14 @@ export default function RouteDetailPage() {
     return map
   }, [allRankedDrivers])
 
+  const visibleRankedDrivers = useMemo(() => {
+    const query = driverSearch.trim().toLowerCase()
+    if (!query) return allRankedDrivers
+    return allRankedDrivers.filter((item) =>
+      `${item.driver_code || ""} ${item.full_name || ""}`.toLowerCase().includes(query)
+    )
+  }, [allRankedDrivers, driverSearch])
+
   const recommendedTop = driverRecommendations[0] || null
   const selectedRanked = selectedDriverId ? rankedByDriverId.get(selectedDriverId) : null
   const selectedHardBlocked = Boolean(
@@ -648,11 +657,11 @@ export default function RouteDetailPage() {
           </div>
         </div>
 
-        <div className="grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(380px,440px)]">
 
-          <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
+          <div className="min-w-0 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
             <h2 className="text-xl font-semibold text-slate-900 dark:text-white">{t("route_detail.stop_sequence", "Stop Sequence")}</h2>
-            <div className="mt-4 overflow-hidden rounded-2xl border border-slate-100 dark:border-slate-700/70">
+            <div className="mt-4 overflow-x-auto rounded-2xl border border-slate-100 dark:border-slate-700/70">
               <table className="w-full min-w-[860px] text-left text-sm">
                 <thead className="bg-slate-50 text-slate-500">
                   <tr>
@@ -707,7 +716,7 @@ export default function RouteDetailPage() {
             </div>
           </div>
 
-          <div className="space-y-6">
+          <div className="min-w-0 space-y-6">
             <div ref={assignmentSectionRef} className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
               <h2 className="text-xl font-semibold text-slate-900 dark:text-white">{t("route_detail.driver_assignment", "Driver Assignment")}</h2>
               <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
@@ -718,7 +727,7 @@ export default function RouteDetailPage() {
               </p>
               <div className="mt-4 space-y-4">
                 <div className="rounded-2xl border border-teal-200 bg-teal-50/70 p-4 dark:border-teal-400/50 dark:bg-slate-950">
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="flex flex-col gap-2">
                     <div>
                       <p className="text-sm font-semibold text-slate-900 dark:text-white">
                         {t("route_detail.recommendation_title", "Recommended Drivers")}
@@ -737,8 +746,16 @@ export default function RouteDetailPage() {
                     ) : null}
                   </div>
 
-                  <div className="mt-4 grid gap-3">
-                    {driverRecommendations.length === 0 && !loadingRecommendations ? (
+                  <input
+                    type="text"
+                    value={driverSearch}
+                    onChange={(event) => setDriverSearch(event.target.value)}
+                    placeholder={t("route_detail.driver_search_placeholder", "Search driver by name or code…")}
+                    className="mt-4 w-full rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-teal-400 focus:ring-2 focus:ring-teal-100 dark:border-slate-700/70 dark:bg-slate-900 dark:text-slate-200 dark:placeholder:text-slate-500 dark:focus:border-teal-400 dark:focus:ring-teal-500/20"
+                  />
+
+                  <div className="mt-3 max-h-[32rem] space-y-2 overflow-y-auto pr-1">
+                    {allRankedDrivers.length === 0 && !loadingRecommendations ? (
                       <p className="text-sm text-slate-500 dark:text-slate-400">
                         {t(
                           "route_detail.recommendation_empty",
@@ -747,91 +764,132 @@ export default function RouteDetailPage() {
                       </p>
                     ) : null}
 
-                    {driverRecommendations.map((driver) => {
+                    {allRankedDrivers.length > 0 && visibleRankedDrivers.length === 0 ? (
+                      <p className="text-sm text-slate-500 dark:text-slate-400">
+                        {t("route_detail.driver_search_empty", "No driver matches your search.")}
+                      </p>
+                    ) : null}
+
+                    {visibleRankedDrivers.map((driver) => {
                       const isSelected = selectedDriverId === driver.driver_id
+                      const locked = driver.availability !== "available"
+                      const hasUnfinished = Boolean(driver.unfinished_previous_route_count)
+                      const isBest = (driver.highlights || []).includes("best_match")
                       const unfinishedHint = unfinishedPreviousRouteHint(driver, t)
+                      const warnBadge = hasUnfinished ? (
+                        <span
+                          className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-amber-300 bg-amber-50 text-xs font-bold text-amber-700"
+                          title={unfinishedHint}
+                          aria-label={unfinishedHint}
+                        >
+                          !
+                        </span>
+                      ) : null
+
+                      if (locked) {
+                        return (
+                          <div
+                            key={driver.driver_id}
+                            className="flex flex-col gap-2 rounded-2xl border border-slate-200 px-4 py-3 opacity-60 sm:flex-row sm:items-center sm:justify-between dark:border-slate-700/70"
+                          >
+                            <span className="truncate text-sm font-medium text-slate-600 dark:text-slate-300">
+                              {driver.driver_code} · {driver.full_name}
+                            </span>
+                            <span className="shrink-0 rounded-full bg-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 dark:bg-slate-700 dark:text-slate-200">
+                              {driver.availability === "unavailable"
+                                ? t("route_detail.dropdown_on_leave", "on leave (locked)")
+                                : t("route_detail.dropdown_in_route", "in route now (locked)")}
+                            </span>
+                          </div>
+                        )
+                      }
+
+                      if (!isSelected) {
+                        return (
+                          <button
+                            key={driver.driver_id}
+                            type="button"
+                            onClick={() => setSelectedDriverId(driver.driver_id)}
+                            disabled={assignmentBlockedByStatus}
+                            className={`flex w-full flex-col gap-2 rounded-2xl border bg-white px-4 py-3 text-left transition hover:border-teal-300 hover:bg-teal-50/50 sm:flex-row sm:items-center sm:justify-between dark:bg-slate-950 dark:hover:bg-teal-400/10 ${
+                              hasUnfinished
+                                ? "border-red-300 dark:border-red-500/40"
+                                : "border-slate-200 dark:border-slate-700/70"
+                            } ${assignmentBlockedByStatus ? "cursor-not-allowed opacity-60" : ""}`}
+                          >
+                            <span className="flex min-w-0 flex-wrap items-center gap-2">
+                              {warnBadge || (
+                                <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" aria-hidden="true" />
+                              )}
+                              <span className="min-w-0 break-words text-sm font-medium text-slate-800 dark:text-slate-100">
+                                {driver.driver_code} · {driver.full_name}
+                              </span>
+                              {isBest ? (
+                                <span className="shrink-0 rounded-full bg-teal-600 px-2 py-0.5 text-xs font-semibold text-white dark:bg-teal-500">
+                                  {renderRecommendationHighlight("best_match")}
+                                </span>
+                              ) : null}
+                            </span>
+                            <span className="shrink-0 text-xs font-medium text-slate-500 dark:text-slate-400">
+                              {t("route_detail.dropdown_score", "score")} {driver.score}
+                            </span>
+                          </button>
+                        )
+                      }
+
                       return (
                         <button
                           key={driver.driver_id}
                           type="button"
                           onClick={() => setSelectedDriverId(driver.driver_id)}
-                          className={`rounded-2xl border px-4 py-4 text-left transition ${
-                            isSelected
-                              ? "border-teal-500 bg-white shadow-sm ring-2 ring-teal-100 dark:bg-slate-950 dark:ring-teal-400/25"
-                              : "border-teal-200 bg-white hover:border-teal-300 hover:bg-teal-50/60 dark:border-teal-400/35 dark:bg-slate-950 dark:hover:bg-teal-400/10"
-                          } ${assignmentBlockedByStatus ? "cursor-not-allowed opacity-60" : ""}`}
                           disabled={assignmentBlockedByStatus}
+                          className={`w-full rounded-2xl border border-teal-500 bg-teal-50/60 px-4 py-4 text-left shadow-sm ring-2 ring-teal-100 transition dark:border-teal-400/60 dark:bg-teal-400/10 dark:ring-teal-400/25 ${
+                            assignmentBlockedByStatus ? "cursor-not-allowed opacity-60" : ""
+                          }`}
                         >
-                          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                            <div>
-                              <p className="text-base font-semibold text-slate-900 dark:text-white">
-                                {driver.driver_code} - {driver.full_name}
-                                {unfinishedHint ? (
-                                  <span
-                                    className="ml-2 inline-flex h-5 w-5 items-center justify-center rounded-full border border-amber-300 bg-amber-50 text-xs font-bold text-amber-700 align-middle"
-                                    title={unfinishedHint}
-                                    aria-label={unfinishedHint}
-                                  >
-                                    !
-                                  </span>
-                                ) : null}
+                          <div className="flex flex-col gap-3">
+                            <div className="min-w-0">
+                              <p className="flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-white">
+                                <span className="break-words">{driver.driver_code} · {driver.full_name}</span>
+                                {warnBadge}
                               </p>
                               <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                                {t("route_detail.default_vehicle", "Default Vehicle")}: {driver.default_vehicle_code || "-"}
+                                {t("route_detail.default_vehicle", "Default Vehicle")}: {driver.default_vehicle_code || "-"} · {t("route_detail.dropdown_score", "score")} {driver.score}
                               </p>
                               <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                                 {t("route_detail.same_date_load", "Routes on this service date")}: {driver.same_date_assignment_count}
                               </p>
-                              <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{summarizeRecommendation(driver)}</p>
+                              <p className="mt-2 text-sm text-slate-600 dark:text-slate-300 break-words">{summarizeRecommendation(driver)}</p>
+                              {hasUnfinished ? (
+                                <p className="mt-2 text-sm font-medium text-red-600 dark:text-red-400 break-words">
+                                  {t("route_detail.unfinished_previous_route_detail", "Unfinished route")}: {driver.unfinished_previous_route_code || "-"}
+                                  {driver.unfinished_previous_route_service_date ? ` (${driver.unfinished_previous_route_service_date})` : ""}
+                                  {" · "}
+                                  {driver.unfinished_previous_route_completed_stops || 0}/{driver.unfinished_previous_route_total_stops || 0} {t("route_detail.stops_word", "stops")}
+                                </p>
+                              ) : null}
                             </div>
-                            <span className="inline-flex w-fit rounded-full bg-teal-100 px-3 py-1 text-xs font-semibold text-teal-700">
-                              {isSelected
-                                ? t("route_detail.recommendation_selected", "Selected")
-                                : t("route_detail.recommendation_pick", "Use Recommendation")}
+                            <span className="inline-flex w-fit shrink-0 items-center rounded-full bg-teal-100 px-3 py-1 text-xs font-semibold text-teal-700 dark:bg-teal-400/15 dark:text-teal-200">
+                              {t("route_detail.recommendation_selected", "Selected")}
                             </span>
                           </div>
-                          <div className="mt-3 flex flex-wrap gap-2">
-                            {driver.highlights.map((highlight) => (
-                              <span
-                                key={`${driver.driver_id}-${highlight}`}
-                                className="inline-flex rounded-full bg-teal-100 px-3 py-1 text-xs font-semibold text-teal-700"
-                              >
-                                {renderRecommendationHighlight(highlight)}
-                              </span>
-                            ))}
-                          </div>
+                          {(driver.highlights || []).length > 0 ? (
+                            <div className="mt-3 flex flex-wrap gap-2">
+                              {driver.highlights.map((highlight) => (
+                                <span
+                                  key={`${driver.driver_id}-${highlight}`}
+                                  className="inline-flex rounded-full bg-teal-100 px-3 py-1 text-xs font-semibold text-teal-700 dark:bg-teal-400/15 dark:text-teal-200"
+                                >
+                                  {renderRecommendationHighlight(highlight)}
+                                </span>
+                              ))}
+                            </div>
+                          ) : null}
                         </button>
                       )
                     })}
                   </div>
                 </div>
-
-                <Select
-                  value={selectedDriverId}
-                  onChange={(event) => setSelectedDriverId(event.target.value)}
-                  className="w-full rounded-2xl px-4 py-3 text-sm"
-                  disabled={assignmentBlockedByStatus}
-                >
-                  <option value="">{t("route_detail.select_active_driver", "Select active driver")}</option>
-                  {drivers.map((driver) => {
-                    const ranked = rankedByDriverId.get(driver.id)
-                    let suffix = ""
-                    if (ranked) {
-                      if (ranked.availability === "unavailable") {
-                        suffix = ` · ${t("route_detail.dropdown_on_leave", "on leave (locked)")}`
-                      } else if (ranked.availability === "busy" && ranked.active_route_code) {
-                        suffix = ` · ${t("route_detail.dropdown_in_route", "in route now (locked)")}`
-                      } else {
-                        suffix = ` · #${ranked.rank} · ${t("route_detail.dropdown_score", "score")} ${ranked.score} · ${ranked.same_date_assignment_count} ${t("route_detail.dropdown_today", "other routes on this date")}`
-                      }
-                    }
-                    return (
-                      <option key={driver.id} value={driver.id}>
-                        {driver.driver_code} - {driver.full_name}{suffix}
-                      </option>
-                    )
-                  })}
-                </Select>
 
                 {isRiskySelection ? (
                   <div className="rounded-2xl border-l-4 border-amber-400 bg-amber-50 px-4 py-3 dark:border-amber-500/70 dark:bg-amber-500/10">
@@ -878,7 +936,7 @@ export default function RouteDetailPage() {
                   </p>
                 ) : null}
 
-                <div className="max-w-xs">
+                <div>
                   <Button
                     onClick={handleAssignDriver}
                     loading={assigning}

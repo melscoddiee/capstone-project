@@ -346,6 +346,10 @@ const adminEn = {
   "route_detail.assignment_final_route": "This route is already completed/cancelled and cannot be reassigned.",
   "route_detail.recommendation_title": "Recommended Drivers",
   "route_detail.unfinished_previous_route_hint": "Has unfinished previous route",
+  "route_detail.unfinished_previous_route_detail": "Unfinished route",
+  "route_detail.stops_word": "stops",
+  "route_detail.driver_search_placeholder": "Search driver by name or code…",
+  "route_detail.driver_search_empty": "No driver matches your search.",
   "route_detail.recommendation_help":
     "Use this shortlist first, then confirm manually if operational conditions require a different driver.",
   "route_detail.recommendation_loading": "Loading recommendations...",
@@ -448,6 +452,8 @@ const adminEn = {
   "resource.depot_form_desc":
     "Use this page to keep depot master data clean and consistent. Updating the active status is safer than hard deleting a record.",
   "resource.depot_search": "Search depot code, depot name, address, latitude, or longitude",
+  "resource.total_depots": "Total Depots",
+  "resource.active_depots": "Active Depot",
   "monitoring.title": "Route Monitoring",
   "monitoring.subtitle":
     "Monitor routes that are ready for dispatch, waiting for driver confirmation, or already running in the field. Use this page as the operational control tower for one selected service date.",

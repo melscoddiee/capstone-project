@@ -345,6 +345,10 @@ const adminId = {
   "route_detail.assignment_final_route": "Rute ini sudah selesai/dibatalkan dan tidak bisa ditugaskan ulang.",
   "route_detail.recommendation_title": "Rekomendasi Driver",
   "route_detail.unfinished_previous_route_hint": "Ada rute sebelumnya yang belum selesai",
+  "route_detail.unfinished_previous_route_detail": "Rute belum selesai",
+  "route_detail.stops_word": "titik",
+  "route_detail.driver_search_placeholder": "Cari driver (nama atau kode)…",
+  "route_detail.driver_search_empty": "Tidak ada driver yang cocok.",
   "route_detail.recommendation_help":
     "Gunakan shortlist ini lebih dulu, lalu tetap konfirmasi manual jika kondisi operasional membutuhkan driver yang berbeda.",
   "route_detail.recommendation_loading": "Memuat rekomendasi driver...",
@@ -447,6 +451,8 @@ const adminId = {
   "resource.depot_form_desc":
     "Gunakan halaman ini untuk menjaga data master depot tetap rapi dan konsisten. Mengubah status aktif lebih aman daripada menghapus data secara permanen.",
   "resource.depot_search": "Cari kode depot, nama depot, alamat, latitude, atau longitude",
+  "resource.total_depots": "Total Depot",
+  "resource.active_depots": "Depot Aktif",
   "monitoring.title": "Monitoring Rute",
   "monitoring.subtitle":
     "Pantau rute yang siap dispatch, masih menunggu konfirmasi driver, atau sudah berjalan di lapangan. Halaman ini menjadi control tower operasional untuk satu service date yang dipilih.",
