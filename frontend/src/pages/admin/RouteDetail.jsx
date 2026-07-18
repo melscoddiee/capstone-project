@@ -735,7 +735,7 @@ export default function RouteDetailPage() {
                       <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-400">
                         {t(
                           "route_detail.recommendation_help",
-                          "Use this shortlist first, then confirm manually if operational conditions require a different driver."
+                          "Drivers are ranked by how well they fit this route. Search or scroll to pick anyone, including those outside the top of the list."
                         )}
                       </p>
                     </div>
@@ -900,13 +900,12 @@ export default function RouteDetailPage() {
                       {selectedRanked && recommendedTop
                         ? t(
                             "route_detail.override_warning_body",
-                            "This driver is rank #{rank} (score {score}) vs. the top recommendation (score {topScore}). It has {load} route(s) on this service date."
+                            "This driver scores {score}, against {topScore} for the best-fitting driver. They already have {load} route(s) on this service date."
                           )
-                            .replace("{rank}", selectedRanked.rank)
                             .replace("{score}", selectedRanked.score)
                             .replace("{topScore}", recommendedTop.score)
                             .replace("{load}", selectedRanked.same_date_assignment_count)
-                        : t("route_detail.override_warning_generic", "This driver is not on the recommended shortlist.")}
+                        : t("route_detail.override_warning_generic", "This driver is not among the best fits for this route.")}
                     </p>
                     <div className="mt-3">
                       <label className="block text-xs font-medium text-amber-800 dark:text-amber-200">

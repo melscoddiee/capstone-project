@@ -351,7 +351,7 @@ const adminEn = {
   "route_detail.driver_search_placeholder": "Search driver by name or code…",
   "route_detail.driver_search_empty": "No driver matches your search.",
   "route_detail.recommendation_help":
-    "Use this shortlist first, then confirm manually if operational conditions require a different driver.",
+    "Drivers are ranked by how well they fit this route. Search or scroll to pick anyone, including those outside the top of the list.",
   "route_detail.recommendation_loading": "Loading recommendations...",
   "route_detail.recommendation_empty":
     "No recommendation is available yet. You can still assign manually from the full active driver list.",
@@ -379,8 +379,8 @@ const adminEn = {
   "route_detail.dropdown_route_short": "routes",
   "route_detail.override_warning_title": "You are choosing outside the recommendation",
   "route_detail.override_warning_body":
-    "This driver is rank #{rank} (score {score}) vs. the top recommendation (score {topScore}). It has {load} other route(s) on this service date.",
-  "route_detail.override_warning_generic": "This driver is not on the recommended shortlist.",
+    "This driver scores {score}, against {topScore} for the best-fitting driver. They already have {load} other route(s) on this service date.",
+  "route_detail.override_warning_generic": "This driver is not among the best fits for this route.",
   "route_detail.override_reason_label": "Reason for choosing this driver",
   "route_detail.override_reason_placeholder": "Select a reason…",
   "route_detail.override_reason_customer": "Customer request",

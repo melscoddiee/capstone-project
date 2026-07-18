@@ -350,7 +350,7 @@ const adminId = {
   "route_detail.driver_search_placeholder": "Cari driver (nama atau kode)…",
   "route_detail.driver_search_empty": "Tidak ada driver yang cocok.",
   "route_detail.recommendation_help":
-    "Gunakan shortlist ini lebih dulu, lalu tetap konfirmasi manual jika kondisi operasional membutuhkan driver yang berbeda.",
+    "Driver diurutkan berdasarkan kecocokan dengan rute ini. Cari atau scroll untuk memilih siapa pun, termasuk yang tidak ada di urutan atas.",
   "route_detail.recommendation_loading": "Memuat rekomendasi driver...",
   "route_detail.recommendation_empty":
     "Belum ada rekomendasi yang tersedia. Kamu tetap bisa menetapkan driver secara manual dari daftar driver aktif penuh.",
@@ -378,8 +378,8 @@ const adminId = {
   "route_detail.dropdown_route_short": "rute",
   "route_detail.override_warning_title": "Kamu memilih di luar rekomendasi",
   "route_detail.override_warning_body":
-    "Driver ini rank #{rank} (skor {score}) vs rekomendasi teratas (skor {topScore}). Driver punya {load} rute lain pada service date ini.",
-  "route_detail.override_warning_generic": "Driver ini tidak ada di shortlist rekomendasi.",
+    "Driver ini punya skor {score}, dibanding {topScore} milik driver yang paling cocok. Driver ini sudah punya {load} rute lain pada service date ini.",
+  "route_detail.override_warning_generic": "Driver ini bukan yang paling cocok untuk rute ini.",
   "route_detail.override_reason_label": "Alasan memilih driver ini",
   "route_detail.override_reason_placeholder": "Pilih alasan…",
   "route_detail.override_reason_customer": "Permintaan pelanggan",
