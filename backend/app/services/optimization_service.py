@@ -7,6 +7,7 @@ from fastapi import HTTPException
 
 from app.core.supabase_client import supabase_admin
 from app.services.optimization.algorithms import run_ga_routing, run_kmeans_clustering
+from app.services.optimization.balance_ga import refine_clusters_for_balance
 from app.services.optimization.common import (
     _average_coordinate,
     _calculate_pending_jobs,
@@ -293,6 +294,7 @@ def _generate_clusters_for_run_sync(run_id: str):
         )
 
     clusters = run_kmeans_clustering(jobs=jobs, vehicles=vehicles, run_id=run_id)
+    clusters = refine_clusters_for_balance(clusters, run_id)
 
     (
         supabase_admin.table("routes")
