@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pembentukan dan sintesis dataset — ilustrasi</title>
+<link rel="stylesheet" href="assets/base.css?v=20260723063207">
+</head>
+<body>
+<div class="wrap">
+
+<div class="topbar"><a class="back" href="index.html">&larr; Semua modul</a> <span style="color:var(--text-muted)">/</span> <a class="back" href="vendor.html">Modul vendor</a></div>
+
+<header class="page">
+  <h1>Dari mana datanya: pembentukan dan sintesis</h1>
+  <p class="lede">Pertanyaan yang hampir selalu menyusul setelah "modelnya akurat berapa" adalah
+  <strong>"datanya dari mana"</strong>. Halaman ini menjawabnya dua kali: pertama alur berkasnya dari
+  Excel klien sampai jadi dua tabel latih, lalu satu vendor ditelusuri baris demi baris supaya
+  terlihat persis bagaimana fitur dan labelnya terbentuk.</p>
+</header>
+
+<h2>1. Alur berkas: dari Excel klien sampai tabel latih</h2>
+<p>Ada tiga sumber yang masuk. Dua di antaranya <strong>nyata</strong>: berkas Excel dari klien dan
+registri publik pengangkut berizin DLH Jakarta. Yang ketiga adalah pembangkit sintetis yang mengisi
+bagian yang belum punya data nyata, yaitu skor kinerja dan hasil periode berikutnya.</p>
+
+<div class="stage" id="stage-alur">
+  <div class="split">
+    <div class="split-main">
+      <canvas id="canvas-alur"></canvas>
+      <div class="legend" id="legend-alur"></div>
+    </div>
+    <aside class="codepanel" id="code-alur"></aside>
+  </div>
+
+  <div class="controls">
+    <button class="primary" data-play>Putar</button>
+    <button data-prev>&larr; Mundur</button>
+    <button data-next>Maju &rarr;</button>
+    <button data-reset>Ulang</button>
+    <span class="spacer"></span>
+    <span class="speed">Kecepatan
+      <input type="range" data-speed min="0.5" max="3" step="0.5" value="1">
+      <span data-speed-label>1.0x</span>
+    </span>
+  </div>
+
+  <input class="scrub" type="range" data-scrub min="0" value="0" step="1" aria-label="Geser langkah alur data">
+  <div class="status" id="status-alur"></div>
+  <div class="caption" id="caption-alur"></div>
+</div>
+
+<p class="note"><strong>Batas yang harus jelas.</strong> Yang nyata adalah <em>identitas dan pola
+kapabilitas</em> vendor. Yang sintetis adalah <em>seluruh angka kinerja</em>: skor KPI, jumlah
+keluhan, keterlambatan, probabilitas risiko, dan semua label hasil. Sistem belum pernah berjalan
+cukup lama untuk mengumpulkan riwayat kinerja nyata, jadi bagian itu dibangkitkan. Ini bukan
+kelemahan yang perlu disembunyikan, tetapi harus disebut apa adanya.</p>
+
+<h2>2. Jejak satu vendor: bagaimana satu baris fitur dan labelnya terbentuk</h2>
+<p>Animasi kedua menelusuri satu vendor sintetis, <code>V008</code>, selama dua belas periode.
+Vendor ini dipilih karena kinerjanya <strong>menurun perlahan</strong>, sehingga labelnya berubah di
+tengah rentang. Semua angka yang tampil dibaca langsung dari CSV hasil generator, bukan dihitung
+ulang di halaman ini.</p>
+
+<div class="stage" id="stage-jejak">
+  <div class="split">
+    <div class="split-main">
+      <canvas id="canvas-jejak"></canvas>
+      <div class="legend" id="legend-jejak"></div>
+    </div>
+    <aside class="codepanel" id="code-jejak"></aside>
+  </div>
+
+  <div class="controls">
+    <button class="primary" data-play>Putar</button>
+    <button data-prev>&larr; Mundur</button>
+    <button data-next>Maju &rarr;</button>
+    <button data-reset>Ulang</button>
+    <span class="spacer"></span>
+    <span class="speed">Kecepatan
+      <input type="range" data-speed min="0.5" max="3" step="0.5" value="1">
+      <span data-speed-label>1.0x</span>
+    </span>
+  </div>
+
+  <input class="scrub" type="range" data-scrub min="0" value="0" step="1" aria-label="Geser langkah jejak vendor">
+  <div class="status" id="status-jejak"></div>
+  <div class="caption" id="caption-jejak"></div>
+</div>
+
+<p class="codestamp" id="codestamp"></p>
+<p class="codestamp" id="framestamp"></p>
+
+<h2 id="konsekuensi">Konsekuensi paling penting dari cara data ini dibuat</h2>
+<p>Karena labelnya dibangkitkan oleh rumus, <strong>model sebenarnya sedang belajar memulihkan rumus
+itu</strong>, bukan menemukan pola perilaku vendor di dunia nyata. Ini bukan kecurangan dan bukan
+kebocoran data, karena fiturnya tetap berasal dari periode yang lebih awal daripada labelnya. Tetapi
+konsekuensinya harus dinyatakan terang-terangan.</p>
+<div class="howto">
+  <ul>
+    <li><strong>Metriknya mengukur kemampuan mendekati rumus, bukan memprediksi vendor nyata.</strong>
+    Kalau rumus pembangkitnya diganti, angka pr_auc 0,9617 akan berubah total. Yang bisa diklaim
+    adalah pipeline-nya bekerja dari ujung ke ujung, bukan bahwa model ini akan seakurat itu di
+    lapangan.</li>
+    <li><strong>Label seleksi hampir seluruhnya ditentukan dua fitur yang ikut diberikan.</strong>
+    <code>_selection_recommendation</code> memakai <code>qualification_status</code> dan
+    <code>ahp_selection_score</code>, dan keduanya ada di dalam sepuluh kolom fitur. Sisanya,
+    <code>onboarding_risk_probability</code>, ternyata juga fungsi linear dari kedua hal itu. Jadi
+    akurasi 0,9867 sebagian besar berarti model berhasil menyalin ulang aturan tiga cabang.</li>
+    <li><strong>Bandingkan dengan baseline, jangan berdiri sendiri.</strong> Pada potongan uji model
+    seleksi, menebak kelas mayoritas saja sudah benar 73,3 persen. Angka 98,67 persen tetap jauh
+    lebih baik, tetapi selisihnya itulah yang bermakna, bukan angka mutlaknya.</li>
+    <li><strong>Kelas terkecil sangat sedikit.</strong> Hanya ada 8 baris <em>Preferred</em> di
+    potongan uji. Satu prediksi salah menggeser recall kelas itu sebesar 12,5 poin persen, jadi
+    f1_macro 0,9479 perlu dibaca dengan kesadaran itu.</li>
+  </ul>
+</div>
+
+<h2>Kenapa tetap dikerjakan begini</h2>
+<p>Karena urutannya memang harus begitu. Sistem baru bisa mengumpulkan riwayat kinerja setelah
+dipakai berbulan-bulan, sedangkan pipeline model harus sudah ada sebelum itu supaya begitu data
+nyata terkumpul, yang perlu diganti hanya <strong>isi CSV-nya</strong>, bukan seluruh alur.
+<code>train_model.py</code> menerima <code>--feature-table</code> dan <code>--outcomes</code> sebagai
+argumen, jadi menukar sumber data tidak menyentuh satu baris pun kode pelatihan.</p>
+<p>Yang sudah nyata pun sengaja tidak dibuang. Distribusi kapabilitas armada, sebaran jenis layanan,
+dan proporsi vendor berizin diambil dari 16 vendor Tier 1 pada Excel klien, sehingga vendor sintetis
+yang dibangkitkan tetap menyerupai populasi sebenarnya, bukan angka acak seragam.</p>
+
+<h2>Determinisme dan privasi</h2>
+<p>Generator memakai <code>SEED = 20260510</code> pada satu objek <code>random.Random</code> bersama,
+jadi menjalankannya ulang menghasilkan dataset yang identik. Ini yang membuat angka di seluruh
+halaman ilustrasi bisa dicocokkan ulang kapan pun.</p>
+<p>Identitas dari Excel klien <strong>dianonimkan</strong>: nama perusahaan diganti kode
+<code>V0001</code> dan seterusnya, dengan peta pemulihannya disimpan terpisah di
+<code>anonymization_map.csv</code> dan tidak ikut ke bundel dataset. Nama perusahaan yang tetap
+tampil apa adanya hanya yang berasal dari <strong>registri publik DLH Jakarta</strong>, dan itu
+disengaja supaya bagian nyata dari dataset bisa diverifikasi ulang terhadap sumber publiknya.</p>
+
+<div class="srcbox">
+  <div class="k">Kode sumber</div>
+  <ul>
+    <li><code>clean_real_vendor_data.py</code> — merge_records:296, anonymize_and_emit:348</li>
+    <li><code>extract_tier1_anchor.py</code> — extract_tier1:105, compute_distribution:163</li>
+    <li><code>fetch_dlh_data.py</code> — fetch_endpoint:70, penarikan registri publik UPST DLH</li>
+    <li><code>enrich_dlh_vendor_data.py</code> — classify_tier:38</li>
+    <li><code>generate_vendor_module_roadmap_dummy.py</code> — seluruh pembangkit, SEED di baris 15</li>
+    <li>&nbsp;&nbsp;&nbsp;&nbsp;<code>_load_real_identities</code>:56, <code>_sample_anchor_capabilities</code>:537</li>
+    <li>&nbsp;&nbsp;&nbsp;&nbsp;<code>build_initial_selection_tables</code>:566, <code>_selection_recommendation</code>:511</li>
+    <li>&nbsp;&nbsp;&nbsp;&nbsp;<code>build_performance_tables</code>:1100, rantai kualitas sampai label</li>
+    <li>Keluaran — <code>backend/fixtures/vendor_module_roadmap_dummy/</code>, 20 CSV plus manifest</li>
+  </ul>
+</div>
+
+<footer>Nomor baris mengacu pada kondisi repo saat halaman ini dibuat.</footer>
+
+</div>
+
+<script src="assets/code.js?v=20260723063207"></script>
+<script src="assets/engine.js?v=20260723063207"></script>
+<script src="assets/vendor.js?v=20260723063207"></script>
+<script src="assets/vendor_frames.js?v=20260723063207"></script>
+<script>
+(function () {
+  const V = window.VendorIllus;
+  const Illus = window.Illus;
+  const DATA = V.frames().dataset;
+  const WALK = DATA.walkthrough;
+
+  function setup(id, height, frames, render, status) {
+    const canvas = document.getElementById("canvas-" + id);
+    const statusEl = document.getElementById("status-" + id);
+    const captionEl = document.getElementById("caption-" + id);
+    const codeEl = document.getElementById("code-" + id);
+    let view = null;
+
+    // height boleh berupa fungsi supaya kanvas yang jumlah barisnya ikut berubah
+    // mengikuti lebar layar bisa menghitung tingginya sendiri, bukan terpotong.
+    function layout() {
+      const width = canvas.clientWidth || canvas.parentElement.clientWidth;
+      view = Illus.fitCanvas(canvas, typeof height === "function" ? height(width) : height);
+    }
+    layout();
+
+    let controls = null;
+    const player = Illus.createPlayer({
+      frames: frames,
+      holdMs: 1400,
+      render: function (previous, current, t) {
+        const ctx = view.ctx;
+        ctx.clearRect(0, 0, view.width, view.height);
+        ctx.fillStyle = Illus.cssVar("--map-bg");
+        ctx.fillRect(0, 0, view.width, view.height);
+        render(ctx, view, previous, current, t);
+      },
+      onChange: function (frame, index) {
+        statusEl.innerHTML = status(frame, index);
+        captionEl.innerHTML = frame.caption;
+        if (frame.code) {
+          Illus.renderCode(codeEl, frame.code.snippet, frame.code.mark, frame.code.why);
+        }
+        if (controls) controls.sync(index);
+      },
+    });
+
+    controls = Illus.bindControls(player, document.getElementById("stage-" + id));
+    player.reset();
+
+    let timer = null;
+    window.addEventListener("resize", function () {
+      clearTimeout(timer);
+      timer = setTimeout(function () { layout(); player.redraw(); }, 120);
+    });
+  }
+
+  // =====================================================================
+  // 1. Alur berkas
+  // =====================================================================
+  const NODES = [
+    { title: "Excel klien", sub: "Database Vendor Logistik.xlsx", lane: "nyata" },
+    { title: "3 sheet + 1 referensi", sub: V.num(DATA.mergedTotal, 0) + " baris mentah", lane: "nyata" },
+    { title: "clean_real_vendor_data.py", sub: "merge + dedup", lane: "olah" },
+    { title: "Vendor unik", sub: V.num(DATA.uniqueTotal, 0) + " baris", lane: "olah" },
+    { title: "Anonimisasi", sub: "nama → V0001 …", lane: "olah" },
+    { title: "extract_tier1_anchor.py", sub: DATA.tier1.nVendors + " vendor Tier 1", lane: "olah" },
+    { title: "Distribusi anchor", sub: "tier1_distribution.json", lane: "olah" },
+    { title: "Registri publik DLH", sub: "upstdlh.id", lane: "nyata" },
+    { title: "enrich_dlh_vendor_data.py", sub: DATA.dlhVendorCount + " vendor berizin", lane: "olah" },
+    { title: "Generator dummy", sub: "SEED " + DATA.seed, lane: "buat" },
+    { title: "Identitas dipasang", sub: DATA.selection.realIdentities + " nyata + " + DATA.selection.syntheticIdentities + " sintetis", lane: "buat" },
+    { title: "Skor & label dibangkitkan", sub: "sintetis penuh", lane: "buat" },
+    { title: DATA.fileCount + " berkas CSV", sub: "fixtures/…_dummy/", lane: "buat" },
+    { title: "vendor_selection_assessment", sub: DATA.selection.rows + " baris", lane: "latih" },
+    { title: "feature_table + outcomes", sub: DATA.risk.featureRows + " + " + DATA.risk.outcomeRows + " baris", lane: "latih" },
+    { title: "train_selection_model.py", sub: "dan train_model.py", lane: "latih" },
+  ];
+
+  const LANE_COLOR = { nyata: "--c2", olah: "--c1", buat: "--c3", latih: "--c4" };
+
+  const ALUR_FRAMES = [
+    {
+      active: 0,
+      caption: "Sumber pertamanya <strong>berkas Excel dari klien</strong>. Isinya daftar vendor logistik yang sudah mereka pakai atau pertimbangkan, tersebar di beberapa sheet dengan format yang tidak seragam.",
+      code: {
+        snippet: "data_tier1_extract",
+        mark: ["def extract_tier1(path: Path) -> list[dict]:"],
+        why: "<strong>Sheet pertama adalah yang paling lengkap.</strong> Hanya berisi " + DATA.tier1.nVendors + " vendor, tetapi kolom kapabilitas armadanya terisi. Sheet inilah yang nanti dipakai sebagai jangkar distribusi.",
+      },
+    },
+    {
+      active: 1,
+      caption: "Empat sumber digabung: " + Object.entries(DATA.sourceCounts).map(function (e) { return e[0] + " " + e[1]; }).join(", ") + ". Totalnya <strong>" + DATA.mergedTotal + " baris mentah</strong> dengan banyak duplikat.",
+      code: {
+        snippet: "data_clean_merge",
+        mark: ["def merge_records(records: Iterable[VendorRecord]) -> list[VendorRecord]:"],
+        why: "<strong>Duplikatnya wajar.</strong> Vendor yang sama muncul di beberapa sheet dengan ejaan berbeda. Penggabungan dilakukan lewat nama yang dinormalisasi, bukan pencocokan huruf per huruf.",
+      },
+    },
+    {
+      active: 3,
+      caption: "Setelah penggabungan tersisa <strong>" + DATA.uniqueTotal + " vendor unik</strong>. " + (DATA.mergedTotal - DATA.uniqueTotal) + " baris ternyata pengulangan.",
+      code: {
+        snippet: "data_clean_merge",
+        mark: ["# capability flags: OR"],
+        why: "<strong>Kolom digabung, bukan ditimpa.</strong> Bendera kapabilitas dari beberapa baris di-OR, sehingga vendor yang di satu sheet tercatat punya dump truck dan di sheet lain punya pickup akhirnya tercatat punya keduanya.",
+      },
+    },
+    {
+      active: 4,
+      caption: "Nama perusahaan dari Excel klien <strong>dianonimkan</strong> jadi kode <code>V0001</code> dan seterusnya. Peta pemulihannya disimpan terpisah dan tidak ikut ke bundel dataset.",
+      code: {
+        snippet: "data_anonymize",
+        mark: ["def anonymize_and_emit(records: list[VendorRecord]) -> tuple[list[dict], list[dict]]:"],
+        why: "<strong>Data klien tidak boleh ikut tersebar.</strong> Bundel dataset hanya berisi kodenya. Nama aslinya tinggal di <code>anonymization_map.csv</code> di luar bundel, jadi bisa ditelusuri kalau perlu tanpa ikut terbawa ke mana-mana.",
+      },
+    },
+    {
+      active: 6,
+      caption: "Dari " + DATA.tier1.nVendors + " vendor Tier 1 diambil <strong>distribusinya</strong>, bukan barisnya: sebaran jenis layanan, proporsi tiap jenis armada, dan tingkat kepemilikan izin.",
+      code: {
+        snippet: "data_tier1_distribution",
+        mark: ["def compute_distribution(records: list[dict]) -> dict:"],
+        why: "<strong>Yang dipinjam adalah bentuk populasinya.</strong> Contohnya " + V.percent(DATA.tier1.serviceTypes["RWM"], 1) + " vendor berjenis RWM dan " + V.percent(DATA.tier1.capabilityMarginal["capability_cdd"], 1) + " punya truk CDD. Angka-angka inilah yang nanti dipakai menyampel vendor sintetis.",
+      },
+    },
+    {
+      active: 7,
+      caption: "Sumber nyata kedua: <strong>registri publik pengangkut berizin DLH Jakarta</strong>, ditarik langsung dari situs UPST DLH.",
+      code: {
+        snippet: "data_dlh_fetch",
+        mark: ["def fetch_endpoint(url: str, columns: list[str], page_size: int = 50) -> dict:"],
+        why: "<strong>Data publik, ditarik dengan sopan.</strong> Ada jeda antar permintaan dan user agent yang menyebutkan keperluan akademik. Sumbernya terbuka, jadi bagian nyata dari dataset ini bisa diverifikasi ulang oleh siapa pun.",
+      },
+    },
+    {
+      active: 8,
+      caption: "Hasilnya <strong>" + DATA.dlhVendorCount + " vendor berizin</strong>, lengkap dengan jumlah kontrak dan armadanya, lalu dikelompokkan ke tingkatan berdasarkan keduanya.",
+      code: {
+        snippet: "data_dlh_tier",
+        mark: ["def classify_tier(kontrak: int, armada: int) -> str:"],
+        why: "<strong>Tingkatannya dari data, bukan dikarang.</strong> Jumlah kontrak dan armada yang tercatat di registri menentukan kelasnya. Vendor yang datanya tidak lengkap ditandai <code>unverified</code>, tidak dipaksa masuk kelas mana pun.",
+      },
+    },
+    {
+      active: 9,
+      caption: "Semua bahan tadi masuk ke <strong>satu generator</strong>. Seluruh keacakannya memakai satu objek <code>random.Random</code> ber-seed, jadi hasilnya bisa diulang persis.",
+      code: {
+        snippet: "data_hybrid_load",
+        mark: ["def _load_real_identities() -> list[dict]:", 'if HYBRID_SOURCE == "dlh":'],
+        why: "<strong>Mode hybrid harus dinyalakan sadar.</strong> Kalau <code>USE_HYBRID_GENERATOR</code> tidak diaktifkan, generator kembali ke identitas sintetis penuh. Dan kalau dinyalakan tetapi berkas nyatanya hilang, script berhenti dengan error alih-alih diam-diam menghasilkan dataset setengah nyata.",
+      },
+    },
+    {
+      active: 10,
+      caption: "Identitas dipasang lebih dulu: <strong>" + DATA.selection.realIdentities + " nama nyata</strong> dari registri DLH, lalu sisanya <strong>" + DATA.selection.syntheticIdentities + " kode sintetis</strong> <code>SELV-0000</code> sampai daftar 1000 vendor terpenuhi.",
+      code: {
+        snippet: "data_dlh_row",
+        mark: ["def _normalize_dlh_row(row: dict, fallback_index: int) -> dict:"],
+        why: "<strong>Nama aslinya sengaja dipertahankan sebagai identitas.</strong> Komentar di fungsinya menyatakan alasannya: supaya dataset tetap bisa dicocokkan dengan registri publik DLH. Contoh yang benar-benar ada di berkas: <em>" + DATA.selection.realExamples.slice(0, 2).join("</em>, <em>") + "</em>.",
+      },
+    },
+    {
+      active: 10,
+      caption: "Kapabilitas armadanya <strong>disampel dari distribusi anchor</strong> tadi, bukan dari sebaran seragam. Jadi campuran armadanya menyerupai populasi vendor sebenarnya.",
+      code: {
+        snippet: "data_sample_capabilities",
+        mark: ["def _sample_anchor_capabilities(anchor_service: str) -> dict[str, bool]:"],
+        why: "<strong>Probabilitasnya bersyarat pada jenis layanan.</strong> Vendor RWM punya peluang berbeda memiliki dump truck dibanding vendor Trading. Detail sekecil ini yang membuat data sintetisnya tidak terlihat seperti angka acak.",
+      },
+    },
+    {
+      active: 11,
+      caption: "Baru di sini bagian yang <strong>sepenuhnya sintetis</strong>: skor tiap kriteria, jumlah keluhan, keterlambatan, probabilitas risiko, dan seluruh label hasil. Tidak ada satu pun angka kinerja yang nyata.",
+      code: {
+        snippet: "data_selection_qualification",
+        mark: ['qualification_status = "not_qualified"', "ahp_selection_score = round("],
+        why: "<strong>Status kualifikasi pun dibangkitkan dari aturan.</strong> Jumlah dokumen terverifikasi dan skor kapabilitas menentukan statusnya. Hasilnya timpang: " + DATA.selection.qualification["not_qualified"] + " dari " + DATA.selection.rows + " vendor berstatus <code>not_qualified</code>, yang memang mencerminkan kenyataan bahwa kebanyakan pendaftar berkasnya belum lengkap.",
+      },
+    },
+    {
+      active: 12,
+      caption: "Keluarannya <strong>" + DATA.fileCount + " berkas CSV</strong> plus <code>manifest.json</code> yang mencatat jumlah baris tiap berkas dan seed yang dipakai.",
+      code: {
+        snippet: "data_main_datasets",
+        mark: ['"vendor_feature_table.csv": feature_rows,', '"vendor_selection_assessment.csv": selection_assessment_rows,'],
+        why: "<strong>Dua berkas di antaranya yang benar-benar dipakai melatih model.</strong> Sisanya mengisi tampilan aplikasi: riwayat review, notifikasi, ringkasan peringkat, dan analitik bulanan. Berguna untuk demo, tetapi tidak masuk ke pelatihan.",
+      },
+    },
+    {
+      active: 13,
+      caption: "Berkas pertama, <strong>" + DATA.selection.rows + " baris asesmen seleksi</strong>, jadi bahan model rekomendasi. Sebarannya timpang: " + DATA.selection.labels["Not recommended"] + " Not recommended, " + DATA.selection.labels["Consider with caution"] + " Consider, hanya " + DATA.selection.labels["Preferred"] + " Preferred.",
+      code: {
+        snippet: "data_selection_label",
+        mark: ["def _selection_recommendation(qualification_status: str, ahp_score: float, risk_probability: float) -> str:", 'return "Preferred"'],
+        why: "<strong>Inilah aturan yang menghasilkan labelnya.</strong> Tiga cabang saja. Dua dari tiga masukannya, status kualifikasi dan skor tertimbang, ikut diberikan ke model sebagai fitur. Ini yang menjelaskan kenapa akurasinya bisa 0,9867.",
+      },
+    },
+    {
+      active: 14,
+      caption: "Berkas kedua, <strong>" + DATA.risk.featureRows + " baris fitur</strong> berpasangan dengan " + DATA.risk.outcomeRows + " baris hasil, jadi bahan model risiko. Isinya hanya " + DATA.risk.vendors + " vendor dikali " + DATA.risk.periods.length + " periode.",
+      code: {
+        snippet: "data_feature_window",
+        mark: ["for index in range(2, len(vendor_states) - 1):", "history = vendor_states[index - 2 : index + 1]", "next_state = vendor_states[index + 1]"],
+        why: "<strong>Perhatikan rentang perulangannya.</strong> Dimulai dari indeks 2 karena butuh dua periode ke belakang, dan berhenti satu periode sebelum akhir karena butuh periode berikutnya untuk labelnya. Itulah alasan dari dua belas periode hanya tersisa " + DATA.risk.periods.length + " baris per vendor.",
+      },
+    },
+    {
+      active: 15,
+      hold: 1800,
+      caption: "Kedua berkas itu diserahkan ke skrip pelatihan lewat <strong>argumen baris perintah</strong>. Begitu data nyata terkumpul nanti, yang perlu diganti hanya isi CSV-nya.",
+      code: {
+        snippet: "data_main_manifest",
+        mark: ['"seed": SEED,', "write_readme()"],
+        why: "<strong>Manifest membuat dataset bisa dipertanggungjawabkan.</strong> Seed, waktu pembuatan, dan jumlah baris tiap berkas tercatat. Ditambah README yang dibangkitkan otomatis, siapa pun bisa membangun ulang bundel yang sama persis.",
+      },
+    },
+  ];
+
+  const ALUR_PAD = 16;
+  const ALUR_BOX_HEIGHT = 66;
+  const ALUR_GAP_Y = 22;
+
+  function alurColumns(width) {
+    return width < 640 ? 2 : width < 880 ? 3 : 4;
+  }
+
+  function alurHeight(width) {
+    const rows = Math.ceil(NODES.length / alurColumns(width));
+    return ALUR_PAD * 2 + rows * ALUR_BOX_HEIGHT + (rows - 1) * ALUR_GAP_Y;
+  }
+
+  setup("alur", alurHeight, ALUR_FRAMES, function (ctx, view, previous, current, t) {
+    const pad = ALUR_PAD;
+    const width = view.width;
+    const columns = alurColumns(width);
+    const gapX = 14;
+    const gapY = ALUR_GAP_Y;
+    const boxWidth = (width - pad * 2 - gapX * (columns - 1)) / columns;
+    const boxHeight = ALUR_BOX_HEIGHT;
+
+    const boxes = NODES.map(function (node, index) {
+      return {
+        node: node,
+        x: pad + (index % columns) * (boxWidth + gapX),
+        y: pad + Math.floor(index / columns) * (boxHeight + gapY),
+        w: boxWidth,
+        h: boxHeight,
+      };
+    });
+
+    ctx.strokeStyle = Illus.cssVar("--border-strong");
+    ctx.lineWidth = 1;
+    boxes.forEach(function (box, index) {
+      if (index === boxes.length - 1) return;
+      const next = boxes[index + 1];
+      ctx.beginPath();
+      if (Math.abs(next.y - box.y) < 1) {
+        ctx.moveTo(box.x + box.w, box.y + box.h / 2);
+        ctx.lineTo(next.x, next.y + next.h / 2);
+      } else {
+        ctx.moveTo(box.x + box.w / 2, box.y + box.h);
+        ctx.lineTo(box.x + box.w / 2, box.y + box.h + 10);
+        ctx.lineTo(next.x + next.w / 2, next.y - 10);
+        ctx.lineTo(next.x + next.w / 2, next.y);
+      }
+      ctx.stroke();
+    });
+
+    boxes.forEach(function (box, index) {
+      const isActive = current.active === index;
+      const wasActive = previous.active === index;
+      const glow = isActive ? t : wasActive ? 1 - t : 0;
+      const accent = Illus.cssVar(LANE_COLOR[box.node.lane]);
+
+      ctx.fillStyle = glow > 0.05
+        ? Illus.mixColor(Illus.cssVar("--surface-1"), accent, glow * 0.22)
+        : Illus.cssVar("--surface-1");
+      ctx.strokeStyle = glow > 0.05 ? accent : Illus.cssVar("--border");
+      ctx.lineWidth = glow > 0.05 ? 2 : 1;
+      Illus.roundRect(ctx, box.x, box.y, box.w, box.h, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = accent;
+      Illus.roundRect(ctx, box.x, box.y, 3.5, box.h, 2);
+      ctx.fill();
+
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      ctx.fillStyle = Illus.cssVar("--text-primary");
+      ctx.font = V.font(12, "600");
+      const titleLines = V.wrap(ctx, box.node.title, box.w - 22).slice(0, 2);
+      titleLines.forEach(function (line, i) {
+        ctx.fillText(line, box.x + 13, box.y + 10 + i * 14);
+      });
+
+      ctx.fillStyle = Illus.cssVar("--text-muted");
+      ctx.font = V.font(10, null, true);
+      V.wrap(ctx, box.node.sub, box.w - 22).slice(0, 2).forEach(function (line, i) {
+        ctx.fillText(line, box.x + 13, box.y + 14 + titleLines.length * 14 + i * 12);
+      });
+    });
+
+    const from = boxes[previous.active];
+    const to = boxes[current.active];
+    const tokenX = Illus.lerp(from.x + from.w / 2, to.x + to.w / 2, t);
+    const tokenY = Illus.lerp(from.y + from.h / 2, to.y + to.h / 2, t) - Math.sin(Math.PI * t) * 22;
+    ctx.fillStyle = Illus.cssVar("--accent");
+    ctx.beginPath();
+    ctx.arc(tokenX, tokenY, 6.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = Illus.cssVar("--surface-1");
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }, function (frame, index) {
+    const node = NODES[frame.active];
+    const laneLabel = { nyata: "data nyata", olah: "pembersihan", buat: "pembangkitan", latih: "pelatihan" };
+    return '<div class="stat"><div class="k">langkah</div><div class="v">' + (index + 1) + " / " + ALUR_FRAMES.length + "</div></div>" +
+      '<div class="stat"><div class="k">sifat data</div><div class="v" style="font-size:14px">' + laneLabel[node.lane] + "</div></div>" +
+      '<div class="stat"><div class="k">seed</div><div class="v">' + DATA.seed + "</div></div>" +
+      '<div class="stat"><div class="k">berkas keluaran</div><div class="v">' + DATA.fileCount + "</div></div>";
+  });
+
+  document.getElementById("legend-alur").innerHTML =
+    '<span><i style="background:' + Illus.cssVar("--c2") + '"></i>sumber nyata</span>' +
+    '<span><i style="background:' + Illus.cssVar("--c1") + '"></i>pembersihan &amp; anonimisasi</span>' +
+    '<span><i style="background:' + Illus.cssVar("--c3") + '"></i>pembangkitan sintetis</span>' +
+    '<span><i style="background:' + Illus.cssVar("--c4") + '"></i>masuk pelatihan</span>' +
+    "<span>Dibuat " + String(DATA.generatedAt).slice(0, 10) + "</span>";
+
+  // =====================================================================
+  // 2. Jejak satu vendor
+  // =====================================================================
+  const TIMELINE = WALK.timeline;
+  const FEATURE_KEYS = Object.keys(WALK.featureRow).filter(function (key) {
+    return key !== "vendor_id" && key !== "period_end";
+  });
+
+  const JEJAK_FRAMES = [
+    {
+      reveal: { chart: true, signals: 0, feature: false, label: false },
+      caption: "Vendor <strong>" + WALK.vendorId + "</strong> dinilai selama " + TIMELINE.length + " periode. Skor AHP-nya turun perlahan dari " + V.num(TIMELINE[0].ahpScore, 2) + " ke " + V.num(TIMELINE[TIMELINE.length - 1].ahpScore, 2) + ". Penurunan ini bukan kebetulan.",
+      code: {
+        snippet: "data_quality_drift",
+        mark: ["quality = clamp("],
+        why: "<strong>Semuanya bermula dari satu angka: <code>quality</code>.</strong> Tiap vendor punya nilai dasar dan laju perubahan sendiri, ditambah gelombang sinus supaya tidak lurus sempurna, lalu diguncang sedikit secara acak. Vendor ini kebetulan mendapat laju yang menurun.",
+      },
+    },
+    {
+      reveal: { chart: true, signals: 3, feature: false, label: false },
+      caption: "Seluruh sinyal lain <strong>diturunkan dari angka itu</strong>. Keluhan, keterlambatan respons, dokumen hilang, kesenjangan kepatuhan, semuanya fungsi dari <code>quality</code> ditambah keacakan kecil.",
+      code: {
+        snippet: "data_signals",
+        mark: ["complaint_count = max(0, int(round((1 - quality) * 6 + RNG.uniform(-0.6, 0.8))))", "late_response_rate = round(clamp((1 - quality) * 0.42 + RNG.uniform(0.0, 0.07), 0.01, 0.7), 4)"],
+        why: "<strong>Inilah kelemahan terpenting dataset ini.</strong> Di dunia nyata, keluhan dan keterlambatan adalah kejadian yang saling bebas. Di sini keduanya berasal dari satu sumber yang sama, sehingga korelasi antar fiturnya jauh lebih rapi daripada data sungguhan.",
+      },
+    },
+    {
+      reveal: { chart: true, signals: 5, feature: false, label: false },
+      caption: "Skor AHP-nya sendiri dihitung <strong>seperti di sistem sungguhan</strong>: 30 kriteria dinilai, dinormalisasi, lalu ditimbang dengan bobot versi kriteria yang berlaku pada periode itu.",
+      code: {
+        snippet: "data_risk_signal",
+        mark: ["ahp_score = round(weighted_sum * 100, 2)"],
+        why: "<strong>Bagian ini justru bukan jalan pintas.</strong> Generator benar-benar membuat 30 baris item penilaian per evaluasi, memakai bobot dari tabel kriteria yang sama dengan yang dipakai aplikasi. Yang sintetis adalah nilai tiap kriterianya, bukan cara menjumlahkannya.",
+      },
+    },
+    {
+      reveal: { chart: true, signals: 6, feature: false, label: false },
+      caption: "Probabilitas risikonya adalah <strong>satu rumus tertimbang</strong> atas keenam sinyal tadi, ditambah keacakan ±0,05.",
+      code: {
+        snippet: "data_risk_signal",
+        mark: ["risk_signal = (", "ml_probability_value = round(clamp(risk_signal + RNG.uniform(-0.04, 0.05), 0.05, 0.93), 4)"],
+        why: "<strong>Bobotnya 0,28 · 0,18 · 0,16 · 0,16 · 0,12 · 0,10.</strong> Perhatikan keenam masukannya nanti muncul lagi sebagai fitur model. Jadi rumus inilah yang sebenarnya akan dipelajari ulang oleh Random Forest.",
+      },
+    },
+    {
+      reveal: { chart: true, signals: 6, feature: false, label: false, window: true },
+      caption: "Sekarang fiturnya dibentuk. Untuk periode <strong>" + WALK.focusPeriod + "</strong>, yang dipakai adalah jendela <strong>tiga periode</strong>: " + WALK.windowPeriods.join(", ") + ".",
+      code: {
+        snippet: "data_feature_window",
+        mark: ["history = vendor_states[index - 2 : index + 1]", "avg_score_3m = round(sum(item[\"ahp_score\"] for item in history) / 3, 2)"],
+        why: "<strong>Agregat tiga periode, bukan nilai satu bulan.</strong> Rata-rata, tren, dan volatilitas dihitung dari jendela itu. Ini membuat fiturnya lebih tahan terhadap satu bulan yang kebetulan buruk.",
+      },
+    },
+    {
+      reveal: { chart: true, signals: 6, feature: true, label: false, window: true },
+      caption: "Hasilnya <strong>satu baris berisi 12 fitur</strong>. Perhatikan <code>score_trend_3m</code> bernilai " + WALK.featureRow.score_trend_3m + ", jadi tren menurunnya benar-benar terekam sebagai angka.",
+      code: {
+        snippet: "data_feature_row",
+        mark: ["\"avg_score_3m\": avg_score_3m,", "\"score_trend_3m\": score_trend_3m,", "\"evaluation_volatility\": volatility,"],
+        why: "<strong>Kolomnya persis sama dengan yang dibangun aplikasi saat berjalan.</strong> <code>build_feature_payload</code> di <code>feature_builder.py</code> menghasilkan dua belas kunci yang sama, sehingga model yang dilatih dari tabel ini bisa langsung dipakai pada data sungguhan tanpa penerjemahan kolom.",
+      },
+    },
+    {
+      reveal: { chart: true, signals: 6, feature: true, label: true, window: true },
+      caption: "Labelnya diambil dari <strong>periode berikutnya</strong>, " + WALK.labelPeriod + ". Skor AHP bulan itu " + V.num(TIMELINE[WALK.focusIndex + 1].ahpScore, 2) + ", <strong>tepat di bawah ambang 70</strong>, sehingga <code>hold_next_period</code> bernilai 1.",
+      code: {
+        snippet: "data_outcome_row",
+        mark: ['"hold_next_period": int(next_state["ml_probability"] >= 0.55 or next_state["ahp_score"] < 70),'],
+        why: "<strong>Contoh yang enak dijelaskan.</strong> Probabilitas risiko bulan depan cuma " + V.num(TIMELINE[WALK.focusIndex + 1].mlProbability, 4) + ", jauh di bawah 0,55. Jadi yang menyalakan label bukan cabang risikonya, melainkan cabang kedua: skor turun melewati 70. Satu ambang keras yang menentukan seluruh label.",
+      },
+    },
+    {
+      reveal: { chart: true, signals: 6, feature: true, label: true, window: true, honest: true },
+      hold: 1900,
+      caption: "<strong>Kesimpulan jujurnya:</strong> fitur berasal dari periode ≤ " + WALK.focusPeriod + ", label dari " + WALK.labelPeriod + ". Tidak ada kebocoran waktu. Tetapi keduanya <strong>berakar pada <code>quality</code> yang sama</strong>, dan itulah yang membuat model terlihat sangat akurat.",
+      code: {
+        snippet: "data_outcome_row",
+        mark: ['"vendor_id": vendor_id,', '"period_end": current["evaluation_period"],'],
+        why: "<strong>Yang boleh diklaim dan yang tidak.</strong> Boleh: pipeline-nya benar, pembagian waktunya benar, tidak ada fitur masa depan yang bocor. Tidak boleh: mengklaim model ini akan seakurat itu pada vendor sungguhan, karena di sini model hanya perlu menemukan kembali rumus yang ditanam pembangkit data.",
+      },
+    },
+  ];
+
+  setup("jejak", 448, JEJAK_FRAMES, function (ctx, view, previous, current, t) {
+    const pad = 16;
+    const inner = view.width - pad * 2;
+
+    // ---------- grafik skor sepanjang periode ----------
+    V.sectionLabel(ctx, pad, 8, "jejak " + WALK.vendorId + " · " + TIMELINE.length + " periode");
+    const chartTop = 30;
+    const chartHeight = 96;
+    const step = inner / TIMELINE.length;
+    const minScore = 67;
+    const maxScore = 80;
+    function yOf(score) {
+      return chartTop + chartHeight - ((score - minScore) / (maxScore - minScore)) * chartHeight;
+    }
+
+    // sorotan jendela tiga periode dan periode label
+    if (current.reveal.window) {
+      const windowStart = WALK.focusIndex - 2;
+      ctx.fillStyle = Illus.cssVar("--accent-soft");
+      ctx.fillRect(pad + windowStart * step, chartTop - 6, step * 3, chartHeight + 12);
+      ctx.fillStyle = Illus.mixColor(Illus.cssVar("--map-bg"), Illus.cssVar("--danger"), 0.22);
+      ctx.fillRect(pad + (WALK.focusIndex + 1) * step, chartTop - 6, step, chartHeight + 12);
+    }
+
+    // garis ambang 70
+    ctx.save();
+    ctx.strokeStyle = Illus.cssVar("--danger");
+    ctx.setLineDash([4, 3]);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(pad, yOf(70) + 0.5);
+    ctx.lineTo(pad + inner, yOf(70) + 0.5);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.font = V.font(9.5, "600");
+    ctx.fillStyle = Illus.cssVar("--danger");
+    ctx.textAlign = "left";
+    ctx.textBaseline = "bottom";
+    ctx.fillText("ambang 70 · ahp_score", pad + 4, yOf(70) - 3);
+    ctx.restore();
+
+    // garis skor
+    ctx.save();
+    ctx.strokeStyle = Illus.cssVar("--c1");
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    TIMELINE.forEach(function (item, index) {
+      const x = pad + index * step + step / 2;
+      const y = yOf(item.ahpScore);
+      if (index === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+    ctx.restore();
+
+    TIMELINE.forEach(function (item, index) {
+      const x = pad + index * step + step / 2;
+      const y = yOf(item.ahpScore);
+      const isFocus = current.reveal.window && index === WALK.focusIndex;
+      const isLabelPeriod = current.reveal.label && index === WALK.focusIndex + 1;
+      const color = item.holdNextPeriod === 1
+        ? Illus.cssVar("--danger")
+        : item.holdNextPeriod === 0 ? Illus.cssVar("--teal") : Illus.cssVar("--idle");
+
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(x, y, isFocus || isLabelPeriod ? 5.5 : 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      if (isFocus || isLabelPeriod) {
+        ctx.strokeStyle = Illus.cssVar("--surface-1");
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+
+      ctx.save();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      ctx.font = V.font(9, isFocus || isLabelPeriod ? "600" : "400", true);
+      ctx.fillStyle = isFocus || isLabelPeriod ? Illus.cssVar("--text-primary") : Illus.cssVar("--text-muted");
+      ctx.fillText(item.period.slice(2), x, chartTop + chartHeight + 8);
+      if (isFocus || isLabelPeriod) {
+        ctx.font = V.font(9.5, "600", true);
+        ctx.textBaseline = "bottom";
+        ctx.fillText(V.num(item.ahpScore, 2), x, y - 9);
+      }
+      ctx.restore();
+    });
+
+    // ---------- sinyal turunan pada periode fokus ----------
+    const focus = TIMELINE[WALK.focusIndex];
+    const SIGNALS = [
+      { label: "quality (tersembunyi)", value: null, note: "dasar semua sinyal" },
+      { label: "complaint_count", value: focus.complaintCount, max: 6, digits: 0 },
+      { label: "late_response_rate", value: focus.lateResponseRate, max: 0.7, digits: 4 },
+      { label: "issue_recurrence_rate", value: focus.issueRecurrenceRate, max: 0.95, digits: 4 },
+      { label: "ahp_score", value: focus.ahpScore, max: 100, digits: 2 },
+      { label: "ml_probability", value: focus.mlProbability, max: 1, digits: 4 },
+    ];
+
+    if (current.reveal.signals > 0) {
+      V.sectionLabel(ctx, pad, 156, "sinyal pada periode " + WALK.focusPeriod);
+      const labelWidth = Math.min(210, inner * 0.30);
+      SIGNALS.slice(0, current.reveal.signals).forEach(function (signal, index) {
+        const y = 176 + index * 21;
+        if (signal.value === null) {
+          ctx.save();
+          ctx.textAlign = "left";
+          ctx.textBaseline = "middle";
+          ctx.font = V.font(11.5, "600");
+          ctx.fillStyle = Illus.cssVar("--accent");
+          ctx.fillText(signal.label, pad, y + 6);
+          ctx.font = V.font(10.5);
+          ctx.fillStyle = Illus.cssVar("--text-muted");
+          ctx.fillText(signal.note + " — tidak pernah ikut disimpan ke CSV", pad + labelWidth, y + 6);
+          ctx.restore();
+          return;
+        }
+        V.scoreRow(ctx, {
+          x: pad, y: y, w: inner,
+          labelWidth: labelWidth, valueWidth: 90, height: 12,
+          label: signal.label,
+          value: signal.value, max: signal.max,
+          grow: index < previous.reveal.signals ? 1 : t,
+          color: Illus.cssVar(index >= 4 ? "--c3" : "--c2"),
+          valueText: V.num(signal.value, signal.digits),
+        });
+      });
+    }
+
+    // ---------- baris fitur dan labelnya ----------
+    if (current.reveal.feature) {
+      V.sectionLabel(ctx, pad, 306, "satu baris fitur · period_end " + WALK.focusPeriod);
+      const perRow = Math.max(2, Math.floor(inner / 200));
+      ctx.save();
+      ctx.textBaseline = "middle";
+      FEATURE_KEYS.forEach(function (key, index) {
+        const column = index % perRow;
+        const row = Math.floor(index / perRow);
+        const x = pad + column * (inner / perRow);
+        const y = 328 + row * 17;
+        const highlight = key === "score_trend_3m" || key === "avg_score_3m";
+        ctx.textAlign = "left";
+        ctx.font = V.font(10, null, true);
+        ctx.fillStyle = highlight ? Illus.cssVar("--accent") : Illus.cssVar("--text-muted");
+        ctx.fillText(key, x, y);
+        ctx.textAlign = "right";
+        ctx.font = V.font(10, "600", true);
+        ctx.fillStyle = highlight ? Illus.cssVar("--accent") : Illus.cssVar("--text-primary");
+        ctx.fillText(WALK.featureRow[key], x + inner / perRow - 14, y);
+      });
+      ctx.restore();
+    }
+
+    if (current.reveal.label) {
+      const gap = 10;
+      const boxWidth = (inner - gap * 2) / 3;
+      const y = 392;
+      V.statBox(ctx, {
+        x: pad, y: y, w: boxWidth, h: 50,
+        label: "fitur dari", value: WALK.windowPeriods.join(" · "), valueSize: 11.5, mono: true,
+        sub: "tiga periode ke belakang", accent: Illus.cssVar("--accent"),
+      });
+      V.statBox(ctx, {
+        x: pad + boxWidth + gap, y: y, w: boxWidth, h: 50,
+        label: "label dari", value: WALK.labelPeriod + " · ahp " + V.num(TIMELINE[WALK.focusIndex + 1].ahpScore, 2),
+        valueSize: 11.5, mono: true, sub: "periode berikutnya", accent: Illus.cssVar("--danger"),
+      });
+      V.statBox(ctx, {
+        x: pad + (boxWidth + gap) * 2, y: y, w: boxWidth, h: 50,
+        label: "hold_next_period", value: WALK.outcomeRow.hold_next_period, valueSize: 15, mono: true,
+        sub: "karena " + V.num(TIMELINE[WALK.focusIndex + 1].ahpScore, 2) + " < 70",
+        accent: Illus.cssVar("--danger"),
+      });
+    }
+  }, function (frame, index) {
+    return '<div class="stat"><div class="k">langkah</div><div class="v">' + (index + 1) + " / " + JEJAK_FRAMES.length + "</div></div>" +
+      '<div class="stat"><div class="k">vendor</div><div class="v">' + WALK.vendorId + "</div></div>" +
+      '<div class="stat"><div class="k">periode fokus</div><div class="v" style="font-size:15px">' + WALK.focusPeriod + "</div></div>" +
+      '<div class="stat"><div class="k">label</div><div class="v">' +
+      (frame.reveal.label ? WALK.outcomeRow.hold_next_period : "—") + "</div></div>";
+  });
+
+  document.getElementById("legend-jejak").innerHTML =
+    '<span><i style="background:' + Illus.cssVar("--teal") + '"></i>hold_next_period = 0</span>' +
+    '<span><i style="background:' + Illus.cssVar("--danger") + '"></i>hold_next_period = 1</span>' +
+    '<span><i style="background:' + Illus.cssVar("--idle") + '"></i>tanpa baris fitur</span>' +
+    "<span>" + DATA.risk.holdPositive + " dari " + DATA.risk.outcomeRows + " baris berlabel 1 (" +
+    V.percent(DATA.risk.holdRate, 1) + ")</span>";
+
+  document.getElementById("codestamp").textContent = Illus.codeStamp();
+  document.getElementById("framestamp").textContent = V.stamp();
+})();
+</script>
+</body>
+</html>

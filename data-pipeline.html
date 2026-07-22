@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pipeline data pickup — ilustrasi</title>
+<link rel="stylesheet" href="assets/base.css?v=20260723063207">
+</head>
+<body>
+<div class="wrap">
+
+<div class="topbar"><a class="back" href="index.html">&larr; Semua modul</a> <span style="color:var(--text-muted)">/</span> <a class="back" href="route.html">Modul route</a></div>
+
+<header class="page">
+  <h1>Sebelum tombol diklik: dari data mentah jadi pickup siap dioptimasi</h1>
+  <p class="lede">Semua animasi lain mulai dari pickup yang sudah rapi. Halaman ini menjelaskan tahap
+  sebelumnya: jadwal langganan pelanggan yang mentah disaring untuk satu tanggal, dibersihkan gerbang demi
+  gerbang, diberi kode, lalu ditempeli koordinat. Yang lolos itulah yang diterima K-Means.</p>
+</header>
+
+<div class="stage" id="stage-data">
+  <div class="split">
+    <div class="split-main">
+      <canvas id="stage" role="img" aria-label="Animasi penyaringan jadwal pickup menjadi pickup jobs"></canvas>
+      <div class="legend" id="legend"></div>
+    </div>
+    <aside class="codepanel" id="codepanel"></aside>
+  </div>
+
+  <div class="controls" id="controls">
+    <button class="primary" data-play>Putar</button>
+    <button data-prev>&larr; Mundur</button>
+    <button data-next>Maju &rarr;</button>
+    <button data-reset>Ulang</button>
+    <span class="spacer"></span>
+    <span class="speed">Kecepatan
+      <input type="range" data-speed min="0.5" max="3" step="0.5" value="1">
+      <span data-speed-label>1.0x</span>
+    </span>
+  </div>
+
+  <input class="scrub" type="range" data-scrub min="0" value="0" step="1" aria-label="Geser langkah">
+
+  <div class="status" id="status"></div>
+  <div class="caption" id="caption"></div>
+</div>
+
+<p class="codestamp" id="codestamp"></p>
+
+<h2>Tiga tabel mentah dari klien</h2>
+<p>Data awal berasal dari file langganan pelanggan, disimpan di tiga tabel yang saling menunjuk:</p>
+<ul>
+  <li><code>pickup_nodes</code> — titik jemput: kode, nama, alamat, area, <strong>koordinat</strong>, aktif atau tidak.</li>
+  <li><code>pickup_node_metadata</code> — langganannya: frekuensi, tanggal mulai dan berakhir, perkiraan jumlah bags.</li>
+  <li><code>pickup_node_schedules</code> — hari jemputnya: <code>pickup_day</code>, aktif, masa berlaku.</li>
+</ul>
+<p>Yang penting dipahami: tabel-tabel ini <strong>tidak berubah tiap hari</strong>. Yang berubah adalah
+tanggal yang ditanyakan. Untuk satu tanggal layanan, sistem memutuskan pelanggan mana yang "jatuh tempo"
+hari itu.</p>
+
+<h2>Gerbang penyaring, satu per satu</h2>
+<p>Fungsi <code>build_due_candidates</code> memeriksa tiap jadwal lewat deretan gerbang. Cukup gagal di satu
+gerbang, baris itu langsung dibuang dan dicatat alasannya di penghitung <code>skipped</code>. Ini bukan
+membuang data diam-diam: tiap penolakan punya alasan yang terekam, jadi bisa diaudit.</p>
+
+<table>
+<thead><tr><th>Gerbang</th><th>Menolak kalau</th><th>Alasan tercatat</th></tr></thead>
+<tbody>
+<tr><td>Jadwal aktif</td><td>kolom <code>active</code> jadwal false</td><td><code>inactive_schedule</code></td></tr>
+<tr><td>Hari dikenal</td><td><code>pickup_day</code> bukan nama hari yang valid</td><td><code>invalid_pickup_day</code></td></tr>
+<tr><td>Hari cocok</td><td>hari jemput bukan hari tanggal itu</td><td><code>different_weekday</code></td></tr>
+<tr><td>Node aktif</td><td>titik jemput nonaktif atau sudah punya job</td><td><code>inactive_node</code>, <code>already_exists_for_date</code></td></tr>
+<tr><td>Masa langganan</td><td>tanggal di luar mulai/berakhir langganan</td><td><code>before_start_date</code>, <code>after_end_date</code></td></tr>
+<tr><td>Aturan frekuensi</td><td>mingguan/dua-mingguan/bulanan bilang belum waktunya</td><td><code>biweekly_rule</code>, <code>monthly_rule</code></td></tr>
+</tbody>
+</table>
+
+<h2>Satu detail pembersihan yang bagus untuk defense</h2>
+<p>Perhatikan isi <code>VALID_WEEKDAYS</code> di kode: selain tujuh nama hari, ada satu entri tambahan
+<code>"thrusday"</code> yang juga dipetakan ke Kamis. Itu <strong>toleransi terhadap salah ketik</strong> yang
+umum di data mentah. Tanpa itu, satu huruf tertukar bisa membuat pelanggan tidak pernah dijadwalkan. Ini
+contoh konkret bahwa pembersihan data tidak cuma membuang yang salah, tapi juga memaafkan kesalahan kecil
+yang bisa ditebak maksudnya.</p>
+
+<h2>Sesudah lolos</h2>
+<p>Yang lolos semua gerbang menjadi baris <code>pickup_jobs</code> dengan <code>job_code</code> berurutan
+(<code>PJ-2026-06-11-001</code>, dan seterusnya), status <code>optimization_status = "waiting"</code>, dan
+perkiraan jumlah bags. Saat optimasi dijalankan, <code>fetch_jobs_for_date</code> menggabungkan tiap job
+dengan <code>pickup_nodes</code> untuk mengambil koordinat dan area, lalu menandai <code>has_coordinates</code>.
+Job tanpa koordinat valid tetap ikut, tetapi diperlakukan khusus oleh clustering karena jaraknya tidak bisa
+diukur.</p>
+
+<p class="note"><strong>Di sinilah dua modul bertemu.</strong> Keluaran akhir halaman ini — daftar pickup
+dengan koordinat — persis menjadi masukan halaman <a href="kmeans.html">K-Means</a>. Jadi urutan lengkapnya:
+data mentah &rarr; penyaringan (halaman ini) &rarr; admin menekan generate cluster &rarr; K-Means dan
+seterusnya.</p>
+
+<div class="srcbox">
+  <div class="k">Kode sumber</div>
+  <ul>
+    <li><code>build_due_candidates</code> — pickup_generation_service.py, deretan gerbang penyaring</li>
+    <li><code>is_due_by_frequency</code> — aturan mingguan, dua-mingguan, bulanan</li>
+    <li><code>VALID_WEEKDAYS</code> — peta nama hari, termasuk toleransi salah ketik</li>
+    <li><code>_generate_pickup_jobs_for_date_unlocked</code> — membangun baris pickup_jobs</li>
+    <li><code>build_job_code</code> — format <code>PJ-tanggal-urutan</code></li>
+    <li><code>fetch_jobs_for_date</code> — data_source.py, penggabungan koordinat dan validasi</li>
+  </ul>
+</div>
+
+<footer>Contoh baris pada animasi ini sintetis dan sengaja dibuat menyerupai skema tabel sungguhan, bukan
+data pelanggan asli. Nama fungsi dan gerbangnya mengikuti kode di
+<code>backend/app/services/pickup_generation_service.py</code>.</footer>
+
+</div>
+
+<script src="assets/code.js?v=20260723063207"></script>
+<script src="assets/engine.js?v=20260723063207"></script>
+<script>
+(function () {
+  const TANGGAL = "Kamis, 11 Juni 2026";
+
+  // Contoh jadwal sintetis. Tiap baris sengaja dirancang gagal di gerbang berbeda
+  // (atau lolos) supaya seluruh saringan terlihat. dropAt = indeks frame gerbang
+  // tempat baris ini gugur; null berarti lolos sampai akhir.
+  const ROWS = [
+    { kode: "N-001", nama: "Warung Bu Ayu", hari: "thursday", info: "mingguan", bags: 6, dropAt: null },
+    { kode: "N-002", nama: "Toko Sinar", hari: "thrusday", info: "salah ketik", bags: 4, dropAt: null, typo: true },
+    { kode: "N-003", nama: "Kedai Kopi", hari: "thursday", info: "jadwal off", bags: 5, dropAt: 2, alasan: "inactive_schedule" },
+    { kode: "N-004", nama: "Salon Indah", hari: "kemis", info: "hari salah", bags: 3, dropAt: 3, alasan: "invalid_pickup_day" },
+    { kode: "N-005", nama: "Laundry Melati", hari: "monday", info: "Senin", bags: 7, dropAt: 4, alasan: "different_weekday" },
+    { kode: "N-006", nama: "Resto Padang", hari: "thursday", info: "node off", bags: 8, dropAt: 5, alasan: "inactive_node" },
+    { kode: "N-007", nama: "Cafe Senja", hari: "thursday", info: "langganan habis", bags: 5, dropAt: 6, alasan: "after_end_date" },
+    { kode: "N-008", nama: "Warteg Barokah", hari: "thursday", info: "2 minggu, belum", bags: 6, dropAt: 7, alasan: "biweekly_rule" },
+    { kode: "N-009", nama: "Bakery Fresh", hari: "thursday", info: "mingguan", bags: 9, dropAt: null },
+  ];
+  const LOLOS = ROWS.filter(function (r) { return r.dropAt === null; });
+
+  const FRAMES = [
+    { kind: "raw",
+      caption: "<strong>Tiga tabel mentah digabung.</strong> Untuk " + TANGGAL + ", tiap jadwal pelanggan " +
+        "jadi satu baris kandidat. Ada " + ROWS.length + " baris. Belum ada yang disaring.",
+      code: { snippet: "data_metadata", mark: ["def load_metadata_by_node_id("],
+        why: "Langganan pelanggan dimuat sekali, dipetakan berdasarkan id node, supaya gampang dicari saat menyaring." } },
+    { kind: "date",
+      caption: "<strong>Kunci penyaringan: hari dari tanggalnya.</strong> " + TANGGAL + " jatuh pada " +
+        "<strong>Kamis</strong> (weekday = 3). Semua gerbang berikutnya membandingkan terhadap angka ini.",
+      code: { snippet: "data_gates1", mark: ["for schedule in schedules:"],
+        why: "Perulangan memeriksa setiap jadwal satu per satu. Yang lolos semua pemeriksaan masuk daftar kandidat." } },
+    { gate: 2, drop: [2],
+      caption: "<strong>Gerbang 1 — jadwal aktif?</strong> Kedai Kopi punya jadwal yang sudah dinonaktifkan, " +
+        "jadi langsung gugur dengan alasan <code>inactive_schedule</code>.",
+      code: { snippet: "data_gates1", mark: ['if not schedule.get("active"):', 'skipped["inactive_schedule"] += 1'],
+        why: "Gerbang pertama dan paling murah: kalau jadwalnya mati, tidak perlu memeriksa apa pun lagi." } },
+    { gate: 3, drop: [3], sorotTypo: true,
+      caption: "<strong>Gerbang 2 — nama hari dikenal?</strong> Salon Indah menulis \"kemis\" yang tidak ada " +
+        "di daftar hari, jadi gugur. Tetapi lihat Toko Sinar: dia menulis \"thrusday\" (salah ketik), dan itu " +
+        "<strong>tetap diterima</strong> karena ada di peta hari sebagai Kamis.",
+      code: { snippet: "data_gates1", mark: ["if weekday_key not in VALID_WEEKDAYS:", 'skipped[f"invalid_pickup_day:{pickup_day or \'blank\'}"] += 1'],
+        why: "Toleransi salah ketik hidup di dalam <code>VALID_WEEKDAYS</code>, yang memetakan \"thrusday\" ke Kamis. Satu huruf tertukar tidak membuat pelanggan hilang dari jadwal." },
+      hold: 2200 },
+    { gate: 4, drop: [4],
+      caption: "<strong>Gerbang 3 — harinya cocok?</strong> Laundry Melati dijadwalkan Senin, sedangkan " +
+        "tanggal ini Kamis. Gugur dengan <code>different_weekday</code>.",
+      code: { snippet: "data_gates1", mark: ["if VALID_WEEKDAYS[weekday_key] != service_weekday:", 'skipped["different_weekday"] += 1'],
+        why: "Nama hari diterjemahkan ke angka 0-6, lalu dibandingkan dengan hari tanggalnya. Bukan cocokkan teks, supaya \"thrusday\" pun ikut benar." } },
+    { gate: 5, drop: [5],
+      caption: "<strong>Gerbang 4 — titik jemputnya masih aktif?</strong> Resto Padang sudah berhenti " +
+        "berlangganan, node-nya nonaktif, jadi gugur. Di sini juga dicek apakah job untuk tanggal ini sudah " +
+        "pernah dibuat, supaya tidak dobel.",
+      code: { snippet: "data_gates1", mark: ['if not node.get("active"):', 'skipped["inactive_node"] += 1'],
+        why: "Node bisa dinonaktifkan tanpa menghapus jadwalnya. Gerbang ini yang menangkapnya." } },
+    { gate: 6, drop: [6],
+      caption: "<strong>Gerbang 5 — masih dalam masa langganan?</strong> Cafe Senja langganannya sudah " +
+        "berakhir bulan lalu, jadi gugur dengan <code>after_end_date</code>. Tanggal mulai dan berakhir " +
+        "keduanya diperiksa.",
+      code: { snippet: "data_gates2", mark: ["if end_date and service_date > end_date:", 'skipped["after_end_date"] += 1'],
+        why: "Langganan punya awal dan akhir. Di luar rentang itu, pelanggan tidak dijadwalkan meskipun harinya cocok." } },
+    { gate: 7, drop: [7],
+      caption: "<strong>Gerbang 6 — aturan frekuensi.</strong> Warteg Barokah berlangganan dua mingguan, dan " +
+        "minggu ini bukan gilirannya, jadi gugur dengan <code>biweekly_rule</code>. Mingguan selalu lolos, " +
+        "dua-mingguan dan bulanan dihitung dari tanggal mulai langganan.",
+      code: { snippet: "data_frequency", mark: ['if freq in {"2 week", "2 weeks"}:', "return (delta_days // 7) % 2 == 0, \"biweekly_rule\""],
+        why: "Selisih hari dari tanggal mulai dibagi tujuh, lalu diperiksa genap atau ganjil. Genap berarti minggu ini gilirannya." },
+      hold: 2000 },
+    { kind: "build",
+      caption: "<strong>Yang lolos jadi pickup_jobs.</strong> Dari " + ROWS.length + " kandidat, tersisa " +
+        LOLOS.length + " yang lolos semua gerbang. Masing-masing diberi <code>job_code</code> berurutan dan " +
+        "status <code>waiting</code>.",
+      code: { snippet: "data_build_jobs", mark: ['"job_code": build_job_code(service_date, sequence),', '"optimization_status": "waiting",'],
+        why: "Baris disusun lalu disimpan ke tabel pickup_jobs. Status <code>waiting</code> menandai job siap dioptimasi tetapi belum masuk cluster." },
+      hold: 1800 },
+    { kind: "enrich",
+      caption: "<strong>Koordinat ditempelkan.</strong> Saat optimasi jalan, tiap job digabung dengan " +
+        "<code>pickup_nodes</code> untuk mengambil latitude, longitude, dan area. <code>has_coordinates</code> " +
+        "menandai mana yang koordinatnya valid.",
+      code: { snippet: "data_enrich", mark: ['"has_coordinates": _is_valid_coordinate(latitude, longitude),', '"latitude": latitude,'],
+        why: "Koordinat tidak disimpan di pickup_jobs, melainkan diambil dari node saat dibutuhkan. Job tanpa koordinat valid tetap ikut, tapi diperlakukan khusus oleh clustering." } },
+    { kind: "ready",
+      caption: "<strong>Selesai. Inilah masukan K-Means.</strong> " + LOLOS.length + " pickup dengan " +
+        "koordinat, siap dikelompokkan begitu admin menekan generate cluster. Titik-titik inilah yang kamu " +
+        "lihat bergerak di halaman K-Means.",
+      code: { snippet: "data_enrich", mark: ["return sorted(enriched, key=lambda item: item[\"job_code\"])"],
+        why: "Daftar akhir diurutkan berdasarkan job_code supaya deterministik. Urutan inilah yang diterima <code>run_kmeans_clustering</code>." },
+      hold: 2400 },
+  ];
+
+  const canvas = document.getElementById("stage");
+  const statusEl = document.getElementById("status");
+  const captionEl = document.getElementById("caption");
+  const codeEl = document.getElementById("codepanel");
+  let view = null;
+
+  // Koordinat sintetis untuk tahap enrich, disebar di sekitar Denpasar.
+  const KOORD = [
+    [-8.652, 115.216], [-8.665, 115.198], [-8.640, 115.230], [-8.672, 115.242],
+    [-8.658, 115.184], [-8.688, 115.221], [-8.634, 115.205], [-8.700, 115.235],
+  ];
+
+  function layout() {
+    const tinggi = Math.max(340, Math.min(520, Math.round(canvas.clientWidth * 0.6)));
+    view = window.Illus.fitCanvas(canvas, tinggi);
+  }
+
+  function chip(ctx, x, y, w, h, warna, tebal) {
+    ctx.fillStyle = warna;
+    window.Illus.roundRect(ctx, x, y, w, h, 7);
+    ctx.fill();
+    if (tebal) {
+      ctx.strokeStyle = window.Illus.cssVar(tebal);
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+  }
+
+  function render(sebelum, sekarang, t, index) {
+    const ctx = view.ctx;
+    ctx.clearRect(0, 0, view.width, view.height);
+    ctx.fillStyle = window.Illus.cssVar("--map-bg");
+    ctx.fillRect(0, 0, view.width, view.height);
+
+    // gerbang yang sudah dilewati sampai frame ini
+    const gateAktif = sekarang.gate;
+    const kiri = 20;
+    const lebarBaris = Math.min(360, view.width * 0.5);
+    const tinggiBaris = 34;
+    const jarak = 40;
+    const atas = 54;
+
+    // judul tanggal
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    ctx.font = "600 13px -apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif";
+    ctx.fillStyle = window.Illus.cssVar("--text-primary");
+    ctx.fillText("Tanggal layanan: " + TANGGAL, kiri, 28);
+
+    if (sekarang.kind === "ready" || sekarang.kind === "enrich") {
+      // peta kecil: pickup yang lolos, dengan sumbu geo
+      const proj = window.Illus.makeProjector(
+        LOLOS.map(function (_, i) { return { latitude: KOORD[i][0], longitude: KOORD[i][1] }; }),
+        view.width, view.height, 60
+      );
+      if (window.Illus.drawGeoGrid) window.Illus.drawGeoGrid(ctx, view, proj);
+      LOLOS.forEach(function (r, i) {
+        const p = proj(KOORD[i][0], KOORD[i][1]);
+        const muncul = sekarang.kind === "ready" ? 1 : Math.min(t * 1.4, 1);
+        ctx.globalAlpha = i / LOLOS.length <= muncul ? 1 : 0.15;
+        ctx.fillStyle = window.Illus.cssVar("--c2");
+        ctx.beginPath();
+        ctx.arc(p[0], p[1], 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = window.Illus.cssVar("--map-bg");
+        ctx.font = "600 10px -apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(String(i + 1), p[0], p[1] + 0.5);
+        ctx.globalAlpha = 1;
+      });
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+      ctx.font = "12px -apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif";
+      ctx.fillStyle = window.Illus.cssVar("--text-secondary");
+      ctx.fillText(sekarang.kind === "ready"
+        ? LOLOS.length + " pickup siap dikelompokkan"
+        : "menempelkan koordinat dari pickup_nodes...", kiri, view.height - 6);
+      return;
+    }
+
+    ROWS.forEach(function (r, i) {
+      const y = atas + i * jarak;
+      const gugur = r.dropAt !== null && index >= r.dropAt;
+      const lolos = r.dropAt === null && (sekarang.kind === "build");
+      const geser = gugur ? Math.min((index - r.dropAt + t) * 40, 60) : 0;
+      const x = kiri + geser;
+
+      let warna = window.Illus.cssVar("--surface-1");
+      let border = "--border-strong";
+      if (gugur) { warna = window.Illus.cssVar("--surface-2"); border = "--border"; }
+      else if (lolos) { border = "--teal"; }
+      else if (r.typo && sekarang.sorotTypo) { border = "--amber"; }
+
+      ctx.globalAlpha = gugur ? 0.5 : 1;
+      chip(ctx, x, y, lebarBaris, tinggiBaris, warna, border);
+
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.font = "600 12px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.fillStyle = gugur ? window.Illus.cssVar("--text-muted") : window.Illus.cssVar("--text-primary");
+      ctx.fillText(r.kode, x + 12, y + tinggiBaris / 2);
+
+      ctx.font = "12px -apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif";
+      ctx.fillStyle = gugur ? window.Illus.cssVar("--text-muted") : window.Illus.cssVar("--text-secondary");
+      ctx.fillText(r.nama, x + 68, y + tinggiBaris / 2);
+
+      // field pickup_day
+      ctx.font = "11px ui-monospace, SFMono-Regular, Menlo, monospace";
+      const warnaHari = r.typo && sekarang.sorotTypo ? window.Illus.cssVar("--amber")
+        : gugur ? window.Illus.cssVar("--text-muted") : window.Illus.cssVar("--text-muted");
+      ctx.fillStyle = warnaHari;
+      ctx.fillText(r.hari, x + lebarBaris - 92, y + tinggiBaris / 2);
+
+      // alasan gugur
+      if (gugur && r.alasan) {
+        window.Illus.drawChip(ctx, x + lebarBaris + 84, y + tinggiBaris / 2, r.alasan,
+          window.Illus.cssVar("--surface-2"), window.Illus.cssVar("--danger"));
+      }
+      // tanda lolos
+      if (lolos) {
+        ctx.fillStyle = window.Illus.cssVar("--teal");
+        ctx.textAlign = "left";
+        ctx.font = "600 12px -apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif";
+        ctx.fillText("lolos", x + lebarBaris + 14, y + tinggiBaris / 2);
+      }
+      ctx.globalAlpha = 1;
+    });
+
+    // penghitung ringkas di kanan atas area
+    const sisa = ROWS.filter(function (r) { return r.dropAt === null || index < r.dropAt; }).length;
+    ctx.textAlign = "right";
+    ctx.textBaseline = "alphabetic";
+    ctx.font = "600 13px -apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif";
+    ctx.fillStyle = window.Illus.cssVar("--text-primary");
+    ctx.fillText("tersisa " + sisa + " dari " + ROWS.length, view.width - 12, 28);
+  }
+
+  document.getElementById("legend").innerHTML =
+    '<span><i style="background:' + window.Illus.cssVar("--border-strong") + '"></i>masih diperiksa</span>' +
+    '<span><i style="background:' + window.Illus.cssVar("--amber") + '"></i>salah ketik ditoleransi</span>' +
+    '<span><i style="background:' + window.Illus.cssVar("--danger") + '"></i>gugur, alasan tercatat</span>' +
+    '<span><i style="background:' + window.Illus.cssVar("--teal") + '"></i>lolos jadi pickup job</span>';
+
+  layout();
+  let controls = null;
+  const player = window.Illus.createPlayer({
+    frames: FRAMES,
+    holdMs: 1600,
+    render: render,
+    onChange: function (frame, index) {
+      const sisa = ROWS.filter(function (r) { return r.dropAt === null || index < r.dropAt; }).length;
+      statusEl.innerHTML =
+        '<div class="stat"><div class="k">langkah</div><div class="v">' + (index + 1) + " / " + FRAMES.length + "</div></div>" +
+        '<div class="stat"><div class="k">kandidat tersisa</div><div class="v">' + sisa + "</div></div>" +
+        '<div class="stat"><div class="k">akan lolos</div><div class="v">' + LOLOS.length + "</div></div>";
+      captionEl.innerHTML = frame.caption;
+      if (frame.code) {
+        window.Illus.renderCode(codeEl, frame.code.snippet, frame.code.mark, frame.code.why);
+      }
+      if (controls) controls.sync(index);
+    },
+  });
+  controls = window.Illus.bindControls(player, document.getElementById("stage-data"));
+  player.reset();
+
+  document.getElementById("codestamp").textContent = window.Illus.codeStamp();
+
+  let timer = null;
+  window.addEventListener("resize", function () {
+    clearTimeout(timer);
+    timer = setTimeout(function () { layout(); player.redraw(); }, 120);
+  });
+})();
+</script>
+</body>
+</html>

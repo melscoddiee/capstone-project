@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modul route optimization — ilustrasi</title>
+<link rel="stylesheet" href="assets/base.css?v=20260723063207">
+</head>
+<body>
+<div class="wrap">
+
+<div class="topbar"><a class="back" href="index.html">&larr; Semua modul</a></div>
+
+<header class="page">
+  <h1>Ilustrasi algoritma route optimization</h1>
+  <p class="lede">K-Means membentuk cluster, Genetic Algorithm menata penugasan dan urutan kunjungan.
+  Delapan ilustrasi berikut mengikuti urutan tahapan yang sebenarnya berjalan di sistem, mulai dari data
+  mentah sampai pembuktian hasil.</p>
+  <!-- <p class="lede">Tujuh ilustrasi untuk dipakai saat defense. Semuanya bisa dijeda dan dimajukan
+  selangkah, dan di samping tiap langkah tampil <strong>potongan kode asli</strong> yang sedang
+  berjalan, lengkap dengan nomor barisnya, dengan baris pentingnya disorot. Kartu terakhir menjelaskan
+  bagaimana hasilnya dibuktikan lewat harness evaluasi.</p> -->
+</header>
+
+<div class="menu">
+
+  <a class="card" href="konsep.html">
+    <div class="num">Mulai dari sini</div>
+    <div class="ttl">Konsep K-Means dan GA</div>
+    <div class="desc">Empat animasi mungil tanpa kode dan tanpa data asli, berjenjang: K-Means dengan
+    12 titik, GA pakai 4 kardus dan 2 mobil, bentuk tabel penugasan, lalu versi yang memakai kapasitas
+    truk berbeda dan prioritas bertingkat seperti sistem.</div>
+    <div class="tags"><span class="tag">untuk pemula</span><span class="tag">tanpa kode</span><span class="tag">4 animasi</span></div>
+  </a>
+
+  <a class="card" href="pipeline.html">
+    <div class="num">Arsitektur</div>
+    <div class="ttl">Dari klik tombol sampai rute jadi</div>
+    <div class="desc">Perjalanan satu permintaan: endpoint, antrian, worker, algoritma, kembali ke layar.
+    Menjelaskan kenapa endpoint tidak menghitung sendiri.</div>
+    <div class="tags"><span class="tag">16 langkah</span><span class="tag">route.py</span><span class="tag">worker.py</span></div>
+  </a>
+
+  <a class="card" href="data-pipeline.html">
+    <div class="num">Tahap 0</div>
+    <div class="ttl">Dari data mentah jadi pickup siap</div>
+    <div class="desc">Sebelum tombol diklik: jadwal langganan pelanggan disaring gerbang demi gerbang untuk
+    satu tanggal, diberi kode, lalu ditempeli koordinat. Yang lolos jadi masukan K-Means.</div>
+    <div class="tags"><span class="tag">saringan</span><span class="tag">pickup_generation_service.py</span><span class="tag">data cleaning</span></div>
+  </a>
+
+  <a class="card" href="kmeans.html">
+    <div class="num">Tahap 1</div>
+    <div class="ttl">K-Means membentuk cluster</div>
+    <div class="desc">Centroid dipilih, lalu bergerak tiap iterasi sampai berhenti sendiri.
+    Di sinilah <code>_haversine_distance_km</code> paling banyak dipanggil.</div>
+    <div class="tags"><span class="tag">55 pickup</span><span class="tag">4 kendaraan</span><span class="tag">algorithms.py:110</span></div>
+  </a>
+
+  <a class="card" href="rebalance.html">
+    <div class="num">Tahap 2</div>
+    <div class="ttl">Post-processing K-Means</div>
+    <div class="desc">K-Means tidak tahu kapasitas truk. Tahap ini merapikan overload, ukuran cluster,
+    cluster kecil, vehicle assignment, dan outlier sebelum Assignment GA.</div>
+    <div class="tags"><span class="tag">multi-pass</span><span class="tag">algorithms.py:183-564</span></div>
+  </a>
+
+  <a class="card" href="assignment-ga.html">
+    <div class="num">Tahap 3</div>
+    <div class="ttl">Assignment GA membagi ulang beban</div>
+    <div class="desc">Assignment GA menata ulang pickup mana masuk rute mana, menilai feasibility, durasi, dan
+    keseimbangan muatan. Menjelaskan objective bertingkat 8 kriteria.</div>
+    <div class="tags"><span class="tag">balance_ga.py:561</span><span class="tag">lambda 2.0</span><span class="tag">production classes</span></div>
+  </a>
+
+  <a class="card" href="routing-ga.html">
+    <div class="num">Tahap 4</div>
+    <div class="ttl">Routing GA menyusun urutan</div>
+    <div class="desc">Nearest neighbor, 2-opt, GA, lalu hybrid local search. Contoh offline menurunkan
+    jarak Haversine dari 48.2 km ke 25.7 km; produksi memakai durasi OSRM ketika tersedia.</div>
+    <div class="tags"><span class="tag">TSP</span><span class="tag">algorithms.py:894</span></div>
+  </a>
+
+  <a class="card" href="evaluation.html">
+    <div class="num">Pembuktian</div>
+    <div class="ttl">Pipeline evaluasi dan hasilnya</div>
+    <div class="desc">Dari satu perintah di terminal sampai keluar CSV berisi 840 baris hasil. Menjelaskan
+    lima skenario pembanding, kenapa 10 seed, dan angka mana yang boleh dikutip.</div>
+    <div class="tags"><span class="tag">840 run</span><span class="tag">84 tanggal</span><span class="tag">harness.py</span></div>
+  </a>
+
+</div>
+
+<p class="note"><strong>Urutan sebenarnya di sistem:</strong> K-Means membentuk kelompok awal, capacity
+rebalance dan post-processing merapikannya, assignment GA menata ulang keanggotaan rute, baru routing GA
+mengurutkan kunjungan tiap rute. Empat kartu algoritma di atas mengikuti urutan itu.</p>
+
+<div class="howto">
+  <strong>Cara pakai saat defense</strong>
+  <ul>
+    <li><kbd>Spasi</kbd> untuk putar dan jeda, <kbd>&larr;</kbd> <kbd>&rarr;</kbd> untuk maju mundur satu langkah.</li>
+    <li>Geser slider di bawah tombol untuk lompat ke langkah tertentu.</li>
+    <li>Setiap halaman punya penjelasan tertulis di bawah animasinya, termasuk daftar nama fungsi dan nomor barisnya.</li>
+    <li>Angka pada animasi dihitung dari port algoritma backend atau frame offline yang memakai kelas produksi.
+    Hasil <code>_rebalance_clusters_for_capacity</code> dicocokkan dengan implementasi Python, sedangkan halaman
+    assignment GA memakai <code>_AssignmentProblem</code> dan operator produksi dengan dataset sintetis.</li>
+    <li>Kalau penguji minta melihat kodenya, tidak perlu pindah ke editor. Panel di sebelah kanan
+    animasi sudah menampilkan fungsi dan nomor barisnya.</li>
+  </ul>
+</div>
+
+<h2 id="sinkron">Menjaga kode tetap sinkron</h2>
+<p>Potongan kode di panel <strong>tidak diketik ulang</strong>. Semuanya diambil otomatis dari
+<code>backend/app/</code> oleh sebuah script, lalu disimpan ke <code>assets/code.js</code>. Jadi kalau
+backend berubah, jalankan ulang dari folder ini:</p>
+<div class="howto">
+  <ul style="list-style:none; padding-left:0">
+    <li><code>python3 tools/extract_snippets.py</code> — memperbarui potongan kode di semua halaman</li>
+    <li style="margin-top:.3rem"><code>../../backend/.venv/bin/python tools/build_assignment_frames.py</code>
+    — merekam ulang animasi Assignment GA memakai kelas dan operator Python produksi</li>
+    <li style="margin-top:.3rem"><code>python3 tools/build_eval_summary.py</code>
+    — membaca ulang CSV hasil evaluasi terbaru untuk halaman Pembuktian</li>
+  </ul>
+  <p style="margin:.8rem 0 0; font-size:14.5px; color:var(--text-secondary)">
+  Script akan <strong>berhenti dengan error</strong> kalau ada fungsi yang namanya berubah atau
+  terhapus, jadi ketidaksinkronan langsung ketahuan, bukan diam-diam menampilkan kode lama.
+  Tanggal pengambilan dan commit-nya tercetak di bawah tiap animasi.</p>
+</div>
+
+<h2>Materi tertulis</h2>
+<p>Penjelasan mendalam tidak ditaruh di sini, melainkan di folder bahan ajar bersama materi algoritma lainnya:</p>
+<div class="howto">
+  <ul style="list-style:none; padding-left:0">
+    <li><code>z-folder-belajar/defense study/melly/algorithm-study/</code></li>
+    <li style="margin-top:.4rem">Khusus soal jarak geografis, lihat <code>08_HAVERSINE_DAN_JARAK_GEOGRAFIS.md</code></li>
+  </ul>
+</div>
+
+<footer>
+  Halaman statis, tanpa koneksi ke backend. Jalankan dengan
+  <code>python3 -m http.server 8899</code> dari folder ini, lalu buka <code>localhost:8899</code>.
+</footer>
+
+</div>
+</body>
+</html>

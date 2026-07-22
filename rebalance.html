@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Post-processing K-Means — ilustrasi</title>
+<link rel="stylesheet" href="assets/base.css?v=20260723063207">
+<style>
+.loads{display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:.75rem; margin:1rem 0 0}
+.load{background:var(--surface-2); border:1px solid var(--border); border-radius:10px; padding:.7rem .8rem;
+  transition:border-color .25s ease, box-shadow .25s ease, transform .25s ease}
+.load.is-source{border-color:var(--danger); box-shadow:inset 0 0 0 1px var(--danger)}
+.load.is-target{border-color:var(--teal); box-shadow:inset 0 0 0 1px var(--teal); transform:translateY(-1px)}
+.load .row{display:flex; justify-content:space-between; align-items:baseline; gap:.5rem}
+.load .code{font-size:13px; font-weight:600}
+.load .num{font-size:13px; color:var(--text-secondary); font-variant-numeric:tabular-nums}
+.load .track{height:8px; border-radius:6px; background:var(--border); margin:.5rem 0 .35rem; overflow:hidden; position:relative}
+.load .fill{height:100%; border-radius:6px; transition:width .45s ease, background-color .45s ease}
+.load .over{position:absolute; top:0; height:100%; background:var(--danger); opacity:.85; transition:width .45s ease, left .45s ease}
+.load .meta{font-size:11.5px; color:var(--text-muted)}
+.truck-visual{height:56px; display:flex; align-items:flex-end; margin:.55rem 0 .2rem}
+.truck{--truck-color:var(--accent); position:relative; width:100%; height:44px}
+.truck-bed{position:absolute; left:0; right:52px; bottom:13px; height:28px; border:1px solid var(--border-strong);
+  border-radius:5px 3px 3px 5px; background:color-mix(in srgb,var(--truck-color) 12%,var(--surface-1));
+  display:grid; grid-template-columns:repeat(10,1fr); gap:3px; padding:4px}
+.truck-cab{position:absolute; right:11px; bottom:13px; width:43px; height:30px; border-radius:4px 9px 4px 2px;
+  background:color-mix(in srgb,var(--truck-color) 64%,var(--surface-1)); border:1px solid var(--border-strong)}
+.truck-cab:before{content:""; position:absolute; right:6px; top:5px; width:13px; height:9px; border-radius:2px;
+  background:var(--map-bg); opacity:.75}
+.truck-wheel{position:absolute; bottom:4px; width:13px; height:13px; border-radius:50%;
+  background:var(--text-secondary); box-shadow:inset 0 0 0 4px var(--surface-2)}
+.truck-wheel.front{right:17px}
+.truck-wheel.back{left:24px}
+.cargo-box{border-radius:3px; background:var(--border); opacity:.72; transition:background-color .35s ease, opacity .35s ease}
+.cargo-box.is-full{background:var(--truck-color); opacity:.88}
+.cargo-box.is-over{background:var(--danger); opacity:.95; animation:cargo-alert .9s ease-in-out infinite alternate}
+.transfer-note{font-size:11px; color:var(--text-secondary); margin-top:.25rem; min-height:1.2rem}
+.load.is-source .transfer-note{color:var(--danger)}
+.load.is-target .transfer-note{color:var(--teal)}
+@keyframes cargo-alert{from{transform:translateY(0)} to{transform:translateY(-2px)}}
+@media (max-width:560px){
+  .loads{grid-template-columns:1fr}
+  .truck-visual{height:50px}
+}
+@media (prefers-reduced-motion:reduce){
+  .load,.cargo-box{transition:none}
+  .cargo-box.is-over{animation:none}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="topbar"><a class="back" href="index.html">&larr; Semua modul</a> <span style="color:var(--text-muted)">/</span> <a class="back" href="route.html">Modul route</a></div>
+
+<header class="page">
+  <h1>Post-processing K-Means</h1>
+  <p class="lede">K-Means hanya peduli jarak, jadi sistem melanjutkan hasilnya dengan beberapa pass:
+  capacity rebalance, size rebalance, merge cluster kecil, pemasangan ulang kendaraan, outlier repair,
+  dan capacity rebalance final sebelum masuk Assignment GA.</p>
+</header>
+
+<div class="stage">
+  <div class="split">
+    <div class="split-main">
+      <canvas id="stage" role="img" aria-label="Animasi capacity rebalance pada bidang koordinat longitude dan latitude"></canvas>
+      <div class="loads" id="loads"></div>
+      <div class="legend" id="legend"></div>
+    </div>
+    <aside class="codepanel" id="codepanel"></aside>
+  </div>
+
+  <div class="controls" id="controls">
+    <button class="primary" data-play>Putar</button>
+    <button data-prev>&larr; Mundur</button>
+    <button data-next>Maju &rarr;</button>
+    <button data-reset>Ulang</button>
+    <span class="spacer"></span>
+    <span class="speed">Kecepatan
+      <input type="range" data-speed min="0.5" max="3" step="0.5" value="1">
+      <span data-speed-label>1.0x</span>
+    </span>
+  </div>
+
+  <input class="scrub" type="range" data-scrub min="0" value="0" step="1" aria-label="Geser langkah">
+
+  <div class="status" id="status"></div>
+  <div class="caption" id="caption"></div>
+</div>
+
+<p class="codestamp" id="codestamp"></p>
+
+<h2>Kenapa tahap ini ada</h2>
+<p>K-Means tidak tahu apa-apa soal kapasitas truk. Dia hanya mengelompokkan berdasarkan kedekatan.
+Akibatnya wajar kalau satu cluster berisi 130 wadah padahal truknya cuma muat 95. Tahap rebalance yang
+membereskan itu.</p>
+
+<h3>Pickup mana yang dipindah</h3>
+<p>Bukan yang sembarangan. Kandidat diurutkan dari yang <strong>paling jauh dari centroidnya sendiri</strong>,
+lalu dari yang wadahnya paling banyak. Logikanya: pickup yang sudah nyempil di pinggir cluster adalah yang
+paling murah dilepas, karena memang paling tidak cocok di situ.</p>
+
+<h3>Pindah ke mana</h3>
+<p>Setiap cluster tujuan dinilai dengan tuple berurutan. Elemen pertama adalah penalti gabungan: overload
+di cluster tujuan, sisa overload di cluster asal, dan kelebihan jumlah pickup dari target ukuran. Setelah itu
+baru dibandingkan kecocokan area, jarak ke centroid tujuan, lalu jumlah anggota. Tuple paling kecil menang.</p>
+
+<h3>Pagar geografis</h3>
+<p>Ini bagian yang membuat hasilnya tetap masuk akal di peta. Sebuah perpindahan <strong>dibatalkan</strong> kalau:</p>
+<ul>
+  <li>jaraknya ke centroid tujuan melebihi <code>MAX_TARGET_DISTANCE_MULTIPLIER</code> (1.45x jarak terjauh cluster itu);</li>
+  <li>tujuannya justru lebih jauh dari cluster asal, di atas <code>MAX_CENTROID_CROSSOVER_MULTIPLIER</code> (1.35x);</li>
+  <li>cluster tujuan jadi melebar lebih dari <code>MAX_RADIUS_GROWTH_MULTIPLIER</code> (1.4x radius sekarang).</li>
+</ul>
+<p>Karena pagar ini, kadang loop berhenti walaupun masih ada kendaraan kelebihan muatan. Artinya pass ini
+tidak menemukan perpindahan yang sekaligus memperbaiki kapasitas dan menjaga kewajaran geografis. Cluster
+tersebut tetap harus diperiksa oleh pass lanjutan, Assignment GA, atau review manusia.</p>
+
+<p class="note"><strong>Jujur soal cakupan animasi ini:</strong> animasi sekarang mengikuti rangkaian
+post-processing di dalam <code>run_kmeans_clustering</code>: capacity rebalance, rebalance ukuran,
+penggabungan cluster kecil, pemasangan ulang kendaraan, capacity rebalance kedua, rebalance ukuran kedua,
+penanganan outlier, merge kecil terakhir, lalu capacity rebalance final. Setelah
+<code>run_kmeans_clustering</code> selesai, masih ada tahap besar berikutnya, yaitu
+<a href="assignment-ga.html">assignment GA</a> yang menata ulang keanggotaan rute memakai objective yang
+lebih lengkap. Kalau penguji bertanya "cuma segini?", jawab bahwa halaman ini menutup tahap K-Means
+post-processing, bukan seluruh pipeline optimasi.</p>
+
+<div class="srcbox">
+  <div class="k">Kode sumber</div>
+  <ul>
+    <li><code>_rebalance_clusters_for_capacity</code> — algorithms.py:183, loop maksimal 75 putaran</li>
+    <li><code>_rebalance_clusters_for_size_and_capacity</code> — algorithms.py:347, seimbangkan ukuran dan overload</li>
+    <li><code>_merge_small_clusters</code> — algorithms.py:258, gabungkan cluster berisi 1-4 pickup</li>
+    <li><code>_reassign_cluster_outliers</code> — algorithms.py:446, pindahkan pickup yang terlalu jauh dari centroid</li>
+    <li><code>_would_break_geographic_guardrails</code> — algorithms.py:163, tiga aturan pagar</li>
+    <li><code>_cluster_distance_score</code> — algorithms.py:133, jarak pickup ke centroid</li>
+    <li><code>_capacity_overload</code> — common.py, total wadah dikurangi kapasitas</li>
+  </ul>
+</div>
+
+<footer>Data pada animasi ini sintetis dan sengaja dibuat menyerupai sebaran area layanan, bukan data pelanggan.</footer>
+
+</div>
+
+<script src="assets/data.js?v=20260723063207"></script>
+<script src="assets/code.js?v=20260723063207"></script>
+<script src="assets/engine.js?v=20260723063207"></script>
+<script src="assets/algorithms.js?v=20260723063207"></script>
+<script>
+(function () {
+  const JOBS = window.ILLUS_DATA.JOBS;
+  const VEHICLES = window.ILLUS_DATA.VEHICLES;
+
+  const kmeans = window.IllusAlgo.buildKmeansFrames(JOBS, VEHICLES.length);
+  const built = window.IllusAlgo.buildRebalanceFrames(
+    JOBS, kmeans.assignment, kmeans.centroids, VEHICLES
+  );
+  const frames = built.frames;
+
+  const canvas = document.getElementById("stage");
+  const statusEl = document.getElementById("status");
+  const captionEl = document.getElementById("caption");
+  const legendEl = document.getElementById("legend");
+  const loadsEl = document.getElementById("loads");
+
+  let view = null;
+  let project = null;
+
+  function layout() {
+    const height = Math.max(320, Math.min(500, Math.round(canvas.clientWidth * 0.46)));
+    view = window.Illus.fitCanvas(canvas, height);
+    project = window.Illus.makeProjector(JOBS, view.width, view.height, 62);
+  }
+
+  function drawBackdrop(ctx) {
+    ctx.clearRect(0, 0, view.width, view.height);
+    ctx.fillStyle = window.Illus.cssVar("--map-bg");
+    ctx.fillRect(0, 0, view.width, view.height);
+    window.Illus.drawGeoGrid(ctx, view, project);
+  }
+
+  const jobIndexByCode = {};
+  JOBS.forEach(function (job, index) { jobIndexByCode[job.job_code] = index; });
+
+  function render(previous, current, t) {
+    const ctx = view.ctx;
+    drawBackdrop(ctx);
+
+    const centroids = current.centroids.map(function (centroid, index) {
+      const before = previous.centroids[index] || centroid;
+      return [
+        window.Illus.lerp(before[0], centroid[0], t),
+        window.Illus.lerp(before[1], centroid[1], t),
+      ];
+    });
+
+    JOBS.forEach(function (job, index) {
+      const beforeIndex = previous.assignment[index];
+      const afterIndex = current.assignment[index];
+      const beforeColor = window.Illus.clusterColor(beforeIndex);
+      const afterColor = window.Illus.clusterColor(afterIndex);
+      const color = window.Illus.mixColor(beforeColor, afterColor, t);
+      const point = project(job.latitude, job.longitude);
+      const isMoved = current.movedJob === job.job_code;
+
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(point[0], point[1], isMoved ? 5 + 4 * Math.sin(Math.PI * t) : 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (isMoved) {
+        ctx.strokeStyle = afterColor;
+        ctx.lineWidth = 2;
+        ctx.globalAlpha = 1 - t;
+        ctx.beginPath();
+        ctx.arc(point[0], point[1], 9 + 20 * t, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+    });
+
+    centroids.forEach(function (centroid, index) {
+      const point = project(centroid[0], centroid[1]);
+      ctx.save();
+      ctx.translate(point[0], point[1]);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = window.Illus.clusterColor(index);
+      ctx.strokeStyle = window.Illus.cssVar("--surface-1");
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.rect(-8, -8, 16, 16);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    if (current.movedJob) {
+      const point = project(
+        JOBS[jobIndexByCode[current.movedJob]].latitude,
+        JOBS[jobIndexByCode[current.movedJob]].longitude
+      );
+      window.Illus.drawChip(
+        ctx, point[0], point[1] - 24, current.movedJob,
+        window.Illus.cssVar("--surface-1"), window.Illus.cssVar("--text-primary")
+      );
+    }
+  }
+
+  function renderLoads(frame) {
+    loadsEl.innerHTML = frame.loads.map(function (load, index) {
+      const ratio = Math.min(load.bags / load.capacity, 1);
+      const over = Math.max(load.bags - load.capacity, 0);
+      const overRatio = Math.min(over / load.capacity, 0.4);
+      const color = window.Illus.clusterColor(index);
+      const filledBoxes = Math.max(1, Math.round(Math.min(load.bags / load.capacity, 1) * 10));
+      const overflowBoxes = Math.min(3, Math.ceil(over / Math.max(load.capacity * 0.12, 1)));
+      const truckBoxes = Array.from({ length: 10 }, function (_, boxIndex) {
+        const boxClass = boxIndex >= 10 - overflowBoxes && over > 0
+          ? "cargo-box is-over"
+          : boxIndex < filledBoxes
+            ? "cargo-box is-full"
+            : "cargo-box";
+        return '<span class="' + boxClass + '"></span>';
+      }).join("");
+      const roleClass = frame.fromVehicle === load.code
+        ? " is-source"
+        : frame.toVehicle === load.code
+          ? " is-target"
+          : "";
+      const transferNote = frame.fromVehicle === load.code
+        ? "pickup keluar: " + frame.movedJob
+        : frame.toVehicle === load.code
+          ? "pickup masuk: " + frame.movedJob
+          : over > 0
+            ? "muatan melewati kapasitas"
+            : "muatan masih di dalam kapasitas";
+      return (
+        '<div class="load' + roleClass + '">' +
+          '<div class="row"><span class="code" style="color:' + color + '">' + load.code + "</span>" +
+          '<span class="num">' + load.bags + " / " + load.capacity + " wadah</span></div>" +
+          '<div class="truck-visual" aria-label="Ilustrasi muatan ' + load.code + '">' +
+            '<div class="truck" style="--truck-color:' + color + '">' +
+              '<div class="truck-bed">' + truckBoxes + "</div>" +
+              '<div class="truck-cab"></div><span class="truck-wheel back"></span><span class="truck-wheel front"></span>' +
+            "</div>" +
+          "</div>" +
+          '<div class="track"><div class="fill" style="width:' + (ratio * 100).toFixed(1) +
+          "%;background:" + color + '"></div>' +
+          (over > 0
+            ? '<div class="over" style="left:' + ((1 - overRatio) * 100).toFixed(1) +
+              "%;width:" + (overRatio * 100).toFixed(1) + '%"></div>'
+            : "") +
+          "</div>" +
+          '<div class="meta">' + load.jobs + " pickup &middot; " + load.area +
+          (over > 0 ? " &middot; kelebihan " + over : "") + "</div>" +
+          '<div class="transfer-note">' + transferNote + "</div>" +
+        "</div>"
+      );
+    }).join("");
+  }
+
+  function renderStatus(frame) {
+    statusEl.innerHTML = Object.keys(frame.stats).map(function (key) {
+      return '<div class="stat"><div class="k">' + key + '</div><div class="v">' +
+        frame.stats[key] + "</div></div>";
+    }).join("");
+    captionEl.innerHTML = frame.caption;
+    renderLoads(frame);
+    if (frame.code) {
+      window.Illus.renderCode(codeEl, frame.code.snippet, frame.code.mark, frame.code.why);
+    }
+  }
+
+  const codeEl = document.getElementById("codepanel");
+  document.getElementById("codestamp").textContent = window.Illus.codeStamp();
+
+  legendEl.innerHTML =
+    VEHICLES.map(function (vehicle, index) {
+      return '<span><i style="background:' + window.Illus.clusterColor(index) + '"></i>' +
+        vehicle.vehicle_code + " &middot; muat " + vehicle.capacity_bag + "</span>";
+    }).join("") +
+    '<span><i style="background:' + window.Illus.cssVar("--danger") + '"></i>kelebihan muatan</span>' +
+    "<span>X = longitude/bujur · Y = latitude/lintang</span>";
+
+  layout();
+
+  let controls = null;
+  const player = window.Illus.createPlayer({
+    frames: frames,
+    holdMs: 1000,
+    render: render,
+    onChange: function (frame, index) {
+      renderStatus(frame);
+      if (controls) controls.sync(index);
+    },
+  });
+
+  controls = window.Illus.bindControls(player, document.getElementById("controls").parentElement);
+  player.reset();
+
+  let resizeTimer = null;
+  window.addEventListener("resize", function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () { layout(); player.redraw(); }, 120);
+  });
+})();
+</script>
+</body>
+</html>

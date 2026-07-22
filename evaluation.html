@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pipeline evaluasi — ilustrasi</title>
+<link rel="stylesheet" href="assets/base.css?v=20260723063207">
+<style>
+.hasil{display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:.7rem; margin:1rem 0 0}
+.hasil .kartu{background:var(--surface-2); border:1px solid var(--border); border-radius:10px; padding:.7rem .85rem}
+.hasil .kartu .lbl{font-size:11.5px; color:var(--text-muted); line-height:1.4}
+.hasil .kartu .nilai{font-size:20px; font-weight:600; font-variant-numeric:tabular-nums; margin-top:.2rem}
+.hasil .kartu .sd{font-size:11.5px; color:var(--text-muted); font-variant-numeric:tabular-nums}
+.hasil .kartu.baik .nilai{color:var(--teal)}
+.skenario{width:100%; margin:1rem 0 0}
+.skenario .brs{display:grid; grid-template-columns:11rem 1fr 5.5rem; gap:.7rem; align-items:center;
+  padding:.35rem 0; font-size:13px}
+.skenario .nama{color:var(--text-secondary)}
+.skenario .bar{height:16px; border-radius:4px; background:var(--border); overflow:hidden}
+.skenario .bar i{display:block; height:100%; border-radius:4px; transition:width .5s ease}
+.skenario .ang{text-align:right; font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:12.5px; font-variant-numeric:tabular-nums}
+.skenario .brs.pilih .nama{color:var(--text-primary); font-weight:600}
+.skenario .brs.pilih .ang{color:var(--teal); font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="topbar"><a class="back" href="index.html">&larr; Semua modul</a> <span style="color:var(--text-muted)">/</span> <a class="back" href="route.html">Modul route</a></div>
+
+<header class="page">
+  <h1>Pipeline evaluasi: dari perintah sampai angka hasil</h1>
+  <p class="lede">Bagaimana kamu membuktikan sistemnya benar-benar lebih baik? Halaman ini menelusuri
+  harness evaluasi langkah demi langkah, dari satu perintah di terminal sampai keluar CSV berisi 840 baris
+  hasil. Angka yang ditampilkan di akhir diambil dari berkas hasil yang sungguhan.</p>
+</header>
+
+<div class="stage" id="stage-eval">
+  <div class="split">
+    <div class="split-main">
+      <canvas id="stage"></canvas>
+      <div class="legend" id="legend"></div>
+    </div>
+    <aside class="codepanel" id="codepanel"></aside>
+  </div>
+
+  <div class="controls" id="controls">
+    <button class="primary" data-play>Putar</button>
+    <button data-prev>&larr; Mundur</button>
+    <button data-next>Maju &rarr;</button>
+    <button data-reset>Ulang</button>
+    <span class="spacer"></span>
+    <span class="speed">Kecepatan
+      <input type="range" data-speed min="0.5" max="3" step="0.5" value="1">
+      <span data-speed-label>1.0x</span>
+    </span>
+  </div>
+
+  <input class="scrub" type="range" data-scrub min="0" value="0" step="1" aria-label="Geser langkah evaluasi">
+
+  <div class="status" id="status"></div>
+  <div class="caption" id="caption"></div>
+</div>
+
+<p class="codestamp" id="codestamp"></p>
+
+<h2>Lima skenario yang dibandingkan</h2>
+<p>Inti evaluasi ini adalah membandingkan pekerjaan yang sama dengan lima cara berbeda. Semua memakai
+pickup, kendaraan, depot, dan matriks perjalanan yang identik, jadi perbedaan angkanya benar-benar berasal
+dari algoritmanya, bukan dari datanya.</p>
+
+<div class="stage">
+  <div class="skenario" id="skenario"></div>
+  <p class="codestamp" style="margin-top:.9rem" id="skenario-catatan"></p>
+</div>
+
+<h2>Hasil sebenarnya</h2>
+<p id="hasil-intro"></p>
+<div class="hasil" id="hasil"></div>
+
+<h2>Dua skenario yang harus dijelaskan hati-hati</h2>
+<p><strong><code>no_clustering</code> bukan cara kerja lama perusahaan.</strong> Ini baseline algoritmik yang
+sengaja dibuat tanpa struktur: pickup dipotong jadi blok berurutan, satu blok per kendaraan, lalu dikunjungi
+sesuai urutan masuk. Tidak ada catatan rute manual historis yang bisa dipakai sebagai pembanding, jadi
+jangan sebut angka 71% itu sebagai "penghematan dibanding cara lama". Sebutlah sebagai selisih terhadap
+baseline tanpa pengelompokan.</p>
+
+<p><strong><code>plain_ga</code> adalah ablation, bukan kode produksi.</strong> Dia menyalin loop GA dari
+<code>run_ga_routing</code> dengan operator dan konstanta yang sama, tetapi tanpa seed nearest neighbor dan
+tanpa 2-opt. Gunanya menjawab satu pertanyaan spesifik: seberapa besar sumbangan rancangan hybrid-nya.</p>
+
+<h2>Kenapa banyak seed dan banyak tanggal</h2>
+<p>GA memakai keacakan, jadi satu run saja tidak bisa dipercaya. Harness menjalankan
+<strong>10 seed berbeda untuk tiap tanggal</strong>, lalu melaporkan rata-rata dan simpangan bakunya per
+tanggal. Simpangan baku dihitung per tanggal, bukan digabung semua, karena menggabungkan tanggal berarti
+mengukur perbedaan beban kerja antar hari, bukan kestabilan GA-nya.</p>
+
+<p class="note"><strong>Yang wajib dicek sebelum melaporkan angka:</strong> baris
+<code>Travel matrix source : osrm_table</code> pada keluaran. Kalau tertulis <code>haversine</code>, berarti
+OSRM tidak terjangkau dan hasilnya tidak boleh disebut berbasis jarak jalan raya. Pada berkas hasil yang
+dipakai halaman ini, sumbernya sudah <code>osrm_table</code> untuk seluruh 840 run.</p>
+
+<h2>Sifat penting harness ini</h2>
+<ul>
+  <li><strong>Read-only.</strong> Tidak ada optimization run, cluster, route, atau status
+  <code>pickup_jobs</code> yang disimpan. Satu tanggal boleh dievaluasi berulang kali tanpa mengotori data.</li>
+  <li><strong>Memanggil algoritma yang sama.</strong> Harness memanggil <code>run_kmeans_clustering</code>,
+  <code>refine_clusters_for_balance</code>, dan <code>run_ga_routing</code> secara langsung, bukan
+  menyalin ulang logikanya. Jadi angka evaluasi berasal dari kode yang melayani optimasi sungguhan.</li>
+  <li><strong>Dijalankan di dalam container.</strong> Supaya OSRM terpakai. Kalau dijalankan di host, kode
+  diam-diam jatuh ke haversine dan angkanya jadi berbeda.</li>
+</ul>
+
+<div class="srcbox">
+  <div class="k">Kode sumber</div>
+  <ul>
+    <li><code>run_eval.py</code> — pintu masuk, loop tanggal dan seed, ringkasan, penulisan CSV</li>
+    <li><code>harness.py</code> — <code>evaluate_date</code>, <code>evaluate_without_clustering</code>,
+    <code>evaluate_plain_ga</code>, <code>evaluate_clusters</code></li>
+    <li><code>data_source.py</code> — pengambilan pickup, kendaraan, dan depot</li>
+    <li><code>run_scalability.py</code> — eksperimen 10 sampai 50 stop</li>
+    <li><code>run_balance_eval.py</code> — eksperimen assignment GA dan pemilihan lambda</li>
+    <li><code>optimal_gap.py</code> — jarak ke solusi eksak Held-Karp untuk cluster kecil</li>
+  </ul>
+</div>
+
+<footer>Angka pada halaman ini dibaca dari berkas hasil di <code>backend/evaluation/results/</code>.
+Perbarui dengan <code>python3 tools/build_eval_summary.py</code>.</footer>
+
+</div>
+
+<script src="assets/code.js?v=20260723063207"></script>
+<script src="assets/eval_summary.js?v=20260723063207"></script>
+<script src="assets/engine.js?v=20260723063207"></script>
+<script>
+(function () {
+  const EV = window.ILLUS_EVAL;
+  const R = (EV && EV.ringkasan) || {};
+  function nilai(k) { return R[k] ? R[k].mean : 0; }
+
+  const NODES = [
+    { title: "Perintah di terminal", sub: "docker exec backend", lane: "manusia" },
+    { title: "Ambil daftar tanggal", sub: "fetch_service_dates", lane: "data" },
+    { title: "Ambil kendaraan + depot", sub: "data_source.py", lane: "data" },
+    { title: "Ambil pickup 1 tanggal", sub: "fetch_jobs_for_date", lane: "data" },
+    { title: "Baseline tanpa clustering", sub: "harness.py", lane: "ukur" },
+    { title: "Loop seed 1..10", sub: "GA memakai keacakan", lane: "ukur" },
+    { title: "run_kmeans_clustering", sub: "algoritma produksi", lane: "algoritma" },
+    { title: "refine_clusters_for_balance", sub: "assignment GA", lane: "algoritma" },
+    { title: "run_ga_routing per cluster", sub: "algoritma produksi", lane: "algoritma" },
+    { title: "Kumpulkan 5 skenario", sub: "matriks yang sama", lane: "ukur" },
+    { title: "Metrik kelayakan cluster", sub: "evaluate_clusters", lane: "ukur" },
+    { title: "Stabilitas antar seed", sub: "per tanggal", lane: "ukur" },
+    { title: "Ringkasan keseluruhan", sub: "840 run", lane: "ukur" },
+    { title: "Tulis CSV", sub: "results/evaluation_*.csv", lane: "hasil" },
+    { title: "Notebook + grafik", sub: "bahan laporan", lane: "hasil" },
+  ];
+
+  const WARNA_LANE = { manusia: "--c4", data: "--c1", algoritma: "--c3", ukur: "--c2", hasil: "--c5" };
+
+  const FRAMES = [
+    { active: 0, caption: "<strong>Semuanya mulai dari satu perintah.</strong> Dijalankan <em>di dalam container</em>, bukan di host, supaya matriks perjalanan memakai OSRM. Kalau dijalankan di host, kode diam-diam jatuh ke haversine dan angkanya berbeda.",
+      code: { snippet: "eval_main", mark: ["args = parse_args()", "if args.list_dates:"],
+        why: "Pintu masuknya biasa saja: baca argumen, lalu kerjakan sesuai perintah." } },
+    { active: 1, caption: "<strong>Tanggal layanan mana saja yang tersedia.</strong> Bisa disebut satu per satu, atau pakai <code>--all-dates</code> untuk seluruhnya. Berkas hasil yang dipakai halaman ini memuat " + (EV ? EV.jumlahTanggal : 0) + " tanggal.",
+      code: { snippet: "eval_main", mark: ["service_dates = [entry[\"service_date\"] for entry in fetch_service_dates()]"],
+        why: "Daftar tanggal diambil dari database, bukan ditulis tangan." } },
+    { active: 2, caption: "<strong>Kendaraan dan depot diambil sekali saja</strong>, di luar loop, karena tidak berubah antar tanggal maupun antar seed.",
+      code: { snippet: "eval_main", mark: ["vehicles = fetch_vehicles()", "depot = fetch_depot()"],
+        why: "Diambil sekali lalu dipakai ulang, supaya semua skenario memakai armada yang persis sama." } },
+    { active: 3, caption: "<strong>Pickup untuk satu tanggal.</strong> Kalau tanggal itu tidak punya pickup, langsung dilewati.",
+      code: { snippet: "eval_loop", mark: ["jobs = fetch_jobs_for_date(service_date)", "if not jobs:"],
+        why: "Data masukan untuk seluruh skenario pada tanggal ini." } },
+    { active: 4, caption: "<strong>Baseline tanpa clustering dihitung lebih dulu</strong>, di luar loop seed. Alasannya: baseline ini tidak memakai GA sama sekali, jadi hasilnya sama untuk seed berapa pun. Menghitungnya berulang cuma buang waktu.",
+      code: { snippet: "eval_no_clustering", mark: ["def evaluate_without_clustering("],
+        why: "Pickup dipotong jadi blok berurutan, satu blok per kendaraan, lalu dikunjungi sesuai urutan masuk. Sengaja tanpa struktur." },
+      hold: 1800 },
+    { active: 5, caption: "<strong>Sepuluh seed untuk tanggal yang sama.</strong> GA memakai keacakan, jadi satu run tidak bisa dipercaya. Sepuluh run memberi rata-rata sekaligus simpangan baku.",
+      code: { snippet: "eval_loop", mark: ["for seed in range(1, args.seeds + 1):", "result = evaluate_date(service_date, seed, jobs, vehicles, depot, unclustered)"],
+        why: "Seed masuk ke <code>run_id</code>, dan <code>run_id</code> jadi seed acak GA. Jadi tiap seed menghasilkan jalur pencarian berbeda." } },
+    { active: 6, caption: "<strong>K-Means dipanggil, bukan ditiru.</strong> Ini fungsi yang sama persis dengan yang melayani optimasi sungguhan. Itulah alasan angka evaluasi bisa dipertanggungjawabkan.",
+      code: { snippet: "eval_date", mark: ["clusters = run_kmeans_clustering(jobs=deepcopy(jobs), vehicles=vehicles, run_id=run_id)"],
+        why: "<code>deepcopy</code> dipakai supaya daftar pickup aslinya tidak ikut berubah, sehingga seed berikutnya mulai dari kondisi yang sama." } },
+    { active: 7, caption: "<strong>Assignment GA ikut dijalankan.</strong> Dan penting: dia dijaga oleh <em>flag yang sama</em> dengan pipeline produksi. Jadi kalau flag mati di produksi, evaluasi juga mematikannya.",
+      code: { snippet: "eval_date", mark: ["clusters = refine_clusters_for_balance(clusters, run_id, vehicles)"],
+        why: "Komentar di atas baris ini menyatakan sendiri bahwa tahap ini mengikuti flag produksi." } },
+    { active: 8, caption: "<strong>Tiap cluster dirutekan.</strong> Untuk setiap cluster dipanggil <code>run_ga_routing</code>, lalu jarak dan durasinya dikumpulkan. Rata-rata ada " + nilai("clusters").toFixed(1) + " cluster per run.",
+      code: { snippet: "eval_routing", mark: ["routing = run_ga_routing(", "for index, cluster in enumerate(clusters, start=1):"],
+        why: "Seed rute dibuat dari <code>run_id</code> ditambah nomor cluster, jadi tiap cluster punya jalur acaknya sendiri yang tetap bisa diulang." } },
+    { active: 9, caption: "<strong>Lima skenario dikumpulkan sekaligus.</strong> Selected, nearest neighbor, urutan input, plain GA, dan tanpa clustering. Semuanya di atas matriks perjalanan yang sama, jadi perbandingannya adil.",
+      code: { snippet: "eval_routing", mark: ["route_nn_distance = route_distance if is_trivial else", "selected_distance += route_distance"],
+        why: "Perhatikan penanganan <em>trivial route</em>: cluster berisi satu stop cuma punya satu urutan, jadi semua skenario dinilai sama untuk cluster itu." },
+      hold: 1800 },
+    { active: 10, caption: "<strong>Kelayakan cluster juga diukur</strong>, bukan cuma jarak: cakupan penugasan, pelanggaran kapasitas, pemakaian kapasitas, keseimbangan beban, dan radius cluster.",
+      code: { snippet: "eval_clusters", mark: ["def evaluate_clusters("],
+        why: "Rute pendek tapi melanggar kapasitas itu tidak berguna. Karena itu kelayakan diukur terpisah." } },
+    { active: 11, caption: "<strong>Stabilitas dihitung per tanggal.</strong> Bukan digabung semua tanggal. Kalau digabung, yang terukur adalah perbedaan beban kerja antar hari, bukan kestabilan GA-nya.",
+      code: { snippet: "eval_stability", mark: ["def _summarize_per_date("],
+        why: "Ini pembedaan halus yang sering ditanya penguji: variasi karena keacakan GA, versus variasi karena datanya memang beda." },
+      hold: 1800 },
+    { active: 12, caption: "<strong>Ringkasan keseluruhan.</strong> Semua run digabung untuk mendapat gambaran akhir. Berkas yang dipakai halaman ini berisi " + (EV ? EV.jumlahRun : 0) + " run.",
+      code: { snippet: "eval_overall", mark: ["def _summarize_overall("],
+        why: "Angka inilah yang biasanya dikutip di laporan." } },
+    { active: 13, caption: "<strong>CSV ditulis dengan cap waktu.</strong> Jadi hasil lama tidak tertimpa dan tiap percobaan bisa dilacak.",
+      code: { snippet: "eval_csv", mark: ["stamp = datetime.now().strftime(\"%Y%m%dT%H%M%S\")", "def _write_csv("],
+        why: "Nama berkasnya memuat waktu, sehingga urutan percobaan tetap terbaca." } },
+    { active: 14, caption: "<strong>CSV lalu dibaca notebook</strong> untuk dijadikan tabel dan grafik laporan. Berkas hasil yang dipakai halaman ini: <code>" + (EV ? EV.berkas : "-") + "</code>.",
+      code: { snippet: "eval_csv", mark: ["return path"],
+        why: "Keluaran akhirnya cuma sebuah path. Dari sini pekerjaan pindah ke notebook." },
+      hold: 2200 },
+  ];
+
+  const canvas = document.getElementById("stage");
+  const statusEl = document.getElementById("status");
+  const captionEl = document.getElementById("caption");
+  const codeEl = document.getElementById("codepanel");
+  let view = null;
+  let boxes = [];
+
+  function layout() {
+    const width = canvas.clientWidth || canvas.parentElement.clientWidth;
+    const columns = width < 700 ? 2 : width < 980 ? 3 : 4;
+    const rows = Math.ceil(NODES.length / columns);
+    const gapX = 16;
+    const gapY = 24;
+    const pad = 14;
+    const w = (width - pad * 2 - gapX * (columns - 1)) / columns;
+    const h = 66;
+    view = window.Illus.fitCanvas(canvas, pad * 2 + rows * h + (rows - 1) * gapY);
+    boxes = NODES.map(function (node, i) {
+      return {
+        node: node,
+        x: pad + (i % columns) * (w + gapX),
+        y: pad + Math.floor(i / columns) * (h + gapY),
+        w: w, h: h,
+      };
+    });
+  }
+
+  function wrap(ctx, teks, maxWidth) {
+    const kata = teks.split(" ");
+    const baris = [];
+    let sekarang = "";
+    kata.forEach(function (k) {
+      const coba = sekarang ? sekarang + " " + k : k;
+      if (ctx.measureText(coba).width > maxWidth && sekarang) { baris.push(sekarang); sekarang = k; }
+      else sekarang = coba;
+    });
+    if (sekarang) baris.push(sekarang);
+    return baris;
+  }
+
+  function render(sebelum, sekarang, t) {
+    const ctx = view.ctx;
+    ctx.clearRect(0, 0, view.width, view.height);
+    ctx.fillStyle = window.Illus.cssVar("--map-bg");
+    ctx.fillRect(0, 0, view.width, view.height);
+
+    ctx.strokeStyle = window.Illus.cssVar("--border-strong");
+    ctx.lineWidth = 1;
+    boxes.forEach(function (b, i) {
+      if (i === boxes.length - 1) return;
+      const n = boxes[i + 1];
+      ctx.beginPath();
+      if (Math.abs(n.y - b.y) < 1) {
+        ctx.moveTo(b.x + b.w, b.y + b.h / 2);
+        ctx.lineTo(n.x, n.y + n.h / 2);
+      } else {
+        ctx.moveTo(b.x + b.w / 2, b.y + b.h);
+        ctx.lineTo(b.x + b.w / 2, b.y + b.h + 10);
+        ctx.lineTo(n.x + n.w / 2, n.y - 10);
+        ctx.lineTo(n.x + n.w / 2, n.y);
+      }
+      ctx.stroke();
+    });
+
+    boxes.forEach(function (b, i) {
+      const aktif = sekarang.active === i;
+      const tadinya = sebelum.active === i;
+      const nyala = aktif ? t : tadinya ? 1 - t : 0;
+      const aksen = window.Illus.cssVar(WARNA_LANE[b.node.lane]);
+
+      ctx.fillStyle = nyala > 0.05
+        ? window.Illus.mixColor(window.Illus.cssVar("--surface-1"), aksen, nyala * 0.22)
+        : window.Illus.cssVar("--surface-1");
+      ctx.strokeStyle = nyala > 0.05 ? aksen : window.Illus.cssVar("--border");
+      ctx.lineWidth = nyala > 0.05 ? 2 : 1;
+      window.Illus.roundRect(ctx, b.x, b.y, b.w, b.h, 9);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = aksen;
+      window.Illus.roundRect(ctx, b.x, b.y, 3.5, b.h, 2);
+      ctx.fill();
+
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      ctx.fillStyle = window.Illus.cssVar("--text-primary");
+      ctx.font = "600 12.5px -apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif";
+      const judul = wrap(ctx, b.node.title, b.w - 22).slice(0, 2);
+      judul.forEach(function (l, k) { ctx.fillText(l, b.x + 13, b.y + 11 + k * 16); });
+
+      ctx.fillStyle = window.Illus.cssVar("--text-muted");
+      ctx.font = "11px ui-monospace, SFMono-Regular, Menlo, monospace";
+      wrap(ctx, b.node.sub, b.w - 22).slice(0, 2).forEach(function (l, k) {
+        ctx.fillText(l, b.x + 13, b.y + 15 + judul.length * 16 + k * 13);
+      });
+    });
+
+    const dari = boxes[sebelum.active];
+    const ke = boxes[sekarang.active];
+    const x = window.Illus.lerp(dari.x + dari.w / 2, ke.x + ke.w / 2, t);
+    const y = window.Illus.lerp(dari.y + dari.h / 2, ke.y + ke.h / 2, t) - Math.sin(Math.PI * t) * 22;
+    ctx.fillStyle = window.Illus.cssVar("--accent");
+    ctx.beginPath();
+    ctx.arc(x, y, 6.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = window.Illus.cssVar("--surface-1");
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
+  document.getElementById("legend").innerHTML =
+    Object.keys(WARNA_LANE).map(function (lane) {
+      return '<span><i style="background:' + window.Illus.cssVar(WARNA_LANE[lane]) + '"></i>' + lane + "</span>";
+    }).join("") + "<span>Bulatan ungu = posisi proses sekarang</span>";
+
+  layout();
+  let controls = null;
+  const player = window.Illus.createPlayer({
+    frames: FRAMES,
+    holdMs: 1500,
+    render: render,
+    onChange: function (frame, index) {
+      statusEl.innerHTML =
+        '<div class="stat"><div class="k">langkah</div><div class="v">' + (index + 1) + " / " + FRAMES.length + "</div></div>" +
+        '<div class="stat"><div class="k">bagian</div><div class="v" style="font-size:15px">' + NODES[frame.active].lane + "</div></div>" +
+        '<div class="stat"><div class="k">berkas</div><div class="v" style="font-size:15px">' +
+        (index <= 3 ? "run_eval / data_source" : index <= 10 ? "harness.py" : "run_eval.py") + "</div></div>";
+      captionEl.innerHTML = frame.caption;
+      if (frame.code) {
+        window.Illus.renderCode(codeEl, frame.code.snippet, frame.code.mark, frame.code.why);
+      }
+      if (controls) controls.sync(index);
+    },
+  });
+  controls = window.Illus.bindControls(player, document.getElementById("stage-eval"));
+  player.reset();
+
+  // ---- perbandingan lima skenario, memakai angka dari CSV hasil ----
+  const SKENARIO = [
+    { k: "duration_no_clustering_min", nama: "Tanpa clustering", warna: "--danger" },
+    { k: "duration_input_order_min", nama: "Urutan input", warna: "--c3" },
+    { k: "duration_plain_ga_min", nama: "Plain GA (ablation)", warna: "--amber" },
+    { k: "duration_nearest_neighbor_min", nama: "Nearest neighbor + 2-opt", warna: "--c4" },
+    { k: "duration_selected_min", nama: "Hasil sistem (selected)", warna: "--teal", pilih: true },
+  ];
+  const tersedia = SKENARIO.filter(function (s) { return R[s.k]; });
+  const maksimum = Math.max.apply(null, tersedia.map(function (s) { return R[s.k].mean; }));
+  document.getElementById("skenario").innerHTML = tersedia.map(function (s) {
+    const v = R[s.k].mean;
+    return '<div class="brs' + (s.pilih ? " pilih" : "") + '">' +
+      '<span class="nama">' + s.nama + "</span>" +
+      '<span class="bar"><i style="width:' + (v / maksimum * 100).toFixed(1) +
+      "%;background:" + window.Illus.cssVar(s.warna) + '"></i></span>' +
+      '<span class="ang">' + v.toFixed(1) + " mnt</span></div>";
+  }).join("");
+  document.getElementById("skenario-catatan").textContent =
+    "Rata-rata durasi rute dari " + (EV ? EV.jumlahRun : 0) + " run. Makin pendek makin baik.";
+
+  // ---- kartu hasil ----
+  const PILIHAN = [
+    ["duration_improvement_vs_no_clustering_pct", true],
+    ["duration_improvement_vs_input_order_pct", true],
+    ["duration_improvement_vs_nearest_neighbor_pct", true],
+    ["hybrid_gain_vs_plain_ga_pct", true],
+    ["clustering_contribution_pct", false],
+    ["capacity_violations", true],
+    ["load_balance_bag_std", false],
+    ["total_seconds", false],
+  ];
+  document.getElementById("hasil").innerHTML = PILIHAN.filter(function (p) { return R[p[0]]; })
+    .map(function (p) {
+      const s = R[p[0]];
+      return '<div class="kartu' + (p[1] ? " baik" : "") + '">' +
+        '<div class="lbl">' + s.label + "</div>" +
+        '<div class="nilai">' + s.mean + "</div>" +
+        '<div class="sd">sd ' + s.stdev + " &middot; min " + s.min + " &middot; maks " + s.max + "</div></div>";
+    }).join("");
+
+  document.getElementById("hasil-intro").innerHTML = EV
+    ? "Dibaca dari <code>" + EV.berkas + "</code>: <strong>" + EV.jumlahRun + " run</strong>, " +
+      EV.jumlahTanggal + " tanggal layanan (" + EV.tanggalPertama + " sampai " + EV.tanggalTerakhir +
+      "), " + EV.jumlahSeed + " seed per tanggal. Sumber matriks perjalanan <code>" +
+      EV.sumberMatriks.join(", ") + "</code>, assignment GA <code>" + EV.assignmentGaEnabled.join(", ") +
+      "</code>. Angka besar adalah rata-rata, baris kecil di bawahnya simpangan baku dan rentangnya."
+    : "Ringkasan hasil belum dibuat. Jalankan <code>python3 tools/build_eval_summary.py</code>.";
+
+  document.getElementById("codestamp").textContent =
+    window.Illus.codeStamp() + (EV ? " Ringkasan hasil dibaca dari " + EV.berkas + " pada " + EV.dibuatPada + "." : "");
+
+  let timer = null;
+  window.addEventListener("resize", function () {
+    clearTimeout(timer);
+    timer = setTimeout(function () { layout(); player.redraw(); }, 120);
+  });
+})();
+</script>
+</body>
+</html>

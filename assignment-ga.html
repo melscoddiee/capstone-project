@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assignment GA — ilustrasi</title>
+<link rel="stylesheet" href="assets/base.css?v=20260723063207">
+<style>
+.ladder{margin:1rem 0 0; border:1px solid var(--border); border-radius:10px; overflow:hidden}
+.ladder .row{display:grid; grid-template-columns:1.5rem 1fr auto auto 1.2rem; gap:.6rem;
+  align-items:baseline; padding:.4rem .7rem; font-size:12.5px; border-top:1px solid var(--border)}
+.ladder .row:first-child{border-top:0}
+.ladder .rank{color:var(--text-muted); font-size:11px; font-variant-numeric:tabular-nums}
+.ladder .name{color:var(--text-secondary)}
+.ladder .name b{color:var(--text-primary); font-weight:600}
+.ladder .num{font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11.5px;
+  color:var(--text-muted); font-variant-numeric:tabular-nums; text-align:right; min-width:5.2rem}
+.ladder .now{color:var(--text-primary)}
+.ladder .dir{font-size:12px; text-align:center}
+.ladder .row.decides{background:var(--accent-soft)}
+.ladder .row.decides .name b{color:var(--text-primary)}
+.ladder .row.after{opacity:.45}
+.ladder .head{display:grid; grid-template-columns:1.5rem 1fr auto auto 1.2rem; gap:.6rem;
+  padding:.4rem .7rem; font-size:10.5px; letter-spacing:.05em; text-transform:uppercase;
+  color:var(--text-muted); background:var(--surface-2)}
+.ladder .head span:nth-child(3), .ladder .head span:nth-child(4){text-align:right; min-width:5.2rem}
+.better{color:var(--teal)} .worse{color:var(--danger)} .same{color:var(--text-muted)}
+.routes{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:.6rem; margin:.9rem 0 0}
+.route{background:var(--surface-2); border:1px solid var(--border); border-radius:10px; padding:.6rem .7rem}
+.route .code{font-size:12.5px; font-weight:600}
+.route .num{font-size:12px; color:var(--text-secondary); font-variant-numeric:tabular-nums}
+.route.idle{opacity:.45}
+.route.idle .code::after{content:" · garasi"; font-weight:400; color:var(--text-muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="topbar"><a class="back" href="index.html">&larr; Semua modul</a> <span style="color:var(--text-muted)">/</span> <a class="back" href="route.html">Modul route</a></div>
+
+<header class="page">
+  <h1>Assignment GA memindahkan pickup antar rute</h1>
+  <p class="lede">Setelah K-Means selesai, Assignment GA menata ulang <em>pickup mana masuk rute mana</em>.
+  Bukan mengurutkan kunjungan, tapi membagi beban. Inilah tahap yang menilai durasi, keseimbangan
+  muatan, dan berapa truk yang perlu dikeluarkan.</p>
+</header>
+
+<div class="stage">
+  <div class="split">
+    <div class="split-main">
+      <canvas id="stage"></canvas>
+      <div class="routes" id="routes"></div>
+      <div class="legend" id="legend"></div>
+    </div>
+    <aside class="codepanel" id="codepanel"></aside>
+  </div>
+
+  <div class="ladder" id="ladder"></div>
+
+  <div class="controls" id="controls">
+    <button class="primary" data-play>Putar</button>
+    <button data-prev>&larr; Mundur</button>
+    <button data-next>Maju &rarr;</button>
+    <button data-reset>Ulang</button>
+    <span class="spacer"></span>
+    <span class="speed">Kecepatan
+      <input type="range" data-speed min="0.5" max="3" step="0.5" value="1">
+      <span data-speed-label>1.0x</span>
+    </span>
+  </div>
+
+  <input class="scrub" type="range" data-scrub min="0" value="0" step="1" aria-label="Geser langkah">
+
+  <div class="status" id="status"></div>
+  <div class="caption" id="caption"></div>
+</div>
+
+<p class="codestamp" id="codestamp"></p>
+
+<section class="concept-section" id="konsep-assignment-ga">
+  <h2>Konsep Genetic Algorithm (GA)</h2>
+  <p class="concept-intro"><strong>Genetic Algorithm</strong> adalah metode pencarian berbasis populasi
+  yang meniru ide evolusi. Satu solusi disebut <em>chromosome</em>, bagian kecilnya disebut <em>gene</em>,
+  dan kualitas solusi dinilai dengan <em>fitness</em> atau objective.</p>
+
+  <div class="term-list">
+    <div><strong>Population:</strong> kumpulan banyak kandidat solusi.</div>
+    <div><strong>Chromosome:</strong> representasi satu solusi lengkap.</div>
+    <div><strong>Gene:</strong> satu keputusan di dalam chromosome.</div>
+    <div><strong>Selection:</strong> memilih kandidat yang lebih baik sebagai induk.</div>
+    <div><strong>Crossover:</strong> menggabungkan gene dari dua induk.</div>
+    <div><strong>Mutation:</strong> membuat perubahan kecil untuk eksplorasi.</div>
+  </div>
+
+  <div class="concept-flow" aria-label="Siklus dasar genetic algorithm">
+    <div class="concept-step" data-concept-step="0"><div class="k">Initialize</div><div class="v">Buat populasi kandidat</div></div>
+    <div class="concept-arrow" data-concept-arrow="0" aria-hidden="true">&rarr;</div>
+    <div class="concept-step" data-concept-step="1"><div class="k">Evaluate</div><div class="v">Nilai objective tiap chromosome</div></div>
+    <div class="concept-arrow" data-concept-arrow="1" aria-hidden="true">&rarr;</div>
+    <div class="concept-step" data-concept-step="2"><div class="k">Evolve</div><div class="v">Selection, crossover, mutation</div></div>
+    <div class="concept-arrow" data-concept-arrow="2" aria-hidden="true">&rarr;</div>
+    <div class="concept-step" data-concept-step="3"><div class="k">Stop</div><div class="v">Berhenti saat stagnan atau budget habis</div></div>
+  </div>
+
+  <div class="gene-demo">
+    <div class="gene-title"><strong>Chromosome Assignment GA:</strong> nilai gene adalah nomor rute tempat pickup ditugaskan.</div>
+    <div class="gene-strip" aria-label="Contoh chromosome assignment GA">
+      <div class="gene" data-gene-index="0"><div class="value">0</div><div class="label">PU-01</div></div>
+      <div class="gene" data-gene-index="1"><div class="value">0</div><div class="label">PU-02</div></div>
+      <div class="gene" data-gene-index="2"><div class="value">2</div><div class="label">PU-03</div></div>
+      <div class="gene" data-gene-index="3"><div class="value">1</div><div class="label">PU-04</div></div>
+      <div class="gene" data-gene-index="4"><div class="value">2</div><div class="label">PU-05</div></div>
+    </div>
+    <div class="concept-legend" aria-label="Legenda chromosome assignment">
+      <span><i class="route-0"></i>Rute 0</span><span><i class="route-1"></i>Rute 1</span>
+      <span><i class="route-2"></i>Rute 2</span><span><i class="moved"></i>Gene baru berubah</span>
+    </div>
+  </div>
+
+  <div class="concept-controls" aria-label="Kontrol animasi konsep Assignment GA">
+    <button class="primary" data-concept-play>Putar konsep</button>
+    <button data-concept-prev>&larr; Mundur</button>
+    <button data-concept-next>Maju &rarr;</button>
+    <button data-concept-reset>Ulang</button>
+    <span class="concept-status" data-concept-status aria-live="polite"></span>
+  </div>
+  <div class="concept-caption" data-concept-caption aria-live="polite"></div>
+
+  <h3>Konsep perhitungan: bagaimana satu kandidat dinilai</h3>
+  <p>Flow di atas menjelaskan urutannya. Bagian ini menjelaskan <strong>penilaiannya</strong>: dua kandidat
+  nyata dari animasi di halaman ini dihitung angka demi angka, lalu dibandingkan kriteria per kriteria
+  sampai ketahuan siapa yang menang.</p>
+
+  <div class="stage" id="stage-hitung-ga">
+    <div class="split">
+      <div class="split-main">
+        <div class="calc" id="calcga-board"></div>
+      </div>
+      <aside class="codepanel" id="calcga-code"></aside>
+    </div>
+
+    <div class="controls">
+      <button class="primary" data-play>Putar</button>
+      <button data-prev>&larr; Mundur</button>
+      <button data-next>Maju &rarr;</button>
+      <button data-reset>Ulang</button>
+      <span class="spacer"></span>
+      <span class="speed">Kecepatan
+        <input type="range" data-speed min="0.5" max="3" step="0.5" value="1">
+        <span data-speed-label>1.0x</span>
+      </span>
+    </div>
+
+    <input class="scrub" type="range" data-scrub min="0" value="0" step="1" aria-label="Geser langkah perhitungan GA">
+    <div class="caption" id="calcga-caption"></div>
+  </div>
+
+  <div class="compare-wrap">
+    <table class="compare-table">
+      <thead><tr><th>Aspek</th><th>GA basic</th><th>Assignment GA sistem ini</th></tr></thead>
+      <tbody>
+        <tr><td>Gene</td><td>Bergantung pada masalah.</td><td>Satu pickup; nilainya adalah indeks rute.</td></tr>
+        <tr><td>Chromosome</td><td>Daftar gene pembentuk satu solusi.</td><td>Daftar penugasan seluruh pickup ke rute.</td></tr>
+        <tr><td>Objective</td><td>Sering satu weighted fitness.</td><td>Tuple leksikografis delapan kriteria, dibandingkan dari kiri.</td></tr>
+        <tr><td>Crossover</td><td>Mencampur informasi dua induk.</td><td>Uniform per gene, lalu hasilnya diperbaiki.</td></tr>
+        <tr><td>Mutation</td><td>Mengubah gene secara acak.</td><td>Relokasi pickup atau pertukaran dua pickup dengan feasibility check.</td></tr>
+        <tr><td>Output</td><td>Kandidat terbaik pada akhir evolusi.</td><td>Membership cluster baru dan pemilihan kendaraan yang cukup kecil.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<h2>Bagaimana animasi ini dibuat</h2>
+<p>Berbeda dari animasi algoritma yang diport ke JavaScript, halaman ini membuat frame secara offline dengan
+kelas produksi <code>_AssignmentProblem</code>, operator repair, crossover, mutation, dan objective yang asli.
+Script <code>tools/build_assignment_frames.py</code> mencerminkan loop generasinya agar setiap perbaikan dapat
+direkam. Dataset-nya sintetis dan matriks durasinya memakai fallback Haversine, jadi animasi ini mereproduksi
+logika inti GA, bukan menjalankan seluruh wrapper produksi dan OSRM end-to-end.</p>
+
+<h2>Yang membedakan GA ini dari GA routing</h2>
+<p>Dua-duanya genetic algorithm, tapi menjawab pertanyaan berbeda:</p>
+<ul>
+  <li><strong>Assignment GA</strong> (halaman ini): kromosomnya adalah daftar "pickup ke-n masuk rute mana".
+  Panjangnya sebanyak pickup, isinya nomor rute.</li>
+  <li><strong>Routing GA</strong>: kromosomnya adalah urutan kunjungan dalam satu rute. Panjangnya
+  sebanyak pickup dalam rute itu, isinya permutasi.</li>
+</ul>
+<p>Urutannya: K-Means membentuk kelompok awal, assignment GA menata ulang keanggotaannya, baru routing GA
+mengurutkan tiap rute. Karena itu assignment GA dipanggil lebih dulu, di
+<code>optimization_service.py:336</code>.</p>
+
+<h2>Objective-nya bertingkat, bukan dijumlahkan</h2>
+<p>Ini bagian yang paling sering disalahpahami, dan paling berharga kalau kamu kuasai.</p>
+<p><code>objective_key</code> mengembalikan <strong>tuple berisi 8 angka</strong>. Python membandingkan tuple
+dari kiri ke kanan dan <strong>berhenti di elemen pertama yang berbeda</strong>. Jadi ini bukan penjumlahan
+berbobot, melainkan urutan prioritas yang tegas:</p>
+<ol>
+  <li>tidak boleh ada pelanggaran keras (kapasitas atau durasi);</li>
+  <li>kalau terpaksa melanggar, sekecil mungkin;</li>
+  <li>pakai truk sesedikit mungkin;</li>
+  <li>hindari rute bersisa sedikit pickup;</li>
+  <li>jangan lewat target lunak 90% kapasitas;</li>
+  <li>jaga kewajaran geografis;</li>
+  <li>baru durasi total ditambah biaya kendaraan;</li>
+  <li>terakhir, keseimbangan beban dikali lambda.</li>
+</ol>
+<p>Konsekuensinya penting: <strong>durasi dan keseimbangan beban adalah dua kriteria paling akhir.</strong>
+Kalau ada kandidat yang memperbaiki penalti geografis, kandidat itu menang, walaupun durasinya lebih besar.
+Perbandingan bahkan tidak pernah sampai ke baris durasi.</p>
+<p>Perhatikan tangga kriteria di bawah animasi. Baris yang disorot adalah kriteria yang <em>benar-benar
+memutuskan</em>, dan baris di bawahnya diredupkan karena tidak pernah ikut dibandingkan.</p>
+
+<div class="note" id="honest"></div>
+
+<h2>Kenapa satu truk bisa dipulangkan</h2>
+<p>Kriteria nomor 3 adalah jumlah rute terpakai. Kalau seluruh pickup tetap memenuhi kapasitas, batas durasi,
+dan pemeriksaan geografis setelah satu rute dikosongkan, kandidat dengan lebih sedikit rute menjadi lebih unggul.
+Truk yang tidak diperlukan tinggal di garasi. Sesudah GA selesai,
+<code>_assign_smallest_sufficient_vehicles</code> memasangkan tiap rute yang tersisa dengan kendaraan
+terkecil yang masih cukup, supaya truk besar hanya keluar kalau memang dibutuhkan.</p>
+
+<div class="srcbox">
+  <div class="k">Kode sumber</div>
+  <ul>
+    <li><code>refine_clusters_for_balance</code> — balance_ga.py:713, pintu masuk produksi dan feature flag</li>
+    <li><code>run_assignment_ga</code> — balance_ga.py:561, loop generasi</li>
+    <li><code>_AssignmentProblem.objective_key</code> — balance_ga.py:258, tuple 8 kriteria</li>
+    <li><code>_AssignmentProblem.mutate</code> — balance_ga.py:379, relokasi 70% dan tukar 30%</li>
+    <li><code>_AssignmentProblem.crossover</code> — balance_ga.py:553, uniform per gen lalu diperbaiki</li>
+    <li>Dipanggil dari <code>optimization_service.py:336</code>, setelah <code>run_kmeans_clustering</code></li>
+  </ul>
+</div>
+
+<footer>Data pada animasi ini sintetis dan sengaja dibuat menyerupai sebaran area layanan, bukan data pelanggan.
+Matriks durasi memakai jalur cadangan haversine dibagi kecepatan rata-rata, bukan OSRM.</footer>
+
+</div>
+
+<script src="assets/code.js?v=20260723063207"></script>
+<script src="assets/frames_assignment_ga.js?v=20260723063207"></script>
+<script src="assets/engine.js?v=20260723063207"></script>
+<script>
+(function () {
+  const canvas = document.getElementById("stage");
+  const statusEl = document.getElementById("status");
+  const captionEl = document.getElementById("caption");
+  const legendEl = document.getElementById("legend");
+  const routesEl = document.getElementById("routes");
+  const ladderEl = document.getElementById("ladder");
+  const codeEl = document.getElementById("codepanel");
+
+  const CODE_BY_KIND = {
+    seed: {
+      snippet: "assignment_entry",
+      mark: ["if not ASSIGNMENT_GA_ENABLED or (len(clusters) < 2"],
+      why: "<strong>Gerbang masuk.</strong> Kalau flag mati atau rutenya kurang dari dua, cluster dikembalikan apa adanya. Flag ini bernilai <code>true</code> secara default dan juga di <code>.env.docker</code>, jadi tahap ini aktif.",
+    },
+    repair: {
+      snippet: "assignment_seed",
+      mark: ["seed = problem.repair(original_seed, randomizer)", "seed = problem.consolidate_small_routes(seed)"],
+      why: "<strong>Sebelum GA mulai.</strong> Hasil K-Means diperbaiki agar layak, lalu rute yang bisa digabung dikonsolidasi. Jadi titik awal GA sudah bersih, bukan mentah.",
+    },
+    population: {
+      snippet: "assignment_seed",
+      mark: ["population = [seed[:]]", "candidate = problem.mutate(candidate, randomizer)"],
+      why: "<strong>36 kandidat.</strong> Satu salinan seed, sisanya seed yang dimutasi 1 sampai 3 kali. Semuanya tetap layak karena mutate menolak kandidat yang melanggar batas.",
+    },
+    improve: {
+      snippet: "assignment_loop",
+      mark: ["child = problem.crossover(tournament(ranked), tournament(ranked), randomizer)", "if problem.objective_key(generation_best) < problem.objective_key(best):"],
+      why: "<strong>Pembanding yang menentukan.</strong> Perhatikan seleksi memakai <code>objective_key</code>, bukan <code>fitness</code>. Yang dibandingkan adalah tuple bertingkat, sehingga prioritas antar kriteria tegas dan tidak bisa saling menutupi.",
+    },
+    final: {
+      snippet: "assignment_final",
+      mark: ["best = problem.repair(best, randomizer)", "if not problem.is_feasible(best):"],
+      why: "<strong>Jaring pengaman terakhir.</strong> Kalau pemenang GA ternyata tidak layak, sistem kembali memakai hasil K-Means yang sudah diperbaiki. Jadi keluaran tahap ini tidak pernah melanggar kapasitas.",
+    },
+  };
+
+  let data = null;
+  let view = null;
+  let project = null;
+
+  function layout() {
+    const height = Math.max(300, Math.min(470, Math.round(canvas.clientWidth * 0.46)));
+    view = window.Illus.fitCanvas(canvas, height);
+    project = window.Illus.makeProjector(data.jobs, view.width, view.height, 40);
+  }
+
+  function drawBackdrop(ctx) {
+    ctx.clearRect(0, 0, view.width, view.height);
+    ctx.fillStyle = window.Illus.cssVar("--map-bg");
+    ctx.fillRect(0, 0, view.width, view.height);
+    ctx.strokeStyle = window.Illus.cssVar("--map-grid");
+    ctx.lineWidth = 1;
+    for (let x = 0; x < view.width; x += 48) {
+      ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, view.height); ctx.stroke();
+    }
+    for (let y = 0; y < view.height; y += 48) {
+      ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(view.width, y + 0.5); ctx.stroke();
+    }
+  }
+
+  function render(previous, current, t) {
+    const ctx = view.ctx;
+    drawBackdrop(ctx);
+
+    data.jobs.forEach(function (job, index) {
+      const before = previous.assignment[index];
+      const after = current.assignment[index];
+      const color = window.Illus.mixColor(
+        window.Illus.clusterColor(before), window.Illus.clusterColor(after), t
+      );
+      const point = project(job.latitude, job.longitude);
+      const changed = before !== after;
+      const radius = 5 + (changed ? 4 * Math.sin(Math.PI * t) : 0);
+
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(point[0], point[1], radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (changed) {
+        ctx.strokeStyle = window.Illus.cssVar("--coral");
+        ctx.lineWidth = 2;
+        ctx.globalAlpha = 0.45 + 0.55 * (1 - t);
+        ctx.beginPath();
+        ctx.arc(point[0], point[1], 9 + 14 * t, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+    });
+  }
+
+  // Kendaraan tidak menempel pada nomor rute. Warna = nomor rute (tetap),
+  // kode truk = hasil pencocokan kapasitas yang bisa berpindah tiap frame.
+  function renderRoutes(frame) {
+    routesEl.innerHTML = frame.routes.map(function (route, index) {
+      return '<div class="route' + (route.used ? "" : " idle") + '">' +
+        '<div class="code" style="color:' + window.Illus.clusterColor(index) + '">Rute ' +
+        (index + 1) + "</div>" +
+        '<div class="num">' + route.load + " wadah" +
+        (route.capacity ? ' <span style="color:var(--text-muted)">&rarr; ' + route.vehicle +
+          " (muat " + route.capacity + ")</span>" : "") + "</div>" +
+        '<div class="num">' + route.jobs + " pickup &middot; " + route.durationMin + " menit</div>" +
+        "</div>";
+    }).join("");
+  }
+
+  function formatValue(value) {
+    return Number.isInteger(value) ? String(value) : value.toFixed(2);
+  }
+
+  function renderLadder(frame) {
+    const seedKey = data.frames[0].objectiveKey;
+    const nowKey = frame.objectiveKey;
+    let decidingIndex = -1;
+    for (let i = 0; i < seedKey.length; i += 1) {
+      if (nowKey[i] !== seedKey[i]) { decidingIndex = i; break; }
+    }
+
+    const rows = data.objectiveLabels.map(function (label, index) {
+      const seedValue = seedKey[index];
+      const nowValue = nowKey[index];
+      const better = nowValue < seedValue;
+      const worse = nowValue > seedValue;
+      const arrow = better ? '<span class="better">&darr;</span>'
+        : worse ? '<span class="worse">&uarr;</span>'
+        : '<span class="same">=</span>';
+      const classes = ["row"];
+      if (index === decidingIndex) classes.push("decides");
+      if (decidingIndex >= 0 && index > decidingIndex) classes.push("after");
+      return '<div class="' + classes.join(" ") + '">' +
+        '<span class="rank">' + (index + 1) + "</span>" +
+        '<span class="name"><b>' + label.name + "</b> &middot; " + label.hint + "</span>" +
+        '<span class="num">' + formatValue(seedValue) + "</span>" +
+        '<span class="num now">' + formatValue(nowValue) + "</span>" +
+        '<span class="dir">' + arrow + "</span>" +
+        "</div>";
+    }).join("");
+
+    ladderEl.innerHTML =
+      '<div class="head"><span></span><span>kriteria objective_key, urut prioritas</span>' +
+      "<span>K-Means</span><span>sekarang</span><span></span></div>" + rows;
+  }
+
+  const CAPTIONS = {
+    seed: "Titik awal: pembagian hasil K-Means. Assignment GA belum menyentuh apa pun.",
+    repair: "Sebelum GA berjalan, hasil K-Means <strong>diperbaiki agar layak</strong> dan rute yang bisa digabung dikonsolidasi. Pada dataset ini tidak ada yang berubah, karena keluaran K-Means sudah layak dan tidak ada rute kecil yang perlu digabung.",
+    population: "Populasi 36 kandidat dibentuk dari seed yang dimutasi. Yang ditampilkan kandidat terbaik saat ini.",
+    improve: "Rekor baru. Perhatikan tangga kriteria: baris yang disorot adalah yang benar-benar memutuskan kandidat ini lebih unggul.",
+    final: "Selesai. Hasil ini diserahkan ke routing GA untuk diurutkan kunjungannya.",
+  };
+
+  const conceptRoot = document.getElementById("konsep-assignment-ga");
+  const conceptFrames = [
+    { label: "Initialize", stage: 0, assignment: [0, 0, 2, 1, 2], caption: "<strong>Initialize:</strong> satu chromosome menyimpan nomor rute untuk setiap pickup." },
+    { label: "Evaluate", stage: 1, assignment: [0, 0, 2, 1, 2], caption: "<strong>Evaluate:</strong> chromosome dinilai dengan objective tuple; gene belum berubah." },
+    { label: "Crossover", stage: 2, assignment: [0, 1, 2, 1, 2], caption: "<strong>Crossover:</strong> PU-02 mewarisi nomor rute 1 dari induk lain. Warnanya ikut berganti." },
+    { label: "Mutation", stage: 2, assignment: [0, 1, 2, 2, 1], caption: "<strong>Mutation:</strong> PU-04 dan PU-05 dipindah untuk mencoba pembagian beban baru." },
+    { label: "Stop", stage: 3, assignment: [0, 0, 2, 2, 1], caption: "<strong>Stop:</strong> kandidat terbaik dipertahankan setelah stagnasi atau budget generasi habis." },
+  ];
+  const conceptSteps = conceptRoot.querySelectorAll("[data-concept-step]");
+  const conceptArrows = conceptRoot.querySelectorAll("[data-concept-arrow]");
+  const conceptGenes = conceptRoot.querySelectorAll("[data-gene-index]");
+  const conceptCaption = conceptRoot.querySelector("[data-concept-caption]");
+
+  window.Illus.bindConceptPlayer({
+    root: conceptRoot,
+    frames: conceptFrames,
+    render: function (previous, current) {
+      conceptSteps.forEach(function (step) {
+        const stepIndex = Number(step.dataset.conceptStep);
+        step.classList.toggle("is-active", stepIndex === current.stage);
+        step.classList.toggle("is-complete", stepIndex < current.stage);
+      });
+      conceptArrows.forEach(function (arrow) {
+        arrow.classList.toggle("is-active", Number(arrow.dataset.conceptArrow) < current.stage);
+      });
+      conceptGenes.forEach(function (gene) {
+        const geneIndex = Number(gene.dataset.geneIndex);
+        const routeIndex = current.assignment[geneIndex];
+        gene.querySelector(".value").textContent = String(routeIndex);
+        gene.style.setProperty("--gene-color", window.Illus.clusterColor(routeIndex));
+        gene.classList.add("has-route");
+        gene.classList.toggle("is-changed", previous.assignment[geneIndex] !== routeIndex);
+      });
+      conceptCaption.innerHTML = current.caption;
+    },
+  });
+
+  function start(payload) {
+      data = payload;
+
+      const frames = data.frames.map(function (frame) {
+        return Object.assign({}, frame, {
+          hold: frame.kind === "final" ? 1600 : 950,
+          caption: "<strong>" + frame.label + ".</strong> " + (CAPTIONS[frame.kind] || ""),
+          code: CODE_BY_KIND[frame.kind] || CODE_BY_KIND.improve,
+        });
+      });
+
+      legendEl.innerHTML = data.vehicles.map(function (vehicle, index) {
+        return '<span><i style="background:' + window.Illus.clusterColor(index) + '"></i>Rute ' +
+          (index + 1) + "</span>";
+      }).join("") +
+        "<span>Lingkaran coral = pickup yang baru pindah rute</span>" +
+        "<span>Truk dipasangkan belakangan, jadi bisa berganti antar langkah</span>";
+
+      const last = frames[frames.length - 1];
+      const first = frames[0];
+      document.getElementById("honest").innerHTML =
+        "<strong>Yang terjadi pada dataset ini.</strong> Perbandingan berhenti di " +
+        "<strong>kriteria nomor 5</strong>, kelebihan lunak kapasitas, yang turun dari " +
+        first.objectiveKey[4] + " ke " + last.objectiveKey[4] + ". Kriteria 6 kebetulan ikut membaik, " +
+        "tetapi tidak pernah ikut dibandingkan karena keputusan sudah selesai di baris 5. " +
+        "Durasi justru naik dari " + first.totalDurationMin +
+        " ke " + last.totalDurationMin + " menit, dan ketimpangan beban naik dari " + first.loadStd +
+        " ke " + last.loadStd + ". Ini <em>bukan</em> bug: kriteria geografis memang berperingkat " +
+        "lebih tinggi daripada durasi. Kalau penguji menyorot ini, jelaskan urutan prioritasnya, " +
+        "lalu tunjukkan hasil evaluasi pada data nyata di notebook, yang mengukur ribuan run " +
+        "dan bukan satu contoh.";
+
+      layout();
+
+      let controls = null;
+      const player = window.Illus.createPlayer({
+        frames: frames,
+        holdMs: 950,
+        render: render,
+        onChange: function (frame, index) {
+          statusEl.innerHTML =
+            '<div class="stat"><div class="k">generasi</div><div class="v">' + frame.generation + "</div></div>" +
+            '<div class="stat"><div class="k">pickup pindah</div><div class="v">' + frame.moved + "</div></div>" +
+            '<div class="stat"><div class="k">rute terpakai</div><div class="v">' + frame.usedRoutes + "</div></div>" +
+            '<div class="stat"><div class="k">durasi total</div><div class="v">' + frame.totalDurationMin + "<span style=\"font-size:12px\"> mnt</span></div></div>" +
+            '<div class="stat"><div class="k">std beban</div><div class="v">' + frame.loadStd + "</div></div>";
+          captionEl.innerHTML = frame.caption;
+          renderRoutes(frame);
+          renderLadder(frame);
+          if (frame.code) {
+            window.Illus.renderCode(codeEl, frame.code.snippet, frame.code.mark, frame.code.why);
+          }
+          if (controls) controls.sync(index);
+        },
+      });
+
+      controls = window.Illus.bindControls(player, document.getElementById("controls").parentElement);
+      player.reset();
+
+      document.getElementById("codestamp").textContent =
+        window.Illus.codeStamp() + " Frame direkam dari kode Python pada " + data.generatedAt +
+        ", commit " + data.revision + ".";
+
+      let resizeTimer = null;
+      window.addEventListener("resize", function () {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(function () { layout(); player.redraw(); }, 120);
+      });
+  }
+
+  if (window.ILLUS_ASSIGNMENT) {
+    start(window.ILLUS_ASSIGNMENT);
+  } else {
+    captionEl.innerHTML =
+      "Data frame belum ada. Jalankan <code>python3 tools/build_assignment_frames.py</code> " +
+      "dari folder illustration untuk membuat <code>assets/frames_assignment_ga.js</code>.";
+  }
+})();
+
+// ---------- Konsep perhitungan: bagaimana satu kandidat dinilai ----------
+(function () {
+  const data = window.ILLUS_ASSIGNMENT;
+  const board = document.getElementById("calcga-board");
+  const codeEl = document.getElementById("calcga-code");
+  const captionEl = document.getElementById("calcga-caption");
+  if (!data || !board) return;
+
+  // Dua kandidat nyata dari rekaman: keadaan awal K-Means dan hasil akhir GA.
+  const awal = data.frames[0];
+  const akhir = data.frames[data.frames.length - 1];
+  const label = data.objectiveLabels;
+
+  function baris(lbl, exp, val, kelas) {
+    return { lbl: lbl, exp: exp, val: val, kelas: kelas || "" };
+  }
+  function angka(v) {
+    return Number.isInteger(v) ? String(v) : v.toFixed(2);
+  }
+
+  // Kriteria pertama yang berbeda; di situlah perbandingan berhenti.
+  let penentu = -1;
+  for (let i = 0; i < awal.objectiveKey.length; i += 1) {
+    if (awal.objectiveKey[i] !== akhir.objectiveKey[i]) { penentu = i; break; }
+  }
+
+  const frames = [];
+
+  frames.push({
+    judul: "Kandidat A — hasil K-Means",
+    rows: awal.routes.map(function (r, i) {
+      return baris("Rute " + (i + 1), r.jobs + " pickup", r.load + " bags, " + r.durationMin + " menit");
+    }),
+    caption: "<strong>Satu kandidat adalah satu pembagian lengkap.</strong> Dari pembagian ini bisa " +
+      "dihitung muatan tiap rute dan lama perjalanannya.",
+    code: { snippet: "assignment_components", mark: ["loads = [_calculate_total_bag_count(jobs) for jobs in groups]", "durations = self.route_durations(assignment)"],
+      why: "Semua bahan penilaian dihitung ulang dari nol setiap kali sebuah kandidat dinilai." },
+  });
+
+  frames.push({
+    judul: "Bahan penilaian kandidat A",
+    rows: [
+      baris("total durasi", "jumlah semua rute", awal.totalDurationMin + " menit"),
+      baris("std beban", "simpangan baku bags", awal.loadStd + ""),
+      baris("rute terpakai", "yang isinya tidak kosong", String(awal.usedRoutes)),
+      baris("kelebihan keras", "melewati kapasitas", String(awal.capacityOverload)),
+    ],
+    caption: "<strong>Angka mentah dulu.</strong> Belum ada penilaian di sini, baru pengumpulan bahan. " +
+      "Perhatikan <code>pstdev</code> untuk mengukur ketimpangan beban antar rute.",
+    code: { snippet: "assignment_components", mark: ["balance = statistics.pstdev(used_loads)", "capacity_overload = _capacity_overload_bags(loads, self.vehicle_capacities)"],
+      why: "<code>pstdev</code> adalah simpangan baku populasi. Makin kecil berarti muatan antar rute makin merata." },
+  });
+
+  frames.push({
+    judul: "Objective kandidat A, 8 kriteria",
+    rows: label.map(function (l, i) {
+      return baris(String(i + 1) + ". " + l.name, l.hint, angka(awal.objectiveKey[i]));
+    }),
+    caption: "<strong>Bahan tadi disusun jadi tuple berisi 8 angka</strong>, urut dari prioritas tertinggi. " +
+      "Bukan dijumlahkan menjadi satu nilai, melainkan disimpan berjajar.",
+    code: { snippet: "assignment_objective", mark: ["return (", "hard_violation_count,"],
+      why: "Yang dikembalikan adalah <code>tuple</code>, bukan satu bilangan. Bentuk inilah yang membuat prioritasnya bertingkat." },
+    hold: 1600,
+  });
+
+  frames.push({
+    judul: "Objective kandidat B, hasil GA",
+    rows: label.map(function (l, i) {
+      return baris(String(i + 1) + ". " + l.name, "A: " + angka(awal.objectiveKey[i]), angka(akhir.objectiveKey[i]));
+    }),
+    caption: "<strong>Kandidat kedua dihitung dengan cara yang sama persis.</strong> Kolom kiri nilai " +
+      "kandidat A, kolom kanan kandidat B. Sekarang keduanya siap dibandingkan.",
+    code: { snippet: "assignment_loop", mark: ["ranked = sorted(population, key=problem.objective_key)"],
+      why: "Seluruh populasi diurutkan memakai tuple ini sebagai kunci. Python tahu cara membandingkan tuple." },
+  });
+
+  const perbandingan = label.map(function (l, i) {
+    const a = awal.objectiveKey[i];
+    const b = akhir.objectiveKey[i];
+    let kelas = "";
+    let exp = "sama, lanjut ke kriteria berikutnya";
+    if (i === penentu) {
+      kelas = b < a ? "win" : "lose";
+      exp = b < a ? "B lebih kecil, B MENANG di sini" : "B lebih besar, A menang di sini";
+    } else if (penentu >= 0 && i > penentu) {
+      kelas = "lose";
+      exp = "tidak pernah dibandingkan";
+    }
+    return baris(String(i + 1) + ". " + l.name, exp, angka(a) + "  vs  " + angka(b), kelas);
+  });
+
+  frames.push({
+    judul: "Perbandingan dari kiri ke kanan",
+    rows: perbandingan,
+    caption: "<strong>Python membandingkan tuple dari kiri.</strong> Empat kriteria pertama sama persis, " +
+      "jadi lanjut terus. Di kriteria <strong>" + (penentu + 1) + "</strong> angkanya berbeda, dan " +
+      "<strong>di situ perbandingan berhenti</strong>. Kriteria di bawahnya tidak pernah dilihat, " +
+      "walaupun angkanya berubah.",
+    code: { snippet: "assignment_loop", mark: ["if problem.objective_key(generation_best) < problem.objective_key(best):"],
+      why: "Tanda <code>&lt;</code> pada dua tuple inilah seluruh logika prioritasnya. Tidak ada bobot, tidak ada penjumlahan." },
+    hold: 2000,
+  });
+
+  frames.push({
+    judul: "Kenapa fitness tidak dipakai untuk seleksi",
+    rows: [
+      baris("fitness A", "satu bilangan", angka(awal.fitness)),
+      baris("fitness B", "satu bilangan", angka(akhir.fitness)),
+      baris("dipakai seleksi?", "tidak", "objective_key"),
+    ],
+    caption: "<strong>Ada dua fungsi penilai di kode, dan gunanya berbeda.</strong> <code>fitness</code> " +
+      "menggabungkan semuanya jadi satu bilangan dengan pengali besar, enak untuk dicatat di log dan " +
+      "dibandingkan sekilas. Tetapi seleksi GA memakai <code>objective_key</code>, karena penjumlahan " +
+      "berbobot bisa membuat kriteria kecil menutupi kriteria penting.",
+    code: { snippet: "assignment_fitness", mark: ['"""Numeric audit score; GA ordering itself uses objective_key."""', "metrics[\"capacity_overload_bags\"] * 1_000_000_000"],
+      why: "Docstring-nya menyatakan sendiri: angka ini untuk audit, bukan untuk mengurutkan." },
+    hold: 1800,
+  });
+
+  function render(_, sekarang, t) {
+    const tampil = Math.max(1, Math.ceil(sekarang.rows.length * Math.min(t * 1.35, 1)));
+    board.innerHTML =
+      '<div class="calc-title">' + sekarang.judul + "</div>" +
+      sekarang.rows.map(function (r, i) {
+        const kelas = ["calc-row", r.kelas];
+        if (i >= tampil) kelas.push("pending");
+        else if (i === tampil - 1 && t < 1) kelas.push("now");
+        return '<div class="' + kelas.join(" ").trim() + '">' +
+          '<span class="lbl">' + r.lbl + "</span>" +
+          '<span class="exp">' + r.exp + "</span>" +
+          '<span class="val">' + r.val + "</span></div>";
+      }).join("");
+  }
+
+  let controls = null;
+  const player = window.Illus.createPlayer({
+    frames: frames,
+    holdMs: 1500,
+    render: render,
+    onChange: function (frame, index) {
+      captionEl.innerHTML = frame.caption;
+      if (frame.code) {
+        window.Illus.renderCode(codeEl, frame.code.snippet, frame.code.mark, frame.code.why);
+      }
+      if (controls) controls.sync(index);
+    },
+  });
+  controls = window.Illus.bindControls(player, document.getElementById("stage-hitung-ga"));
+  player.reset();
+})();
+</script>
+</body>
+</html>

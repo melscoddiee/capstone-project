@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Qualification score — ilustrasi</title>
+<link rel="stylesheet" href="assets/base.css?v=20260723063207">
+</head>
+<body>
+<div class="wrap">
+
+<div class="topbar"><a class="back" href="index.html">&larr; Semua modul</a> <span style="color:var(--text-muted)">/</span> <a class="back" href="vendor.html">Modul vendor</a></div>
+
+<header class="page">
+  <h1>Qualification score sebagai gerbang</h1>
+  <p class="lede">Tahap pertama menjawab satu pertanyaan saja: <strong>vendor ini boleh masuk atau
+  tidak?</strong> Jawabannya dihitung dari fakta yang bisa diperiksa, bukan diprediksi. Dokumen
+  bernilai 50, profil 30, kepatuhan 20. Tidak ada machine learning di sini, dan itu disengaja.</p>
+</header>
+
+<div class="stage">
+  <div class="split">
+    <div class="split-main">
+      <canvas id="stage"></canvas>
+      <div class="legend" id="legend"></div>
+    </div>
+    <aside class="codepanel" id="codepanel"></aside>
+  </div>
+
+  <div class="controls" id="controls">
+    <button class="primary" data-play>Putar</button>
+    <button data-prev>&larr; Mundur</button>
+    <button data-next>Maju &rarr;</button>
+    <button data-reset>Ulang</button>
+    <span class="spacer"></span>
+    <span class="speed">Kecepatan
+      <input type="range" data-speed min="0.5" max="3" step="0.5" value="1">
+      <span data-speed-label>1.0x</span>
+    </span>
+  </div>
+
+  <input class="scrub" type="range" data-scrub min="0" value="0" step="1" aria-label="Geser langkah">
+
+  <div class="status" id="status"></div>
+  <div class="caption" id="caption"></div>
+</div>
+
+<p class="codestamp" id="codestamp"></p>
+<p class="codestamp" id="framestamp"></p>
+
+<h2>Kenapa tahap ini sengaja tanpa machine learning</h2>
+<p>Pertanyaan "apakah NPWP-nya sudah diunggah dan diverifikasi" punya jawaban pasti di database.
+Tidak ada yang perlu ditebak. Memakai model untuk hal seperti ini justru menambah ketidakpastian
+tanpa menambah informasi, sekaligus membuat penolakan jadi sulit dijelaskan ke vendor. Model baru
+dipakai pada dua tempat yang jawabannya memang belum diketahui: rekomendasi seleksi dan risiko
+periode berikutnya.</p>
+<p>Konsekuensinya, skor ini bisa dijelaskan baris demi baris. Kalau vendor bertanya kenapa nilainya
+75 dan bukan 100, jawabannya bisa ditunjuk persis: dua dari empat dokumen wajib belum diverifikasi,
+jadi komponen dokumennya 25 dari 50.</p>
+
+<h2>Skor bukan gerbangnya</h2>
+<p>Ini bagian yang paling mudah salah dipahami saat defense. Angka qualification score
+<strong>tidak dipakai sebagai syarat lolos</strong>. Yang menjadi syarat adalah bendera boolean dari
+<code>get_vendor_validation_state</code>. Aksi <code>accept</code> menuntut
+<code>is_vendor_valid</code> bernilai true, bukan menuntut skornya di atas angka tertentu. Skornya
+ada untuk membantu procurement memutuskan aksi mana yang wajar, dan untuk memberi vendor gambaran
+seberapa jauh dari lengkap.</p>
+
+<h2>Dokumen kondisional</h2>
+<p>Empat dokumen dasar berlaku untuk semua vendor. Dua dokumen lain menempel hanya kalau jenis
+layanan yang didaftarkan mengandung kata kunci tertentu: <code>rwm</code>, <code>waste</code>, atau
+<code>sampah</code> menambahkan izin angkut DLH; <code>b3</code>, <code>residu</code>, atau
+<code>limbah</code> menambahkan sertifikasi pengelolaan limbah. Pencocokannya berbasis substring
+pada <code>service_type</code>, jadi vendor yang menulis jenis layanannya dengan istilah lain bisa
+lolos tanpa dokumen tersebut. Batasan ini nyata dan sebaiknya disebutkan apa adanya.</p>
+
+<h2>Ketat dan longgar</h2>
+<p><code>_check_conditional_compliance</code> dipanggil dua kali dengan mode berbeda. Pada
+<code>accept</code>, mode ketat menuntut dokumen kondisionalnya sudah terverifikasi. Pada
+<code>accept_with_note</code>, mode longgar cukup menuntut dokumennya ada dan tidak ditolak.
+Perbedaan satu argumen itulah yang membedakan vendor <em>qualified</em> dari
+<em>qualified with note</em>.</p>
+
+<div class="srcbox">
+  <div class="k">Kode sumber</div>
+  <ul>
+    <li><code>compute_qualification_score</code> — vendor_service.py:1514, seluruh perhitungan skor</li>
+    <li><code>get_vendor_validation_state</code> — vendor_service.py:520, bendera yang jadi gerbang sesungguhnya</li>
+    <li><code>get_required_documents_for_vendor</code> — vendor_service.py:1500, dokumen kondisional</li>
+    <li><code>_derive_qualification_status</code> — vendor_service.py:299, qualified / with note / not qualified</li>
+    <li><code>_check_conditional_compliance</code> — vendor_service.py:1619, mode ketat dan longgar</li>
+    <li><code>REQUIRED_DOCUMENT_TYPES</code> — vendor_service.py:33, empat dokumen dasar</li>
+  </ul>
+</div>
+
+<footer>Nomor baris mengacu pada kondisi repo saat halaman ini dibuat.</footer>
+
+</div>
+
+<script src="assets/code.js?v=20260723063207"></script>
+<script src="assets/engine.js?v=20260723063207"></script>
+<script src="assets/vendor.js?v=20260723063207"></script>
+<script src="assets/vendor_frames.js?v=20260723063207"></script>
+<script>
+(function () {
+  const V = window.VendorIllus;
+  const Illus = window.Illus;
+  const DATA = V.frames();
+
+  const COMPONENTS = [
+    { key: "document_completeness", label: "Kelengkapan dokumen", max: 50, color: "--c1" },
+    { key: "profile_completeness", label: "Kelengkapan profil", max: 30, color: "--c2" },
+    { key: "compliance_check", label: "Pemeriksaan kepatuhan", max: 20, color: "--c3" },
+  ];
+
+  // reveal.docs   : berapa kartu dokumen yang sudah tampil
+  // reveal.comp   : berapa komponen skor yang sudah dihitung
+  // reveal.items  : berapa butir kepatuhan yang sudah tampil
+  // reveal.total   : batang total sudah digambar atau belum
+  function frame(options) {
+    return Object.assign(
+      { vendor: "lengkap", reveal: { docs: 0, comp: 0, items: 0, total: false }, active: {} },
+      options
+    );
+  }
+
+  const FRAMES = [
+    frame({
+      caption: "<strong>PT Andalan Logistik</strong> mendaftar dengan jenis layanan <code>RWM, waste hauling</code>. Sebelum apa pun dihitung, sistem menentukan dulu dokumen apa saja yang wajib untuk vendor ini.",
+      code: {
+        snippet: "vendor_required_docs",
+        mark: ["documents = list(REQUIRED_DOCUMENT_TYPES)"],
+        why: "<strong>Daftar wajibnya tidak sama untuk semua vendor.</strong> Empat dokumen dasar selalu ada, lalu daftar itu bisa bertambah sesuai jenis layanan yang didaftarkan.",
+      },
+    }),
+    frame({
+      reveal: { docs: 4, comp: 0, items: 0, total: false },
+      active: { doc: 3 },
+      caption: "Empat dokumen dasar berlaku untuk semua vendor: <strong>NIB/OSS, NPWP, company profile, dan logistics capability</strong>.",
+      code: {
+        snippet: "vendor_required_docs",
+        mark: ["documents = list(REQUIRED_DOCUMENT_TYPES)", "return tuple(documents)"],
+        why: "<strong>REQUIRED_DOCUMENT_TYPES</strong> di vendor_service.py:33 berisi tepat empat jenis dokumen. Inilah dasar yang tidak pernah berkurang.",
+      },
+    }),
+    frame({
+      reveal: { docs: 5, comp: 0, items: 0, total: false },
+      active: { doc: 4 },
+      caption: "Jenis layanannya mengandung kata <code>rwm</code> dan <code>waste</code>, jadi <strong>izin angkut sampah DLH</strong> ikut menjadi wajib. Vendor ini punya lima dokumen wajib, bukan empat.",
+      code: {
+        snippet: "vendor_required_docs",
+        mark: ['documents.append("IZIN_ANGKUT_SAMPAH_DLH")', "if _vendor_service_keyword_match(vendor, WASTE_SERVICE_KEYWORDS):"],
+        why: "<strong>Pencocokannya berbasis substring, bukan daftar tertutup.</strong> Kata kunci <code>rwm</code>, <code>waste</code>, dan <code>sampah</code> dicari di dalam <code>service_type</code>. Vendor yang menulis jenis layanannya dengan istilah lain tidak akan terdeteksi.",
+      },
+    }),
+    frame({
+      reveal: { docs: 5, comp: 1, items: 0, total: false },
+      active: { comp: 0 },
+      caption: "Kelima dokumen sudah <strong>terverifikasi</strong> procurement. Rasio 5 dari 5 dikalikan 50, jadi komponen dokumennya penuh.",
+      code: {
+        snippet: "vendor_qual_documents",
+        mark: ["document_score = round((verified_required / total_required) * 50, 1)", "verified_required = sum("],
+        why: "<strong>Yang dihitung adalah dokumen terverifikasi, bukan dokumen terunggah.</strong> Status <code>pending</code> tidak dihitung sama sekali. Vendor yang sudah mengunggah semuanya tetapi belum diperiksa akan mendapat nol pada komponen ini.",
+      },
+    }),
+    frame({
+      reveal: { docs: 5, comp: 2, items: 0, total: false },
+      active: { comp: 1 },
+      caption: "Profil lengkap, jadi komponen profil bernilai penuh 30. Perhatikan komponen ini <strong>hanya punya dua nilai</strong>: 30 atau 0.",
+      code: {
+        snippet: "vendor_qual_documents",
+        mark: ['profile_score = 30.0 if validation_state["profile_complete"] else 0.0'],
+        why: "<strong>Tidak ada nilai tengah, dan ini pilihan desain yang bisa diperdebatkan.</strong> Vendor yang mengisi dua belas dari tiga belas field mendapat nol, sama seperti vendor yang tidak mengisi apa pun. Alasannya profil setengah jadi tidak bisa dipakai untuk kontrak, tetapi konsekuensinya skor terasa melompat.",
+      },
+    }),
+    frame({
+      reveal: { docs: 5, comp: 3, items: 1, total: false },
+      active: { comp: 2, item: 0 },
+      caption: "Komponen kepatuhan dijumlahkan butir demi butir. Butir pertama: <strong>NPWP tercatat di profil</strong>, bernilai 5.",
+      code: {
+        snippet: "vendor_qual_compliance",
+        mark: ["has_tax = bool((vendor.tax_number or \"\").strip())", "compliance_score += 5.0 if has_tax else 0.0"],
+        why: "<strong>Yang diperiksa nomornya, bukan dokumennya.</strong> Butir ini melihat kolom <code>tax_number</code> di profil. Berkas NPWP-nya sendiri sudah dihitung terpisah pada komponen dokumen.",
+      },
+    }),
+    frame({
+      reveal: { docs: 5, comp: 3, items: 2, total: false },
+      active: { comp: 2, item: 1 },
+      caption: "Butir kedua: <strong>NIB/OSS sudah terverifikasi</strong>, bernilai 5. Dokumen ini dihitung dua kali, sekali di komponen dokumen dan sekali di sini.",
+      code: {
+        snippet: "vendor_qual_compliance",
+        mark: ['nib_document = documents_by_type.get("NIB_OSS")', "nib_verified = bool(nib_document and nib_document.status in VERIFIED_DOCUMENT_STATUSES)"],
+        why: "<strong>Perhitungan ganda yang disengaja.</strong> NIB adalah izin berusaha, jadi bobotnya memang dibuat lebih berat daripada dokumen lain. Efeknya vendor tanpa NIB terverifikasi kehilangan 12,5 dari komponen dokumen sekaligus 5 dari komponen kepatuhan.",
+      },
+    }),
+    frame({
+      reveal: { docs: 5, comp: 3, items: 3, total: false },
+      active: { comp: 2, item: 2 },
+      caption: "Butir ketiga bercabang. Karena vendor ini menangani sampah, yang diperiksa adalah <strong>izin DLH</strong> senilai 10, bukan rekam jejak operasional.",
+      code: {
+        snippet: "vendor_qual_regulated",
+        mark: ["handles_waste = _vendor_service_keyword_match(vendor, WASTE_SERVICE_KEYWORDS)", "compliance_score += 10.0 if dlh_verified else 0.0", "track_record_score = 10.0 if years >= 2 else (5.0 if has_cert else 0.0)"],
+        why: "<strong>Satu slot, dua makna.</strong> Untuk kegiatan yang diatur regulasi, sepuluh poin itu dipakai memeriksa izinnya. Untuk vendor biasa, slot yang sama dipakai menilai lama beroperasi atau adanya sertifikasi. Jadi total maksimumnya tetap 20 untuk semua vendor.",
+      },
+    }),
+    frame({
+      reveal: { docs: 5, comp: 3, items: 3, total: true },
+      active: { comp: 2 },
+      caption: "Ketiga komponen dijumlahkan: <strong>50 + 30 + 20 = 100</strong>. Rekomendasinya <em>Ready to qualify</em>.",
+      code: {
+        snippet: "vendor_qual_recommend",
+        mark: ["compliance_score = min(round(compliance_score, 1), 20.0)", "total = round(document_score + profile_score + compliance_score, 1)", "if total >= 85:"],
+        why: "<strong>Komponen kepatuhan dibatasi 20 lewat min().</strong> Pembatas ini menjaga bobot AHP-nya tetap utuh seandainya butir kepatuhan ditambah di kemudian hari; totalnya tidak akan pernah melewati 100.",
+      },
+    }),
+    frame({
+      vendor: "catatan",
+      reveal: { docs: 4, comp: 3, items: 3, total: true },
+      active: { comp: 0 },
+      caption: "<strong>CV Mitra Angkut</strong>: keempat dokumen sudah diunggah, tetapi dua masih menunggu verifikasi. Komponen dokumennya hanya 2 dari 4 dikalikan 50, yaitu 25.",
+      code: {
+        snippet: "vendor_qual_documents",
+        mark: ["verified_required = sum(", "and documents_by_type[document_type].status in VERIFIED_DOCUMENT_STATUSES"],
+        why: "<strong>Inilah alasan skor bisa turun tanpa vendor melakukan kesalahan apa pun.</strong> Dua dokumen yang belum sempat diperiksa procurement menurunkan skor sebanyak 25 poin, padahal berkasnya sudah lengkap di sisi vendor.",
+      },
+    }),
+    frame({
+      vendor: "catatan",
+      reveal: { docs: 4, comp: 3, items: 3, total: true },
+      active: { comp: 2, item: 2 },
+      caption: "Vendor ini bukan pengangkut sampah, jadi butir ketiga memakai cabang rekam jejak. Tiga tahun beroperasi memenuhi syarat dua tahun, jadi tetap bernilai 10. Totalnya <strong>75, Qualify with note</strong>.",
+      code: {
+        snippet: "vendor_qual_regulated",
+        mark: ["years = vendor.years_in_operation or 0", "track_record_score = 10.0 if years >= 2 else (5.0 if has_cert else 0.0)"],
+        why: "<strong>Ambangnya rendah dan bertingkat.</strong> Dua tahun beroperasi sudah cukup untuk nilai penuh. Kalau belum, sertifikasi apa pun yang tercatat masih memberi setengah nilai. Vendor tanpa keduanya mendapat nol.",
+      },
+    }),
+    frame({
+      vendor: "kurang",
+      reveal: { docs: 4, comp: 3, items: 3, total: true },
+      active: { comp: 1 },
+      caption: "<strong>UD Sinar Baru</strong>: satu dokumen wajib belum diunggah, satu ditolak, dan profilnya belum lengkap. Komponen profil langsung <strong>nol</strong>, bukan sebagian.",
+      code: {
+        snippet: "vendor_validation_profile",
+        mark: ["profile_complete = all(", "(vendor.tax_number or \"\").strip(),"],
+        why: "<strong>Satu field kosong menjatuhkan seluruh komponen.</strong> Vendor ini kehilangan nomor pajaknya saja, tetapi <code>all([...])</code> membuat <code>profile_complete</code> false, sehingga 30 poin hilang sekaligus.",
+      },
+    }),
+    frame({
+      vendor: "kurang",
+      reveal: { docs: 4, comp: 3, items: 3, total: true },
+      caption: "Totalnya <strong>22,5</strong> dan rekomendasinya <em>Significant gaps</em>. Perhatikan skornya tidak nol, karena NIB-nya memang sudah terverifikasi.",
+      code: {
+        snippet: "vendor_qual_recommend",
+        mark: ["if total >= 85:", "elif total >= 70:", "elif total >= 50:"],
+        why: "<strong>Empat pita rekomendasi, bukan lulus atau gagal.</strong> Di atas 85 siap dikualifikasi, 70 ke atas kualifikasi dengan catatan, 50 ke atas perlu perbaikan, di bawah itu dikembalikan atau ditahan. Procurement tetap yang memilih aksinya.",
+      },
+    }),
+    frame({
+      vendor: "kurang",
+      reveal: { docs: 4, comp: 3, items: 3, total: true },
+      caption: "<strong>Yang menjadi gerbang bukan skornya.</strong> Aksi <code>accept</code> memeriksa bendera <code>is_vendor_valid</code>, bukan membandingkan angka dengan ambang tertentu.",
+      code: {
+        snippet: "vendor_validation_result",
+        mark: ["is_vendor_valid = profile_complete and required_documents_uploaded and documents_approved", "ready_for_selection = vendor.status == \"approved\" and qualification_status in {\"qualified\", \"qualified_with_note\"}"],
+        why: "<strong>Tiga boolean, bukan satu angka.</strong> Seandainya skornya 84 karena satu dokumen belum diperiksa, <code>accept</code> tetap ditolak. Sebaliknya, tidak ada skor minimum yang membuat vendor otomatis lolos tanpa dokumen lengkap.",
+      },
+    }),
+    frame({
+      vendor: "lengkap",
+      reveal: { docs: 5, comp: 3, items: 3, total: true },
+      hold: 1600,
+      caption: "Terakhir, dokumen kondisional diperiksa lagi saat keputusan diambil, dengan ketegasan yang berbeda antara <strong>accept</strong> dan <strong>accept with note</strong>.",
+      code: {
+        snippet: "vendor_conditional_check",
+        mark: ["elif strict and document.status not in VERIFIED_DOCUMENT_STATUSES:", 'issues.append(f"Missing compliance document: {label}.")'],
+        why: "<strong>Satu argumen membedakan dua keputusan.</strong> Mode ketat menuntut dokumen kondisionalnya terverifikasi; mode longgar cukup menuntut dokumennya ada dan tidak ditolak. Kalau gagal, permintaannya dibalas 400 dan status vendor tidak berubah sama sekali.",
+      },
+    }),
+  ];
+
+  const canvas = document.getElementById("stage");
+  const statusEl = document.getElementById("status");
+  const captionEl = document.getElementById("caption");
+  const legendEl = document.getElementById("legend");
+  const codeEl = document.getElementById("codepanel");
+
+  let view = null;
+
+  function layout() {
+    view = Illus.fitCanvas(canvas, 392);
+  }
+
+  function componentValue(vendor, key) {
+    return vendor.qualification.breakdown[key].score;
+  }
+
+  function render(previous, current, t) {
+    const ctx = view.ctx;
+    const width = view.width;
+    const pad = 16;
+    const inner = width - pad * 2;
+    const vendor = V.vendorByKey(current.vendor);
+    const changedVendor = previous.vendor !== current.vendor;
+    // Ketika contoh vendornya berganti, seluruh papan digambar penuh sekaligus
+    // supaya penonton membandingkan dua keadaan, bukan melihat batang tumbuh lagi.
+    const grow = changedVendor ? 1 : t;
+
+    ctx.clearRect(0, 0, width, view.height);
+    ctx.fillStyle = Illus.cssVar("--map-bg");
+    ctx.fillRect(0, 0, width, view.height);
+
+    // ---------- dokumen wajib ----------
+    V.sectionLabel(ctx, pad, 8, "dokumen wajib · " + vendor.name);
+    ctx.save();
+    ctx.textAlign = "right";
+    ctx.textBaseline = "top";
+    ctx.font = V.font(10, null, true);
+    ctx.fillStyle = Illus.cssVar("--text-muted");
+    ctx.fillText("service_type: " + vendor.serviceType, width - pad, 8);
+    ctx.restore();
+
+    const required = vendor.requiredDocuments;
+    const statusByType = {};
+    vendor.documents.forEach(function (item) { statusByType[item.type] = item.status; });
+
+    const shown = Math.min(current.reveal.docs, required.length);
+    const gap = 10;
+    const cardWidth = (inner - gap * (required.length - 1)) / required.length;
+    required.forEach(function (type, index) {
+      if (index >= shown) return;
+      const isNew = index === shown - 1 && previous.reveal.docs < current.reveal.docs;
+      V.documentCard(ctx, {
+        x: pad + index * (cardWidth + gap),
+        y: 26,
+        w: cardWidth,
+        h: 56,
+        type: type,
+        status: statusByType[type] || "missing",
+        conditional: index >= 4,
+        active: current.active.doc === index,
+        alpha: isNew ? 0.25 + 0.75 * t : 1,
+      });
+    });
+
+    // ---------- tiga komponen skor ----------
+    V.sectionLabel(ctx, pad, 98, "komponen skor");
+    COMPONENTS.forEach(function (component, index) {
+      if (index >= current.reveal.comp) return;
+      const isNew = index === current.reveal.comp - 1 && previous.reveal.comp < current.reveal.comp;
+      const value = componentValue(vendor, component.key);
+      V.scoreRow(ctx, {
+        x: pad,
+        y: 118 + index * 28,
+        w: inner,
+        labelWidth: Math.min(210, inner * 0.32),
+        valueWidth: Math.min(150, inner * 0.22),
+        height: 16,
+        label: component.label,
+        sublabel: "maks " + component.max,
+        value: value,
+        max: component.max,
+        grow: isNew ? grow : 1,
+        color: Illus.cssVar(component.color),
+        active: current.active.comp === index,
+        valueText: V.num(value, 1) + " / " + component.max,
+      });
+    });
+
+    // ---------- butir kepatuhan ----------
+    const items = vendor.qualification.breakdown.compliance_check.items;
+    if (current.reveal.items > 0) {
+      const itemGap = 10;
+      const itemWidth = (inner - itemGap * (items.length - 1)) / items.length;
+      items.forEach(function (item, index) {
+        if (index >= current.reveal.items) return;
+        const isNew = index === current.reveal.items - 1 && previous.reveal.items < current.reveal.items;
+        const x = pad + index * (itemWidth + itemGap);
+        const color = Illus.cssVar(item.passed ? "--teal" : item.earned > 0 ? "--amber" : "--danger");
+        ctx.save();
+        ctx.globalAlpha = isNew ? 0.25 + 0.75 * t : 1;
+        ctx.fillStyle = current.active.item === index
+          ? Illus.mixColor(Illus.cssVar("--surface-1"), color, 0.16)
+          : Illus.cssVar("--surface-1");
+        ctx.strokeStyle = current.active.item === index ? color : Illus.cssVar("--border");
+        ctx.lineWidth = current.active.item === index ? 1.6 : 1;
+        Illus.roundRect(ctx, x, 204, itemWidth, 40, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.textAlign = "left";
+        ctx.textBaseline = "top";
+        ctx.font = V.font(10.5, "500");
+        ctx.fillStyle = Illus.cssVar("--text-secondary");
+        V.wrap(ctx, item.label, itemWidth - 58).slice(0, 2).forEach(function (line, i) {
+          ctx.fillText(line, x + 10, 211 + i * 13);
+        });
+
+        ctx.textAlign = "right";
+        ctx.font = V.font(13, "600", true);
+        ctx.fillStyle = color;
+        ctx.fillText("+" + V.num(item.earned, 0), x + itemWidth - 10, 216);
+        ctx.restore();
+      });
+    }
+
+    // ---------- total ----------
+    if (current.reveal.total) {
+      V.sectionLabel(ctx, pad, 256, "qualification score");
+      const barY = 274;
+      const barH = 24;
+      const segmentGrow = changedVendor ? 1 : t;
+      V.stackedBar(ctx, {
+        x: pad,
+        y: barY,
+        w: inner,
+        h: barH,
+        max: 100,
+        segments: COMPONENTS.map(function (component) {
+          return {
+            value: componentValue(vendor, component.key),
+            color: Illus.cssVar(component.color),
+            grow: segmentGrow,
+          };
+        }),
+      });
+      [
+        { value: 50, label: "50" },
+        { value: 70, label: "70 · with note" },
+        { value: 85, label: "85 · ready" },
+      ].forEach(function (mark) {
+        V.threshold(ctx, { x: pad, y: barY, w: inner, h: barH, value: mark.value, label: mark.label });
+      });
+
+      const total = vendor.qualification.total;
+      const statusColor = Illus.cssVar(
+        total >= 85 ? "--teal" : total >= 70 ? "--amber" : "--danger"
+      );
+      const boxGap = 10;
+      const boxWidth = (inner - boxGap * 3) / 4;
+      const boxY = 320;
+      V.statBox(ctx, {
+        x: pad, y: boxY, w: boxWidth, h: 56,
+        label: "total", value: V.num(total, 1), sub: "dari 100", accent: statusColor, mono: true,
+      });
+      V.statBox(ctx, {
+        x: pad + boxWidth + boxGap, y: boxY, w: boxWidth, h: 56,
+        label: "rekomendasi", value: vendor.qualification.recommendation, valueSize: 11.5,
+        sub: "compute_qualification_score",
+      });
+      V.statBox(ctx, {
+        x: pad + (boxWidth + boxGap) * 2, y: boxY, w: boxWidth, h: 56,
+        label: "qualification_status", value: vendor.validationState.qualification_status,
+        valueSize: 12.5, mono: true, sub: "_derive_qualification_status",
+      });
+      V.statBox(ctx, {
+        x: pad + (boxWidth + boxGap) * 3, y: boxY, w: boxWidth, h: 56,
+        label: "gerbang sesungguhnya",
+        value: vendor.validationState.is_vendor_valid ? "is_vendor_valid = true" : "is_vendor_valid = false",
+        valueSize: 11, mono: true,
+        accent: Illus.cssVar(vendor.validationState.is_vendor_valid ? "--teal" : "--danger"),
+        sub: "syarat aksi accept",
+      });
+    }
+  }
+
+  function renderStatus(frame, index) {
+    const vendor = V.vendorByKey(frame.vendor);
+    statusEl.innerHTML =
+      '<div class="stat"><div class="k">langkah</div><div class="v">' +
+      (index + 1) + " / " + FRAMES.length + "</div></div>" +
+      '<div class="stat"><div class="k">vendor</div><div class="v" style="font-size:14px">' +
+      vendor.name + "</div></div>" +
+      '<div class="stat"><div class="k">dokumen wajib</div><div class="v">' +
+      vendor.requiredDocuments.length + "</div></div>" +
+      '<div class="stat"><div class="k">skor</div><div class="v">' +
+      (frame.reveal.total ? V.num(vendor.qualification.total, 1) : "—") + "</div></div>";
+    captionEl.innerHTML = frame.caption;
+    if (frame.code) {
+      Illus.renderCode(codeEl, frame.code.snippet, frame.code.mark, frame.code.why);
+    }
+  }
+
+  document.getElementById("codestamp").textContent = Illus.codeStamp();
+  document.getElementById("framestamp").textContent = V.stamp();
+
+  legendEl.innerHTML =
+    '<span><i style="background:' + Illus.cssVar("--teal") + '"></i>terverifikasi</span>' +
+    '<span><i style="background:' + Illus.cssVar("--amber") + '"></i>menunggu verifikasi</span>' +
+    '<span><i style="background:' + Illus.cssVar("--danger") + '"></i>ditolak</span>' +
+    '<span><i style="background:' + Illus.cssVar("--idle") + '"></i>belum diunggah</span>' +
+    '<span><i style="background:' + Illus.cssVar("--c1") + '"></i>dokumen 50</span>' +
+    '<span><i style="background:' + Illus.cssVar("--c2") + '"></i>profil 30</span>' +
+    '<span><i style="background:' + Illus.cssVar("--c3") + '"></i>kepatuhan 20</span>';
+
+  layout();
+
+  let controls = null;
+  const player = Illus.createPlayer({
+    frames: FRAMES,
+    holdMs: 1350,
+    render: render,
+    onChange: function (frame, index) {
+      renderStatus(frame, index);
+      if (controls) controls.sync(index);
+    },
+  });
+
+  controls = Illus.bindControls(player, document.getElementById("controls").parentElement);
+  player.reset();
+
+  let resizeTimer = null;
+  window.addEventListener("resize", function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () { layout(); player.redraw(); }, 120);
+  });
+})();
+</script>
+</body>
+</html>

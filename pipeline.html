@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pipeline end-to-end — ilustrasi</title>
+<link rel="stylesheet" href="assets/base.css?v=20260723063207">
+</head>
+<body>
+<div class="wrap">
+
+<div class="topbar"><a class="back" href="index.html">&larr; Semua modul</a> <span style="color:var(--text-muted)">/</span> <a class="back" href="route.html">Modul route</a></div>
+
+<header class="page">
+  <h1>Dari klik tombol sampai rute jadi</h1>
+  <p class="lede">Perjalanan satu permintaan optimasi: lewat endpoint, masuk antrian, diambil worker,
+  diproses algoritma, lalu kembali ke layar. Perhatikan di mana proses HTTP berhenti dan worker mengambil alih.</p>
+</header>
+
+<div class="stage">
+  <div class="split">
+    <div class="split-main">
+      <canvas id="stage"></canvas>
+      <div class="legend" id="legend"></div>
+    </div>
+    <aside class="codepanel" id="codepanel"></aside>
+  </div>
+
+  <div class="controls" id="controls">
+    <button class="primary" data-play>Putar</button>
+    <button data-prev>&larr; Mundur</button>
+    <button data-next>Maju &rarr;</button>
+    <button data-reset>Ulang</button>
+    <span class="spacer"></span>
+    <span class="speed">Kecepatan
+      <input type="range" data-speed min="0.5" max="3" step="0.5" value="1">
+      <span data-speed-label>1.0x</span>
+    </span>
+  </div>
+
+  <input class="scrub" type="range" data-scrub min="0" value="0" step="1" aria-label="Geser langkah">
+
+  <div class="status" id="status"></div>
+  <div class="caption" id="caption"></div>
+</div>
+
+<p class="codestamp" id="codestamp"></p>
+
+<h2>Kenapa dipisah jadi dua tahap</h2>
+<p>Clustering dan routing tidak dijalankan sekaligus. Admin menekan "generate cluster" dulu, melihat
+hasilnya di peta, boleh mengganti kendaraan atau memecah cluster, baru menekan "optimize" untuk
+menyusun urutan rute. Pemisahan ini memberi titik pemeriksaan manusia sebelum routing dijalankan.</p>
+
+<h2>Kenapa pakai antrian, bukan langsung hitung</h2>
+<p>Ini pertanyaan defense yang hampir pasti muncul. Kalau endpoint langsung menjalankan K-Means dan GA,
+request HTTP akan menggantung sampai selesai. Untuk puluhan pickup mungkin masih sanggup, tapi begitu
+datanya bertambah, risiko timeout dan pengalaman pengguna yang buruk ikut meningkat.</p>
+<p>Jadi endpoint hanya menandai run sebagai "antri", lalu langsung membalas. Worker terpisah yang
+melakukan pekerjaan berat. Frontend memantau statusnya lewat <code>GET /route/optimization/runs/{run_id}</code>.
+Pemisahan ini mengurangi risiko timeout HTTP, tetapi tidak membuat endpoint kebal dari gangguan database,
+jaringan, atau proses lain.</p>
+
+<h2>Klaim task</h2>
+<p><code>_claim_run_task</code> memakai update atomik di database agar dua worker tidak mengerjakan run
+yang sama secara bersamaan. Batasan implementasi saat ini: claim yang tertinggal setelah worker mati belum
+memiliki automatic stale-task recovery, sehingga masih memerlukan intervensi operasional.</p>
+
+<div class="srcbox">
+  <div class="k">Kode sumber</div>
+  <ul>
+    <li>Endpoint — route.py:64 (clusters/generate) dan route.py:69 (optimize)</li>
+    <li><code>generate_clusters_for_run</code> — optimization_service.py:484, memasukkan ke antrian</li>
+    <li><code>optimize_run</code> — optimization_service.py:823, pola yang sama</li>
+    <li><code>run_queued_optimization_jobs_once</code> — worker.py:106, pengambil task</li>
+    <li><code>_generate_clusters_for_run_sync</code> — optimization_service.py:320</li>
+    <li><code>_optimize_run_sync</code> — optimization_service.py:512</li>
+    <li><code>run_kmeans_clustering</code> — algorithms.py:502, <code>run_ga_routing</code> — algorithms.py:894</li>
+  </ul>
+</div>
+
+<footer>Nomor baris mengacu pada kondisi repo saat halaman ini dibuat.</footer>
+
+</div>
+
+<script src="assets/code.js?v=20260723063207"></script>
+<script src="assets/engine.js?v=20260723063207"></script>
+<script>
+(function () {
+  const NODES = [
+    { title: "Dashboard admin", sub: "klik Generate cluster", lane: "browser" },
+    { title: "POST clusters/generate", sub: "route.py:64", lane: "http" },
+    { title: "Tandai antrian", sub: "service.py:484", lane: "http" },
+    { title: "Balas ke browser", sub: "status: queued", lane: "http" },
+    { title: "Worker polling", sub: "worker.py:106, tiap 3 detik", lane: "worker" },
+    { title: "Validasi kapasitas", sub: "demand vs armada", lane: "worker" },
+    { title: "run_kmeans_clustering", sub: "algorithms.py:502", lane: "algoritma" },
+    { title: "Assignment GA", sub: "balance_ga.py:713", lane: "algoritma" },
+    { title: "Simpan cluster", sub: "database + audit log", lane: "worker" },
+    { title: "Review cluster", sub: "ganti truk / split", lane: "browser" },
+    { title: "POST optimize", sub: "route.py:69", lane: "http" },
+    { title: "run_ga_routing", sub: "algorithms.py:894, per cluster", lane: "algoritma" },
+    { title: "Hybrid local search", sub: "algorithms.py:852", lane: "algoritma" },
+    { title: "Simpan rute", sub: "routes + route_stops", lane: "worker" },
+    { title: "Rute tampil di peta", sub: "frontend polling status", lane: "browser" },
+  ];
+
+  const LANE_COLOR = {
+    browser: "--c4",
+    http: "--c1",
+    worker: "--c2",
+    algoritma: "--c3",
+  };
+
+  const FRAMES = [
+    {
+      active: 0,
+      caption: "Admin operasional membuka run dan menekan <strong>Generate cluster</strong>. Sampai titik ini belum ada algoritma yang jalan.",
+      code: {
+        snippet: "endpoint_clusters", mark: [],
+        why: "Inilah endpoint yang sebentar lagi dipanggil. Perhatikan isinya cuma satu baris: seluruh pekerjaan didelegasikan ke service.",
+      },
+    },
+    {
+      active: 1,
+      caption: "Request masuk ke endpoint. Dijaga <code>operations_only</code>, jadi hanya super admin dan admin operasional yang boleh.",
+      code: {
+        snippet: "endpoint_clusters", mark: ["user=Depends(operations_only)"],
+        why: "<strong>Otorisasi lewat dependency.</strong> <code>operations_only</code> memeriksa peran pengguna sebelum fungsi dijalankan. Kalau tidak berhak, FastAPI membalas 403 dan badan fungsi tidak pernah dieksekusi.",
+      },
+    },
+    {
+      active: 2,
+      caption: "<code>generate_clusters_for_run</code> tidak menghitung apa pun. Dia hanya menandai run sebagai <strong>antri</strong> lewat <code>queue_run_task</code>.",
+      code: {
+        snippet: "service_generate",
+        mark: ['queued = queue_run_task(run, "clusters", "queued")', 'if run.get("status") in {"clustering", "optimizing"}:'],
+        why: "<strong>Penjaga anti-dobel.</strong> Status aktif mencegah run yang sedang dihitung masuk lagi. Di dalam <code>queue_run_task</code>, nama task yang sama juga tidak ditulis ulang ketika tombol ditekan dua kali saat masih queued.",
+      },
+    },
+    {
+      active: 3,
+      caption: "Endpoint <strong>langsung membalas</strong> dengan status <code>queued</code>. Request HTTP selesai di sini, sedangkan K-Means belum dimulai. Pola asynchronous ini mengurangi risiko timeout untuk pekerjaan berat.",
+      code: {
+        snippet: "service_generate", mark: ["_update_run_status("],
+        why: "<strong>Bukti bahwa endpoint tidak menghitung.</strong> Telusuri seluruh fungsi ini: tidak ada satu pun pemanggilan K-Means. Yang dilakukan hanya mengubah status dan mencatat audit log.",
+      },
+    },
+    {
+      active: 4,
+      caption: "Worker terpisah memeriksa antrian tiap 3 detik. Begitu menemukan task, dia <strong>mengklaim</strong>-nya supaya tidak ada worker lain yang mengerjakan run yang sama.",
+      code: {
+        snippet: "claim_task", mark: ['"claim_optimization_run_task"', '"p_worker_id": WORKER_ID'],
+        why: "<strong>Klaim dilakukan secara atomik di database.</strong> Hanya update pertama yang memenuhi syarat <code>worker_started_at is null</code>. Catatan jujur: recovery untuk claim basi setelah worker crash belum tersedia.",
+      },
+    },
+    {
+      active: 5,
+      caption: "Sebelum algoritma berjalan, worker membandingkan <strong>total demand</strong> dengan total kapasitas seluruh kendaraan aktif. Run ditolak jika demand lebih besar, kecuali admin memilih <code>force_run</code> untuk review manual.",
+      code: {
+        snippet: "sync_clusters",
+        mark: ["if total_demand > total_capacity and not run.get(\"force_run\"):", "total_capacity = sum("],
+        why: "<strong>Validasi terjadi sebelum K-Means.</strong> Ini adalah fleet-level feasibility check. <code>force_run</code> tidak membuat masalah menjadi feasible; ia hanya mengizinkan proses diteruskan untuk pemeriksaan manual.",
+      },
+    },
+    {
+      active: 6,
+      caption: "<strong>K-Means berjalan di sini.</strong> Seeding centroid, loop assign dan recompute, lalu rangkaian post-processing: rebalance kapasitas, penggabungan cluster kecil, penanganan outlier.",
+      code: {
+        snippet: "kmeans_entry",
+        mark: ["_run_raw_kmeans(coordinate_jobs, cluster_count)", "cluster_count = min("],
+        why: "<strong>Baru di sini algoritma jalan</strong>, di proses worker, bukan di proses yang melayani HTTP. Jumlah cluster ditentukan oleh banyaknya kendaraan aktif.",
+      },
+    },
+    {
+      active: 7,
+      caption: "<strong>Assignment GA.</strong> GA tingkat assignment menata ulang pickup mana masuk rute mana, menilai feasibility, jumlah kendaraan, kewajaran geografis, durasi, dan keseimbangan muatan. Aktif secara default lewat flag <code>ASSIGNMENT_GA_ENABLED</code>.",
+      code: {
+        snippet: "sync_clusters",
+        mark: ["clusters = refine_clusters_for_balance(clusters, run_id, vehicles)", "clusters = run_kmeans_clustering(jobs=jobs, vehicles=vehicles, run_id=run_id)"],
+        why: "<strong>Dua tahap berurutan dalam dua baris berurutan.</strong> K-Means membentuk kelompok, lalu <code>refine_clusters_for_balance</code> (balance_ga.py:713) menata ulang keanggotaannya. Fungsi itu yang memeriksa feature flag, lalu memanggil <code>run_assignment_ga</code> (balance_ga.py:561) sebagai GA-nya. Lihat animasi terpisahnya di halaman Assignment GA.",
+      },
+    },
+    {
+      active: 8,
+      caption: "Membership cluster, kendaraan, total pickup, total wadah, dan koordinat <strong>medoid</strong> disimpan. Kolomnya bernama <code>centroid_lat/lng</code>, tetapi nilainya adalah medoid untuk marker peta. Radius dicatat pada audit summary, lalu status menjadi <code>clustered</code>.",
+      code: {
+        snippet: "sync_clusters_persist",
+        mark: ['_insert_rows_in_chunks("clusters", cluster_rows)', '"clustered",'],
+        why: "<strong>Persistensi cluster.</strong> Baris <code>clusters</code> menyimpan ringkasan dan <code>cluster_jobs</code> menyimpan membership. Radius tidak berada di row cluster; nilainya masuk ke evidence/audit summary.",
+      },
+    },
+    {
+      active: 9,
+      caption: "Frontend yang sedang polling melihat status <code>clustered</code>, lalu menampilkan cluster di peta. Sebelum lanjut, admin dapat <strong>mengganti kendaraan atau memecah cluster</strong>.",
+      note: "jeda manusia",
+      code: {
+        snippet: "endpoint_adjust", mark: ["adjust_cluster("],
+        why: "<strong>Titik campur tangan manusia.</strong> Schema saat ini menyediakan dua action: <code>reassign_vehicle</code> dan <code>split_cluster</code>. Belum ada action untuk drag satu pickup atau merge manual.",
+      },
+    },
+    {
+      active: 10,
+      caption: "Admin menekan <strong>Optimize</strong>. Pola yang sama persis berulang: endpoint hanya memasukkan ke antrian lalu membalas.",
+      code: {
+        snippet: "service_optimize",
+        mark: ['if not run.get("clusters"):', 'queued = queue_run_task(run, "optimize", "optimizing")'],
+        why: "<strong>Urutan dipaksa.</strong> Kalau cluster belum ada, permintaan ditolak 400. Routing tidak mungkin dijalankan sebelum clustering selesai.",
+      },
+    },
+    {
+      active: 4,
+      caption: "Worker mengambil task kedua. Kali ini yang dijalankan <code>_optimize_run_sync</code>, bukan clustering.",
+      code: {
+        snippet: "worker_loop",
+        mark: ["task_name = _decode_task_name(queued_task)", "pending_rows = _fetch_pending_queue_rows()"],
+        why: "<strong>Satu worker, dua jenis pekerjaan.</strong> Nama task yang tersimpan di baris antrian yang menentukan fungsi mana yang dipanggil.",
+      },
+    },
+    {
+      active: 11,
+      caption: "<strong>GA routing berjalan per cluster.</strong> Sistem membangun matriks jarak dan durasi. Dengan OSRM, objective-nya durasi perjalanan; pada fallback Haversine, objective-nya jarak. Setelah itu dijalankan nearest neighbor, 2-opt, lalu GA.",
+      code: {
+        snippet: "sync_optimize",
+        mark: ["routing_result = run_ga_routing(", "for index, cluster in enumerate(clusters"],
+        why: "<strong>Dijalankan berulang, satu kali per cluster.</strong> Tiap cluster punya rutenya sendiri karena tiap cluster dikerjakan satu kendaraan.",
+      },
+    },
+    {
+      active: 12,
+      caption: "<strong>Hybrid local search.</strong> Pemenang GA masih dipoles: Or-opt memindahkan blok pickup, window permutation mencoba seluruh permutasi jendela 6 pickup, lalu 2-opt sekali lagi. Sampai 4 putaran.",
+      code: {
+        snippet: "hybrid_local_search",
+        mark: ["best_sequence, best_cost, or_opt_moves = _or_opt_improve_sequence(", "best_sequence, best_cost, window_improvements = _window_permutation_improve_sequence("],
+        why: "<strong>Tahap yang sering terlupa.</strong> Nama metode yang dicatat sistem adalah <code>ga_plus_hybrid_local_search</code>, bukan <code>ga_plus_2opt</code>. Pada contoh di halaman routing, tahap inilah yang menyumbang penurunan jarak terbesar.",
+      },
+    },
+    {
+      active: 13,
+      caption: "Route row dan seluruh stop sequence disimpan. Sesudah semua cluster selesai diproses, run akan diubah menjadi status <code>success</code>.",
+      code: {
+        snippet: "sync_optimize_persist",
+        mark: ['_insert_rows_in_chunks("routes", route_rows)', "route_stop_rows = []"],
+        why: "<strong>Dua jenis data.</strong> Tabel <code>routes</code> menyimpan ringkasan rute; tabel stop menyimpan urutan pickup hasil optimasi.",
+      },
+    },
+    {
+      active: 14,
+      caption: "<strong>Selesai.</strong> Peta menampilkan rute berurutan per kendaraan, siap ditugaskan ke driver.",
+      hold: 1600,
+      code: {
+        snippet: "sync_optimize_finish", mark: ['"success",', "finished=True"],
+        why: "<strong>Frontend tidak menahan request awal.</strong> Browser memanggil endpoint status secara berkala sampai melihat <code>success</code>, lalu mengambil rute terbaru untuk peta.",
+      },
+    },
+  ];
+
+  const canvas = document.getElementById("stage");
+  const statusEl = document.getElementById("status");
+  const captionEl = document.getElementById("caption");
+  const legendEl = document.getElementById("legend");
+
+  let view = null;
+  let boxes = [];
+  let columns = 5;
+
+  function layout() {
+    const width = canvas.clientWidth || canvas.parentElement.clientWidth;
+    columns = width < 700 ? 2 : width < 900 ? 3 : 4;
+    const rows = Math.ceil(NODES.length / columns);
+    const gapX = 18;
+    const gapY = 26;
+    const padding = 16;
+    const boxWidth = (width - padding * 2 - gapX * (columns - 1)) / columns;
+    const boxHeight = 74;
+    const height = padding * 2 + rows * boxHeight + (rows - 1) * gapY;
+
+    view = window.Illus.fitCanvas(canvas, height);
+
+    boxes = NODES.map(function (node, index) {
+      const row = Math.floor(index / columns);
+      const column = index % columns;
+      return {
+        node: node,
+        x: padding + column * (boxWidth + gapX),
+        y: padding + row * (boxHeight + gapY),
+        w: boxWidth,
+        h: boxHeight,
+      };
+    });
+  }
+
+  function wrapText(ctx, text, maxWidth) {
+    const words = text.split(" ");
+    const lines = [];
+    let line = "";
+    words.forEach(function (word) {
+      const candidate = line ? line + " " + word : word;
+      if (ctx.measureText(candidate).width > maxWidth && line) {
+        lines.push(line);
+        line = word;
+      } else {
+        line = candidate;
+      }
+    });
+    if (line) lines.push(line);
+    return lines;
+  }
+
+  function fittedFontSize(ctx, text, maxWidth, preferred, minimum) {
+    let size = preferred;
+    while (size > minimum) {
+      ctx.font = "600 " + size + "px -apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif";
+      if (ctx.measureText(text).width <= maxWidth) return size;
+      size -= 0.5;
+    }
+    return minimum;
+  }
+
+  function center(box) {
+    return [box.x + box.w / 2, box.y + box.h / 2];
+  }
+
+  function drawConnectors(ctx) {
+    ctx.strokeStyle = window.Illus.cssVar("--border-strong");
+    ctx.lineWidth = 1;
+    boxes.forEach(function (box, index) {
+      if (index === boxes.length - 1) return;
+      const next = boxes[index + 1];
+      const sameRow = Math.abs(next.y - box.y) < 1;
+      ctx.beginPath();
+      if (sameRow) {
+        ctx.moveTo(box.x + box.w, box.y + box.h / 2);
+        ctx.lineTo(next.x, next.y + next.h / 2);
+      } else {
+        ctx.moveTo(box.x + box.w / 2, box.y + box.h);
+        ctx.lineTo(box.x + box.w / 2, box.y + box.h + 12);
+        ctx.lineTo(next.x + next.w / 2, next.y - 12);
+        ctx.lineTo(next.x + next.w / 2, next.y);
+      }
+      ctx.stroke();
+    });
+  }
+
+  function render(previous, current, t) {
+    const ctx = view.ctx;
+    ctx.clearRect(0, 0, view.width, view.height);
+    ctx.fillStyle = window.Illus.cssVar("--map-bg");
+    ctx.fillRect(0, 0, view.width, view.height);
+
+    drawConnectors(ctx);
+
+    boxes.forEach(function (box, index) {
+      const isActive = current.active === index;
+      const wasActive = previous.active === index;
+      const glow = isActive ? t : wasActive ? 1 - t : 0;
+      const accent = window.Illus.cssVar(LANE_COLOR[box.node.lane]);
+
+      ctx.fillStyle = glow > 0.05
+        ? window.Illus.mixColor(window.Illus.cssVar("--surface-1"), accent, glow * 0.22)
+        : window.Illus.cssVar("--surface-1");
+      ctx.strokeStyle = glow > 0.05
+        ? accent
+        : window.Illus.cssVar("--border");
+      ctx.lineWidth = glow > 0.05 ? 2 : 1;
+      window.Illus.roundRect(ctx, box.x, box.y, box.w, box.h, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = accent;
+      window.Illus.roundRect(ctx, box.x, box.y, 3.5, box.h, 2);
+      ctx.fill();
+
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      ctx.fillStyle = window.Illus.cssVar("--text-primary");
+      ctx.font = "600 12.5px -apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif";
+      const titleLines = wrapText(ctx, box.node.title, box.w - 24);
+      titleLines.slice(0, 2).forEach(function (line, i) {
+        const fitted = fittedFontSize(ctx, line, box.w - 24, 12.5, 9.5);
+        ctx.font = "600 " + fitted + "px -apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif";
+        ctx.fillText(line, box.x + 14, box.y + 12 + i * 16);
+      });
+
+      ctx.fillStyle = window.Illus.cssVar("--text-muted");
+      ctx.font = "11px ui-monospace, SFMono-Regular, Menlo, monospace";
+      const subLines = wrapText(ctx, box.node.sub, box.w - 24);
+      subLines.slice(0, 2).forEach(function (line, i) {
+        ctx.fillText(line, box.x + 14, box.y + 16 + titleLines.slice(0, 2).length * 16 + i * 14);
+      });
+    });
+
+    const fromBox = boxes[previous.active];
+    const toBox = boxes[current.active];
+    const from = center(fromBox);
+    const to = center(toBox);
+    const tokenX = window.Illus.lerp(from[0], to[0], t);
+    const tokenY = window.Illus.lerp(from[1], to[1], t) - Math.sin(Math.PI * t) * 26;
+
+    ctx.fillStyle = window.Illus.cssVar("--accent");
+    ctx.beginPath();
+    ctx.arc(tokenX, tokenY, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = window.Illus.cssVar("--surface-1");
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
+  function renderStatus(frame, index) {
+    const node = NODES[frame.active];
+    statusEl.innerHTML =
+      '<div class="stat"><div class="k">langkah</div><div class="v">' +
+      (index + 1) + " / " + FRAMES.length + "</div></div>" +
+      '<div class="stat"><div class="k">berjalan di</div><div class="v" style="font-size:15px">' +
+      (frame.note ? frame.note : node.lane) + "</div></div>" +
+      '<div class="stat"><div class="k">tahap</div><div class="v" style="font-size:15px">' +
+      (index <= 9 ? "clustering" : "routing") + "</div></div>";
+    captionEl.innerHTML = frame.caption;
+    if (frame.code) {
+      window.Illus.renderCode(codeEl, frame.code.snippet, frame.code.mark, frame.code.why);
+    }
+  }
+
+  const codeEl = document.getElementById("codepanel");
+  document.getElementById("codestamp").textContent = window.Illus.codeStamp();
+
+  legendEl.innerHTML = Object.keys(LANE_COLOR).map(function (lane) {
+    return '<span><i style="background:' + window.Illus.cssVar(LANE_COLOR[lane]) + '"></i>' + lane + "</span>";
+  }).join("") + "<span>Bulatan ungu = permintaan yang sedang berjalan</span>";
+
+  layout();
+
+  let controls = null;
+  const player = window.Illus.createPlayer({
+    frames: FRAMES,
+    holdMs: 1250,
+    render: render,
+    onChange: function (frame, index) {
+      renderStatus(frame, index);
+      if (controls) controls.sync(index);
+    },
+  });
+
+  controls = window.Illus.bindControls(player, document.getElementById("controls").parentElement);
+  player.reset();
+
+  let resizeTimer = null;
+  window.addEventListener("resize", function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () { layout(); player.redraw(); }, 120);
+  });
+})();
+</script>
+</body>
+</html>

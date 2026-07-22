@@ -1,0 +1,1101 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>K-Means berjalan — ilustrasi</title>
+<link rel="stylesheet" href="assets/base.css?v=20260723063207">
+</head>
+<body>
+<div class="wrap">
+
+<div class="topbar"><a class="back" href="index.html">&larr; Semua modul</a> <span style="color:var(--text-muted)">/</span> <a class="back" href="route.html">Modul route</a></div>
+
+<header class="page">
+  <h1>K-Means membentuk cluster</h1>
+  <p class="lede">55 pickup, 4 kendaraan. Perhatikan centroid bergerak tiap iterasi sampai berhenti sendiri.
+  Setiap kali sebuah titik berganti warna, di baliknya ada pemanggilan <code>_haversine_distance_km</code>.</p>
+</header>
+
+<div class="stage">
+  <div class="split">
+    <div class="split-main">
+      <canvas id="stage" role="img" aria-label="Animasi K-Means pada bidang koordinat longitude dan latitude"></canvas>
+      <div class="legend" id="legend"></div>
+    </div>
+    <aside class="codepanel" id="codepanel"></aside>
+  </div>
+
+  <div class="controls" id="controls">
+    <button class="primary" data-play>Putar</button>
+    <button data-prev>&larr; Mundur</button>
+    <button data-next>Maju &rarr;</button>
+    <button data-reset>Ulang</button>
+    <span class="spacer"></span>
+    <span class="speed">Kecepatan
+      <input type="range" data-speed min="0.5" max="3" step="0.5" value="1">
+      <span data-speed-label>1.0x</span>
+    </span>
+  </div>
+
+  <input class="scrub" type="range" data-scrub min="0" value="0" step="1" aria-label="Geser langkah">
+
+  <div class="status" id="status"></div>
+  <div class="caption" id="caption"></div>
+</div>
+
+<p class="codestamp" id="codestamp"></p>
+
+<p class="note"><strong>Tips saat defense:</strong> tekan spasi untuk putar/jeda, panah kiri-kanan untuk maju
+mundur satu langkah. Berhenti di frame <em>assign</em> kalau penguji bertanya di mana haversine dipakai.</p>
+
+<section class="concept-section" id="konsep-kmeans">
+  <h2>Konsep K-Means: basic vs sistem ini</h2>
+  <p class="concept-intro"><strong>K-Means</strong> adalah algoritma <em>unsupervised clustering</em>:
+  data tidak memiliki label kelompok, sehingga algoritma mencari kelompok berdasarkan kedekatan terhadap
+  pusat cluster. Huruf <code>K</code> berarti jumlah cluster yang ingin dibentuk.</p>
+
+  <h3>Alur konsep dasar (textbook concept)</h3>
+  <div class="concept-flow" aria-label="Alur dasar K-Means">
+    <div class="concept-step" data-concept-step="0"><div class="k">1. Initialize</div><div class="v">Pilih <code>K</code> centroid awal</div></div>
+    <div class="concept-arrow" data-concept-arrow="0" aria-hidden="true">&rarr;</div>
+    <div class="concept-step" data-concept-step="1"><div class="k">2. Assign</div><div class="v">Masukkan setiap titik ke centroid terdekat</div></div>
+    <div class="concept-arrow" data-concept-arrow="1" aria-hidden="true">&rarr;</div>
+    <div class="concept-step" data-concept-step="2"><div class="k">3. Recompute</div><div class="v">Hitung ulang pusat dari rata-rata anggota</div></div>
+    <div class="concept-arrow" data-concept-arrow="2" aria-hidden="true">&rarr;</div>
+    <div class="concept-step" data-concept-step="3"><div class="k">4. Converge</div><div class="v">Ulangi sampai centroid stabil</div></div>
+  </div>
+  <p class="concept-loop">Assign &rarr; recompute diulang. Tujuan dasarnya adalah membuat anggota dekat dengan centroid kelompoknya.</p>
+
+  <h3>Alur yang benar-benar dipakai sistem</h3>
+  <div class="concept-flow" aria-label="Alur K-Means pada sistem route optimization">
+    <div class="concept-step" data-concept-step="4"><div class="k">Raw K-Means</div><div class="v">Farthest-first seed, Haversine assign, mean centroid</div></div>
+    <div class="concept-arrow" data-concept-arrow="4" aria-hidden="true">&rarr;</div>
+    <div class="concept-step" data-concept-step="5"><div class="k">Operational repair</div><div class="v">Capacity, ukuran cluster, merge, dan outlier</div></div>
+    <div class="concept-arrow" data-concept-arrow="5" aria-hidden="true">&rarr;</div>
+    <div class="concept-step" data-concept-step="6"><div class="k">Assignment GA</div><div class="v">Perbaiki membership memakai constraint dan road duration</div></div>
+    <div class="concept-arrow" data-concept-arrow="6" aria-hidden="true">&rarr;</div>
+    <div class="concept-step" data-concept-step="7"><div class="k">Output</div><div class="v">Cluster operasional + kendaraan + medoid marker</div></div>
+  </div>
+
+  <div class="concept-controls" aria-label="Kontrol animasi konsep K-Means">
+    <button class="primary" data-concept-play>Putar konsep</button>
+    <button data-concept-prev>&larr; Mundur</button>
+    <button data-concept-next>Maju &rarr;</button>
+    <button data-concept-reset>Ulang</button>
+    <span class="concept-status" data-concept-status aria-live="polite"></span>
+  </div>
+  <div class="concept-caption" data-concept-caption aria-live="polite"></div>
+
+  <h3>Konsep perhitungan: satu titik, angka demi angka</h3>
+  <p>Flow di atas menjelaskan urutannya. Bagian ini menjelaskan <strong>perhitungannya</strong>: satu pickup
+  nyata dari dataset diukur ke keempat centroid awal, angka antaranya ditampilkan semua, lalu
+  <code>min()</code> memilih pemenangnya. Potongan kode di sebelah kanan menunjukkan baris yang sedang
+  dikerjakan.</p>
+
+  <div class="stage" id="stage-hitung">
+    <div class="split">
+      <div class="split-main">
+        <div class="calc-canvas-wrap">
+          <canvas id="calc-canvas" role="img" aria-label="Visual perhitungan jarak pickup ke centroid pada bidang koordinat"></canvas>
+          <div class="calc calc-inside" id="calc-board"></div>
+        </div>
+        <div class="legend" id="calc-legend"></div>
+      </div>
+      <aside class="codepanel" id="calc-code"></aside>
+    </div>
+
+    <div class="controls">
+      <button class="primary" data-play>Putar</button>
+      <button data-prev>&larr; Mundur</button>
+      <button data-next>Maju &rarr;</button>
+      <button data-reset>Ulang</button>
+      <span class="spacer"></span>
+      <span class="speed">Kecepatan
+        <input type="range" data-speed min="0.5" max="3" step="0.5" value="1">
+        <span data-speed-label>1.0x</span>
+      </span>
+    </div>
+
+    <input class="scrub" type="range" data-scrub min="0" value="0" step="1" aria-label="Geser langkah perhitungan">
+    <div class="caption" id="calc-caption"></div>
+  </div>
+
+  <div class="compare-wrap">
+    <table class="compare-table">
+      <thead><tr><th>Aspek</th><th>K-Means basic</th><th>Implementasi sistem ini</th></tr></thead>
+      <tbody>
+        <tr><td>Tujuan</td><td>Mengelompokkan titik yang dekat.</td><td>Membuat kelompok awal yang masih layak diperbaiki untuk operasi armada.</td></tr>
+        <tr><td>Nilai K</td><td>Ditentukan peneliti atau dicari lewat evaluasi.</td><td><code>min(jumlah kendaraan aktif, jumlah pickup)</code>.</td></tr>
+        <tr><td>Centroid awal</td><td>Sering acak atau K-Means++.</td><td>Deterministik: job code terkecil, lalu titik terjauh berikutnya.</td></tr>
+        <tr><td>Jarak</td><td>Umumnya Euclidean.</td><td>Haversine karena input berupa latitude dan longitude.</td></tr>
+        <tr><td>Constraint</td><td>Tidak memahami kapasitas kendaraan.</td><td>Ditambah post-processing dan Assignment GA setelah raw K-Means.</td></tr>
+        <tr><td>Pusat final</td><td>Centroid rata-rata.</td><td>Centroid dipakai selama proses; medoid pickup dipakai sebagai marker yang dipersist.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<h2>Yang terjadi di tiap tahap</h2>
+
+<h3>Tahap 0 — memilih centroid awal</h3>
+<p>Ini bagian yang sering disalahpahami. K-Means di project ini <strong>tidak memilih centroid awal secara acak</strong>.
+Centroid pertama diambil dari pickup dengan <code>job_code</code> terkecil. Centroid berikutnya selalu pickup yang
+paling jauh dari centroid yang sudah ada. Efeknya: titik awal langsung tersebar, dan hasilnya bisa diulang persis
+sama setiap kali dijalankan. Deterministik itu penting supaya evaluasi bisa dibandingkan antar percobaan.</p>
+
+<h3>Tahap assign</h3>
+<p>Setiap pickup mengukur jarak ke semua centroid, lalu masuk ke yang terdekat. Dalam <strong>raw K-Means</strong>,
+inilah langkah tempat Haversine menentukan membership. Fungsi yang sama juga dipakai lagi oleh geographic
+guardrails dan tahap spasial sesudah K-Means. Dengan 55 pickup dan 4 centroid, satu tahap assign memanggil
+fungsi haversine 220 kali. Dikali jumlah iterasi, jadi ratusan sampai ribuan panggilan per run. Itulah
+alasan fungsinya harus murni perhitungan lokal, tanpa memanggil layanan luar seperti OSRM.</p>
+
+<h3>Tahap recompute</h3>
+<p>Centroid dipindah ke titik rata-rata anggotanya, memakai rata-rata aritmetika biasa, bukan haversine.
+Karena pusatnya bergeser, sebagian pickup jadi lebih dekat ke centroid tetangga, sehingga tahap assign
+berikutnya akan mengubah beberapa warna.</p>
+
+<h3>Kapan berhenti</h3>
+<p>Loop berhenti kalau centroid tidak bergerak lagi (selisih di bawah <code>1e-6</code>), atau kalau sudah
+mencapai <code>KMEANS_MAX_ITERATIONS = 25</code>. Di dataset ini biasanya berhenti sendiri jauh sebelum 25.</p>
+
+<div class="srcbox">
+  <div class="k">Kode sumber</div>
+  <ul>
+    <li><code>_run_raw_kmeans</code> — algorithms.py:110, loop assign lalu recompute</li>
+    <li><code>_select_initial_centroids</code> — algorithms.py:51, seeding titik terjauh</li>
+    <li><code>_assign_jobs_to_nearest_centroid</code> — algorithms.py:78, <code>min()</code> dengan key haversine</li>
+    <li><code>_recompute_centroids</code> — algorithms.py:96, rata-rata koordinat anggota</li>
+    <li><code>_haversine_distance_km</code> — common.py:161, alat ukurnya</li>
+  </ul>
+</div>
+
+<footer>Data pada animasi ini sintetis dan sengaja dibuat menyerupai sebaran area layanan, bukan data pelanggan.</footer>
+
+</div>
+
+<script src="assets/data.js?v=20260723063207"></script>
+<script src="assets/code.js?v=20260723063207"></script>
+<script src="assets/engine.js?v=20260723063207"></script>
+<script src="assets/algorithms.js?v=20260723063207"></script>
+<script>
+(function () {
+  const JOBS = window.ILLUS_DATA.JOBS;
+  const VEHICLES = window.ILLUS_DATA.VEHICLES;
+  const clusterCount = VEHICLES.length;
+
+  const built = window.IllusAlgo.buildKmeansFrames(JOBS, clusterCount);
+  const frames = built.frames;
+
+  const canvas = document.getElementById("stage");
+  const statusEl = document.getElementById("status");
+  const captionEl = document.getElementById("caption");
+  const legendEl = document.getElementById("legend");
+
+  let view = null;
+  let project = null;
+
+  function layout() {
+    const height = Math.max(340, Math.min(560, Math.round(canvas.clientWidth * 0.5)));
+    view = window.Illus.fitCanvas(canvas, height);
+    project = window.Illus.makeProjector(JOBS, view.width, view.height, 62);
+  }
+
+  function drawBackdrop(ctx) {
+    ctx.clearRect(0, 0, view.width, view.height);
+    ctx.fillStyle = window.Illus.cssVar("--map-bg");
+    ctx.fillRect(0, 0, view.width, view.height);
+    window.Illus.drawGeoGrid(ctx, view, project);
+  }
+
+  function render(previous, current, t) {
+    const ctx = view.ctx;
+    const idle = window.Illus.cssVar("--idle");
+    drawBackdrop(ctx);
+
+    const centroids = current.centroids.map(function (centroid, index) {
+      const before = previous.centroids[index] || centroid;
+      return [
+        window.Illus.lerp(before[0], centroid[0], t),
+        window.Illus.lerp(before[1], centroid[1], t),
+      ];
+    });
+
+    if (current.kind === "assign") {
+      ctx.globalAlpha = 0.22 * t;
+      ctx.lineWidth = 1;
+      JOBS.forEach(function (job, index) {
+        const clusterIndex = current.assignment[index];
+        if (clusterIndex < 0 || !centroids[clusterIndex]) return;
+        const from = project(job.latitude, job.longitude);
+        const to = project(centroids[clusterIndex][0], centroids[clusterIndex][1]);
+        ctx.strokeStyle = window.Illus.clusterColor(clusterIndex);
+        ctx.beginPath();
+        ctx.moveTo(from[0], from[1]);
+        ctx.lineTo(to[0], to[1]);
+        ctx.stroke();
+      });
+      ctx.globalAlpha = 1;
+    }
+
+    JOBS.forEach(function (job, index) {
+      const beforeIndex = previous.assignment ? previous.assignment[index] : -1;
+      const afterIndex = current.assignment[index];
+      const beforeColor = beforeIndex < 0 ? idle : window.Illus.clusterColor(beforeIndex);
+      const afterColor = afterIndex < 0 ? idle : window.Illus.clusterColor(afterIndex);
+      const color = window.Illus.mixColor(beforeColor, afterColor, t);
+      const point = project(job.latitude, job.longitude);
+      const changed = beforeIndex !== afterIndex && beforeIndex >= 0;
+      const radius = 5 + (changed ? 3 * Math.sin(Math.PI * t) : 0);
+
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(point[0], point[1], radius, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    if (current.seedJob) {
+      const point = project(current.seedJob.latitude, current.seedJob.longitude);
+      ctx.strokeStyle = window.Illus.cssVar("--accent");
+      ctx.lineWidth = 2;
+      ctx.globalAlpha = 1 - 0.4 * t;
+      ctx.beginPath();
+      ctx.arc(point[0], point[1], 10 + 14 * t, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    centroids.forEach(function (centroid, index) {
+      const point = project(centroid[0], centroid[1]);
+      const color = window.Illus.clusterColor(index);
+      ctx.save();
+      ctx.translate(point[0], point[1]);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = color;
+      ctx.strokeStyle = window.Illus.cssVar("--surface-1");
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.rect(-8, -8, 16, 16);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    });
+  }
+
+  const codeEl = document.getElementById("codepanel");
+
+  function renderStatus(frame) {
+    statusEl.innerHTML = Object.keys(frame.stats).map(function (key) {
+      return '<div class="stat"><div class="k">' + key + '</div><div class="v">' +
+        frame.stats[key] + "</div></div>";
+    }).join("");
+    captionEl.innerHTML = frame.caption;
+    if (frame.code) {
+      window.Illus.renderCode(codeEl, frame.code.snippet, frame.code.mark, frame.code.why);
+    }
+  }
+
+  document.getElementById("codestamp").textContent = window.Illus.codeStamp();
+
+  legendEl.innerHTML =
+    VEHICLES.map(function (vehicle, index) {
+      return '<span><i style="background:' + window.Illus.clusterColor(index) + '"></i>Cluster ' +
+        (index + 1) + " &middot; " + vehicle.vehicle_code + "</span>";
+    }).join("") +
+    '<span><i style="background:' + window.Illus.cssVar("--idle") + '"></i>belum punya cluster</span>' +
+    "<span>Kotak miring = centroid</span>" +
+    "<span>X = longitude/bujur · Y = latitude/lintang</span>";
+
+  layout();
+
+  let controls = null;
+  const player = window.Illus.createPlayer({
+    frames: frames,
+    holdMs: 950,
+    render: render,
+    onChange: function (frame, index) {
+      renderStatus(frame);
+      if (controls) controls.sync(index);
+    },
+  });
+
+  controls = window.Illus.bindControls(player, document.getElementById("controls").parentElement);
+  player.reset();
+
+  const conceptRoot = document.getElementById("konsep-kmeans");
+  const conceptFrames = [
+    { label: "Initialize", caption: "<strong>Konsep dasar:</strong> tentukan K, lalu pilih K pusat awal." },
+    { label: "Assign", caption: "<strong>Konsep dasar:</strong> setiap titik masuk ke pusat yang jaraknya paling dekat." },
+    { label: "Recompute", caption: "<strong>Konsep dasar:</strong> pusat bergerak ke rata-rata koordinat seluruh anggotanya." },
+    { label: "Converge", caption: "<strong>Konsep dasar:</strong> assign dan recompute diulang sampai pusat tidak berubah lagi." },
+    { label: "Raw K-Means sistem", caption: "<strong>Implementasi:</strong> sistem memakai farthest-first seed dan jarak Haversine." },
+    { label: "Operational repair", caption: "<strong>Implementasi:</strong> cluster mentah diperiksa terhadap capacity, ukuran, merge, dan outlier." },
+    { label: "Assignment GA", caption: "<strong>Implementasi:</strong> membership pickup masih boleh dipindah agar lebih layak secara operasional." },
+    { label: "Output", caption: "<strong>Hasil:</strong> cluster final dipasangkan ke kendaraan dan medoid disimpan sebagai marker." },
+  ];
+  const conceptSteps = conceptRoot.querySelectorAll("[data-concept-step]");
+  const conceptArrows = conceptRoot.querySelectorAll("[data-concept-arrow]");
+  const conceptCaption = conceptRoot.querySelector("[data-concept-caption]");
+
+  window.Illus.bindConceptPlayer({
+    root: conceptRoot,
+    frames: conceptFrames,
+    render: function (_, current, t, index) {
+      conceptSteps.forEach(function (step) {
+        const stepIndex = Number(step.dataset.conceptStep);
+        step.classList.toggle("is-active", stepIndex === index);
+        step.classList.toggle("is-complete", stepIndex < index);
+      });
+      conceptArrows.forEach(function (arrow) {
+        arrow.classList.toggle("is-active", Number(arrow.dataset.conceptArrow) < index);
+      });
+      conceptCaption.innerHTML = current.caption;
+    },
+  });
+
+  let resizeTimer = null;
+  window.addEventListener("resize", function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () {
+      layout();
+      player.redraw();
+    }, 120);
+  });
+})();
+
+// ---------- Konsep perhitungan: haversine, min, dan rata-rata ----------
+(function () {
+  const JOBS = window.ILLUS_DATA.JOBS;
+  const VEHICLES = window.ILLUS_DATA.VEHICLES;
+  const K = VEHICLES.length;
+
+  // Memakai centroid awal yang sungguhan, bukan angka karangan, supaya hasilnya
+  // sama persis dengan animasi peta di atas halaman ini.
+  const centroids = window.IllusAlgo.selectInitialCentroids(JOBS, K);
+  const titik = JOBS[10];
+
+  // Semua langkah perantara haversine, bukan cuma hasil akhirnya.
+  function rinci(a, b) {
+    const lat1 = (a.latitude * Math.PI) / 180;
+    const lon1 = (a.longitude * Math.PI) / 180;
+    const lat2 = (b[0] * Math.PI) / 180;
+    const lon2 = (b[1] * Math.PI) / 180;
+    const dLat = lat2 - lat1;
+    const dLon = lon2 - lon1;
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+    const arc = 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+    return { lat1: lat1, lon1: lon1, lat2: lat2, lon2: lon2, dLat: dLat, dLon: dLon, h: h, arc: arc, km: 6371 * arc };
+  }
+
+  const detail = centroids.map(function (c) { return rinci(titik, c); });
+  const jarak = detail.map(function (d) { return d.km; });
+  const menang = jarak.indexOf(Math.min.apply(null, jarak));
+
+  const RAD = Math.PI / 180;
+  const d0 = detail[0];
+  const frames = [];
+
+  function f(v, n) { return v.toFixed(n === undefined ? 6 : n); }
+  function e(v) { return v.toExponential(4).replace("e-", "e−"); }
+  function neg(s) { return s.replace(/-/g, "−"); }
+  // pad kiri supaya tanda "=" tiap baris sejajar, seperti menulis di kertas
+  function sej(label, isi) { return label.padEnd(9) + isi; }
+
+  function rumus(teks) { return { teks: teks, jenis: "rumus" }; }
+  function isi(teks) { return { teks: teks, jenis: "isi" }; }
+  function hasil(teks) { return { teks: teks, jenis: "hasil" }; }
+  function catatan(teks) { return { teks: teks, jenis: "catatan" }; }
+  function barisJarak(batas, pemenangAktif) {
+    return detail.map(function (d, i) {
+      const label = "pusat " + (i + 1);
+      if (i > batas) return catatan(sej(label, "menunggu giliran"));
+      return (pemenangAktif && i === menang ? hasil : isi)(
+        sej(label, "→ " + f(d.km, 3) + " km")
+      );
+    });
+  }
+
+  const sinLat = Math.sin(d0.dLat / 2);
+  const sinLon = Math.sin(d0.dLon / 2);
+  const cos1 = Math.cos(d0.lat1);
+  const cos2 = Math.cos(d0.lat2);
+  const bagianA = sinLat * sinLat;
+  const bagianB = cos1 * cos2 * sinLon * sinLon;
+
+  frames.push({
+    judul: "Bahan yang dipakai",
+    math: [
+      rumus(sej("pickup", "= (" + neg(f(titik.latitude, 5)) + ",  " + f(titik.longitude, 5) + ")")),
+    ].concat(centroids.map(function (c, i) {
+      return isi(sej("pusat " + (i + 1), "= (" + neg(f(c[0], 5)) + ",  " + f(c[1], 5) + ")"));
+    })).concat([catatan("semuanya masih dalam derajat")]),
+    caption: "<strong>Satu pickup, empat centroid.</strong> Kita kerjakan dulu satu pasangan saja, " +
+      "yaitu pickup ke pusat 1. Gambarnya ada di bawah.",
+    code: { snippet: "assign", mark: ["for job in jobs:"],
+      why: "Loop ini mengambil satu pickup, lalu membandingkannya dengan seluruh centroid." },
+  });
+
+  frames.push({
+    judul: "Ganti satuan dulu: derajat ke radian",
+    math: [
+      rumus("1 lingkaran  = 360°  = 2π radian"),
+      isi("1 radian     = 180 / π  = " + f(180 / Math.PI, 2) + "°"),
+      rumus("radian = derajat × π / 180"),
+      catatan("rumus busur = jari-jari × sudut hanya benar kalau sudutnya radian"),
+    ],
+    caption: "<strong>Radian itu satuan sudut yang lain.</strong> Gambar di bawah memperlihatkan " +
+      "artinya: tali sepanjang jari-jari ditempelkan melengkung di pinggir lingkaran.",
+    code: { snippet: "haversine", mark: ["earth_radius_km = 6371.0"],
+      why: "Baris pertama menyimpan jari-jari bumi. Angka inilah yang nanti dikalikan dengan sudut." },
+    hold: 1800,
+    visual: "radian",
+  });
+
+  frames.push({
+    judul: "Ambil faktor konversinya",
+    math: [
+      rumus("360°       = 2π radian"),
+      isi("1°         = 2π / 360 radian"),
+      hasil("1°         = π / 180 radian"),
+      catatan("jadi setiap angka derajat cukup dikali π/180"),
+    ],
+    caption: "<strong>Ini asal rumusnya.</strong> Karena satu lingkaran penuh 360° sama dengan 2π radian, " +
+      "maka satu derajat bernilai π/180 radian.",
+    code: { snippet: "haversine", mark: ["lat1 = math.radians(latitude_a)"],
+      why: "<code>math.radians(x)</code> sama dengan <code>x * math.pi / 180</code>." },
+    hold: 1800,
+    visual: "convertFactor",
+  });
+
+  frames.push({
+    judul: "Contoh satu angka: latitude pickup",
+    math: [
+      rumus(sej("lat₁", "= " + neg(f(titik.latitude, 5)) + "°")),
+      isi(sej("", "= " + neg(f(titik.latitude, 5)) + " × π / 180")),
+      isi(sej("", "= " + neg(f(titik.latitude, 5)) + " × " + f(Math.PI / 180, 8))),
+      hasil(sej("", "= " + neg(f(d0.lat1)) + " radian")),
+    ],
+    caption: "<strong>Satu angka diproses pelan-pelan.</strong> Tanda minus tetap ikut, karena latitude Bali " +
+      "berada di selatan ekuator.",
+    code: { snippet: "haversine", mark: ["lat1 = math.radians(latitude_a)"],
+      why: "Baris ini mengubah latitude pickup dari derajat menjadi radian." },
+    hold: 2000,
+    visual: "convertOne",
+  });
+
+  frames.push({
+    judul: "Ubah empat angka untuk pasangan pertama",
+    math: [
+      isi(sej("lat₁", "= " + neg(f(titik.latitude, 5)) + " × π/180  = " + neg(f(d0.lat1)))),
+      isi(sej("lon₁", "= " + f(titik.longitude, 5) + " × π/180  = " + f(d0.lon1))),
+      isi(sej("lat₂", "= " + neg(f(centroids[0][0], 5)) + " × π/180  = " + neg(f(d0.lat2)))),
+      isi(sej("lon₂", "= " + f(centroids[0][1], 5) + " × π/180  = " + f(d0.lon2))),
+    ],
+    caption: "<strong>Empat angka = lat/lon pickup + lat/lon pusat 1.</strong> Ini baru satu pasangan, " +
+      "bukan empat centroid sekaligus. Nanti langkah yang sama diulang ke pusat 2, 3, dan 4.",
+    code: { snippet: "haversine", mark: ["lat1 = math.radians(latitude_a)", "lon2 = math.radians(longitude_b)"],
+      why: "<code>math.radians</code> mengerjakan perkalian tadi." },
+    visual: "convertAll",
+  });
+
+  frames.push({
+    judul: "Selisih utara-selatan",
+    math: [
+      rumus(sej("Δlat", "= lat₂ − lat₁")),
+      isi(sej("", "= " + neg(f(d0.lat2)) + " − (" + neg(f(d0.lat1)) + ")")),
+      hasil(sej("", "= " + f(d0.dLat, 8))),
+    ],
+    caption: "<strong>Kurangkan saja.</strong> Di gambar bawah, ini kaki tegak segitiganya.",
+    code: { snippet: "haversine", mark: ["delta_lat = lat2 - lat1"],
+      why: "Satu baris pengurangan." },
+    visual: "deltaLat",
+  });
+
+  frames.push({
+    judul: "Selisih timur-barat",
+    math: [
+      rumus(sej("Δlon", "= lon₂ − lon₁")),
+      isi(sej("", "= " + f(d0.lon2) + " − " + f(d0.lon1))),
+      hasil(sej("", "= " + f(d0.dLon, 8))),
+    ],
+    caption: "<strong>Sama persis caranya.</strong> Di gambar bawah, ini kaki datarnya.",
+    code: { snippet: "haversine", mark: ["delta_lon = lon2 - lon1"],
+      why: "Pasangan dari baris sebelumnya." },
+    visual: "deltaLon",
+  });
+
+  frames.push({
+    judul: "Bagian A: sumbangan utara-selatan",
+    math: [
+      rumus(sej("A", "= sin²(Δlat / 2)")),
+      isi(sej("", "= sin²(" + f(d0.dLat, 8) + " / 2)")),
+      isi(sej("", "= sin²(" + f(d0.dLat / 2, 8) + ")")),
+      isi(sej("", "= (" + f(sinLat, 8) + ")²")),
+      hasil(sej("", "= " + e(bagianA))),
+      catatan("e−8 artinya nol koma tujuh nol, lalu angkanya"),
+    ],
+    caption: "<strong>Bagi dua, ambil sinus, kuadratkan.</strong> Hasilnya sangat kecil karena jaraknya " +
+      "cuma beberapa kilometer di bumi yang jari-jarinya 6371 km.",
+    code: { snippet: "haversine", mark: ["math.sin(delta_lat / 2) ** 2"],
+      why: "<code>** 2</code> artinya dipangkatkan dua." },
+    hold: 2000,
+    visual: "partA",
+  });
+
+  frames.push({
+    judul: "Bagian B: sumbangan timur-barat",
+    math: [
+      rumus(sej("B", "= cos(lat₁) × cos(lat₂) × sin²(Δlon / 2)")),
+      isi(sej("", "= " + f(cos1) + " × " + f(cos2) + " × sin²(" + f(d0.dLon / 2, 8) + ")")),
+      isi(sej("", "= " + f(cos1) + " × " + f(cos2) + " × " + e(sinLon * sinLon))),
+      hasil(sej("", "= " + e(bagianB))),
+      catatan("cos hampir 1 karena Bali dekat ekuator; di kutub bisa 0.2"),
+    ],
+    caption: "<strong>Sama seperti A, tapi dikalikan dua buah cos.</strong> Itu koreksi karena garis " +
+      "bujur menyempit menjauhi ekuator.",
+    code: { snippet: "haversine", mark: ["+ math.cos(lat1) * math.cos(lat2) * math.sin(delta_lon / 2) ** 2"],
+      why: "Perhatikan tandanya <strong>plus</strong>. Kalau minus, akar pada baris berikutnya bisa menerima bilangan negatif dan melempar error." },
+    hold: 2200,
+    visual: "partB",
+  });
+
+  frames.push({
+    judul: "Jumlahkan",
+    math: [
+      rumus(sej("a", "= A + B")),
+      isi(sej("", "= " + e(bagianA) + " + " + e(bagianB))),
+      hasil(sej("", "= " + e(d0.h))),
+      catatan("bukan jarak, bukan sudut, cuma angka antara 0 dan 1"),
+    ],
+    caption: "<strong>Ini yang disebut nilai a.</strong> Kalau dua titiknya sama persis, a bernilai 0. " +
+      "Kalau berlawanan sisi bumi, a bernilai 1.",
+    code: { snippet: "haversine", mark: ["haversine = ("],
+      why: "Kedua bagian dijumlahkan dan disimpan ke variabel <code>haversine</code>." },
+    visual: "sum",
+  });
+
+  frames.push({
+    judul: "Ubah a jadi sudut",
+    math: [
+      rumus(sej("arc", "= 2 × atan2( √a , √(1−a) )")),
+      isi(sej("", "= 2 × atan2( " + e(Math.sqrt(d0.h)) + " , " + f(Math.sqrt(1 - d0.h), 8) + " )")),
+      isi(sej("", "= 2 × " + f(d0.arc / 2, 8))),
+      hasil(sej("", "= " + f(d0.arc, 8) + " radian")),
+    ],
+    caption: "<strong>Sekarang baru jadi sudut.</strong> <code>atan2</code> dipilih daripada " +
+      "<code>asin</code> karena tetap akurat untuk titik yang berjauhan.",
+    code: { snippet: "haversine", mark: ["arc = 2 * math.atan2("],
+      why: "Keluarannya sudut di pusat bumi, satuannya radian." },
+    hold: 1800,
+    visual: "arc",
+  });
+
+  frames.push({
+    judul: "Sudut jadi kilometer",
+    math: [
+      rumus(sej("jarak", "= R × arc")),
+      isi(sej("", "= 6371.0 × " + f(d0.arc, 8))),
+      hasil(sej("", "= " + f(d0.km, 3) + " km")),
+      catatan("inilah rumus busur = jari-jari × sudut"),
+    ],
+    caption: "<strong>Kalikan, selesai.</strong> Jarak pickup ke pusat 1 adalah " + f(d0.km, 2) + " km.",
+    code: { snippet: "haversine", mark: ["return earth_radius_km * arc"],
+      why: "Satu baris terakhir. Seluruh fungsi tadi memang cuma mencari sudut, lalu mengalikannya." },
+    hold: 1800,
+    visual: "km",
+  });
+
+  detail.forEach(function (d, i) {
+    frames.push({
+      judul: "Haversine ke pusat " + (i + 1),
+      math: barisJarak(i, false).concat([
+        catatan("pickup yang sama diukur ke centroid " + (i + 1) + " dari " + K)
+      ]),
+      caption: "<strong>Panggilan Haversine ke-" + (i + 1) + ".</strong> Sistem belum memilih cluster; " +
+        "dia baru mengumpulkan angka jarak dari pickup ini ke setiap pusat.",
+      code: { snippet: "assign", mark: ["key=lambda idx: _haversine_distance_km("],
+        why: "Saat <code>min()</code> mengecek kandidat centroid, fungsi jarak ini dipanggil berulang: satu kali untuk setiap pusat." },
+      compareUntil: i,
+    });
+  });
+
+  frames.push({
+    judul: "Pilih yang terkecil",
+    math: [
+      rumus("min( " + detail.map(function (d) { return f(d.km, 3); }).join(" , ") + " )"),
+      hasil(sej("", "= " + f(detail[menang].km, 3) + " km")),
+      hasil(titik.job_code + " → cluster " + (menang + 1)),
+    ],
+    caption: "<strong><code>min()</code> yang memutuskan.</strong> Haversine tidak memutuskan apa pun, " +
+      "dia cuma memasok angkanya.",
+    code: { snippet: "assign", mark: ["nearest_index = min(", "grouped[nearest_index].append(job)"],
+      why: "Keputusan sebenarnya ada di <code>min</code>." },
+    hold: 1800,
+  });
+
+  const anggota = JOBS.filter(function (j) {
+    return window.IllusAlgo.assignJobsToNearestCentroid([j], centroids)[0] === menang;
+  });
+  const totalLat = anggota.reduce(function (s, j) { return s + j.latitude; }, 0);
+  const totalLon = anggota.reduce(function (s, j) { return s + j.longitude; }, 0);
+
+  frames.push({
+    judul: "Geser pusat ke rata-rata",
+    math: [
+      rumus(sej("pusat", "= ( Σlat / n ,  Σlon / n )")),
+      isi(sej("n", "= " + anggota.length + " anggota")),
+      isi(sej("", "= ( " + neg(f(totalLat, 4)) + " / " + anggota.length + " ,  " +
+        f(totalLon, 4) + " / " + anggota.length + " )")),
+      hasil(sej("", "= ( " + neg(f(totalLat / anggota.length, 5)) + " ,  " +
+        f(totalLon / anggota.length, 5) + " )")),
+      catatan("rata-rata biasa, bukan haversine"),
+    ],
+    caption: "<strong>Jumlahkan lalu bagi.</strong> Karena pusat bergeser, sebagian pickup jadi lebih " +
+      "dekat ke pusat tetangga, sehingga tahap assign berikutnya akan mengubah beberapa warna.",
+    code: { snippet: "recompute", mark: ["latitude = sum(", "longitude = sum("],
+      why: "Di sinilah centroid bisa jatuh di tempat yang tidak ada pickup-nya, bahkan di laut. Karena itu marker peta memakai medoid." },
+    hold: 2200,
+  });
+
+  const board = document.getElementById("calc-board");
+  const codeEl = document.getElementById("calc-code");
+  const captionEl = document.getElementById("calc-caption");
+
+  // Kanvas di bawah papan angka. Gambarnya ikut terbentuk mengikuti langkah,
+  // supaya angka di atas selalu punya padanan visual.
+  const gambar = document.getElementById("calc-canvas");
+  let vw = null;
+  let vp = null;
+  let visualOffsetX = 0;
+
+  let vpDekat = null;
+
+  function layoutGambar() {
+    const boardWidth = board.getBoundingClientRect().width || gambar.clientWidth * 0.36;
+    visualOffsetX = gambar.clientWidth > 760 ? Math.min(
+      Math.round(gambar.clientWidth * 0.52),
+      Math.ceil(boardWidth + 64)
+    ) : 0;
+    const tinggi = Math.max(300, Math.min(380, Math.round(gambar.clientWidth * 0.42)));
+    vw = window.Illus.fitCanvas(gambar, tinggi);
+    const semua = [titik].concat(centroids.map(function (c) {
+      return { latitude: c[0], longitude: c[1] };
+    }));
+    vp = buatProjectorVisual(semua, 56);
+    // Saat menghitung satu pasangan, pickup dan centroid 1 saja yang dimuat,
+    // supaya kedua kaki segitiganya besar dan labelnya tidak bertumpuk.
+    vpDekat = buatProjectorVisual([titik, { latitude: centroids[0][0], longitude: centroids[0][1] }], 92);
+  }
+
+  function buatProjectorVisual(points, pad) {
+    const lebarVisual = Math.max(260, vw.width - visualOffsetX);
+    const dasar = window.Illus.makeProjector(points, lebarVisual, vw.height, pad);
+    function project(latitude, longitude) {
+      const p = dasar(latitude, longitude);
+      return [p[0] + visualOffsetX, p[1]];
+    }
+    project.bounds = dasar.bounds;
+    return project;
+  }
+
+  function xVisual(fraksi) {
+    return visualOffsetX + (vw.width - visualOffsetX) * fraksi;
+  }
+
+  function titikPusat(ctx, x, y, warna, isi) {
+    ctx.fillStyle = warna;
+    ctx.beginPath();
+    ctx.arc(x, y, 7, 0, Math.PI * 2);
+    ctx.fill();
+    if (isi) {
+      ctx.fillStyle = window.Illus.cssVar("--map-bg");
+      ctx.font = "600 10px -apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(isi, x, y + 0.5);
+    }
+  }
+
+  function belahKetupat(ctx, x, y, warna, tebal) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = warna;
+    ctx.strokeStyle = window.Illus.cssVar("--map-bg");
+    ctx.lineWidth = tebal ? 3 : 2;
+    ctx.beginPath();
+    ctx.rect(-7, -7, 14, 14);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function gambarRadian(ctx, t) {
+    const cx = xVisual(0.5);
+    const cy = vw.height / 2 + 8;
+    const r = Math.min(vw.height * 0.34, 82);
+    const progress = window.Illus.easeInOut(Math.min(1, t * 1.15));
+    const sudut = progress;
+    const ujungX = cx + r * Math.cos(sudut);
+    const ujungY = cy - r * Math.sin(sudut);
+
+    ctx.strokeStyle = window.Illus.cssVar("--border-strong");
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = window.Illus.cssVar("--coral");
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + r, cy); ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(ujungX, ujungY);
+    ctx.stroke();
+
+    ctx.strokeStyle = window.Illus.cssVar("--teal");
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, -sudut, 0);
+    ctx.stroke();
+
+    ctx.fillStyle = window.Illus.cssVar("--teal");
+    ctx.beginPath();
+    ctx.arc(ujungX, ujungY, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (progress > 0.55) {
+      ctx.globalAlpha = Math.min(1, (progress - 0.55) / 0.45);
+      ctx.strokeStyle = window.Illus.cssVar("--teal");
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 4]);
+      ctx.beginPath();
+      ctx.moveTo(ujungX, ujungY);
+      ctx.lineTo(cx + r + 3, cy - r * 0.62);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+    }
+
+    ctx.font = "12px -apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = window.Illus.cssVar("--coral");
+    ctx.fillText("jari-jari", cx + r / 2, cy + 14);
+    ctx.fillStyle = window.Illus.cssVar("--teal");
+    ctx.fillText("busur sepanjang jari-jari", cx + r + 6, cy - r * 0.62);
+    ctx.fillStyle = window.Illus.cssVar("--text-secondary");
+    ctx.fillText("sudutnya = 1 radian", cx - 28, cy - 22);
+  }
+
+  function panah(ctx, x1, y1, x2, y2, warna, progress) {
+    const p = window.Illus.easeInOut(progress === undefined ? 1 : progress);
+    const ex = x1 + (x2 - x1) * p;
+    const ey = y1 + (y2 - y1) * p;
+    const angle = Math.atan2(y2 - y1, x2 - x1);
+    ctx.strokeStyle = warna;
+    ctx.fillStyle = warna;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(ex, ey);
+    ctx.stroke();
+    if (p > 0.92) {
+      ctx.beginPath();
+      ctx.moveTo(x2, y2);
+      ctx.lineTo(x2 - 8 * Math.cos(angle - 0.45), y2 - 8 * Math.sin(angle - 0.45));
+      ctx.lineTo(x2 - 8 * Math.cos(angle + 0.45), y2 - 8 * Math.sin(angle + 0.45));
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  function teksTengah(ctx, text, x, y, warna, besar) {
+    ctx.fillStyle = warna;
+    const visualWidth = vw.width - visualOffsetX;
+    const ukuran = visualWidth < 430 ? (besar ? 11 : 9.5) : (besar ? 13 : 11.5);
+    ctx.font = (besar ? "600 " : "") + ukuran + "px " +
+      "-apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, x, y);
+  }
+
+  function gambarKonversi(ctx, mode, t) {
+    const warna = window.Illus.cssVar("--text-secondary");
+    const utama = window.Illus.cssVar("--text-primary");
+    const teal = window.Illus.cssVar("--teal");
+    const coral = window.Illus.cssVar("--coral");
+    const accent = window.Illus.cssVar("--accent");
+    const surface = window.Illus.cssVar("--surface-1");
+    const tengahY = vw.height / 2;
+
+    if (mode === "convertFactor") {
+      const cx = xVisual(0.28);
+      const cy = tengahY + 4;
+      const r = Math.min(70, vw.height * 0.31);
+      const sweep = window.Illus.easeInOut(t);
+      ctx.strokeStyle = window.Illus.cssVar("--border-strong");
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = teal;
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * sweep); ctx.stroke();
+      teksTengah(ctx, "360°", cx, cy - 10, utama, true);
+      teksTengah(ctx, "2π radian", cx, cy + 14, teal, true);
+
+      const x = xVisual(0.62);
+      teksTengah(ctx, "360° = 2π radian", x, cy - 38, utama, true);
+      panah(ctx, x - 92, cy - 12, x + 92, cy - 12, warna, Math.max(0, (t - 0.15) / 0.35));
+      teksTengah(ctx, "bagi dua sisi dengan 360", x, cy + 8, warna, false);
+      teksTengah(ctx, "1° = π / 180 radian", x, cy + 38, accent, true);
+      return;
+    }
+
+    if (mode === "convertOne") {
+      const y = tengahY;
+      const p1 = [xVisual(0.14), y];
+      const p2 = [xVisual(0.48), y];
+      const p3 = [xVisual(0.82), y];
+      window.Illus.drawChip(ctx, p1[0], p1[1], neg(f(titik.latitude, 5)) + "°", surface, coral);
+      window.Illus.drawChip(ctx, p2[0], p2[1], "× π / 180", surface, accent);
+      window.Illus.drawChip(ctx, p3[0], p3[1], neg(f(d0.lat1)) + " rad", surface, teal);
+      panah(ctx, p1[0] + 58, y, p2[0] - 64, y, warna, Math.min(1, t * 1.6));
+      panah(ctx, p2[0] + 64, y, p3[0] - 72, y, warna, Math.max(0, (t - 0.35) / 0.65));
+      const dotProgress = window.Illus.easeInOut(t);
+      const via = dotProgress < 0.5 ? dotProgress / 0.5 : (dotProgress - 0.5) / 0.5;
+      const sx = dotProgress < 0.5
+        ? window.Illus.lerp(p1[0] + 35, p2[0] - 45, via)
+        : window.Illus.lerp(p2[0] + 45, p3[0] - 50, via);
+      ctx.fillStyle = teal;
+      ctx.beginPath(); ctx.arc(sx, y - 24, 4, 0, Math.PI * 2); ctx.fill();
+      teksTengah(ctx, "derajat", p1[0], y + 38, warna, false);
+      teksTengah(ctx, "faktor tetap", p2[0], y + 38, warna, false);
+      teksTengah(ctx, "dipakai rumus", p3[0], y + 38, warna, false);
+      return;
+    }
+
+    const rows = [
+      ["lat1", neg(f(titik.latitude, 5)) + "°", neg(f(d0.lat1))],
+      ["lon1", f(titik.longitude, 5) + "°", f(d0.lon1)],
+      ["lat2", neg(f(centroids[0][0], 5)) + "°", neg(f(d0.lat2))],
+      ["lon2", f(centroids[0][1], 5) + "°", f(d0.lon2)],
+    ];
+    const startY = Math.max(42, tengahY - 70);
+    rows.forEach(function (row, i) {
+      const local = Math.max(0, Math.min(1, t * 1.4 - i * 0.18));
+      const y = startY + i * 40;
+      ctx.globalAlpha = 0.28 + 0.72 * local;
+      teksTengah(ctx, row[0], xVisual(0.06), y, utama, true);
+      window.Illus.drawChip(ctx, xVisual(0.24), y, row[1], surface, coral);
+      panah(ctx, xVisual(0.36), y, xVisual(0.44), y, warna, local);
+      window.Illus.drawChip(ctx, xVisual(0.53), y, "× π/180", surface, accent);
+      panah(ctx, xVisual(0.65), y, xVisual(0.72), y, warna, local);
+      window.Illus.drawChip(ctx, xVisual(0.84), y, row[2], surface, teal);
+      ctx.globalAlpha = 1;
+    });
+  }
+
+  function gambarLangkah(index, t, frame) {
+    const ctx = vw.ctx;
+    ctx.clearRect(0, 0, vw.width, vw.height);
+    ctx.fillStyle = window.Illus.cssVar("--map-bg");
+    ctx.fillRect(0, 0, vw.width, vw.height);
+
+    const visual = frame && frame.visual;
+    if (visual === "radian") { gambarRadian(ctx, t); return; }
+    if (visual === "convertFactor" || visual === "convertOne" || visual === "convertAll") {
+      gambarKonversi(ctx, visual, t);
+      return;
+    }
+
+    // Frame-frame berikut membahas satu pasangan saja, jadi dizoom.
+    const dekat = ["deltaLat", "deltaLon", "partA", "partB", "sum", "arc", "km"].indexOf(visual) >= 0;
+    const sedangBanding = frame && typeof frame.compareUntil === "number";
+    const frameMin = index === frames.length - 2;
+    const frameRataRata = index === frames.length - 1;
+    const proj = dekat ? vpDekat : vp;
+    window.Illus.drawGeoGrid(ctx, vw, proj);
+    const p = proj(titik.latitude, titik.longitude);
+    const c = centroids.map(function (x) { return proj(x[0], x[1]); });
+    const sudut = proj(centroids[0][0], titik.longitude);
+
+    if (dekat) {
+      ctx.fillStyle = window.Illus.cssVar("--text-muted");
+      ctx.font = "11px -apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText("diperbesar: hanya pickup dan Centroid 1", visualOffsetX + 14, 24);
+    }
+
+    // Kaki tegak = delta_lat, kaki datar = delta_lon.
+    function kaki(dari, ke, warna, tebal, label, geser) {
+      ctx.strokeStyle = warna;
+      ctx.lineWidth = tebal;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath(); ctx.moveTo(dari[0], dari[1]); ctx.lineTo(ke[0], ke[1]); ctx.stroke();
+      ctx.setLineDash([]);
+      if (!label) return;
+
+      const tengahX = (dari[0] + ke[0]) / 2;
+      const tengahY = (dari[1] + ke[1]) / 2;
+      const panjang = Math.hypot(ke[0] - dari[0], ke[1] - dari[1]);
+      // Kaki yang terlalu pendek tidak muat menampung label di tengahnya,
+      // jadi labelnya digeser ke samping dan disambung garis penunjuk.
+      const jauh = panjang < 56;
+      const lx = jauh ? tengahX + (geser || 84) : tengahX;
+      const ly = jauh ? tengahY - 18 : tengahY;
+      if (jauh) {
+        ctx.strokeStyle = warna;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([2, 3]);
+        ctx.beginPath();
+        ctx.moveTo(tengahX + 4, tengahY);
+        ctx.lineTo(lx - 26, ly);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      window.Illus.drawChip(ctx, lx, ly, label, window.Illus.cssVar("--surface-1"), warna);
+    }
+
+    const abu = window.Illus.cssVar("--text-muted");
+    const tegakAktif = ["deltaLat", "partA", "sum"].indexOf(visual) >= 0;
+    const datarAktif = ["deltaLon", "partB", "sum"].indexOf(visual) >= 0;
+    const tampilTegak = ["deltaLat", "deltaLon", "partA", "partB", "sum"].indexOf(visual) >= 0;
+    const tampilDatar = ["deltaLon", "partB", "sum"].indexOf(visual) >= 0;
+
+    if (tampilTegak) {
+      kaki(p, sudut, tegakAktif ? window.Illus.cssVar("--c1") : abu, tegakAktif ? 2.5 : 1,
+        "delta_lat");
+      if (tampilDatar) {
+        kaki(sudut, c[0], datarAktif ? window.Illus.cssVar("--c2") : abu, datarAktif ? 2.5 : 1,
+          "delta_lon", 110);
+      }
+    }
+
+    if (visual === "arc" || visual === "km") {
+      ctx.strokeStyle = window.Illus.cssVar("--teal");
+      ctx.lineWidth = visual === "km" ? 3 : 1.5;
+      ctx.beginPath();
+      ctx.moveTo(p[0], p[1]);
+      const ujung = visual === "km" ? t : 1;
+      ctx.lineTo(p[0] + (c[0][0] - p[0]) * ujung, p[1] + (c[0][1] - p[1]) * ujung);
+      ctx.stroke();
+      if (visual === "km" && t > 0.6) {
+        window.Illus.drawChip(ctx, (p[0] + c[0][0]) / 2, (p[1] + c[0][1]) / 2 - 14,
+          detail[0].km.toFixed(2) + " km",
+          window.Illus.cssVar("--surface-1"), window.Illus.cssVar("--teal"));
+      }
+    }
+
+    if (sedangBanding || frameMin) {
+      const sampai = sedangBanding ? frame.compareUntil : detail.length - 1;
+      detail.forEach(function (d, i) {
+        if (i > sampai) return;
+        const juara = frameMin && i === menang;
+        const pudar = frameMin && i !== menang;
+        const sedangDihitung = sedangBanding && i === sampai;
+        const ujung = sedangDihitung ? window.Illus.easeInOut(t) : 1;
+        ctx.globalAlpha = pudar ? 0.3 : 1;
+        ctx.strokeStyle = juara || sedangDihitung ? window.Illus.clusterColor(i) : abu;
+        ctx.lineWidth = juara || sedangDihitung ? 3 : 1.2;
+        ctx.beginPath();
+        ctx.moveTo(p[0], p[1]);
+        ctx.lineTo(p[0] + (c[i][0] - p[0]) * ujung, p[1] + (c[i][1] - p[1]) * ujung);
+        ctx.stroke();
+        if (sedangDihitung && t < 0.55) {
+          ctx.globalAlpha = 1;
+          return;
+        }
+        window.Illus.drawChip(ctx, (p[0] + c[i][0]) / 2, (p[1] + c[i][1]) / 2,
+          d.km.toFixed(1) + " km", window.Illus.cssVar("--surface-1"),
+          juara || sedangDihitung ? window.Illus.clusterColor(i) : abu);
+        ctx.globalAlpha = 1;
+      });
+    }
+
+    c.forEach(function (q, i) {
+      const disorot = (dekat && i === 0) ||
+        (sedangBanding && i === frame.compareUntil) ||
+        (frameMin && i === menang);
+      belahKetupat(ctx, q[0], q[1], disorot ? window.Illus.clusterColor(i) : abu, disorot);
+    });
+
+    if (frameRataRata) {
+      const anggotaLokal = JOBS.filter(function (j) {
+        return window.IllusAlgo.assignJobsToNearestCentroid([j], centroids)[0] === menang;
+      });
+      const rata = window.Illus.averageCoordinate(anggotaLokal);
+      const lama = c[menang];
+      const barunya = vp(rata[0], rata[1]);
+      const kini = [window.Illus.lerp(lama[0], barunya[0], t), window.Illus.lerp(lama[1], barunya[1], t)];
+      anggotaLokal.forEach(function (j) {
+        const q = vp(j.latitude, j.longitude);
+        ctx.fillStyle = window.Illus.clusterColor(menang);
+        ctx.globalAlpha = 0.45;
+        ctx.beginPath(); ctx.arc(q[0], q[1], 4, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
+      });
+      belahKetupat(ctx, kini[0], kini[1], window.Illus.clusterColor(menang), true);
+      window.Illus.drawChip(ctx, kini[0], kini[1] - 20, "centroid baru",
+        window.Illus.cssVar("--surface-1"), window.Illus.cssVar("--text-primary"));
+    }
+
+    titikPusat(ctx, p[0], p[1], window.Illus.cssVar("--coral"), "");
+    window.Illus.drawChip(ctx, p[0], p[1] + 20, titik.job_code,
+      window.Illus.cssVar("--surface-1"), window.Illus.cssVar("--coral"));
+  }
+
+  function render(_, sekarang, t, index) {
+    // Baris muncul satu per satu mengikuti t, seperti menulis di papan.
+    const tampil = Math.max(1, Math.ceil(sekarang.math.length * Math.min(t * 1.25, 1)));
+    board.innerHTML =
+      '<div class="calc-title">' + sekarang.judul + "</div>" +
+      '<div class="math">' +
+      sekarang.math.map(function (baris, i) {
+        const kelas = ["math-line", baris.jenis];
+        if (i >= tampil) kelas.push("belum");
+        else if (i === tampil - 1 && t < 1) kelas.push("masuk");
+        return '<div class="' + kelas.join(" ") + '">' + baris.teks + "</div>";
+      }).join("") +
+      "</div>";
+    gambarLangkah(index, t, sekarang);
+  }
+
+  document.getElementById("calc-legend").innerHTML =
+    '<span><i style="background:' + window.Illus.cssVar("--coral") + '"></i>pickup ' + titik.job_code + "</span>" +
+    "<span>Belah ketupat = centroid</span>" +
+    '<span><i style="background:' + window.Illus.cssVar("--c1") + '"></i>delta_lat</span>' +
+    '<span><i style="background:' + window.Illus.cssVar("--c2") + '"></i>delta_lon</span>' +
+    "<span>X = longitude/bujur · Y = latitude/lintang</span>" +
+    "<span>Gambar terbentuk mengikuti langkah di atas</span>";
+
+  layoutGambar();
+
+  let controls = null;
+  const player = window.Illus.createPlayer({
+    frames: frames,
+    holdMs: 1400,
+    render: render,
+    onChange: function (frame, index) {
+      captionEl.innerHTML = frame.caption;
+      if (frame.code) {
+        window.Illus.renderCode(codeEl, frame.code.snippet, frame.code.mark, frame.code.why);
+      }
+      if (controls) controls.sync(index);
+    },
+  });
+  controls = window.Illus.bindControls(player, document.getElementById("stage-hitung"));
+  player.reset();
+
+  let ukurUlang = null;
+  window.addEventListener("resize", function () {
+    clearTimeout(ukurUlang);
+    ukurUlang = setTimeout(function () { layoutGambar(); player.redraw(); }, 120);
+  });
+})();
+</script>
+</body>
+</html>

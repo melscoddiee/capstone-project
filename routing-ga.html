@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Routing GA mencari urutan — ilustrasi</title>
+<link rel="stylesheet" href="assets/base.css?v=20260723063207">
+<style>
+.chart{margin:1rem 0 0; background:var(--surface-2); border-radius:10px; padding:.6rem}
+.chart canvas{background:transparent}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="topbar"><a class="back" href="index.html">&larr; Semua modul</a> <span style="color:var(--text-muted)">/</span> <a class="back" href="route.html">Modul route</a></div>
+
+<header class="page">
+  <h1>GA menyusun urutan rute</h1>
+  <p class="lede">Satu cluster sudah terbentuk. Sekarang pertanyaannya berubah: pickup-nya dikunjungi
+  dengan urutan apa supaya objective perjalanan paling kecil? Di produksi objective-nya durasi OSRM ketika
+  tersedia; ilustrasi offline ini memakai jarak Haversine.</p>
+</header>
+
+<div class="stage">
+  <div class="split">
+    <div class="split-main">
+      <canvas id="stage"></canvas>
+      <div class="chart"><canvas id="chart"></canvas></div>
+      <div class="legend" id="legend"></div>
+    </div>
+    <aside class="codepanel" id="codepanel"></aside>
+  </div>
+
+  <div class="controls" id="controls">
+    <button class="primary" data-play>Putar</button>
+    <button data-prev>&larr; Mundur</button>
+    <button data-next>Maju &rarr;</button>
+    <button data-reset>Ulang</button>
+    <span class="spacer"></span>
+    <span class="speed">Kecepatan
+      <input type="range" data-speed min="0.5" max="3" step="0.5" value="1">
+      <span data-speed-label>1.0x</span>
+    </span>
+  </div>
+
+  <input class="scrub" type="range" data-scrub min="0" value="0" step="1" aria-label="Geser langkah">
+
+  <div class="status" id="status"></div>
+  <div class="caption" id="caption"></div>
+</div>
+
+<p class="codestamp" id="codestamp"></p>
+
+<section class="concept-section" id="konsep-routing-ga">
+  <h2>Konsep GA untuk routing</h2>
+  <p class="concept-intro">Siklus evolusinya sama dengan GA pada umumnya, tetapi bentuk chromosome harus
+  sesuai masalah. Pada routing, chromosome adalah <strong>permutasi urutan pickup dalam satu rute</strong>.
+  Setiap pickup harus muncul tepat satu kali.</p>
+
+  <div class="gene-demo">
+    <div class="gene-title"><strong>Chromosome Routing GA:</strong> dibaca dari kiri ke kanan sebagai urutan kunjungan.</div>
+    <div class="gene-strip" aria-label="Contoh chromosome routing GA">
+      <div class="gene" data-pickup="PU-03"><div class="value">PU-03</div><div class="label">stop 1</div></div>
+      <div class="gene" data-pickup="PU-01"><div class="value">PU-01</div><div class="label">stop 2</div></div>
+      <div class="gene" data-pickup="PU-04"><div class="value">PU-04</div><div class="label">stop 3</div></div>
+      <div class="gene" data-pickup="PU-02"><div class="value">PU-02</div><div class="label">stop 4</div></div>
+    </div>
+    <div class="concept-legend" aria-label="Legenda chromosome routing">
+      <span><i class="moved"></i>Pickup berubah posisi</span>
+      <span>Nomor stop selalu dibaca dari kiri ke kanan</span>
+    </div>
+  </div>
+
+  <div class="concept-flow" aria-label="Alur routing GA pada sistem">
+    <div class="concept-step" data-concept-step="0"><div class="k">Seed</div><div class="v">Nearest neighbor + 2-opt</div></div>
+    <div class="concept-arrow" data-concept-arrow="0" aria-hidden="true">&rarr;</div>
+    <div class="concept-step" data-concept-step="1"><div class="k">Evolution</div><div class="v">Tournament, ordered crossover, swap mutation</div></div>
+    <div class="concept-arrow" data-concept-arrow="1" aria-hidden="true">&rarr;</div>
+    <div class="concept-step" data-concept-step="2"><div class="k">Guard</div><div class="v">Pilih min(GA+2-opt, NN+2-opt)</div></div>
+    <div class="concept-arrow" data-concept-arrow="2" aria-hidden="true">&rarr;</div>
+    <div class="concept-step" data-concept-step="3"><div class="k">Intensify</div><div class="v">Or-opt, exact window, lalu 2-opt</div></div>
+  </div>
+
+  <div class="concept-controls" aria-label="Kontrol animasi konsep Routing GA">
+    <button class="primary" data-concept-play>Putar konsep</button>
+    <button data-concept-prev>&larr; Mundur</button>
+    <button data-concept-next>Maju &rarr;</button>
+    <button data-concept-reset>Ulang</button>
+    <span class="concept-status" data-concept-status aria-live="polite"></span>
+  </div>
+  <div class="concept-caption" data-concept-caption aria-live="polite"></div>
+
+  <div class="compare-wrap">
+    <table class="compare-table">
+      <thead><tr><th>Aspek</th><th>GA basic</th><th>Routing GA sistem ini</th></tr></thead>
+      <tbody>
+        <tr><td>Gene</td><td>Satu unit keputusan.</td><td>ID/index pickup.</td></tr>
+        <tr><td>Chromosome</td><td>Representasi satu kandidat solusi.</td><td>Permutasi semua pickup dalam satu cluster.</td></tr>
+        <tr><td>Objective</td><td>Nilai yang diminimalkan atau dimaksimalkan.</td><td>Durasi OSRM pada produksi; jarak pada Haversine fallback.</td></tr>
+        <tr><td>Seed</td><td>Dapat seluruhnya acak.</td><td>Satu seed kuat dari nearest neighbor + 2-opt, sisanya diacak.</td></tr>
+        <tr><td>Pengaman</td><td>Tidak selalu memiliki baseline.</td><td>GA hanya dipilih jika tidak kalah dari baseline NN + 2-opt.</td></tr>
+        <tr><td>Final repair</td><td>Biasanya berhenti pada hasil GA.</td><td>Ditambah hybrid local search hingga empat putaran.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<h2>Kenapa butuh GA, bukan langsung urut saja</h2>
+<p>Mengurutkan kunjungan itu masalah Travelling Salesman. Untuk 14 pickup, jumlah urutan yang mungkin
+adalah 14 faktorial, sekitar 87 miliar. Tidak mungkin dicoba semua. Jadi yang dipakai adalah pendekatan
+bertingkat: cari solusi lumayan dengan cepat, lalu perbaiki terus.</p>
+
+<h3>Tahap 1 — nearest neighbor</h3>
+<p>Mulai dari depot, selalu ambil titik dengan objective cost terkecil berikutnya. Pada OSRM ini berarti
+durasi tercepat; pada fallback berarti jarak terdekat. Metode ini sangat cepat, hasilnya lumayan, tapi punya
+kelemahan khas: titik yang terlewat di awal harus disambangi belakangan, jadi ada satu lompatan panjang
+di ujung rute.</p>
+
+<h3>Tahap 2 — 2-opt</h3>
+<p>Ambil dua posisi dalam rute, balik arah potongan di antaranya, lalu hitung ulang objective cost. Kalau
+lebih baik, perubahan dipertahankan. Pada jarak geometris, langkah ini sering menghapus garis yang
+bersilangan. Pada road-network duration, perbaikannya tetap ditentukan oleh matriks, bukan bentuk garis saja.</p>
+
+<h3>Tahap 3 — genetic algorithm</h3>
+<p>Populasi berisi 42 urutan. Tiap generasi: dua induk dipilih lewat turnamen (ambil 4 acak, menangkan
+yang objective cost-nya paling kecil), anak dibentuk dengan ordered crossover, lalu sebagian posisi ditukar acak sebagai mutasi.
+Empat urutan terbaik lolos otomatis ke generasi berikutnya, itu yang disebut elitism. Kalau 20 generasi
+berturut-turut tidak ada perbaikan, GA berhenti lebih awal.</p>
+
+<h3>Pengaman yang penting untuk defense</h3>
+<p>GA tidak dijamin menang. Karena itu kode membandingkan hasil GA dengan hasil nearest neighbor + 2-opt
+tadi, lalu <strong>memakai objective cost yang lebih kecil</strong>. Jadi kandidat sebelum hybrid local search
+tidak lebih buruk daripada baseline sederhana pada objective yang sama. Kalau penguji bertanya
+"bagaimana kalau GA-nya jelek?", ini jawabannya.</p>
+
+<h3>Tahap 4 — hybrid local search</h3>
+<p>Kandidat terpilih masih diperbaiki dengan Or-opt, exact permutation pada window kecil, lalu 2-opt.
+Tahap ini mengeksploitasi lingkungan solusi secara lebih teliti dan dapat menemukan perbaikan yang tidak
+ditemukan operator crossover dan swap mutation pada budget GA.</p>
+
+<div class="srcbox">
+  <div class="k">Kode sumber</div>
+  <ul>
+    <li><code>run_ga_routing</code> — algorithms.py:894, alur lengkap seleksi sampai fallback</li>
+    <li><code>_nearest_neighbor_sequence</code> — algorithms.py:640</li>
+    <li><code>_two_opt_improve_sequence</code> — algorithms.py:690</li>
+    <li><code>_ordered_crossover</code> — algorithms.py:657, <code>_mutate_sequence</code> — algorithms.py:676</li>
+    <li><code>_tournament_selection</code> — algorithms.py:685</li>
+    <li><code>_build_haversine_distance_matrix</code> — algorithms.py:595, dipakai saat OSRM tidak tersedia</li>
+  </ul>
+</div>
+
+<p class="note"><strong>Catatan:</strong> matriks jarak di animasi ini memakai haversine, bukan OSRM.
+Di produksi, <code>build_travel_matrices</code> mencoba OSRM dulu dan hanya jatuh ke haversine kalau gagal.
+Bentuk dan angka rutenya dapat berbeda, tetapi representasi chromosome, operator evolusi, baseline comparison,
+dan urutan hybrid local search mengikuti alur backend.</p>
+
+<footer>Data pada animasi ini sintetis dan sengaja dibuat menyerupai sebaran area layanan, bukan data pelanggan.</footer>
+
+</div>
+
+<script src="assets/data.js?v=20260723063207"></script>
+<script src="assets/code.js?v=20260723063207"></script>
+<script src="assets/engine.js?v=20260723063207"></script>
+<script src="assets/algorithms.js?v=20260723063207"></script>
+<script>
+(function () {
+  const JOBS = window.ILLUS_DATA.JOBS;
+  const VEHICLES = window.ILLUS_DATA.VEHICLES;
+  const DEPOT = window.ILLUS_DATA.DEPOT;
+
+  // Ambil satu cluster hasil K-Means supaya konteksnya nyambung dengan halaman lain.
+  const kmeans = window.IllusAlgo.buildKmeansFrames(JOBS, VEHICLES.length);
+  const counts = {};
+  kmeans.assignment.forEach(function (value) { counts[value] = (counts[value] || 0) + 1; });
+  const chosenCluster = Object.keys(counts).sort(function (a, b) {
+    return Math.abs(counts[a] - 13) - Math.abs(counts[b] - 13);
+  })[0];
+  const clusterJobs = JOBS.filter(function (_, index) {
+    return String(kmeans.assignment[index]) === String(chosenCluster);
+  });
+
+  const built = window.IllusAlgo.buildRoutingFrames(DEPOT, clusterJobs);
+  const frames = built.frames;
+  const routeColor = window.Illus.clusterColor(Number(chosenCluster));
+
+  const canvas = document.getElementById("stage");
+  const chartCanvas = document.getElementById("chart");
+  const statusEl = document.getElementById("status");
+  const captionEl = document.getElementById("caption");
+  const legendEl = document.getElementById("legend");
+
+  const conceptRoot = document.getElementById("konsep-routing-ga");
+  const conceptFrames = [
+    { label: "Seed", stage: 0, sequence: ["PU-03", "PU-01", "PU-04", "PU-02"], caption: "<strong>Seed:</strong> urutan awal dibentuk oleh nearest neighbor, lalu dirapikan dengan 2-opt." },
+    { label: "Ordered crossover", stage: 1, sequence: ["PU-03", "PU-04", "PU-01", "PU-02"], caption: "<strong>Crossover:</strong> bagian urutan induk dipertahankan, lalu pickup lain diisi tanpa duplikasi." },
+    { label: "Swap mutation", stage: 1, sequence: ["PU-02", "PU-04", "PU-01", "PU-03"], caption: "<strong>Mutation:</strong> dua posisi ditukar. Pickup yang pindah diberi warna coral dan bergerak ke stop baru." },
+    { label: "Guard", stage: 2, sequence: ["PU-03", "PU-04", "PU-01", "PU-02"], caption: "<strong>Guard:</strong> sistem membandingkan hasil GA dengan baseline nearest neighbor + 2-opt." },
+    { label: "Intensify", stage: 3, sequence: ["PU-03", "PU-01", "PU-02", "PU-04"], caption: "<strong>Intensify:</strong> Or-opt, exact window, dan 2-opt mencoba perbaikan lokal terakhir." },
+  ];
+  const conceptSteps = conceptRoot.querySelectorAll("[data-concept-step]");
+  const conceptArrows = conceptRoot.querySelectorAll("[data-concept-arrow]");
+  const conceptGenes = Array.from(conceptRoot.querySelectorAll("[data-pickup]"));
+  const conceptStrip = conceptRoot.querySelector(".gene-strip");
+  const conceptCaption = conceptRoot.querySelector("[data-concept-caption]");
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let conceptLastIndex = -1;
+
+  window.Illus.bindConceptPlayer({
+    root: conceptRoot,
+    frames: conceptFrames,
+    render: function (previous, current, t, index) {
+      conceptSteps.forEach(function (step) {
+        const stepIndex = Number(step.dataset.conceptStep);
+        step.classList.toggle("is-active", stepIndex === current.stage);
+        step.classList.toggle("is-complete", stepIndex < current.stage);
+      });
+      conceptArrows.forEach(function (arrow) {
+        arrow.classList.toggle("is-active", Number(arrow.dataset.conceptArrow) < current.stage);
+      });
+
+      if (index !== conceptLastIndex) {
+        const oldRects = new Map(conceptGenes.map(function (gene) {
+          return [gene.dataset.pickup, gene.getBoundingClientRect()];
+        }));
+        const previousPositions = new Map(previous.sequence.map(function (pickup, position) {
+          return [pickup, position];
+        }));
+
+        conceptGenes.forEach(function (gene) {
+          const position = current.sequence.indexOf(gene.dataset.pickup);
+          gene.style.order = String(position);
+          gene.querySelector(".label").textContent = "stop " + (position + 1);
+          gene.classList.toggle("is-moved", previousPositions.get(gene.dataset.pickup) !== position);
+        });
+
+        if (!reduceMotion) {
+          conceptGenes.forEach(function (gene) {
+            const before = oldRects.get(gene.dataset.pickup);
+            const after = gene.getBoundingClientRect();
+            const deltaX = before.left - after.left;
+            const deltaY = before.top - after.top;
+            if (deltaX || deltaY) {
+              gene.animate(
+                [{ transform: "translate(" + deltaX + "px," + deltaY + "px)" }, { transform: "translate(0,0)" }],
+                { duration: 460, easing: "cubic-bezier(.2,.8,.2,1)" }
+              );
+            }
+          });
+        }
+        conceptLastIndex = index;
+      }
+
+      conceptCaption.innerHTML = current.caption;
+      conceptStrip.setAttribute("aria-label", "Urutan sekarang: " + current.sequence.join(", "));
+    },
+  });
+
+  let view = null;
+  let project = null;
+  let chart = null;
+
+  const costs = frames.map(function (frame) { return frame.cost; });
+  const maxCost = Math.max.apply(null, costs);
+  const minCost = Math.min.apply(null, costs);
+
+  function layout() {
+    const height = Math.max(320, Math.min(480, Math.round(canvas.clientWidth * 0.46)));
+    view = window.Illus.fitCanvas(canvas, height);
+    project = window.Illus.makeProjector(clusterJobs.concat([DEPOT]), view.width, view.height, 46);
+    chart = window.Illus.fitCanvas(chartCanvas, 92);
+  }
+
+  function drawBackdrop(ctx) {
+    ctx.clearRect(0, 0, view.width, view.height);
+    ctx.fillStyle = window.Illus.cssVar("--map-bg");
+    ctx.fillRect(0, 0, view.width, view.height);
+    ctx.strokeStyle = window.Illus.cssVar("--map-grid");
+    ctx.lineWidth = 1;
+    for (let x = 0; x < view.width; x += 48) {
+      ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, view.height); ctx.stroke();
+    }
+    for (let y = 0; y < view.height; y += 48) {
+      ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(view.width, y + 0.5); ctx.stroke();
+    }
+  }
+
+  // Titik ke-i pada rute, sebagai koordinat piksel. Depot di kedua ujung.
+  function routePoints(sequence) {
+    const points = [project(DEPOT.latitude, DEPOT.longitude)];
+    sequence.forEach(function (jobIndex) {
+      const job = clusterJobs[jobIndex];
+      points.push(project(job.latitude, job.longitude));
+    });
+    points.push(project(DEPOT.latitude, DEPOT.longitude));
+    return points;
+  }
+
+  function drawRoute(ctx, points, color, alpha, width) {
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    points.forEach(function (point, index) {
+      if (index === 0) ctx.moveTo(point[0], point[1]);
+      else ctx.lineTo(point[0], point[1]);
+    });
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  function drawChart(currentIndex, t) {
+    const ctx = chart.ctx;
+    ctx.clearRect(0, 0, chart.width, chart.height);
+    const pad = 10;
+    const usableW = chart.width - pad * 2;
+    const usableH = chart.height - pad * 2;
+    const span = Math.max(maxCost - minCost, 0.001);
+
+    ctx.strokeStyle = window.Illus.cssVar("--border-strong");
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(pad, chart.height - pad + 0.5);
+    ctx.lineTo(chart.width - pad, chart.height - pad + 0.5);
+    ctx.stroke();
+
+    const shown = currentIndex + (t >= 1 ? 1 : t);
+    ctx.strokeStyle = routeColor;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i <= Math.min(currentIndex, frames.length - 1); i += 1) {
+      const x = pad + (frames.length <= 1 ? 0 : (i / (frames.length - 1)) * usableW);
+      const y = pad + (1 - (costs[i] - minCost) / span) * usableH;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    const x = pad + (frames.length <= 1 ? 0 : (Math.min(shown, frames.length - 1) / (frames.length - 1)) * usableW);
+    const y = pad + (1 - (costs[Math.min(currentIndex, frames.length - 1)] - minCost) / span) * usableH;
+    ctx.fillStyle = routeColor;
+    ctx.beginPath();
+    ctx.arc(x, y, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = window.Illus.cssVar("--text-muted");
+    ctx.font = "11px -apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.fillText(maxCost.toFixed(1) + " km", pad, 2);
+    ctx.textBaseline = "bottom";
+    ctx.fillText(minCost.toFixed(1) + " km", pad, chart.height - 1);
+  }
+
+  function render(previous, current, t, index) {
+    const ctx = view.ctx;
+    drawBackdrop(ctx);
+
+    const previousPoints = routePoints(previous.sequence);
+    const currentPoints = routePoints(current.sequence);
+
+    if (t < 1) drawRoute(ctx, previousPoints, window.Illus.cssVar("--idle"), 1 - t, 2);
+    drawRoute(ctx, currentPoints, routeColor, Math.max(t, 0.15), 2.5);
+
+    const previousOrder = new Map(previous.sequence.map(function (jobIndex, order) {
+      return [jobIndex, order];
+    }));
+    current.sequence.forEach(function (jobIndex, order) {
+      const job = clusterJobs[jobIndex];
+      const point = project(job.latitude, job.longitude);
+      const moved = previousOrder.get(jobIndex) !== order;
+      ctx.fillStyle = moved ? window.Illus.cssVar("--coral") : routeColor;
+      ctx.beginPath();
+      ctx.arc(point[0], point[1], 11, 0, Math.PI * 2);
+      ctx.fill();
+      if (moved) {
+        ctx.strokeStyle = window.Illus.cssVar("--coral");
+        ctx.lineWidth = 2;
+        ctx.globalAlpha = 0.5 + 0.5 * (1 - t);
+        ctx.beginPath();
+        ctx.arc(point[0], point[1], 14 + 7 * t, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+      ctx.fillStyle = window.Illus.cssVar("--map-bg");
+      ctx.font = "600 11px -apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(order + 1), point[0], point[1] + 0.5);
+    });
+
+    const depotPoint = project(DEPOT.latitude, DEPOT.longitude);
+    ctx.fillStyle = window.Illus.cssVar("--text-primary");
+    ctx.beginPath();
+    ctx.arc(depotPoint[0], depotPoint[1], 9, 0, Math.PI * 2);
+    ctx.fill();
+    window.Illus.drawChip(
+      ctx, depotPoint[0], depotPoint[1] - 24, "Depot",
+      window.Illus.cssVar("--surface-1"), window.Illus.cssVar("--text-primary")
+    );
+
+    drawChart(index, t);
+  }
+
+  function renderStatus(frame) {
+    statusEl.innerHTML = Object.keys(frame.stats).map(function (key) {
+      return '<div class="stat"><div class="k">' + key + '</div><div class="v">' +
+        frame.stats[key] + "</div></div>";
+    }).join("");
+    captionEl.innerHTML = frame.caption;
+    if (frame.code) {
+      window.Illus.renderCode(codeEl, frame.code.snippet, frame.code.mark, frame.code.why);
+    }
+  }
+
+  const codeEl = document.getElementById("codepanel");
+  document.getElementById("codestamp").textContent = window.Illus.codeStamp();
+
+  legendEl.innerHTML =
+    '<span><i style="background:' + routeColor + '"></i>rute sekarang</span>' +
+    '<span><i style="background:' + window.Illus.cssVar("--coral") + '"></i>pickup berubah posisi</span>' +
+    '<span><i style="background:' + window.Illus.cssVar("--idle") + '"></i>rute sebelumnya</span>' +
+    "<span>Angka pada titik = urutan kunjungan</span>" +
+    "<span>Grafik = total jarak tiap langkah</span>";
+
+  layout();
+
+  let controls = null;
+  const player = window.Illus.createPlayer({
+    frames: frames,
+    holdMs: 900,
+    render: render,
+    onChange: function (frame, index) {
+      renderStatus(frame);
+      if (controls) controls.sync(index);
+    },
+  });
+
+  controls = window.Illus.bindControls(player, document.getElementById("controls").parentElement);
+  player.reset();
+
+  let resizeTimer = null;
+  window.addEventListener("resize", function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () { layout(); player.redraw(); }, 120);
+  });
+})();
+</script>
+</body>
+</html>

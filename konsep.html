@@ -1,0 +1,1457 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Konsep K-Means dan GA — ilustrasi</title>
+<link rel="stylesheet" href="assets/base.css?v=20260723063207">
+</head>
+<body>
+<div class="wrap">
+
+<div class="topbar"><a class="back" href="index.html">&larr; Semua modul</a> <span style="color:var(--text-muted)">/</span> <a class="back" href="route.html">Modul route</a></div>
+
+<header class="page">
+  <h1>Konsep dasar: K-Means dan Genetic Algorithm</h1>
+  <p class="lede">Dua animasi kecil untuk memahami cara kerjanya, tanpa kode dan tanpa data asli.
+  Contohnya sengaja dibuat mungil supaya tiap langkah bisa diikuti dengan mata. Kalau sudah paham di sini,
+  animasi yang memakai data dan kode asli akan jauh lebih gampang dibaca.</p>
+</header>
+
+<h2>1. K-Means: mengelompokkan berdasarkan kedekatan</h2>
+<p>Cuma 12 titik dan 3 kelompok. Perhatikan dua langkah yang diulang terus: <strong>ukur lalu ikut yang
+terdekat</strong>, kemudian <strong>pindahkan pusat ke tengah anggotanya</strong>.</p>
+
+<div class="stage" id="stage-kmeans">
+  <canvas id="canvas-kmeans" role="img" aria-label="Animasi konsep K-Means pada bidang koordinat longitude dan latitude"></canvas>
+  <div class="legend" id="legend-kmeans"></div>
+
+  <div class="controls">
+    <button class="primary" data-play>Putar</button>
+    <button data-prev>&larr; Mundur</button>
+    <button data-next>Maju &rarr;</button>
+    <button data-reset>Ulang</button>
+    <span class="spacer"></span>
+    <span class="speed">Kecepatan
+      <input type="range" data-speed min="0.5" max="3" step="0.5" value="1">
+      <span data-speed-label>1.0x</span>
+    </span>
+  </div>
+
+  <input class="scrub" type="range" data-scrub min="0" value="0" step="1" aria-label="Geser langkah K-Means">
+  <div class="status" id="status-kmeans"></div>
+  <div class="caption" id="caption-kmeans"></div>
+</div>
+
+<p class="note"><strong>Kenapa berhenti sendiri?</strong> Karena begitu tidak ada titik yang berpindah warna,
+pusat kelompok tidak akan bergeser lagi. Kalau pusatnya tidak bergeser, hasil pengukuran berikutnya pasti
+sama persis. Jadi mengulang lagi tidak ada gunanya.</p>
+
+<h2>2. Genetic Algorithm versi paling sederhana: 4 kardus, 2 mobil</h2>
+<p>Lupakan dulu istilah kromosom dan gen. Masalahnya cuma ini: ada <strong>4 kardus dengan berat
+berbeda</strong> dan <strong>2 mobil</strong>. Bagi kardusnya supaya kedua mobil sama berat.</p>
+<p>Kita tidak punya rumus untuk menjawabnya. Jadi yang dilakukan cuma: <strong>tebak, nilai, ambil yang
+bagus, bikin tebakan baru dari situ.</strong> Itu saja isi Genetic Algorithm.</p>
+
+<div class="stage" id="stage-kardus">
+  <canvas id="canvas-kardus"></canvas>
+  <div class="legend" id="legend-kardus"></div>
+
+  <div class="controls">
+    <button class="primary" data-play>Putar</button>
+    <button data-prev>&larr; Mundur</button>
+    <button data-next>Maju &rarr;</button>
+    <button data-reset>Ulang</button>
+    <span class="spacer"></span>
+    <span class="speed">Kecepatan
+      <input type="range" data-speed min="0.5" max="3" step="0.5" value="1">
+      <span data-speed-label>1.0x</span>
+    </span>
+  </div>
+
+  <input class="scrub" type="range" data-scrub min="0" value="0" step="1" aria-label="Geser langkah kardus">
+  <div class="status" id="status-kardus"></div>
+  <div class="caption" id="caption-kardus"></div>
+</div>
+
+<p class="note"><strong>Perhatikan satu hal penting.</strong> Anak hasil crossover ternyata
+<em>belum</em> lebih baik daripada induknya. Yang membuatnya sempurna justru mutasi, yaitu perubahan acak
+kecil. Inilah alasan mutasi harus ada: tanpa itu, pencarian bisa mentok di pola yang sudah ada dan tidak
+pernah menemukan jawaban yang lebih baik.</p>
+
+<h3>Kalau diterjemahkan ke istilah resminya</h3>
+<table>
+<thead><tr><th>Di animasi kardus</th><th>Nama resminya</th></tr></thead>
+<tbody>
+<tr><td>Satu cara membagi kardus</td><td>Chromosome (kromosom)</td></tr>
+<tr><td>Satu kardus ada di mobil mana</td><td>Gene (gen)</td></tr>
+<tr><td>Papan skor berisi semua tebakan</td><td>Population (populasi)</td></tr>
+<tr><td>Selisih berat kedua mobil</td><td>Fitness atau objective</td></tr>
+<tr><td>Memilih 2 tebakan terbaik</td><td>Selection (seleksi)</td></tr>
+<tr><td>Anak: separuh dari tebakan A, separuh dari tebakan B</td><td>Crossover</td></tr>
+<tr><td>Memindahkan satu kardus secara acak</td><td>Mutation (mutasi)</td></tr>
+</tbody>
+</table>
+
+<h2>3. Bentuk yang lebih mirip sistem: tabel penugasan</h2>
+<p>Bayangkan 6 pickup yang harus dibagi ke 3 rute. Kita tidak menghitung rumus apa pun. Kita cuma
+<strong>menebak banyak pembagian</strong>, menilai mana yang paling seimbang, lalu membuat tebakan baru dari
+tebakan yang bagus.</p>
+
+<div class="stage" id="stage-ga">
+  <canvas id="canvas-ga"></canvas>
+  <div class="legend" id="legend-ga"></div>
+
+  <div class="controls">
+    <button class="primary" data-play>Putar</button>
+    <button data-prev>&larr; Mundur</button>
+    <button data-next>Maju &rarr;</button>
+    <button data-reset>Ulang</button>
+    <span class="spacer"></span>
+    <span class="speed">Kecepatan
+      <input type="range" data-speed min="0.5" max="3" step="0.5" value="1">
+      <span data-speed-label>1.0x</span>
+    </span>
+  </div>
+
+  <input class="scrub" type="range" data-scrub min="0" value="0" step="1" aria-label="Geser langkah GA">
+  <div class="status" id="status-ga"></div>
+  <div class="caption" id="caption-ga"></div>
+</div>
+
+<h2>4. Versi yang paling mirip sistem</h2>
+<p>Dua animasi sebelumnya menganggap semua mobil sama besar, jadi targetnya "dibagi rata". Sistemmu tidak
+begitu. Animasi ini menambahkan tiga hal yang benar-benar ada di kode:</p>
+<ul>
+  <li><strong>Kapasitas truk berbeda-beda</strong>, sehingga target bukan lagi dibagi rata.</li>
+  <li><strong>Dua garis batas</strong>: garis keras yaitu kapasitas truk, dan garis lunak di 90%.</li>
+  <li><strong>Prioritas bertingkat</strong>: kriteria diperiksa berurutan, dan berhenti di yang pertama berbeda.</li>
+</ul>
+
+<div class="stage" id="stage-mirip">
+  <canvas id="canvas-mirip"></canvas>
+  <div class="legend" id="legend-mirip"></div>
+
+  <div class="controls">
+    <button class="primary" data-play>Putar</button>
+    <button data-prev>&larr; Mundur</button>
+    <button data-next>Maju &rarr;</button>
+    <button data-reset>Ulang</button>
+    <span class="spacer"></span>
+    <span class="speed">Kecepatan
+      <input type="range" data-speed min="0.5" max="3" step="0.5" value="1">
+      <span data-speed-label>1.0x</span>
+    </span>
+  </div>
+
+  <input class="scrub" type="range" data-scrub min="0" value="0" step="1" aria-label="Geser langkah versi mirip sistem">
+  <div class="status" id="status-mirip"></div>
+  <div class="caption" id="caption-mirip"></div>
+</div>
+
+<p class="note"><strong>Inilah kejadian yang persis sama seperti di sistemmu.</strong> Kandidat B menang di
+kriteria kedua, padahal kriteria ketiga dan keempatnya lebih buruk. Karena keputusan sudah selesai di
+kriteria kedua, dua kriteria di bawahnya tidak pernah ikut dibandingkan. Di halaman
+<a href="assignment-ga.html">Assignment GA</a> hal yang sama terjadi: durasi dan keseimbangan beban
+memburuk, tetapi keputusan sudah selesai di kriteria kelima.</p>
+
+<h3>Cara membaca gambarnya</h3>
+<p>Gambarnya memang padat, jadi ini panduannya:</p>
+<ul>
+  <li><strong>Baris K1 sampai K6</strong> — enam tebakan yang berbeda. Semuanya membagi pickup yang sama,
+  cuma caranya beda-beda.</li>
+  <li><strong>Kolom P1 sampai P6</strong> — enam pickup yang harus dibagi. Angka kecil di atasnya adalah
+  muatan pickup itu: P1 punya 7 bags, P2 punya 3 bags, dan seterusnya. Muatan ini <strong>tidak pernah
+  berubah</strong>.</li>
+  <li><strong>Angka di dalam kotak</strong> — pickup itu masuk rute berapa. Warnanya mengikuti nomor rute.</li>
+  <li><strong>Nilai di kanan</strong> — seberapa timpang pembagian baris itu.</li>
+</ul>
+
+<p>Contoh membaca baris K1: kotak P1 dan P2 berisi angka 1, artinya kedua pickup itu masuk rute 1, jadi
+rute 1 mengangkut 7 + 3 = 10 bags. Kotak P3 dan P4 berisi 3, jadi rute 3 mengangkut 9 + 4 = 13 bags.
+Kotak P5 dan P6 berisi 2, jadi rute 2 mengangkut 6 + 5 = 11 bags. Rute terberat 13, teringan 10, maka
+nilainya 13 &minus; 10 = <strong>3</strong>.</p>
+
+<p>Langkah kedua pada animasi membedah perhitungan ini di layar, jadi kamu bisa berhenti di situ dan
+menunjuk angkanya satu per satu.</p>
+
+<p class="note"><strong>Kenapa nilainya selisih, bukan total?</strong> Karena total muatan selalu sama
+berapa pun cara membaginya, yaitu 34 bags. Yang bisa diperbaiki hanyalah <em>seberapa rata</em>
+pembagiannya. Selisih terberat dan teringan adalah cara paling sederhana untuk mengukurnya. Di sistem
+sungguhan ukuran ini diganti simpangan baku, tetapi idenya sama.</p>
+
+<h3>Istilah yang muncul, dengan bahasa sehari-hari</h3>
+<table>
+<thead><tr><th>Istilah</th><th>Artinya di animasi ini</th></tr></thead>
+<tbody>
+<tr><td><strong>Kromosom</strong></td><td>satu baris. Isinya satu tebakan pembagian lengkap: pickup 1 ke rute berapa, pickup 2 ke rute berapa, dan seterusnya</td></tr>
+<tr><td><strong>Gen</strong></td><td>satu kotak dalam baris. Satu pickup, isinya nomor rute</td></tr>
+<tr><td><strong>Populasi</strong></td><td>kumpulan barisnya. Di sini ada 6 baris</td></tr>
+<tr><td><strong>Nilai</strong></td><td>selisih muatan rute terberat dan teringan. Makin kecil makin adil</td></tr>
+<tr><td><strong>Seleksi</strong></td><td>ambil beberapa baris acak, yang nilainya paling kecil jadi induk</td></tr>
+<tr><td><strong>Crossover</strong></td><td>bikin baris baru dengan menyalin tiap kotak dari salah satu induk</td></tr>
+<tr><td><strong>Mutasi</strong></td><td>ubah satu kotak secara acak, supaya tidak terjebak di satu pola saja</td></tr>
+<tr><td><strong>Elitism</strong></td><td>baris terbaik disalin apa adanya ke generasi berikut, tidak boleh hilang</td></tr>
+</tbody>
+</table>
+
+<p class="note"><strong>Kenapa elitism penting untuk defense.</strong> Karena baris terbaik selalu diselamatkan,
+hasil generasi berikutnya tidak mungkin lebih buruk daripada sebelumnya. Ini yang membuat GA di sistemmu aman
+dipakai: hasil akhirnya dijamin tidak lebih jelek daripada titik awalnya.</p>
+
+<h2>Bedanya dengan yang ada di sistem</h2>
+<p>Dua animasi di atas adalah versi mainan. Yang berjalan di sistemmu jauh lebih besar:</p>
+<table>
+<thead><tr><th></th><th>Animasi konsep ini</th><th>Sistem sebenarnya</th></tr></thead>
+<tbody>
+<tr><td>K-Means</td><td>12 titik, 3 kelompok</td><td>55 pickup, 4 kelompok, plus rangkaian post-processing</td></tr>
+<tr><td>Jarak</td><td>haversine, sama</td><td>haversine untuk clustering, OSRM untuk rute</td></tr>
+<tr><td>Populasi GA</td><td>6 kandidat</td><td>36 untuk assignment GA, 42 untuk routing GA</td></tr>
+<tr><td>Nilai / objective</td><td>1 kriteria, selisih muatan</td><td>8 kriteria bertingkat untuk assignment GA</td></tr>
+<tr><td>Berhenti</td><td>setelah beberapa generasi</td><td>80 sampai 90 generasi, atau berhenti awal setelah 20 generasi tanpa perbaikan</td></tr>
+</tbody>
+</table>
+
+<p>Kalau ini sudah masuk, lanjut ke <a href="kmeans.html">K-Means dengan data asli</a>,
+<a href="assignment-ga.html">Assignment GA</a>, dan <a href="routing-ga.html">Routing GA</a>.
+Di sana tiap langkah disertai potongan kode aslinya.</p>
+
+<footer>Halaman konsep. Tidak memakai data maupun kode dari backend, murni contoh untuk memahami cara kerjanya.</footer>
+
+</div>
+
+<script src="assets/engine.js?v=20260723063207"></script>
+<script>
+// ---------------- Animasi 1: konsep K-Means ----------------
+(function () {
+  const TITIK = [
+    [-8.660, 115.186], [-8.652, 115.194], [-8.668, 115.199], [-8.657, 115.204],
+    [-8.694, 115.232], [-8.702, 115.240], [-8.688, 115.243], [-8.700, 115.226],
+    [-8.640, 115.245], [-8.632, 115.253], [-8.646, 115.257], [-8.636, 115.238],
+  ].map(function (p, i) { return { latitude: p[0], longitude: p[1], nama: "T" + (i + 1) }; });
+
+  const H = window.Illus.haversineKm;
+
+  function tetangga(centroids, titik) {
+    let best = 0;
+    let bestJarak = Infinity;
+    centroids.forEach(function (c, i) {
+      const d = H(titik.latitude, titik.longitude, c[0], c[1]);
+      if (d < bestJarak) { bestJarak = d; best = i; }
+    });
+    return best;
+  }
+
+  function rataRata(anggota) {
+    const lat = anggota.reduce(function (s, t) { return s + t.latitude; }, 0) / anggota.length;
+    const lon = anggota.reduce(function (s, t) { return s + t.longitude; }, 0) / anggota.length;
+    return [lat, lon];
+  }
+
+  const frames = [];
+  const kosong = TITIK.map(function () { return -1; });
+
+  frames.push({
+    centroids: [], assignment: kosong.slice(), sorot: null,
+    caption: "<strong>12 titik jemput.</strong> Semuanya masih abu-abu, belum masuk kelompok mana pun.",
+    stats: { langkah: "mulai", "titik pindah": "-" },
+  });
+
+  // Titik awal sengaja dipilih berjauhan, meniru cara sistem memilih centroid awal.
+  let centroids = [
+    [TITIK[0].latitude, TITIK[0].longitude],
+    [TITIK[5].latitude, TITIK[5].longitude],
+    [TITIK[9].latitude, TITIK[9].longitude],
+  ];
+
+  frames.push({
+    centroids: centroids.map(function (c) { return c.slice(); }),
+    assignment: kosong.slice(), sorot: null,
+    caption: "<strong>Pilih 3 titik sebagai pusat awal.</strong> Belah ketupat adalah pusat kelompok. " +
+      "Belum ada yang jadi anggota.",
+    stats: { langkah: "pilih pusat", "titik pindah": "-" },
+  });
+
+  // Satu titik disorot supaya cara mengukurnya kelihatan jelas.
+  frames.push({
+    centroids: centroids.map(function (c) { return c.slice(); }),
+    assignment: kosong.slice(), sorot: 3,
+    caption: "<strong>Ambil satu titik, ukur ke ketiga pusat.</strong> Garis putus-putus adalah jaraknya. " +
+      "Yang paling pendek dicetak tebal.",
+    stats: { langkah: "ukur", "titik pindah": "-" },
+    hold: 1600,
+  });
+
+  let assignment = TITIK.map(function (t) { return tetangga(centroids, t); });
+  frames.push({
+    centroids: centroids.map(function (c) { return c.slice(); }),
+    assignment: assignment.slice(), sorot: 3,
+    caption: "<strong>Titik itu ikut pusat terdekat.</strong> Sekarang dia berwarna.",
+    stats: { langkah: "ikut terdekat", "titik pindah": "1" },
+  });
+
+  frames.push({
+    centroids: centroids.map(function (c) { return c.slice(); }),
+    assignment: assignment.slice(), sorot: null,
+    caption: "<strong>Lakukan hal yang sama untuk semua titik.</strong> Sekarang semua sudah punya warna. " +
+      "Ini yang disebut tahap <em>assign</em>.",
+    stats: { langkah: "assign", "titik pindah": "12" },
+  });
+
+  for (let putaran = 1; putaran <= 4; putaran += 1) {
+    const baru = centroids.map(function (c, i) {
+      const anggota = TITIK.filter(function (_, idx) { return assignment[idx] === i; });
+      return anggota.length ? rataRata(anggota) : c.slice();
+    });
+    const geser = Math.max.apply(null, baru.map(function (c, i) {
+      return H(c[0], c[1], centroids[i][0], centroids[i][1]);
+    }));
+    centroids = baru;
+
+    frames.push({
+      centroids: centroids.map(function (c) { return c.slice(); }),
+      assignment: assignment.slice(), sorot: null,
+      caption: "<strong>Pindahkan tiap pusat ke tengah anggotanya.</strong> Bergeser " +
+        geser.toFixed(2) + " km. Ini tahap <em>recompute</em>.",
+      stats: { langkah: "recompute " + putaran, "titik pindah": "0" },
+    });
+
+    const sesudah = TITIK.map(function (t) { return tetangga(centroids, t); });
+    let pindah = 0;
+    sesudah.forEach(function (v, i) { if (v !== assignment[i]) pindah += 1; });
+    assignment = sesudah;
+
+    frames.push({
+      centroids: centroids.map(function (c) { return c.slice(); }),
+      assignment: assignment.slice(), sorot: null,
+      caption: pindah
+        ? "<strong>Ukur ulang.</strong> Karena pusatnya bergeser, ada <strong>" + pindah +
+          " titik</strong> yang sekarang lebih dekat ke pusat lain, jadi ganti warna."
+        : "<strong>Ukur ulang, tidak ada yang pindah.</strong> Berarti pembagiannya sudah mantap.",
+      stats: { langkah: "assign " + putaran, "titik pindah": String(pindah) },
+      hold: pindah ? 1000 : 1500,
+    });
+
+    if (!pindah) break;
+  }
+
+  frames.push({
+    centroids: centroids.map(function (c) { return c.slice(); }),
+    assignment: assignment.slice(), sorot: null,
+    caption: "<strong>Selesai.</strong> Tidak ada titik yang berpindah lagi, jadi mengulang pun hasilnya " +
+      "akan sama. Inilah alasan K-Means berhenti sendiri tanpa disuruh.",
+    stats: { langkah: "selesai", "titik pindah": "0" },
+    hold: 1800,
+  });
+
+  const canvas = document.getElementById("canvas-kmeans");
+  const statusEl = document.getElementById("status-kmeans");
+  const captionEl = document.getElementById("caption-kmeans");
+  let view = null;
+  let project = null;
+
+  function layout() {
+    const tinggi = Math.max(300, Math.min(430, Math.round(canvas.clientWidth * 0.46)));
+    view = window.Illus.fitCanvas(canvas, tinggi);
+    project = window.Illus.makeProjector(TITIK, view.width, view.height, 68);
+  }
+
+  function render(sebelum, sekarang, t) {
+    const ctx = view.ctx;
+    ctx.clearRect(0, 0, view.width, view.height);
+    ctx.fillStyle = window.Illus.cssVar("--map-bg");
+    ctx.fillRect(0, 0, view.width, view.height);
+    window.Illus.drawGeoGrid(ctx, view, project);
+
+    const idle = window.Illus.cssVar("--idle");
+    const centroids = sekarang.centroids.map(function (c, i) {
+      const b = sebelum.centroids[i] || c;
+      return [window.Illus.lerp(b[0], c[0], t), window.Illus.lerp(b[1], c[1], t)];
+    });
+
+    if (sekarang.sorot !== null && sekarang.sorot !== undefined) {
+      const titik = TITIK[sekarang.sorot];
+      const p = project(titik.latitude, titik.longitude);
+      const jarak = centroids.map(function (c) {
+        return H(titik.latitude, titik.longitude, c[0], c[1]);
+      });
+      const terdekat = jarak.indexOf(Math.min.apply(null, jarak));
+
+      centroids.forEach(function (c, i) {
+        const q = project(c[0], c[1]);
+        ctx.strokeStyle = i === terdekat ? window.Illus.clusterColor(i) : window.Illus.cssVar("--border-strong");
+        ctx.lineWidth = i === terdekat ? 2.5 : 1;
+        ctx.setLineDash(i === terdekat ? [] : [4, 4]);
+        ctx.globalAlpha = t;
+        ctx.beginPath();
+        ctx.moveTo(p[0], p[1]);
+        ctx.lineTo(q[0], q[1]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        window.Illus.drawChip(
+          ctx, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2,
+          jarak[i].toFixed(1) + " km",
+          window.Illus.cssVar("--surface-1"),
+          i === terdekat ? window.Illus.clusterColor(i) : window.Illus.cssVar("--text-muted")
+        );
+        ctx.globalAlpha = 1;
+      });
+    }
+
+    TITIK.forEach(function (titik, i) {
+      const sebelumIdx = sebelum.assignment ? sebelum.assignment[i] : -1;
+      const sesudahIdx = sekarang.assignment[i];
+      const warnaA = sebelumIdx < 0 ? idle : window.Illus.clusterColor(sebelumIdx);
+      const warnaB = sesudahIdx < 0 ? idle : window.Illus.clusterColor(sesudahIdx);
+      const p = project(titik.latitude, titik.longitude);
+      const berubah = sebelumIdx !== sesudahIdx && sebelumIdx >= 0;
+
+      ctx.fillStyle = window.Illus.mixColor(warnaA, warnaB, t);
+      ctx.beginPath();
+      ctx.arc(p[0], p[1], 8 + (berubah ? 4 * Math.sin(Math.PI * t) : 0), 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = window.Illus.cssVar("--map-bg");
+      ctx.font = "600 10px -apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(titik.nama, p[0], p[1] + 0.5);
+    });
+
+    centroids.forEach(function (c, i) {
+      const p = project(c[0], c[1]);
+      ctx.save();
+      ctx.translate(p[0], p[1]);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = window.Illus.clusterColor(i);
+      ctx.strokeStyle = window.Illus.cssVar("--surface-1");
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.rect(-10, -10, 20, 20);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    });
+  }
+
+  document.getElementById("legend-kmeans").innerHTML =
+    [0, 1, 2].map(function (i) {
+      return '<span><i style="background:' + window.Illus.clusterColor(i) + '"></i>Kelompok ' + (i + 1) + "</span>";
+    }).join("") +
+    '<span><i style="background:' + window.Illus.cssVar("--idle") + '"></i>belum berkelompok</span>' +
+    "<span>Belah ketupat = pusat kelompok</span>" +
+    "<span>X = longitude/bujur · Y = latitude/lintang</span>";
+
+  layout();
+  let controls = null;
+  const player = window.Illus.createPlayer({
+    frames: frames,
+    holdMs: 1100,
+    render: render,
+    onChange: function (frame, index) {
+      statusEl.innerHTML = Object.keys(frame.stats).map(function (k) {
+        return '<div class="stat"><div class="k">' + k + '</div><div class="v" style="font-size:15px">' +
+          frame.stats[k] + "</div></div>";
+      }).join("");
+      captionEl.innerHTML = frame.caption;
+      if (controls) controls.sync(index);
+    },
+  });
+  controls = window.Illus.bindControls(player, document.getElementById("stage-kmeans"));
+  player.reset();
+
+  let timer = null;
+  window.addEventListener("resize", function () {
+    clearTimeout(timer);
+    timer = setTimeout(function () { layout(); player.redraw(); }, 120);
+  });
+})();
+
+// ---------------- Animasi 2: GA paling sederhana, kardus dan mobil ----------------
+(function () {
+  const KARDUS = [
+    { nama: "A", berat: 8 },
+    { nama: "B", berat: 5 },
+    { nama: "C", berat: 3 },
+    { nama: "D", berat: 6 },
+  ];
+
+  function isi(pembagian, mobil) {
+    return KARDUS.filter(function (_, i) { return pembagian[i] === mobil; });
+  }
+  function berat(daftar) {
+    return daftar.reduce(function (s, k) { return s + k.berat; }, 0);
+  }
+  function selisih(pembagian) {
+    return Math.abs(berat(isi(pembagian, 0)) - berat(isi(pembagian, 1)));
+  }
+
+  const tebakan1 = [0, 0, 1, 1];
+  const tebakan2 = [1, 1, 0, 1];
+  const tebakan3 = [0, 1, 1, 0];
+  const anak = [tebakan3[0], tebakan3[1], tebakan1[2], tebakan1[3]];
+  const sesudahMutasi = anak.slice();
+  sesudahMutasi[2] = 0;
+
+  const papanAwal = [
+    { label: "Tebakan 1", nilai: selisih(tebakan1) },
+    { label: "Tebakan 2", nilai: selisih(tebakan2) },
+    { label: "Tebakan 3", nilai: selisih(tebakan3) },
+  ];
+  const terbaik = papanAwal.reduce(function (b, x, i) {
+    return x.nilai < papanAwal[b].nilai ? i : b;
+  }, 0);
+
+  const frames = [
+    {
+      pembagian: null, papan: [], sorot: null,
+      caption: "<strong>Masalahnya.</strong> Empat kardus dengan berat berbeda, dua mobil kosong. " +
+        "Total beratnya 22, jadi pembagian paling adil adalah 11 lawan 11. Pertanyaannya: kardus mana " +
+        "masuk mobil mana?",
+      stats: { tebakan: "-", selisih: "-" },
+    },
+    {
+      pembagian: tebakan1, papan: papanAwal.slice(0, 1), aktifPapan: 0, sorot: null,
+      caption: "<strong>Tebakan pertama, asal saja.</strong> A dan B ke mobil 1, C dan D ke mobil 2. " +
+        "Hasilnya 13 lawan 9, selisih 4. Belum bagus, tapi sudah punya pembanding.",
+      stats: { tebakan: "1", selisih: String(selisih(tebakan1)) },
+    },
+    {
+      pembagian: tebakan2, papan: papanAwal.slice(0, 2), aktifPapan: 1, sorot: null,
+      caption: "<strong>Tebakan kedua.</strong> Kali ini cuma C yang masuk mobil 1. Hasilnya 3 lawan 19, " +
+        "selisih 16. Jauh lebih buruk, tapi tetap dicatat di papan.",
+      stats: { tebakan: "2", selisih: String(selisih(tebakan2)) },
+    },
+    {
+      pembagian: tebakan3, papan: papanAwal.slice(0, 3), aktifPapan: 2, sorot: null,
+      caption: "<strong>Tebakan ketiga.</strong> A dan D ke mobil 1. Hasilnya 14 lawan 8, selisih 6.",
+      stats: { tebakan: "3", selisih: String(selisih(tebakan3)) },
+    },
+    {
+      pembagian: tebakan1, papan: papanAwal, aktifPapan: terbaik, juara: terbaik, sorot: null,
+      caption: "<strong>Bandingkan isi papan.</strong> Tebakan 1 paling kecil selisihnya, jadi dia " +
+        "sementara jadi juara. Kumpulan tebakan inilah yang di GA disebut <em>populasi</em>.",
+      stats: { tebakan: "3 tebakan", selisih: String(papanAwal[terbaik].nilai) },
+      hold: 1600,
+    },
+    {
+      pembagian: tebakan3, papan: papanAwal, juara: terbaik, induk: [0, 2], sorot: null,
+      caption: "<strong>Ambil dua yang paling bagus</strong>, yaitu Tebakan 1 dan Tebakan 3. Tebakan 2 " +
+        "dibuang karena paling jelek. Dua ini akan jadi bahan untuk membuat tebakan baru.",
+      stats: { tebakan: "pilih induk", selisih: "4 dan 6" },
+    },
+    {
+      pembagian: anak, papan: papanAwal, induk: [0, 2], sorot: null, anak: true,
+      caption: "<strong>Bikin anak: separuh dari masing-masing.</strong> Posisi kardus A dan B disalin " +
+        "dari Tebakan 3, posisi kardus C dan D disalin dari Tebakan 1. Hasilnya selisih 6. " +
+        "<strong>Belum lebih baik</strong> daripada juara yang selisihnya 4.",
+      stats: { tebakan: "anak", selisih: String(selisih(anak)) },
+      hold: 1800,
+    },
+    {
+      pembagian: sesudahMutasi, papan: papanAwal, sorot: 2, anak: true,
+      caption: "<strong>Mutasi: pindahkan satu kardus secara acak.</strong> Kardus C dipindah dari mobil 2 " +
+        "ke mobil 1. Hasilnya 11 lawan 11, <strong>selisih 0</strong>. Sempurna. Justru perubahan acak " +
+        "kecil inilah yang menemukan jawabannya.",
+      stats: { tebakan: "anak + mutasi", selisih: String(selisih(sesudahMutasi)) },
+      hold: 2200,
+    },
+    {
+      pembagian: sesudahMutasi, papan: papanAwal.concat([{ label: "Anak", nilai: selisih(sesudahMutasi) }]),
+      juara: 3, sorot: null, anak: true,
+      caption: "<strong>Anak masuk papan sebagai juara baru</strong>, lalu semuanya diulang: tebak, nilai, " +
+        "pilih yang bagus, kawinkan, mutasi. Begitu terus sampai tidak ada perbaikan lagi. " +
+        "Itulah seluruh isi Genetic Algorithm.",
+      stats: { tebakan: "juara baru", selisih: "0" },
+      hold: 2400,
+    },
+  ];
+
+  const canvas = document.getElementById("canvas-kardus");
+  const statusEl = document.getElementById("status-kardus");
+  const captionEl = document.getElementById("caption-kardus");
+  let view = null;
+
+  function layout() {
+    view = window.Illus.fitCanvas(canvas, 340);
+  }
+
+  function gambarKardus(ctx, x, y, w, h, k, indeks, tersorot) {
+    ctx.fillStyle = window.Illus.clusterColor(indeks);
+    window.Illus.roundRect(ctx, x, y, w, h, 5);
+    ctx.fill();
+    if (tersorot) {
+      ctx.strokeStyle = window.Illus.cssVar("--text-primary");
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
+    ctx.fillStyle = window.Illus.cssVar("--map-bg");
+    ctx.font = "600 12px -apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(k.nama + " · " + k.berat, x + w / 2, y + h / 2 + 0.5);
+  }
+
+  function render(_, sekarang, t) {
+    const ctx = view.ctx;
+    ctx.clearRect(0, 0, view.width, view.height);
+    ctx.fillStyle = window.Illus.cssVar("--map-bg");
+    ctx.fillRect(0, 0, view.width, view.height);
+
+    const papanW = 150;
+    const mulai = papanW + 34;
+    const lebarMobil = Math.min(200, (view.width - mulai - 24) / 2 - 12);
+    const dasar = 300;
+    const skala = 9;
+
+    // Papan tebakan di kiri: inilah "populasi".
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    ctx.font = "11px -apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif";
+    ctx.fillStyle = window.Illus.cssVar("--text-muted");
+    ctx.fillText("PAPAN TEBAKAN", 16, 34);
+
+    (sekarang.papan || []).forEach(function (p, i) {
+      const y = 48 + i * 30;
+      const juara = sekarang.juara === i;
+      const indukTerpilih = (sekarang.induk || []).indexOf(i) !== -1;
+      if (juara || indukTerpilih) {
+        ctx.fillStyle = window.Illus.cssVar("--accent-soft");
+        window.Illus.roundRect(ctx, 12, y - 4, papanW, 26, 6);
+        ctx.fill();
+      }
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.font = (juara ? "600 " : "") + "12.5px -apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif";
+      ctx.fillStyle = sekarang.aktifPapan === i || juara || indukTerpilih
+        ? window.Illus.cssVar("--text-primary") : window.Illus.cssVar("--text-secondary");
+      ctx.fillText(p.label, 18, y + 9);
+      ctx.textAlign = "right";
+      ctx.font = "600 12.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.fillStyle = p.nilai === 0 ? window.Illus.cssVar("--teal")
+        : juara ? window.Illus.cssVar("--accent") : window.Illus.cssVar("--text-muted");
+      ctx.fillText("selisih " + p.nilai, papanW + 6, y + 9);
+      if (juara) {
+        ctx.textAlign = "left";
+        ctx.font = "10px -apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif";
+        ctx.fillStyle = window.Illus.cssVar("--accent");
+        ctx.fillText("juara", 18, y + 22);
+      }
+    });
+
+    // Kardus yang belum dibagi ditaruh berjajar di atas.
+    if (!sekarang.pembagian) {
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+      ctx.font = "12px -apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif";
+      ctx.fillStyle = window.Illus.cssVar("--text-secondary");
+      ctx.fillText("Empat kardus, belum dibagi", mulai, 44);
+      let x = mulai;
+      KARDUS.forEach(function (k, i) {
+        const h = k.berat * skala;
+        gambarKardus(ctx, x, 150 - h / 2, 76, h, k, i, false);
+        x += 88;
+      });
+    }
+
+    [0, 1].forEach(function (mobil) {
+      const x = mulai + mobil * (lebarMobil + 24);
+      const muatan = sekarang.pembagian ? isi(sekarang.pembagian, mobil) : [];
+      const total = berat(muatan);
+
+      ctx.strokeStyle = window.Illus.cssVar("--border-strong");
+      ctx.lineWidth = 1;
+      ctx.setLineDash([5, 4]);
+      window.Illus.roundRect(ctx, x, 60, lebarMobil, dasar - 60, 8);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "alphabetic";
+      ctx.font = "600 12.5px -apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif";
+      ctx.fillStyle = window.Illus.cssVar("--text-secondary");
+      ctx.fillText("Mobil " + (mobil + 1), x + lebarMobil / 2, 50);
+
+      let y = dasar - 8;
+      muatan.forEach(function (k) {
+        const indeks = KARDUS.indexOf(k);
+        const h = k.berat * skala;
+        y -= h + 4;
+        const tersorot = sekarang.sorot === indeks;
+        const naik = tersorot ? (1 - Math.sin(Math.PI * t)) * 16 : 0;
+        gambarKardus(ctx, x + 12, y - naik, lebarMobil - 24, h, k, indeks, tersorot);
+      });
+
+      if (sekarang.pembagian) {
+        ctx.textAlign = "center";
+        ctx.font = "600 15px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillStyle = total === 11 ? window.Illus.cssVar("--teal") : window.Illus.cssVar("--text-primary");
+        ctx.fillText("total " + total, x + lebarMobil / 2, dasar + 24);
+      }
+    });
+
+    if (sekarang.pembagian) {
+      const kiriTotal = berat(isi(sekarang.pembagian, 0));
+      const kananTotal = berat(isi(sekarang.pembagian, 1));
+      const beda = Math.abs(kiriTotal - kananTotal);
+      ctx.textAlign = "left";
+      ctx.font = "600 13px -apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif";
+      ctx.fillStyle = beda === 0 ? window.Illus.cssVar("--teal") : window.Illus.cssVar("--text-secondary");
+      ctx.fillText("selisih " + kiriTotal + " dan " + kananTotal + " = " + beda +
+        (beda === 0 ? "  (sempurna)" : ""), 16, dasar + 24);
+    }
+  }
+
+  document.getElementById("legend-kardus").innerHTML =
+    KARDUS.map(function (k, i) {
+      return '<span><i style="background:' + window.Illus.clusterColor(i) + '"></i>Kardus ' +
+        k.nama + " &middot; berat " + k.berat + "</span>";
+    }).join("") + "<span>Tinggi kotak sebanding dengan beratnya</span>";
+
+  layout();
+  let controls = null;
+  const player = window.Illus.createPlayer({
+    frames: frames,
+    holdMs: 1500,
+    render: render,
+    onChange: function (frame, index) {
+      statusEl.innerHTML = Object.keys(frame.stats).map(function (k) {
+        return '<div class="stat"><div class="k">' + k + '</div><div class="v" style="font-size:15px">' +
+          frame.stats[k] + "</div></div>";
+      }).join("");
+      captionEl.innerHTML = frame.caption;
+      if (controls) controls.sync(index);
+    },
+  });
+  controls = window.Illus.bindControls(player, document.getElementById("stage-kardus"));
+  player.reset();
+
+  let timer = null;
+  window.addEventListener("resize", function () {
+    clearTimeout(timer);
+    timer = setTimeout(function () { layout(); player.redraw(); }, 120);
+  });
+})();
+
+// ---------------- Animasi 4: versi yang paling mirip sistem ----------------
+(function () {
+  const PICKUP = [
+    { nama: "P1", bags: 9 }, { nama: "P2", bags: 5 }, { nama: "P3", bags: 7 },
+    { nama: "P4", bags: 4 }, { nama: "P5", bags: 6 }, { nama: "P6", bags: 3 },
+  ];
+  const TRUK = [
+    { nama: "Truk 1", kapasitas: 20 },
+    { nama: "Truk 2", kapasitas: 16 },
+    { nama: "Truk 3", kapasitas: 9 },
+  ];
+  const LUNAK = 0.9;
+  const TOTAL = PICKUP.reduce(function (s, p) { return s + p.bags; }, 0);
+
+  function muatan(bagi, truk) {
+    return PICKUP.filter(function (_, i) { return bagi[i] === truk; })
+      .reduce(function (s, p) { return s + p.bags; }, 0);
+  }
+  function semuaMuatan(bagi) {
+    return TRUK.map(function (_, t) { return muatan(bagi, t); });
+  }
+
+  // Empat kriteria, diperiksa berurutan. Bentuknya sama dengan objective_key
+  // di balance_ga.py, hanya jumlah kriterianya dipangkas supaya muat di layar.
+  function kriteria(bagi) {
+    const beban = semuaMuatan(bagi);
+    const dipakai = beban.filter(function (b) { return b > 0; });
+    const keras = beban.reduce(function (s, b, t) {
+      return s + Math.max(b - TRUK[t].kapasitas, 0);
+    }, 0);
+    const lunak = beban.reduce(function (s, b, t) {
+      return b > 0 ? s + Math.max(b - TRUK[t].kapasitas * LUNAK, 0) : s;
+    }, 0);
+    const timpang = dipakai.length ? Math.max.apply(null, dipakai) - Math.min.apply(null, dipakai) : 0;
+    return [keras, dipakai.length, Math.round(lunak * 10) / 10, timpang];
+  }
+
+  const NAMA_KRITERIA = [
+    "1. Pelanggaran keras",
+    "2. Jumlah truk terpakai",
+    "3. Kelebihan lunak",
+    "4. Ketimpangan beban",
+  ];
+
+  const kandidatA = [0, 2, 1, 0, 1, 2];
+  const kandidatB = [0, 1, 0, 0, 1, 1];
+  const nilaiA = kriteria(kandidatA);
+  const nilaiB = kriteria(kandidatB);
+  let penentu = -1;
+  for (let i = 0; i < nilaiA.length; i += 1) {
+    if (nilaiA[i] !== nilaiB[i]) { penentu = i; break; }
+  }
+
+  const frames = [
+    {
+      bagi: null, chip: true,
+      caption: "<strong>Bahan yang sama seperti sistemmu.</strong> Enam pickup dengan jumlah bags " +
+        "berbeda, total " + TOTAL + " bags. Tiga truk, tetapi <strong>kapasitasnya tidak sama</strong>: " +
+        "20, 16, dan 9.",
+      stats: { total: TOTAL + " bags", truk: "20 / 16 / 9" },
+    },
+    {
+      bagi: null, chip: true, rata: true,
+      caption: "<strong>Kenapa bukan dibagi rata?</strong> Kalau " + TOTAL + " dibagi tiga, jadi " +
+        (TOTAL / 3).toFixed(1) + " bags per truk. Tapi Truk 3 cuma muat 9. Membagi rata justru langsung " +
+        "melanggar. Jadi targetnya mengikuti kapasitas masing-masing, bukan rata.",
+      stats: { "kalau rata": (TOTAL / 3).toFixed(1), "truk 3 muat": "9" },
+      hold: 2000,
+    },
+    {
+      bagi: [null, null, null, null, null, null], garis: true,
+      caption: "<strong>Tiap truk punya dua garis.</strong> Garis keras di ujung, yaitu kapasitas " +
+        "sebenarnya, tidak boleh dilewati. Garis lunak di 90%, boleh dilewati tapi dicatat sebagai minus. " +
+        "Sisa 10% itu jatah aman untuk kejutan di lapangan.",
+      stats: { "garis keras": "20 / 16 / 9", "garis lunak": "18 / 14.4 / 8.1" },
+      hold: 1800,
+    },
+    {
+      bagi: kandidatA, judul: "Kandidat A",
+      caption: "<strong>Kandidat A memakai ketiga truk.</strong> Muatannya 13, 13, dan 8. " +
+        "Tidak ada yang melewati garis keras, bahkan tidak ada yang melewati garis lunak.",
+      stats: { "truk dipakai": "3", "kelebihan lunak": String(nilaiA[2]) },
+    },
+    {
+      bagi: kandidatB, judul: "Kandidat B",
+      caption: "<strong>Kandidat B cuma memakai dua truk.</strong> Muatannya 20 dan 14, Truk 3 " +
+        "dikosongkan dan tinggal di garasi. Masih muat, tapi Truk 1 sudah melewati garis lunaknya.",
+      stats: { "truk dipakai": "2", "kelebihan lunak": String(nilaiB[2]) },
+    },
+    {
+      bagi: kandidatB, banding: 0,
+      caption: "<strong>Mulai membandingkan dari kriteria paling atas.</strong> Pelanggaran keras: " +
+        "kedua kandidat nol. Seri, jadi lanjut ke kriteria berikutnya.",
+      stats: { memeriksa: "kriteria 1", hasil: "seri" },
+    },
+    {
+      bagi: kandidatB, banding: 1,
+      caption: "<strong>Kriteria kedua: jumlah truk terpakai.</strong> A memakai 3 truk, B cuma 2. " +
+        "B lebih hemat, jadi <strong>B menang</strong>. Dan di sinilah perbandingan berhenti.",
+      stats: { memeriksa: "kriteria 2", hasil: "B menang" },
+      hold: 2000,
+    },
+    {
+      bagi: kandidatB, banding: 1, tampilkanSisa: true,
+      caption: "<strong>Kriteria 3 dan 4 tidak pernah dilihat.</strong> Padahal kalau dibandingkan, B " +
+        "justru lebih buruk: kelebihan lunaknya " + nilaiB[2] + " berbanding " + nilaiA[2] + ", dan " +
+        "ketimpangannya " + nilaiB[3] + " berbanding " + nilaiA[3] + ". Tidak masalah, karena keputusan " +
+        "sudah selesai di kriteria kedua.",
+      stats: { "tidak dilihat": "kriteria 3, 4", hasil: "tetap B" },
+      hold: 2400,
+    },
+    {
+      bagi: kandidatB, banding: 1, tampilkanSisa: true, selesai: true,
+      caption: "<strong>Kandidat B dipilih.</strong> Satu truk pulang ke garasi, hemat bahan bakar dan " +
+        "hemat driver. Sistem sengaja menomorsatukan jumlah truk di atas kerapian muatan, karena " +
+        "menjalankan satu truk lebih mahal daripada muatan yang sedikit tidak rapi.",
+      stats: { hasil: "B dipilih", "truk di garasi": "1" },
+      hold: 2600,
+    },
+  ];
+
+  const canvas = document.getElementById("canvas-mirip");
+  const statusEl = document.getElementById("status-mirip");
+  const captionEl = document.getElementById("caption-mirip");
+  let view = null;
+
+  function layout() { view = window.Illus.fitCanvas(canvas, 380); }
+
+  function render(_, sekarang, t) {
+    const ctx = view.ctx;
+    ctx.clearRect(0, 0, view.width, view.height);
+    ctx.fillStyle = window.Illus.cssVar("--map-bg");
+    ctx.fillRect(0, 0, view.width, view.height);
+
+    const kiri = 74;
+    const skala = Math.min(13, (view.width - kiri - 120) / TRUK[0].kapasitas);
+    const tinggiBar = 30;
+
+    if (sekarang.chip) {
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+      ctx.font = "11px -apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif";
+      ctx.fillStyle = window.Illus.cssVar("--text-muted");
+      ctx.fillText("PICKUP YANG HARUS DIBAGI", kiri, 28);
+      let x = kiri;
+      PICKUP.forEach(function (p, i) {
+        const w = 62;
+        ctx.fillStyle = window.Illus.clusterColor(i);
+        window.Illus.roundRect(ctx, x, 38, w, 26, 5);
+        ctx.fill();
+        ctx.fillStyle = window.Illus.cssVar("--map-bg");
+        ctx.font = "600 11.5px -apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(p.nama + " · " + p.bags, x + w / 2, 51);
+        x += w + 8;
+      });
+    }
+
+    const atas = sekarang.chip ? 96 : 46;
+
+    TRUK.forEach(function (truk, ti) {
+      const y = atas + ti * 62;
+      const lebarKapasitas = truk.kapasitas * skala;
+      const beban = sekarang.bagi ? muatan(sekarang.bagi, ti) : 0;
+
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      ctx.font = "600 12px -apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif";
+      ctx.fillStyle = window.Illus.cssVar("--text-secondary");
+      ctx.fillText(truk.nama, kiri - 10, y + tinggiBar / 2);
+
+      ctx.strokeStyle = window.Illus.cssVar("--border-strong");
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      window.Illus.roundRect(ctx, kiri, y, lebarKapasitas, tinggiBar, 5);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      if (sekarang.bagi) {
+        let x = kiri;
+        PICKUP.forEach(function (p, pi) {
+          if (sekarang.bagi[pi] !== ti) return;
+          const w = p.bags * skala;
+          ctx.fillStyle = window.Illus.clusterColor(pi);
+          window.Illus.roundRect(ctx, x + 1, y + 2, w - 2, tinggiBar - 4, 4);
+          ctx.fill();
+          if (w > 34) {
+            ctx.fillStyle = window.Illus.cssVar("--map-bg");
+            ctx.font = "600 11px -apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillText(p.nama, x + w / 2, y + tinggiBar / 2);
+          }
+          x += w;
+        });
+      }
+
+      // Garis lunak 90% dan penandanya.
+      const xLunak = kiri + truk.kapasitas * LUNAK * skala;
+      ctx.strokeStyle = window.Illus.cssVar("--amber");
+      ctx.lineWidth = 2;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(xLunak, y - 5);
+      ctx.lineTo(xLunak, y + tinggiBar + 5);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      if (sekarang.garis) {
+        ctx.textAlign = "center";
+        ctx.font = "10px -apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif";
+        ctx.fillStyle = window.Illus.cssVar("--amber");
+        ctx.fillText("lunak " + (truk.kapasitas * LUNAK).toFixed(1), xLunak, y - 10);
+        ctx.textAlign = "left";
+        ctx.fillStyle = window.Illus.cssVar("--text-muted");
+        ctx.fillText("keras " + truk.kapasitas, kiri + lebarKapasitas + 8, y + tinggiBar / 2 + 4);
+      }
+
+      if (sekarang.rata) {
+        const xRata = kiri + (TOTAL / 3) * skala;
+        const lewat = TOTAL / 3 > truk.kapasitas;
+        ctx.strokeStyle = lewat ? window.Illus.cssVar("--danger") : window.Illus.cssVar("--text-muted");
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(xRata, y - 5);
+        ctx.lineTo(xRata, y + tinggiBar + 5);
+        ctx.stroke();
+        if (lewat) {
+          ctx.textAlign = "left";
+          ctx.font = "600 11px -apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif";
+          ctx.fillStyle = window.Illus.cssVar("--danger");
+          ctx.fillText("lewat kapasitas", xRata + 6, y + tinggiBar / 2 + 4);
+        }
+      }
+
+      if (sekarang.bagi && !sekarang.garis) {
+        ctx.textAlign = "left";
+        ctx.font = "600 12.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillStyle = beban === 0 ? window.Illus.cssVar("--text-muted")
+          : beban > truk.kapasitas * LUNAK ? window.Illus.cssVar("--amber")
+          : window.Illus.cssVar("--text-primary");
+        const teks = beban === 0 ? "kosong, di garasi" : beban + " / " + truk.kapasitas;
+        ctx.fillText(teks, kiri + lebarKapasitas + 10, y + tinggiBar / 2 + 4);
+      }
+    });
+
+    if (sekarang.banding !== undefined) {
+      const dasar = atas + 3 * 62 + 6;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      NAMA_KRITERIA.forEach(function (nama, i) {
+        const y = dasar + i * 22;
+        const terlihat = i <= sekarang.banding || sekarang.tampilkanSisa;
+        const memutuskan = i === sekarang.banding && i === penentu;
+        if (!terlihat) return;
+
+        if (memutuskan) {
+          ctx.fillStyle = window.Illus.cssVar("--accent-soft");
+          window.Illus.roundRect(ctx, kiri - 66, y - 10, view.width - kiri - 20, 20, 4);
+          ctx.fill();
+        }
+        const pudar = sekarang.tampilkanSisa && i > penentu;
+        ctx.globalAlpha = pudar ? 0.45 : 1;
+        ctx.font = (memutuskan ? "600 " : "") + "12px -apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif";
+        ctx.fillStyle = window.Illus.cssVar(memutuskan ? "--text-primary" : "--text-secondary");
+        ctx.textAlign = "left";
+        ctx.fillText(nama, kiri - 60, y);
+
+        ctx.font = "12px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.textAlign = "right";
+        ctx.fillStyle = window.Illus.cssVar("--text-muted");
+        ctx.fillText("A " + nilaiA[i], kiri + 200, y);
+        ctx.fillStyle = memutuskan ? window.Illus.cssVar("--teal") : window.Illus.cssVar("--text-muted");
+        ctx.fillText("B " + nilaiB[i], kiri + 268, y);
+
+        ctx.textAlign = "left";
+        ctx.font = "11px -apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif";
+        ctx.fillStyle = window.Illus.cssVar(memutuskan ? "--teal" : "--text-muted");
+        ctx.fillText(
+          memutuskan ? "B menang, berhenti di sini"
+            : pudar ? "tidak pernah dibandingkan"
+            : nilaiA[i] === nilaiB[i] ? "seri, lanjut" : "",
+          kiri + 284, y
+        );
+        ctx.globalAlpha = 1;
+      });
+    }
+  }
+
+  document.getElementById("legend-mirip").innerHTML =
+    PICKUP.map(function (p, i) {
+      return '<span><i style="background:' + window.Illus.clusterColor(i) + '"></i>' + p.nama + "</span>";
+    }).join("") +
+    '<span><i style="background:' + window.Illus.cssVar("--amber") + '"></i>garis lunak 90%</span>' +
+    "<span>Panjang kotak sebanding dengan jumlah bags</span>";
+
+  layout();
+  let controls = null;
+  const player = window.Illus.createPlayer({
+    frames: frames,
+    holdMs: 1600,
+    render: render,
+    onChange: function (frame, index) {
+      statusEl.innerHTML = Object.keys(frame.stats).map(function (k) {
+        return '<div class="stat"><div class="k">' + k + '</div><div class="v" style="font-size:15px">' +
+          frame.stats[k] + "</div></div>";
+      }).join("");
+      captionEl.innerHTML = frame.caption;
+      if (controls) controls.sync(index);
+    },
+  });
+  controls = window.Illus.bindControls(player, document.getElementById("stage-mirip"));
+  player.reset();
+
+  let timer = null;
+  window.addEventListener("resize", function () {
+    clearTimeout(timer);
+    timer = setTimeout(function () { layout(); player.redraw(); }, 120);
+  });
+})();
+
+// ---------------- Animasi 3: konsep Genetic Algorithm ----------------
+(function () {
+  const JUMLAH_PICKUP = 6;
+  const JUMLAH_RUTE = 3;
+  const UKURAN_POPULASI = 6;
+  const MUATAN = [7, 3, 9, 4, 6, 5];
+
+  function acak(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const rng = acak(7);
+
+  // Nilai = selisih muatan rute terberat dan teringan. Makin kecil makin adil.
+  function nilai(kromosom) {
+    const beban = new Array(JUMLAH_RUTE).fill(0);
+    kromosom.forEach(function (rute, i) { beban[rute] += MUATAN[i]; });
+    return Math.max.apply(null, beban) - Math.min.apply(null, beban);
+  }
+
+  function beban(kromosom) {
+    const b = new Array(JUMLAH_RUTE).fill(0);
+    kromosom.forEach(function (rute, i) { b[rute] += MUATAN[i]; });
+    return b;
+  }
+
+  let populasi = [];
+  for (let i = 0; i < UKURAN_POPULASI; i += 1) {
+    const k = [];
+    for (let g = 0; g < JUMLAH_PICKUP; g += 1) k.push(Math.floor(rng() * JUMLAH_RUTE));
+    populasi.push(k);
+  }
+
+  const frames = [];
+  function salin(p) { return p.map(function (k) { return k.slice(); }); }
+
+  function tambah(extra) {
+    const f = Object.assign({
+      populasi: salin(populasi),
+      nilai: populasi.map(nilai),
+      sorot: [],
+      induk: null,
+      anak: null,
+      mutasi: null,
+      generasi: 0,
+    }, extra);
+    f.stats = {
+      generasi: String(f.generasi),
+      "nilai terbaik": String(Math.min.apply(null, f.nilai)),
+    };
+    frames.push(f);
+  }
+
+  tambah({
+    caption: "<strong>Enam tebakan acak.</strong> Tiap baris adalah satu cara membagi 6 pickup ke 3 rute. " +
+      "Angka di dalam kotak adalah nomor rutenya.",
+  });
+
+  // Nilai muncul begitu saja terasa seperti sihir, jadi satu baris dibedah dulu
+  // supaya kelihatan angkanya datang dari mana.
+  const contohBaris = 0;
+  const contoh = populasi[contohBaris];
+  const rincian = [];
+  for (let r = 0; r < JUMLAH_RUTE; r += 1) {
+    const isi = [];
+    contoh.forEach(function (rute, g) {
+      if (rute === r) isi.push({ pickup: "P" + (g + 1), muatan: MUATAN[g] });
+    });
+    rincian.push({ rute: r, isi: isi, total: isi.reduce(function (s, x) { return s + x.muatan; }, 0) });
+  }
+  const totalTerberat = Math.max.apply(null, rincian.map(function (x) { return x.total; }));
+  const totalTeringan = Math.min.apply(null, rincian.map(function (x) { return x.total; }));
+
+  tambah({
+    sorot: [contohBaris],
+    hitung: { baris: contohBaris, rincian: rincian, berat: totalTerberat, ringan: totalTeringan },
+    caption: "<strong>Dari mana angka nilai itu?</strong> Ambil baris K1. Kotak yang isinya 1 berarti " +
+      "pickup itu masuk rute 1, dan muatannya ikut dijumlahkan ke rute 1. Begitu juga rute 2 dan 3. " +
+      "Setelah ketiga rute punya total, nilainya = total terberat dikurangi total teringan.",
+    hold: 2200,
+  });
+
+  tambah({
+    tampilkanNilai: true,
+    caption: "<strong>Hitungan tadi diulang untuk keenam baris.</strong> Sekarang tiap baris punya nilainya " +
+      "sendiri. Makin kecil berarti muatan antar rute makin merata. Tidak ada rumus pintar di sini, " +
+      "cuma dijumlahkan lalu dibandingkan.",
+  });
+
+  for (let generasi = 1; generasi <= 3; generasi += 1) {
+    const urut = populasi.slice().sort(function (a, b) { return nilai(a) - nilai(b); });
+    populasi = urut;
+
+    tambah({
+      tampilkanNilai: true,
+      sorot: [0, 1],
+      generasi: generasi,
+      caption: "<strong>Urutkan dari yang terbaik.</strong> Dua baris teratas disalin apa adanya ke generasi " +
+        "berikutnya. Ini <em>elitism</em>: yang bagus tidak boleh hilang gara-gara nasib buruk.",
+    });
+
+    // Peserta turnamen diambil acak, seperti randomizer.sample() di kode asli.
+    function ambilPeserta(jumlah) {
+      const sisa = [];
+      for (let i = 0; i < UKURAN_POPULASI; i += 1) sisa.push(i);
+      const dipilih = [];
+      for (let i = 0; i < jumlah; i += 1) {
+        dipilih.push(sisa.splice(Math.floor(rng() * sisa.length), 1)[0]);
+      }
+      return dipilih.sort(function (a, b) { return a - b; });
+    }
+    const pesertaA = ambilPeserta(3);
+    const indukA = pesertaA.reduce(function (best, i) { return nilai(populasi[i]) < nilai(populasi[best]) ? i : best; });
+
+    // Turnamen kedua diulang kalau pemenangnya sama dengan induk A. Di GA
+    // sungguhan dua induk boleh sama, tetapi untuk ilustrasi crossover jadi
+    // tidak ada gunanya: anaknya akan identik dengan induknya.
+    let pesertaB = ambilPeserta(3);
+    let indukB = pesertaB.reduce(function (best, i) { return nilai(populasi[i]) < nilai(populasi[best]) ? i : best; });
+    let percobaan = 0;
+    while (indukB === indukA && percobaan < 20) {
+      pesertaB = ambilPeserta(3);
+      indukB = pesertaB.reduce(function (best, i) { return nilai(populasi[i]) < nilai(populasi[best]) ? i : best; });
+      percobaan += 1;
+    }
+
+    tambah({
+      tampilkanNilai: true,
+      sorot: pesertaA,
+      induk: { a: indukA, b: null },
+      generasi: generasi,
+      caption: "<strong>Turnamen.</strong> Ambil 3 baris acak, yang nilainya paling kecil jadi <em>induk A</em>. " +
+        "Cara ini memberi peluang menang pada yang bagus, tanpa selalu memilih yang paling bagus.",
+    });
+
+    tambah({
+      tampilkanNilai: true,
+      sorot: pesertaB,
+      induk: { a: indukA, b: indukB },
+      generasi: generasi,
+      caption: "<strong>Turnamen lagi</strong> untuk mendapat <em>induk B</em>.",
+    });
+
+    const asal = [];
+    const anak = [];
+    for (let g = 0; g < JUMLAH_PICKUP; g += 1) {
+      const dariA = rng() < 0.5;
+      asal.push(dariA ? "a" : "b");
+      anak.push(dariA ? populasi[indukA][g] : populasi[indukB][g]);
+    }
+
+    tambah({
+      tampilkanNilai: true,
+      induk: { a: indukA, b: indukB },
+      anak: { gen: anak.slice(), asal: asal.slice() },
+      generasi: generasi,
+      caption: "<strong>Crossover.</strong> Baris baru dibuat kotak per kotak, tiap kotak disalin dari induk A " +
+        "atau induk B. Anak mewarisi sebagian sifat keduanya.",
+      hold: 1500,
+    });
+
+    const posisi = Math.floor(rng() * JUMLAH_PICKUP);
+    const sebelumnya = anak[posisi];
+    let baru = Math.floor(rng() * JUMLAH_RUTE);
+    if (baru === sebelumnya) baru = (baru + 1) % JUMLAH_RUTE;
+    anak[posisi] = baru;
+
+    tambah({
+      tampilkanNilai: true,
+      induk: { a: indukA, b: indukB },
+      anak: { gen: anak.slice(), asal: asal.slice() },
+      mutasi: { posisi: posisi, dari: sebelumnya, ke: baru },
+      generasi: generasi,
+      caption: "<strong>Mutasi.</strong> Satu kotak diubah acak, di sini pickup ke-" + (posisi + 1) +
+        " dipindah dari rute " + (sebelumnya + 1) + " ke rute " + (baru + 1) + ". " +
+        "Gunanya supaya pencarian tidak mandek di satu pola saja.",
+      hold: 1400,
+    });
+
+    const generasiBaru = [populasi[0].slice(), populasi[1].slice(), anak.slice()];
+    while (generasiBaru.length < UKURAN_POPULASI) {
+      const k = [];
+      for (let g = 0; g < JUMLAH_PICKUP; g += 1) k.push(Math.floor(rng() * JUMLAH_RUTE));
+      generasiBaru.push(k);
+    }
+    populasi = generasiBaru;
+
+    tambah({
+      tampilkanNilai: true,
+      generasi: generasi,
+      caption: "<strong>Generasi " + generasi + " selesai.</strong> Populasi baru: 2 juara lama, 1 anak hasil " +
+        "crossover dan mutasi, sisanya tebakan baru. Lalu diulang dari awal.",
+    });
+  }
+
+  const terbaik = populasi.slice().sort(function (a, b) { return nilai(a) - nilai(b); })[0];
+  populasi = [terbaik].concat(populasi.filter(function (k) { return k !== terbaik; }));
+  tambah({
+    tampilkanNilai: true,
+    sorot: [0],
+    generasi: 3,
+    caption: "<strong>Berhenti.</strong> Nilai terbaik sekarang <strong>" + nilai(terbaik) +
+      "</strong>, dengan muatan " + beban(terbaik).join(" / ") + ". " +
+      "GA tidak menjamin hasil paling sempurna, tapi menjamin tidak lebih buruk dari titik awalnya, " +
+      "karena juara selalu diselamatkan.",
+    hold: 2000,
+  });
+
+  const canvas = document.getElementById("canvas-ga");
+  const statusEl = document.getElementById("status-ga");
+  const captionEl = document.getElementById("caption-ga");
+  let view = null;
+
+  function layout() {
+    view = window.Illus.fitCanvas(canvas, 340);
+  }
+
+  function kotak(ctx, x, y, w, h, isi, warna, warnaTeks, tebal) {
+    ctx.fillStyle = warna;
+    window.Illus.roundRect(ctx, x, y, w, h, 5);
+    ctx.fill();
+    if (tebal) {
+      ctx.strokeStyle = window.Illus.cssVar("--text-primary");
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    ctx.fillStyle = warnaTeks;
+    ctx.font = "600 13px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(isi, x + w / 2, y + h / 2 + 0.5);
+  }
+
+  function render(sebelum, sekarang, t) {
+    const ctx = view.ctx;
+    ctx.clearRect(0, 0, view.width, view.height);
+    ctx.fillStyle = window.Illus.cssVar("--map-bg");
+    ctx.fillRect(0, 0, view.width, view.height);
+
+    const kiri = 74;
+    const lebarSel = Math.min(40, (view.width - kiri - 130) / JUMLAH_PICKUP);
+    const tinggiSel = 26;
+    const jarakBaris = 34;
+    const atas = 44;
+
+    ctx.font = "11px -apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif";
+    ctx.fillStyle = window.Illus.cssVar("--text-muted");
+    ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
+    for (let g = 0; g < JUMLAH_PICKUP; g += 1) {
+      ctx.fillText("P" + (g + 1), kiri + g * lebarSel + lebarSel / 2, atas - 12);
+      ctx.fillText(MUATAN[g] + "", kiri + g * lebarSel + lebarSel / 2, atas - 25);
+    }
+    ctx.textAlign = "right";
+    ctx.fillText("muatan", kiri - 8, atas - 25);
+    ctx.fillText("pickup", kiri - 8, atas - 12);
+
+    sekarang.populasi.forEach(function (kromosom, baris) {
+      const y = atas + baris * jarakBaris;
+      const disorot = (sekarang.sorot || []).indexOf(baris) !== -1;
+      const isInduk = sekarang.induk && (sekarang.induk.a === baris || sekarang.induk.b === baris);
+
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      ctx.font = "12px -apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif";
+      ctx.fillStyle = isInduk ? window.Illus.cssVar("--accent") : window.Illus.cssVar("--text-secondary");
+      const label = isInduk
+        ? (sekarang.induk.a === baris ? "Induk A" : "Induk B")
+        : "K" + (baris + 1);
+      ctx.fillText(label, kiri - 10, y + tinggiSel / 2);
+
+      if (disorot) {
+        ctx.fillStyle = window.Illus.cssVar("--accent-soft");
+        ctx.globalAlpha = 0.5 + 0.5 * Math.sin(Math.PI * t);
+        window.Illus.roundRect(ctx, kiri - 66, y - 4, view.width - kiri - 40, tinggiSel + 8, 6);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+
+      kromosom.forEach(function (rute, g) {
+        kotak(ctx, kiri + g * lebarSel + 2, y, lebarSel - 4, tinggiSel,
+          String(rute + 1), window.Illus.clusterColor(rute),
+          window.Illus.cssVar("--map-bg"), isInduk);
+      });
+
+      if (sekarang.tampilkanNilai) {
+        const n = sekarang.nilai[baris];
+        ctx.textAlign = "left";
+        ctx.font = "600 13px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillStyle = n === Math.min.apply(null, sekarang.nilai)
+          ? window.Illus.cssVar("--teal") : window.Illus.cssVar("--text-secondary");
+        ctx.fillText("nilai " + n, kiri + JUMLAH_PICKUP * lebarSel + 14, y + tinggiSel / 2);
+      }
+    });
+
+    // Pembedahan nilai satu baris: muatan tiap pickup dijumlahkan per rute,
+    // lalu terberat dikurangi teringan.
+    if (sekarang.hitung) {
+      const dasar = atas + UKURAN_POPULASI * jarakBaris + 14;
+      const urut = Math.min(Math.ceil((sekarang.hitung.rincian.length + 1) * Math.min(t * 1.3, 1)), 4);
+
+      ctx.textBaseline = "middle";
+      sekarang.hitung.rincian.forEach(function (r, i) {
+        if (i >= urut) return;
+        const y = dasar + i * 17;
+        ctx.textAlign = "right";
+        ctx.font = "600 12px -apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif";
+        ctx.fillStyle = window.Illus.clusterColor(r.rute);
+        ctx.fillText("Rute " + (r.rute + 1), kiri - 10, y);
+
+        ctx.textAlign = "left";
+        ctx.font = "12px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillStyle = window.Illus.cssVar("--text-secondary");
+        const rumus = r.isi.map(function (x) { return x.pickup + " " + x.muatan; }).join("  +  ");
+        ctx.fillText(rumus + "   =   " + r.total, kiri, y);
+
+        if (r.total === sekarang.hitung.berat || r.total === sekarang.hitung.ringan) {
+          ctx.fillStyle = window.Illus.cssVar("--text-muted");
+          ctx.font = "11px -apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif";
+          ctx.fillText(r.total === sekarang.hitung.berat ? "terberat" : "teringan",
+            kiri + 190, y);
+        }
+      });
+
+      if (urut > sekarang.hitung.rincian.length) {
+        const y = dasar + sekarang.hitung.rincian.length * 17 + 6;
+        ctx.textAlign = "right";
+        ctx.font = "600 12px -apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif";
+        ctx.fillStyle = window.Illus.cssVar("--text-primary");
+        ctx.fillText("nilai", kiri - 10, y);
+        ctx.textAlign = "left";
+        ctx.font = "600 12px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillStyle = window.Illus.cssVar("--teal");
+        ctx.fillText(sekarang.hitung.berat + "  -  " + sekarang.hitung.ringan + "   =   " +
+          (sekarang.hitung.berat - sekarang.hitung.ringan), kiri, y);
+      }
+    }
+
+    if (sekarang.anak) {
+      const y = atas + UKURAN_POPULASI * jarakBaris + 16;
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      ctx.font = "600 12px -apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif";
+      ctx.fillStyle = window.Illus.cssVar("--text-primary");
+      ctx.fillText("Anak", kiri - 10, y + tinggiSel / 2);
+
+      const tampil = sekarang.mutasi ? JUMLAH_PICKUP : Math.ceil(JUMLAH_PICKUP * t);
+      sekarang.anak.gen.forEach(function (rute, g) {
+        if (g >= tampil) return;
+        const kena = sekarang.mutasi && sekarang.mutasi.posisi === g;
+        kotak(ctx, kiri + g * lebarSel + 2, y, lebarSel - 4, tinggiSel,
+          String(rute + 1), window.Illus.clusterColor(rute),
+          window.Illus.cssVar("--map-bg"), kena);
+        ctx.textAlign = "center";
+        ctx.font = "10px -apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif";
+        ctx.fillStyle = kena ? window.Illus.cssVar("--coral") : window.Illus.cssVar("--text-muted");
+        ctx.fillText(kena ? "mutasi" : "dari " + sekarang.anak.asal[g].toUpperCase(),
+          kiri + g * lebarSel + lebarSel / 2, y + tinggiSel + 12);
+      });
+    }
+  }
+
+  document.getElementById("legend-ga").innerHTML =
+    [0, 1, 2].map(function (i) {
+      return '<span><i style="background:' + window.Illus.clusterColor(i) + '"></i>Rute ' + (i + 1) + "</span>";
+    }).join("") +
+    "<span>Satu baris = satu tebakan pembagian</span>" +
+    "<span>Nilai kecil = pembagian makin adil</span>";
+
+  layout();
+  let controls = null;
+  const player = window.Illus.createPlayer({
+    frames: frames,
+    holdMs: 1200,
+    render: render,
+    onChange: function (frame, index) {
+      statusEl.innerHTML = Object.keys(frame.stats).map(function (k) {
+        return '<div class="stat"><div class="k">' + k + '</div><div class="v" style="font-size:15px">' +
+          frame.stats[k] + "</div></div>";
+      }).join("");
+      captionEl.innerHTML = frame.caption;
+      if (controls) controls.sync(index);
+    },
+  });
+  controls = window.Illus.bindControls(player, document.getElementById("stage-ga"));
+  player.reset();
+
+  let timer = null;
+  window.addEventListener("resize", function () {
+    clearTimeout(timer);
+    timer = setTimeout(function () { layout(); player.redraw(); }, 120);
+  });
+})();
+</script>
+</body>
+</html>

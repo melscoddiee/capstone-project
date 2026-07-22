@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Perjalanan vendor end-to-end — ilustrasi</title>
+<link rel="stylesheet" href="assets/base.css?v=20260723063207">
+</head>
+<body>
+<div class="wrap">
+
+<div class="topbar"><a class="back" href="index.html">&larr; Semua modul</a> <span style="color:var(--text-muted)">/</span> <a class="back" href="vendor.html">Modul vendor</a></div>
+
+<header class="page">
+  <h1>Dari vendor mendaftar sampai masuk ranking</h1>
+  <p class="lede">Perjalanan satu vendor melewati tiga gerbang berbeda: verifikasi dokumen,
+  keputusan kualifikasi, dan keputusan seleksi. Perhatikan di mana proses berhenti menunggu manusia,
+  dan di mana model hanya mengisi kolom rekomendasi tanpa mengubah status apa pun.</p>
+</header>
+
+<div class="stage">
+  <div class="split">
+    <div class="split-main">
+      <canvas id="stage"></canvas>
+      <div class="legend" id="legend"></div>
+    </div>
+    <aside class="codepanel" id="codepanel"></aside>
+  </div>
+
+  <div class="controls" id="controls">
+    <button class="primary" data-play>Putar</button>
+    <button data-prev>&larr; Mundur</button>
+    <button data-next>Maju &rarr;</button>
+    <button data-reset>Ulang</button>
+    <span class="spacer"></span>
+    <span class="speed">Kecepatan
+      <input type="range" data-speed min="0.5" max="3" step="0.5" value="1">
+      <span data-speed-label>1.0x</span>
+    </span>
+  </div>
+
+  <input class="scrub" type="range" data-scrub min="0" value="0" step="1" aria-label="Geser langkah">
+
+  <div class="status" id="status"></div>
+  <div class="caption" id="caption"></div>
+</div>
+
+<p class="codestamp" id="codestamp"></p>
+
+<h2>Tiga gerbang, bukan satu</h2>
+<p>Ini pertanyaan defense yang paling sering muncul: kenapa tidak langsung satu skor lalu selesai?
+Karena tiga pertanyaannya memang berbeda. <strong>Boleh masuk?</strong> dijawab kelengkapan dokumen.
+<strong>Dipakai duluan yang mana?</strong> dijawab skor seleksi. <strong>Masih layak dipakai bulan
+depan?</strong> dijawab evaluasi KPI. Menggabungkan ketiganya jadi satu angka akan membuat vendor
+dengan dokumen tidak lengkap bisa tertutupi oleh harga yang murah.</p>
+
+<h2>Di mana proses menunggu manusia</h2>
+<p>Ada tiga jeda yang disengaja. Pertama, <code>submit_vendor_for_review</code> menandai bahwa vendor
+merasa sudah selesai; sebelum stempel itu ada, procurement tidak seharusnya menganggapnya siap.
+Kedua, verifikasi dokumen satu per satu lewat <code>approve_vendor_document</code> dan
+<code>reject_vendor_document</code>. Ketiga, keputusan kualifikasi dan keputusan seleksi, keduanya
+endpoint <code>PATCH</code> terpisah yang hanya bisa dipanggil procurement atau super admin.</p>
+
+<h2>Batas revisi</h2>
+<p>Aksi <code>send_back</code> menaikkan <code>revision_count</code>. Setelah menyentuh
+<code>MAX_VENDOR_REVISIONS</code> yang bernilai 3, endpoint menolak permintaan send back berikutnya
+dan hanya menyisakan dua pilihan: kualifikasi atau tolak. Tujuannya mencegah vendor tertahan
+selamanya dalam putaran revisi tanpa keputusan.</p>
+
+<h2>Yang belum ada</h2>
+<p>Beberapa hal sengaja disebutkan supaya tidak terdengar lebih lengkap dari kenyataannya. Evaluasi
+bulanan <strong>tidak dijadwalkan otomatis</strong>; barisnya baru terbentuk ketika procurement
+mengirim penilaian lewat endpoint. Tidak ada antrian dan worker terpisah seperti di modul route,
+karena seluruh perhitungan vendor selesai dalam hitungan milidetik di dalam request. Prediksi model
+seleksi juga dihitung ulang setiap kali profil vendor diserialisasi, bukan disimpan sebagai snapshot,
+kecuali procurement sudah menuliskan keputusan manual.</p>
+
+<div class="srcbox">
+  <div class="k">Kode sumber</div>
+  <ul>
+    <li>Endpoint — vendors.py:152 (unggah dokumen), :110 (submit), :274 (keputusan kualifikasi), :290 (keputusan seleksi), :204 (evaluasi)</li>
+    <li><code>get_vendor_validation_state</code> — vendor_service.py:520, penentu kelengkapan</li>
+    <li><code>compute_qualification_score</code> — vendor_service.py:1514, skor bantu keputusan</li>
+    <li><code>review_vendor_profile</code> — vendor_service.py:1652, lima aksi keputusan</li>
+    <li><code>_derive_selection_state</code> — vendor_service.py:307, skor seleksi dan pemanggilan model</li>
+    <li><code>decide_vendor_selection</code> — vendor_service.py:1753, keputusan seleksi manusia</li>
+    <li><code>create_vendor_evaluation</code> — vendor_evaluation_service.py:916, penilaian KPI bulanan</li>
+    <li><code>get_vendor_evaluation_rankings</code> — vendor_evaluation_service.py:1133</li>
+  </ul>
+</div>
+
+<footer>Nomor baris mengacu pada kondisi repo saat halaman ini dibuat.</footer>
+
+</div>
+
+<script src="assets/code.js?v=20260723063207"></script>
+<script src="assets/engine.js?v=20260723063207"></script>
+<script src="assets/vendor.js?v=20260723063207"></script>
+<script>
+(function () {
+  const NODES = [
+    { title: "Vendor mendaftar", sub: "VendorRegister.jsx", lane: "vendor" },
+    { title: "Lengkapi profil", sub: "PATCH /vendors/me", lane: "http" },
+    { title: "Unggah dokumen wajib", sub: "vendors.py:152", lane: "http" },
+    { title: "Cek kelengkapan", sub: "vendor_service.py:520", lane: "sistem" },
+    { title: "Submit for review", sub: "vendors.py:110", lane: "http" },
+    { title: "Antrean procurement", sub: "GET /vendors?status", lane: "procurement" },
+    { title: "Verifikasi tiap dokumen", sub: "approve / reject", lane: "procurement" },
+    { title: "Qualification score", sub: "vendor_service.py:1514", lane: "sistem" },
+    { title: "Keputusan kualifikasi", sub: "vendors.py:274", lane: "procurement" },
+    { title: "Dikembalikan ke vendor", sub: "maksimal 3 putaran", lane: "vendor" },
+    { title: "Selection score", sub: "vendor_service.py:307", lane: "sistem" },
+    { title: "Random Forest seleksi", sub: "predict_selection.py:75", lane: "model" },
+    { title: "Keputusan seleksi", sub: "vendors.py:290", lane: "procurement" },
+    { title: "Status operasional", sub: "active / standby / inactive", lane: "sistem" },
+    { title: "Evaluasi KPI bulanan", sub: "vendors.py:204", lane: "procurement" },
+    { title: "Random Forest risiko", sub: "predict.py:89", lane: "model" },
+    { title: "Simpan + audit log", sub: "vendor_performance", lane: "sistem" },
+    { title: "Ranking & dashboard", sub: "vendors.py:140", lane: "vendor" },
+  ];
+
+  const LANE_COLOR = {
+    vendor: "--c4",
+    http: "--c1",
+    procurement: "--c2",
+    sistem: "--c5",
+    model: "--c3",
+  };
+
+  const FRAMES = [
+    {
+      active: 0,
+      caption: "Vendor membuat akun sendiri lewat portal. Sampai titik ini belum ada penilaian apa pun; statusnya masih <code>pending</code> dan profilnya kosong.",
+      code: {
+        snippet: "vendor_journey_step", mark: ['return "profile"'],
+        why: "<strong>Satu fungsi menentukan vendor sedang di tahap mana.</strong> Frontend tidak menebak sendiri: <code>current_journey_step</code> dihitung backend dari kelengkapan profil, kelengkapan dokumen, status review, lalu ada tidaknya evaluasi.",
+      },
+    },
+    {
+      active: 1,
+      caption: "Vendor mengisi profil kualifikasi: identitas perusahaan, cakupan layanan, model harga, rentang harga, dan data kapabilitas armada.",
+      code: {
+        snippet: "vendor_validation_profile", mark: ["profile_complete = all(", "has_capability = bool("],
+        why: "<strong>Kelengkapan profil bersifat semua-atau-tidak sama sekali.</strong> Tiga belas syarat dievaluasi oleh satu <code>all([...])</code>. Satu field kosong membuat <code>profile_complete</code> menjadi false, tanpa nilai tengah.",
+      },
+    },
+    {
+      active: 2,
+      caption: "Vendor mengunggah dokumen wajib. Ada empat dokumen dasar, dan bisa bertambah kalau jenis layanannya termasuk kegiatan yang diatur regulasi.",
+      code: {
+        snippet: "vendor_upload_doc",
+        mark: ['existing_document.status = "pending"', "existing_document.resubmission_count = int(existing_document.resubmission_count or 0) + 1"],
+        why: "<strong>Unggah ulang tidak menambah baris baru.</strong> Dokumen dengan jenis yang sama ditimpa, statusnya dikembalikan ke <code>pending</code>, alasan penolakan dihapus, dan <code>resubmission_count</code> naik. Jadi jejak berapa kali vendor memperbaiki dokumen tetap tersimpan.",
+      },
+    },
+    {
+      active: 3,
+      caption: "Setiap kali profil dibaca, sistem menghitung ulang kelengkapannya: mana dokumen yang hilang, ditolak, atau masih menunggu verifikasi.",
+      code: {
+        snippet: "vendor_validation_flags",
+        mark: ["required_documents_uploaded = len(missing_required) == 0", "documents_approved = ("],
+        why: "<strong>Dua bendera yang berbeda.</strong> <code>required_documents_uploaded</code> hanya menanyakan apakah berkasnya ada; <code>documents_approved</code> menuntut tidak ada yang ditolak dan tidak ada yang masih menunggu. Perbedaan inilah yang nanti memisahkan <em>qualified</em> dari <em>qualified with note</em>.",
+      },
+    },
+    {
+      active: 4,
+      caption: "Vendor menekan <strong>submit for review</strong>. Permintaan ditolak kalau profil belum lengkap atau masih ada dokumen wajib yang belum diunggah.",
+      code: {
+        snippet: "vendor_submit",
+        mark: ["vendor.submitted_for_review_at = datetime.utcnow()", 'raise HTTPException('],
+        why: "<strong>Stempel niat, bukan sekadar status.</strong> <code>submitted_for_review_at</code> memisahkan vendor yang masih menyusun berkas dari vendor yang menyatakan sudah selesai. Tanpa stempel ini procurement tidak punya cara membedakan keduanya.",
+      },
+    },
+    {
+      active: 5,
+      caption: "Procurement membuka daftar vendor. Daftarnya bisa disaring berdasarkan status, kesiapan, vendor terkualifikasi saja, atau vendor terpilih saja.",
+      code: {
+        snippet: "vendor_endpoint_review", mark: ["current_user=Depends(reviewer_only)"],
+        why: "<strong>Otorisasi lewat dependency.</strong> <code>reviewer_only</code> hanya meloloskan <code>super_admin</code> dan <code>procurement_staff</code>. Vendor tidak bisa memanggil endpoint keputusan atas dirinya sendiri, meskipun tahu URL-nya.",
+      },
+    },
+    {
+      active: 6,
+      caption: "Procurement memeriksa dokumen <strong>satu per satu</strong>. Setiap penerimaan dan penolakan dicatat sebagai baris audit tersendiri.",
+      code: {
+        snippet: "vendor_validation_docs",
+        mark: ["missing_required = [", "rejected_required = [", "pending_required = ["],
+        why: "<strong>Tiga daftar terpisah, bukan satu penghitung.</strong> Dokumen yang belum diunggah, yang ditolak, dan yang masih menunggu ditangani berbeda: yang ditolak memblokir kualifikasi, sedangkan yang menunggu masih mengizinkan kualifikasi dengan catatan.",
+      },
+    },
+    {
+      active: 7,
+      caption: "Layar review menampilkan <strong>qualification score</strong>: dokumen 50, profil 30, kepatuhan 20. Angka ini alat bantu keputusan, bukan keputusan itu sendiri.",
+      code: {
+        snippet: "vendor_qual_documents",
+        mark: ["document_score = round((verified_required / total_required) * 50, 1)", "profile_score = 30.0 if validation_state[\"profile_complete\"] else 0.0"],
+        why: "<strong>Tidak ada machine learning di sini, dan itu disengaja.</strong> Komentar di atas fungsinya menyatakannya eksplisit: kualifikasi adalah gerbang kepatuhan yang deterministik. Lihat animasi lengkapnya di halaman Tahap 1.",
+      },
+    },
+    {
+      active: 8,
+      caption: "Procurement memilih satu dari lima aksi: <strong>accept</strong>, <strong>accept with note</strong>, <strong>hold</strong>, <strong>send back</strong>, atau <strong>reject</strong>. Empat aksi terakhir wajib disertai alasan.",
+      code: {
+        snippet: "vendor_review_accept",
+        mark: ['if payload.action == "accept":', "_check_conditional_compliance(vendor, strict=True)", 'elif payload.action == "accept_with_note":'],
+        why: "<strong>Dua jalur penerimaan dengan syarat berbeda.</strong> <code>accept</code> menuntut <code>is_vendor_valid</code> penuh dan pemeriksaan dokumen kondisional yang ketat. <code>accept_with_note</code> cukup profil lengkap, dokumen terunggah, dan tidak ada yang ditolak. Keduanya menghasilkan status <code>approved</code>, tetapi <code>qualification_status</code>-nya berbeda.",
+      },
+    },
+    {
+      active: 9,
+      note: "jeda manusia",
+      caption: "Kalau aksinya <strong>send back</strong>, vendor diminta memperbaiki. Dokumen wajib yang ditolak direset supaya bisa diunggah ulang, dan penghitung revisi naik satu.",
+      code: {
+        snippet: "vendor_review_sendback",
+        mark: ["if current_revisions >= MAX_VENDOR_REVISIONS:", "vendor.revision_count = current_revisions + 1", "_reset_rejected_required_documents(vendor)"],
+        why: "<strong>Putarannya dibatasi.</strong> Setelah tiga kali send back, endpoint menolak permintaan keempat dan memaksa procurement memilih: kualifikasi atau tolak. Ini mencegah vendor menggantung tanpa keputusan.",
+      },
+    },
+    {
+      active: 10,
+      caption: "Vendor yang lolos masuk ke penilaian seleksi. Enam sub-skor dihitung dari data profil, lalu digabung memakai bobot tetap.",
+      code: {
+        snippet: "vendor_selection_weights",
+        mark: ["base_scores = _selection_feature_scores(vendor, validation_state)", "if vendor.selection_score is not None:"],
+        why: "<strong>Skor manual mengalahkan skor otomatis.</strong> Kalau <code>vendor.selection_score</code> sudah terisi, nilai itulah yang dipakai. Rumus tertimbang hanya berjalan ketika kolomnya masih kosong.",
+      },
+    },
+    {
+      active: 11,
+      caption: "Sepuluh kolom fitur masuk ke <strong>Random Forest</strong>. Modelnya mengembalikan probabilitas tiga kelas rekomendasi, bukan satu angka.",
+      code: {
+        snippet: "vendor_selection_ml",
+        mark: ["ml_prediction = predict_vendor_selection(", '"ahp_selection_score": float(selection_score),', "except Exception:"],
+        why: "<strong>Skor tertimbang ikut jadi fitur model.</strong> Perhatikan <code>ahp_selection_score</code> dimasukkan bersama kesembilan fitur lain. Kalau model gagal dimuat, <code>except</code> menjatuhkannya ke aturan ambang manual, jadi halaman vendor tetap tampil.",
+      },
+    },
+    {
+      active: 12,
+      note: "jeda manusia",
+      caption: "Procurement menuliskan keputusan seleksi lewat endpoint terpisah. Rekomendasi model tidak pernah menulis status ini sendiri.",
+      code: {
+        snippet: "vendor_decide_selection",
+        mark: ['if vendor.status != "approved" or qualification_status not in {"qualified", "qualified_with_note"}:', "vendor.selection_status = payload.selection_status"],
+        why: "<strong>Inilah titik keputusannya.</strong> Hanya vendor yang sudah terkualifikasi yang boleh menerima keputusan seleksi, dan nilai yang tersimpan berasal dari <code>payload</code> yang dikirim manusia, bukan dari keluaran model.",
+      },
+    },
+    {
+      active: 13,
+      caption: "Keputusan seleksi diterjemahkan jadi status operasional: <code>preferred</code> menjadi active, <code>consider_with_caution</code> menjadi standby, <code>not_recommended</code> menjadi inactive.",
+      code: {
+        snippet: "vendor_decide_selection",
+        mark: ["vendor.operational_status = {", "vendor.selection_recommendation = {"],
+        why: "<strong>Pemetaan tetap, bukan hasil hitungan.</strong> Tiga kamus kecil ini yang menghubungkan keputusan seleksi dengan status operasional dan kalimat rekomendasi yang tampil di layar vendor.",
+      },
+    },
+    {
+      active: 14,
+      caption: "Tiap bulan procurement mengirim penilaian lima KPI. Vendor harus berstatus <code>approved</code> dan valid, kalau tidak permintaannya ditolak.",
+      code: {
+        snippet: "vendor_eval_validate",
+        mark: ["if not is_ready_for_evaluation(vendor):", "missing_ids = sorted(str(criteria.id) for criteria in criteria_rows if criteria.id not in set(received_ids))"],
+        why: "<strong>Penilaian sebagian tidak diterima.</strong> Kelima kriteria aktif harus dikirim sekaligus, tanpa duplikat dan tanpa kriteria asing. Kalau tidak, evaluasi gagal dengan 400 dan tidak ada baris yang tersimpan.",
+      },
+    },
+    {
+      active: 15,
+      caption: "Dua belas fitur dibangun dari riwayat evaluasi, dokumen, dan nilai saat ini, lalu masuk ke <strong>Random Forest kedua</strong> yang memprediksi risiko periode berikutnya.",
+      code: {
+        snippet: "vendor_eval_ml",
+        mark: ["ml_result = _predict_ml_result(", "ml_risk_level = str(ml_result.get(\"risk_level\") or risk_level)"],
+        why: "<strong>Dua penilaian yang berbeda arah.</strong> Skor KPI melihat ke belakang, ke kinerja bulan yang baru lewat. Model melihat ke depan, ke kemungkinan vendor perlu ditahan periode berikutnya. Keduanya disimpan berdampingan, bukan dilebur.",
+      },
+    },
+    {
+      active: 16,
+      caption: "Baris performance, seluruh item penilaian, dan satu baris audit log disimpan dalam satu transaksi.",
+      code: {
+        snippet: "vendor_eval_persist",
+        mark: ["performance = VendorPerformance(", "ahp_score=total_score,", "ml_probability=ml_probability,"],
+        why: "<strong>Skor KPI dan keluaran model disimpan di kolom terpisah.</strong> <code>ahp_score</code> dan <code>ml_probability</code> tidak pernah saling menimpa, sehingga siapa pun bisa menelusuri ulang kontribusi masing-masing.",
+      },
+    },
+    {
+      active: 17,
+      hold: 1600,
+      caption: "<strong>Selesai.</strong> Vendor melihat hasilnya sendiri di portal, procurement melihat peringkat seluruh vendor yang diurutkan berdasarkan skor total terbaru.",
+      code: {
+        snippet: "vendor_ranking",
+        mark: ["ranked.sort(key=lambda item: item[\"total_score\"], reverse=True)"],
+        why: "<strong>Peringkat memakai evaluasi terbaru per vendor, bukan rata-rata sepanjang masa.</strong> Query <code>row_number()</code> di atasnya memilih satu baris terbaru tiap vendor, lalu hasilnya diurutkan menurun berdasarkan skor total.",
+      },
+    },
+  ];
+
+  const canvas = document.getElementById("stage");
+  const statusEl = document.getElementById("status");
+  const captionEl = document.getElementById("caption");
+  const legendEl = document.getElementById("legend");
+  const codeEl = document.getElementById("codepanel");
+
+  let view = null;
+  let boxes = [];
+
+  function layout() {
+    const width = canvas.clientWidth || canvas.parentElement.clientWidth;
+    const columns = width < 700 ? 2 : width < 900 ? 3 : width < 1100 ? 4 : 5;
+    const rows = Math.ceil(NODES.length / columns);
+    const gapX = 16;
+    const gapY = 26;
+    const padding = 16;
+    const boxWidth = (width - padding * 2 - gapX * (columns - 1)) / columns;
+    const boxHeight = 72;
+    const height = padding * 2 + rows * boxHeight + (rows - 1) * gapY;
+
+    view = window.Illus.fitCanvas(canvas, height);
+    boxes = NODES.map(function (node, index) {
+      return {
+        node: node,
+        x: padding + (index % columns) * (boxWidth + gapX),
+        y: padding + Math.floor(index / columns) * (boxHeight + gapY),
+        w: boxWidth,
+        h: boxHeight,
+      };
+    });
+  }
+
+  function center(box) {
+    return [box.x + box.w / 2, box.y + box.h / 2];
+  }
+
+  function drawConnectors(ctx) {
+    ctx.strokeStyle = window.Illus.cssVar("--border-strong");
+    ctx.lineWidth = 1;
+    boxes.forEach(function (box, index) {
+      if (index === boxes.length - 1) return;
+      const next = boxes[index + 1];
+      const sameRow = Math.abs(next.y - box.y) < 1;
+      ctx.beginPath();
+      if (sameRow) {
+        ctx.moveTo(box.x + box.w, box.y + box.h / 2);
+        ctx.lineTo(next.x, next.y + next.h / 2);
+      } else {
+        ctx.moveTo(box.x + box.w / 2, box.y + box.h);
+        ctx.lineTo(box.x + box.w / 2, box.y + box.h + 12);
+        ctx.lineTo(next.x + next.w / 2, next.y - 12);
+        ctx.lineTo(next.x + next.w / 2, next.y);
+      }
+      ctx.stroke();
+    });
+  }
+
+  function render(previous, current, t) {
+    const ctx = view.ctx;
+    const V = window.VendorIllus;
+    ctx.clearRect(0, 0, view.width, view.height);
+    ctx.fillStyle = window.Illus.cssVar("--map-bg");
+    ctx.fillRect(0, 0, view.width, view.height);
+
+    drawConnectors(ctx);
+
+    boxes.forEach(function (box, index) {
+      const isActive = current.active === index;
+      const wasActive = previous.active === index;
+      const glow = isActive ? t : wasActive ? 1 - t : 0;
+      const accent = window.Illus.cssVar(LANE_COLOR[box.node.lane]);
+
+      ctx.fillStyle = glow > 0.05
+        ? window.Illus.mixColor(window.Illus.cssVar("--surface-1"), accent, glow * 0.22)
+        : window.Illus.cssVar("--surface-1");
+      ctx.strokeStyle = glow > 0.05 ? accent : window.Illus.cssVar("--border");
+      ctx.lineWidth = glow > 0.05 ? 2 : 1;
+      window.Illus.roundRect(ctx, box.x, box.y, box.w, box.h, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = accent;
+      window.Illus.roundRect(ctx, box.x, box.y, 3.5, box.h, 2);
+      ctx.fill();
+
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      ctx.fillStyle = window.Illus.cssVar("--text-primary");
+      ctx.font = V.font(12.5, "600");
+      const titleLines = V.wrap(ctx, box.node.title, box.w - 22).slice(0, 2);
+      titleLines.forEach(function (line, i) {
+        ctx.fillText(line, box.x + 13, box.y + 11 + i * 15);
+      });
+
+      ctx.fillStyle = window.Illus.cssVar("--text-muted");
+      ctx.font = V.font(10.5, null, true);
+      V.wrap(ctx, box.node.sub, box.w - 22).slice(0, 2).forEach(function (line, i) {
+        ctx.fillText(line, box.x + 13, box.y + 15 + titleLines.length * 15 + i * 13);
+      });
+    });
+
+    const from = center(boxes[previous.active]);
+    const to = center(boxes[current.active]);
+    const tokenX = window.Illus.lerp(from[0], to[0], t);
+    const tokenY = window.Illus.lerp(from[1], to[1], t) - Math.sin(Math.PI * t) * 26;
+
+    ctx.fillStyle = window.Illus.cssVar("--accent");
+    ctx.beginPath();
+    ctx.arc(tokenX, tokenY, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = window.Illus.cssVar("--surface-1");
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
+  function phaseOf(index) {
+    if (index <= 4) return "pendaftaran";
+    if (index <= 9) return "kualifikasi";
+    if (index <= 13) return "seleksi";
+    return "evaluasi";
+  }
+
+  function renderStatus(frame, index) {
+    const node = NODES[frame.active];
+    statusEl.innerHTML =
+      '<div class="stat"><div class="k">langkah</div><div class="v">' +
+      (index + 1) + " / " + FRAMES.length + "</div></div>" +
+      '<div class="stat"><div class="k">berjalan di</div><div class="v" style="font-size:15px">' +
+      (frame.note ? frame.note : node.lane) + "</div></div>" +
+      '<div class="stat"><div class="k">tahap</div><div class="v" style="font-size:15px">' +
+      phaseOf(index) + "</div></div>";
+    captionEl.innerHTML = frame.caption;
+    if (frame.code) {
+      window.Illus.renderCode(codeEl, frame.code.snippet, frame.code.mark, frame.code.why);
+    }
+  }
+
+  document.getElementById("codestamp").textContent = window.Illus.codeStamp();
+
+  legendEl.innerHTML = Object.keys(LANE_COLOR).map(function (lane) {
+    return '<span><i style="background:' + window.Illus.cssVar(LANE_COLOR[lane]) + '"></i>' + lane + "</span>";
+  }).join("") + "<span>Bulatan ungu = vendor yang sedang diproses</span>";
+
+  layout();
+
+  let controls = null;
+  const player = window.Illus.createPlayer({
+    frames: FRAMES,
+    holdMs: 1250,
+    render: render,
+    onChange: function (frame, index) {
+      renderStatus(frame, index);
+      if (controls) controls.sync(index);
+    },
+  });
+
+  controls = window.Illus.bindControls(player, document.getElementById("controls").parentElement);
+  player.reset();
+
+  let resizeTimer = null;
+  window.addEventListener("resize", function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () { layout(); player.redraw(); }, 120);
+  });
+})();
+</script>
+</body>
+</html>

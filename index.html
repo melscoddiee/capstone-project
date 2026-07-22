@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ilustrasi algoritma — pilih modul</title>
+<link rel="stylesheet" href="assets/base.css?v=20260723063207">
+</head>
+<body>
+<div class="wrap">
+
+<header class="page" style="padding-top:3rem">
+  <h1>Ilustrasi algoritma sistem logistik</h1>
+  <p class="lede">Halaman statis untuk keperluan defense. Setiap animasi bisa dijeda dan dimajukan
+  selangkah, dan di sampingnya tampil <strong>potongan kode asli</strong> yang sedang berjalan,
+  lengkap dengan nomor barisnya. Pilih modul yang mau dibahas.</p>
+</header>
+
+<div class="menu duo">
+
+  <a class="card big" href="route.html">
+    <div class="num">Modul 1</div>
+    <div class="ttl">Route optimization</div>
+    <div class="desc">Bagaimana pickup dikelompokkan jadi rute dan diurutkan. K-Means membentuk
+    cluster, post-processing merapikan kapasitas, Assignment GA menata ulang keanggotaan rute, lalu
+    Routing GA menyusun urutan kunjungan. Ditutup dengan pipeline evaluasi yang membuktikan hasilnya.</div>
+    <div class="tags"><span class="tag">7 ilustrasi</span><span class="tag">K-Means</span><span class="tag">Genetic Algorithm</span><span class="tag">algorithms.py</span></div>
+  </a>
+
+  <a class="card big" href="vendor.html">
+    <div class="num">Modul 2</div>
+    <div class="ttl">Vendor management</div>
+    <div class="desc">Bagaimana vendor disaring, dipilih, dan dinilai tiap bulan. Qualification score
+    sebagai gerbang deterministik, selection score bergaya AHP yang dilanjutkan Random Forest tiga
+    kelas, lalu evaluasi KPI bulanan dengan Random Forest kedua untuk risiko periode berikutnya.</div>
+    <div class="tags"><span class="tag">7 ilustrasi</span><span class="tag">AHP</span><span class="tag">Random Forest</span><span class="tag">vendor_service.py</span></div>
+  </a>
+
+</div>
+
+<p class="note"><strong>Kenapa dipisah dua modul:</strong> keduanya berdiri sendiri di sistem.
+Modul route memakai algoritma optimasi tanpa model terlatih, sedangkan modul vendor memakai
+pembobotan bergaya AHP plus dua model machine learning yang dilatih dari dataset terpisah.
+Tidak ada satu pun angka yang dipakai bersama antar modul.</p>
+
+<div class="howto">
+  <strong>Cara pakai saat defense</strong>
+  <ul>
+    <li><kbd>Spasi</kbd> untuk putar dan jeda, <kbd>&larr;</kbd> <kbd>&rarr;</kbd> untuk maju mundur satu langkah.</li>
+    <li>Geser slider di bawah tombol untuk lompat ke langkah tertentu.</li>
+    <li>Kalau penguji minta melihat kodenya, tidak perlu pindah ke editor. Panel di sebelah kanan
+    animasi sudah menampilkan fungsi dan nomor barisnya.</li>
+    <li>Potongan kode <strong>tidak diketik ulang</strong>, melainkan diambil otomatis dari
+    <code>backend/app/</code> lewat <code>python3 tools/extract_snippets.py</code>. Script berhenti
+    dengan error kalau ada fungsi yang namanya berubah, jadi ketidaksinkronan langsung ketahuan.</li>
+  </ul>
+</div>
+
+<footer>
+  Halaman statis, tanpa koneksi ke backend. Jalankan dengan
+  <code>python3 -m http.server 8899</code> dari folder ini, lalu buka <code>localhost:8899</code>.
+</footer>
+
+</div>
+</body>
+</html>

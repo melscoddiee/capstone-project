@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Konsep AHP dan Random Forest — ilustrasi</title>
+<link rel="stylesheet" href="assets/base.css?v=20260723063207">
+</head>
+<body>
+<div class="wrap">
+
+<div class="topbar"><a class="back" href="index.html">&larr; Semua modul</a> <span style="color:var(--text-muted)">/</span> <a class="back" href="vendor.html">Modul vendor</a></div>
+
+<header class="page">
+  <h1>Konsep AHP dan Random Forest</h1>
+  <p class="lede">Empat animasi mungil tanpa kode dan tanpa data asli. Angkanya sengaja dibuat kecil
+  supaya bisa dihitung di kepala. Setelah paham empat hal ini, tiga halaman tahap berikutnya akan
+  terasa jauh lebih mudah.</p>
+</header>
+
+<h2>1. Kenapa perlu bobot: tiga penjual, satu keputusan</h2>
+<p>Bayangkan memilih satu dari tiga tukang antar. Ada tiga hal yang dinilai: <strong>ketepatan
+waktu</strong>, <strong>harga</strong>, dan <strong>keramahan</strong>. Masing-masing diberi nilai 0
+sampai 100.</p>
+<p>Kalau ketiganya dianggap sama penting, jawabannya bisa berbeda dari kalau ketepatan waktu dianggap
+paling penting. Itulah gunanya bobot.</p>
+
+<div class="stage" id="stage-bobot">
+  <canvas id="canvas-bobot" role="img" aria-label="Animasi konsep skor tertimbang untuk tiga penjual"></canvas>
+  <div class="legend" id="legend-bobot"></div>
+
+  <div class="controls">
+    <button class="primary" data-play>Putar</button>
+    <button data-prev>&larr; Mundur</button>
+    <button data-next>Maju &rarr;</button>
+    <button data-reset>Ulang</button>
+    <span class="spacer"></span>
+    <span class="speed">Kecepatan
+      <input type="range" data-speed min="0.5" max="3" step="0.5" value="1">
+      <span data-speed-label>1.0x</span>
+    </span>
+  </div>
+
+  <input class="scrub" type="range" data-scrub min="0" value="0" step="1" aria-label="Geser langkah bobot">
+  <div class="status" id="status-bobot"></div>
+  <div class="caption" id="caption-bobot"></div>
+</div>
+
+<p class="note"><strong>Perhatikan yang terjadi.</strong> Dengan bobot rata, Budi menang. Begitu
+ketepatan waktu diberi bobot lebih besar, Ani yang menang, padahal tidak ada satu pun nilai yang
+berubah. Bobot bukan hiasan; bobot itu yang menentukan hasil.</p>
+
+<h2>2. Dari mana bobotnya datang: perbandingan berpasangan</h2>
+<p>Masalahnya, orang sulit langsung berkata "ketepatan waktu bobotnya 0,5". Yang lebih mudah dijawab
+adalah pertanyaan berpasangan: <strong>antara ketepatan waktu dan harga, mana yang lebih penting,
+dan berapa kali lipat?</strong></p>
+<p>Inilah inti Analytic Hierarchy Process. Jawaban dari semua pasangan disusun jadi tabel, lalu
+tabel itu diubah jadi bobot.</p>
+
+<div class="stage" id="stage-pairwise">
+  <canvas id="canvas-pairwise"></canvas>
+  <div class="legend" id="legend-pairwise"></div>
+
+  <div class="controls">
+    <button class="primary" data-play>Putar</button>
+    <button data-prev>&larr; Mundur</button>
+    <button data-next>Maju &rarr;</button>
+    <button data-reset>Ulang</button>
+    <span class="spacer"></span>
+    <span class="speed">Kecepatan
+      <input type="range" data-speed min="0.5" max="3" step="0.5" value="1">
+      <span data-speed-label>1.0x</span>
+    </span>
+  </div>
+
+  <input class="scrub" type="range" data-scrub min="0" value="0" step="1" aria-label="Geser langkah pairwise">
+  <div class="status" id="status-pairwise"></div>
+  <div class="caption" id="caption-pairwise"></div>
+</div>
+
+<p class="note"><strong>Yang perlu diketahui soal sistem ini.</strong> Arah panahnya dibalik. Bobot
+kelima KPI ditetapkan lebih dulu, lalu <code>_pairwise_scale</code> menghitung mundur berapa nilai
+perbandingan yang cocok dengan bobot itu. Jadi tabel pairwise di database adalah <em>penyajian
+ulang</em> bobot, bukan asal-usulnya. Ini perbedaan yang sebaiknya disebut sendiri saat defense.</p>
+
+<h3>Kalau diterjemahkan ke istilah resminya</h3>
+<div class="compare-wrap">
+<table class="compare-table">
+<thead><tr><th>Di animasi</th><th>Nama resminya</th></tr></thead>
+<tbody>
+<tr><td>Hal-hal yang dinilai</td><td>Criteria (kriteria)</td></tr>
+<tr><td>Nilai 0–100 tiap penjual</td><td>Skor kriteria</td></tr>
+<tr><td>Seberapa penting tiap hal</td><td>Weight (bobot)</td></tr>
+<tr><td>Nilai dikali bobot, lalu dijumlahkan</td><td>Weighted sum</td></tr>
+<tr><td>"A tiga kali lebih penting dari B"</td><td>Pairwise comparison, skala Saaty 1–9</td></tr>
+<tr><td>Apakah jawabannya saling bertentangan</td><td>Consistency ratio</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>3. Satu decision tree: rangkaian pertanyaan ya atau tidak</h2>
+<p>Sekarang ganti masalahnya. Kita tidak lagi menjumlahkan nilai, tetapi ingin <strong>menebak</strong>
+sesuatu yang belum terjadi: vendor ini akan bermasalah bulan depan atau tidak?</p>
+<p>Cara paling sederhana adalah menyusun pertanyaan bertingkat. Setiap pertanyaan membelah kumpulan
+vendor jadi dua, sampai tersisa kelompok yang isinya seragam.</p>
+
+<div class="stage" id="stage-tree">
+  <canvas id="canvas-tree"></canvas>
+  <div class="legend" id="legend-tree"></div>
+
+  <div class="controls">
+    <button class="primary" data-play>Putar</button>
+    <button data-prev>&larr; Mundur</button>
+    <button data-next>Maju &rarr;</button>
+    <button data-reset>Ulang</button>
+    <span class="spacer"></span>
+    <span class="speed">Kecepatan
+      <input type="range" data-speed min="0.5" max="3" step="0.5" value="1">
+      <span data-speed-label>1.0x</span>
+    </span>
+  </div>
+
+  <input class="scrub" type="range" data-scrub min="0" value="0" step="1" aria-label="Geser langkah decision tree">
+  <div class="status" id="status-tree"></div>
+  <div class="caption" id="caption-tree"></div>
+</div>
+
+<p class="note"><strong>Masalahnya satu pohon terlalu mudah hafal.</strong> Kalau pohonnya dibiarkan
+tumbuh sampai setiap daun berisi satu vendor, dia akan menjawab semua data latih dengan sempurna dan
+gagal total pada vendor baru. Inilah yang disebut overfitting.</p>
+
+<h2>4. Random Forest: banyak pohon, lalu dihitung suaranya</h2>
+<p>Solusinya bukan membuat satu pohon yang lebih pintar, melainkan <strong>membuat banyak pohon yang
+sengaja dibuat berbeda-beda</strong>. Tiap pohon dilatih dari contoh acak dan hanya boleh melihat
+sebagian kolom. Masing-masing akan salah di tempat yang berbeda.</p>
+<p>Jawaban akhirnya diambil dari proporsi suara. Di sinilah angka probabilitas itu berasal.</p>
+
+<div class="stage" id="stage-forest">
+  <canvas id="canvas-forest"></canvas>
+  <div class="legend" id="legend-forest"></div>
+
+  <div class="controls">
+    <button class="primary" data-play>Putar</button>
+    <button data-prev>&larr; Mundur</button>
+    <button data-next>Maju &rarr;</button>
+    <button data-reset>Ulang</button>
+    <span class="spacer"></span>
+    <span class="speed">Kecepatan
+      <input type="range" data-speed min="0.5" max="3" step="0.5" value="1">
+      <span data-speed-label>1.0x</span>
+    </span>
+  </div>
+
+  <input class="scrub" type="range" data-scrub min="0" value="0" step="1" aria-label="Geser langkah random forest">
+  <div class="status" id="status-forest"></div>
+  <div class="caption" id="caption-forest"></div>
+</div>
+
+<h3>Kalau diterjemahkan ke istilah resminya</h3>
+<div class="compare-wrap">
+<table class="compare-table">
+<thead><tr><th>Di animasi</th><th>Nama resminya</th></tr></thead>
+<tbody>
+<tr><td>Satu rangkaian pertanyaan bertingkat</td><td>Decision tree</td></tr>
+<tr><td>Satu pertanyaan yang membelah kelompok</td><td>Split node</td></tr>
+<tr><td>Kotak terakhir yang tidak dibelah lagi</td><td>Leaf (daun)</td></tr>
+<tr><td>Berapa dalam boleh bertanya</td><td><code>max_depth</code></td></tr>
+<tr><td>Banyak pohon dari contoh acak</td><td>Bagging / bootstrap</td></tr>
+<tr><td>Kumpulan pohon</td><td>Random Forest</td></tr>
+<tr><td>Proporsi suara pohon</td><td>Probabilitas kelas</td></tr>
+<tr><td>Menghafal data latih</td><td>Overfitting</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Bagaimana keempatnya dipakai bersama di sistem</h2>
+<p>Modul vendor memakai keduanya, tetapi di tempat yang berbeda dan untuk pertanyaan yang berbeda.</p>
+<div class="compare-wrap">
+<table class="compare-table">
+<thead><tr><th>Tahap</th><th>Pertanyaannya</th><th>Metodenya</th></tr></thead>
+<tbody>
+<tr><td>Kualifikasi</td><td>Vendor ini boleh masuk?</td><td>Penjumlahan berbobot tetap, tanpa model sama sekali</td></tr>
+<tr><td>Seleksi</td><td>Mana yang dipakai lebih dulu?</td><td>Penjumlahan berbobot, lalu Random Forest tiga kelas</td></tr>
+<tr><td>Evaluasi</td><td>Masih layak bulan depan?</td><td>Penjumlahan berbobot KPI, lalu Random Forest risiko</td></tr>
+</tbody>
+</table>
+</div>
+<p>Pola yang berulang: <strong>bagian yang bisa dipastikan dihitung, bagian yang harus ditebak
+dimodelkan.</strong> Dan pada ketiga tahap, keputusan akhirnya tetap ditulis manusia.</p>
+
+<footer>Halaman ini memakai angka karangan supaya mudah diikuti. Angka sistem yang sebenarnya ada di
+tiga halaman tahap dan halaman pembuktian.</footer>
+
+</div>
+
+<script src="assets/engine.js?v=20260723063207"></script>
+<script src="assets/vendor.js?v=20260723063207"></script>
+<script>
+(function () {
+  const V = window.VendorIllus;
+  const Illus = window.Illus;
+
+  function setup(id, height, frames, render, status) {
+    const canvas = document.getElementById("canvas-" + id);
+    const statusEl = document.getElementById("status-" + id);
+    const captionEl = document.getElementById("caption-" + id);
+    let view = null;
+
+    function layout() { view = Illus.fitCanvas(canvas, height); }
+    layout();
+
+    let controls = null;
+    const player = Illus.createPlayer({
+      frames: frames,
+      holdMs: 1350,
+      render: function (previous, current, t) {
+        const ctx = view.ctx;
+        ctx.clearRect(0, 0, view.width, view.height);
+        ctx.fillStyle = Illus.cssVar("--map-bg");
+        ctx.fillRect(0, 0, view.width, view.height);
+        render(ctx, view, previous, current, t);
+      },
+      onChange: function (frame, index) {
+        statusEl.innerHTML = status(frame, index);
+        captionEl.innerHTML = frame.caption;
+        if (controls) controls.sync(index);
+      },
+    });
+
+    controls = Illus.bindControls(player, document.getElementById("stage-" + id));
+    player.reset();
+
+    let timer = null;
+    window.addEventListener("resize", function () {
+      clearTimeout(timer);
+      timer = setTimeout(function () { layout(); player.redraw(); }, 120);
+    });
+    return player;
+  }
+
+  // =====================================================================
+  // 1. Skor tertimbang
+  // =====================================================================
+  const SELLERS = [
+    { name: "Ani", scores: [90, 60, 70] },
+    { name: "Budi", scores: [70, 90, 80] },
+    { name: "Cici", scores: [80, 70, 60] },
+  ];
+  const CRITERIA = ["Ketepatan waktu", "Harga", "Keramahan"];
+  const CRITERIA_COLOR = ["--c1", "--c2", "--c3"];
+  const EVEN = [1 / 3, 1 / 3, 1 / 3];
+  const TILTED = [0.6, 0.25, 0.15];
+
+  function weightedTotal(scores, weights) {
+    return scores.reduce(function (sum, score, index) { return sum + score * weights[index]; }, 0);
+  }
+
+  function winnerOf(weights) {
+    let best = 0;
+    SELLERS.forEach(function (seller, index) {
+      if (weightedTotal(seller.scores, weights) > weightedTotal(SELLERS[best].scores, weights)) best = index;
+    });
+    return best;
+  }
+
+  const BOBOT_FRAMES = [
+    { weights: EVEN, reveal: 0, caption: "Tiga penjual, tiga hal yang dinilai. Semua nilainya sudah ada di tabel, tinggal diputuskan siapa yang dipilih." },
+    { weights: EVEN, reveal: 3, showTotal: false, caption: "Ani paling tepat waktu, Budi paling murah dan paling ramah, Cici di tengah-tengah. Belum ada yang jelas menang." },
+    { weights: EVEN, reveal: 3, showTotal: true, caption: "Anggap ketiganya sama penting: bobotnya masing-masing sepertiga. <strong>Budi menang</strong> dengan 80,0." },
+    { weights: TILTED, reveal: 3, showTotal: true, caption: "Sekarang ketepatan waktu dianggap jauh lebih penting: bobot <strong>0,60 · 0,25 · 0,15</strong>. Nilainya tidak ada yang diubah." },
+    { weights: TILTED, reveal: 3, showTotal: true, hold: 1800, caption: "<strong>Ani yang menang</strong> dengan 79,5. Hanya dengan mengubah bobot, jawabannya berubah. Inilah kenapa bobot harus bisa dipertanggungjawabkan, bukan asal ditulis." },
+  ];
+
+  setup("bobot", 232, BOBOT_FRAMES, function (ctx, view, previous, current, t) {
+    const pad = 16;
+    const inner = view.width - pad * 2;
+    const nameWidth = Math.min(90, inner * 0.14);
+    const totalWidth = current.showTotal ? Math.min(150, inner * 0.22) : 0;
+    const areaWidth = inner - nameWidth - totalWidth;
+    const columnWidth = areaWidth / 3;
+    const weightsChanged = previous.weights !== current.weights;
+    const grow = weightsChanged ? 1 : t;
+    const winner = winnerOf(current.weights);
+
+    V.sectionLabel(ctx, pad, 8, "nilai tiap penjual");
+
+    // judul kolom kriteria beserta bobotnya
+    CRITERIA.forEach(function (name, index) {
+      const x = pad + nameWidth + index * columnWidth;
+      ctx.save();
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      ctx.font = V.font(11, "600");
+      ctx.fillStyle = Illus.cssVar(CRITERIA_COLOR[index]);
+      ctx.fillText(V.fit(ctx, name, columnWidth - 12), x, 26);
+      ctx.font = V.font(10.5, "600", true);
+      ctx.fillStyle = weightsChanged || current.weights === TILTED
+        ? Illus.cssVar("--accent") : Illus.cssVar("--text-muted");
+      ctx.fillText("bobot " + V.num(current.weights[index], 2), x, 41);
+      ctx.restore();
+    });
+
+    SELLERS.forEach(function (seller, row) {
+      const y = 66 + row * 52;
+      const isWinner = current.showTotal && row === winner;
+
+      if (isWinner) {
+        ctx.fillStyle = Illus.cssVar("--accent-soft");
+        Illus.roundRect(ctx, pad - 7, y - 6, inner + 14, 44, 8);
+        ctx.fill();
+      }
+
+      ctx.save();
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.font = V.font(13, "600");
+      ctx.fillStyle = isWinner ? Illus.cssVar("--accent") : Illus.cssVar("--text-primary");
+      ctx.fillText(seller.name, pad, y + 16);
+      ctx.restore();
+
+      seller.scores.forEach(function (score, index) {
+        if (index >= current.reveal) return;
+        const x = pad + nameWidth + index * columnWidth;
+        V.bar(ctx, {
+          x: x, y: y + 8, w: columnWidth - 16, h: 14, max: 100,
+          value: score, grow: current.reveal > previous.reveal ? t : 1,
+          color: Illus.cssVar(CRITERIA_COLOR[index]),
+        });
+        ctx.save();
+        ctx.textAlign = "left";
+        ctx.textBaseline = "top";
+        ctx.font = V.font(10.5, "600", true);
+        ctx.fillStyle = Illus.cssVar("--text-secondary");
+        ctx.fillText(
+          score + " × " + V.num(current.weights[index], 2) + " = " + V.num(score * current.weights[index], 1),
+          x, y + 25
+        );
+        ctx.restore();
+      });
+
+      if (current.showTotal) {
+        const total = weightedTotal(seller.scores, current.weights);
+        ctx.save();
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        ctx.font = V.font(17, "600", true);
+        ctx.fillStyle = isWinner ? Illus.cssVar("--accent") : Illus.cssVar("--text-muted");
+        ctx.fillText(V.num(total * grow, 1), pad + inner, y + 16);
+        ctx.restore();
+      }
+    });
+  }, function (frame, index) {
+    const winner = SELLERS[winnerOf(frame.weights)].name;
+    return '<div class="stat"><div class="k">langkah</div><div class="v">' + (index + 1) + " / " + BOBOT_FRAMES.length + "</div></div>" +
+      '<div class="stat"><div class="k">bobot</div><div class="v" style="font-size:15px">' +
+      frame.weights.map(function (w) { return V.num(w, 2); }).join(" · ") + "</div></div>" +
+      '<div class="stat"><div class="k">menang</div><div class="v" style="font-size:16px">' +
+      (frame.showTotal ? winner : "—") + "</div></div>";
+  });
+
+  document.getElementById("legend-bobot").innerHTML = CRITERIA.map(function (name, index) {
+    return '<span><i style="background:' + Illus.cssVar(CRITERIA_COLOR[index]) + '"></i>' + name + "</span>";
+  }).join("") + "<span>Angka di halaman ini karangan, bukan data sistem</span>";
+
+  // =====================================================================
+  // 2. Perbandingan berpasangan
+  // =====================================================================
+  // Tiga jawaban perbandingan, lalu bobot yang cocok dengan jawaban itu.
+  const PAIRS = [
+    { left: 0, right: 1, value: 3, text: "Ketepatan waktu 3× lebih penting daripada harga" },
+    { left: 0, right: 2, value: 5, text: "Ketepatan waktu 5× lebih penting daripada keramahan" },
+    { left: 1, right: 2, value: 2, text: "Harga 2× lebih penting daripada keramahan" },
+  ];
+  const DERIVED_WEIGHTS = [0.63, 0.26, 0.11];
+
+  const PAIRWISE_FRAMES = [
+    { pairs: 0, weights: false, caption: "Alih-alih menebak bobot langsung, kita jawab pertanyaan berpasangan satu per satu. Setiap pasangan hanya membandingkan dua hal." },
+    { pairs: 1, weights: false, caption: "Pasangan pertama: antara <strong>ketepatan waktu dan harga</strong>, ketepatan waktu dianggap <strong>3 kali</strong> lebih penting." },
+    { pairs: 2, weights: false, caption: "Pasangan kedua: ketepatan waktu <strong>5 kali</strong> lebih penting daripada keramahan. Angkanya memakai skala 1 sampai 9." },
+    { pairs: 3, weights: false, caption: "Pasangan ketiga: harga <strong>2 kali</strong> lebih penting daripada keramahan. Tiga kriteria butuh tiga pasangan; sepuluh kriteria butuh 45." },
+    { pairs: 3, weights: true, caption: "Ketiga jawaban diolah menjadi <strong>bobot</strong> yang berjumlah 1,0. Kira-kira 0,63 · 0,26 · 0,11." },
+    { pairs: 3, weights: true, consistency: true, hold: 1800, caption: "Terakhir diperiksa apakah jawabannya <strong>saling bertentangan</strong>. Kalau A 3× B dan B 2× C, maka A seharusnya sekitar 6× C. Semakin jauh dari itu, semakin tidak konsisten." },
+  ];
+
+  setup("pairwise", 252, PAIRWISE_FRAMES, function (ctx, view, previous, current, t) {
+    const pad = 16;
+    const inner = view.width - pad * 2;
+
+    V.sectionLabel(ctx, pad, 8, "jawaban perbandingan berpasangan");
+    PAIRS.forEach(function (pair, index) {
+      if (index >= current.pairs) return;
+      const isNew = index >= previous.pairs;
+      const y = 28 + index * 40;
+      ctx.save();
+      ctx.globalAlpha = isNew ? 0.25 + 0.75 * t : 1;
+
+      ctx.fillStyle = Illus.cssVar("--surface-1");
+      ctx.strokeStyle = Illus.cssVar("--border");
+      ctx.lineWidth = 1;
+      Illus.roundRect(ctx, pad, y, inner, 32, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // dua kotak kriteria dan nilai perbandingannya di tengah
+      const chipWidth = Math.min(160, inner * 0.24);
+      [pair.left, pair.right].forEach(function (criterion, side) {
+        const x = side === 0 ? pad + 10 : pad + inner - chipWidth - 10;
+        ctx.fillStyle = Illus.mixColor(Illus.cssVar("--surface-1"), Illus.cssVar(CRITERIA_COLOR[criterion]), 0.22);
+        Illus.roundRect(ctx, x, y + 6, chipWidth, 20, 6);
+        ctx.fill();
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font = V.font(10.5, "600");
+        ctx.fillStyle = Illus.cssVar("--text-primary");
+        ctx.fillText(V.fit(ctx, CRITERIA[criterion], chipWidth - 10), x + chipWidth / 2, y + 17);
+      });
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = V.font(12.5, "600", true);
+      ctx.fillStyle = Illus.cssVar("--accent");
+      ctx.fillText(pair.value + " : 1", pad + inner / 2, y + 16);
+      ctx.restore();
+    });
+
+    if (current.weights) {
+      V.sectionLabel(ctx, pad, 156, "bobot hasil olahan");
+      const columnWidth = inner / 3;
+      CRITERIA.forEach(function (name, index) {
+        const x = pad + index * columnWidth;
+        V.bar(ctx, {
+          x: x, y: 176, w: columnWidth - 16, h: 14, max: 1,
+          value: DERIVED_WEIGHTS[index],
+          grow: previous.weights ? 1 : t,
+          color: Illus.cssVar(CRITERIA_COLOR[index]),
+        });
+        ctx.save();
+        ctx.textAlign = "left";
+        ctx.textBaseline = "top";
+        ctx.font = V.font(11, "600", true);
+        ctx.fillStyle = Illus.cssVar("--text-primary");
+        ctx.fillText(V.num(DERIVED_WEIGHTS[index], 2), x, 194);
+        ctx.font = V.font(10);
+        ctx.fillStyle = Illus.cssVar("--text-muted");
+        ctx.fillText(V.fit(ctx, name, columnWidth - 46), x + 34, 195);
+        ctx.restore();
+      });
+    }
+
+    if (current.consistency) {
+      ctx.save();
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      ctx.font = V.font(11.5, "600");
+      ctx.fillStyle = Illus.cssVar("--teal");
+      ctx.fillText("3 × 2 = 6, sedangkan jawaban langsungnya 5 → cukup konsisten", pad, 222);
+      ctx.restore();
+    }
+  }, function (frame, index) {
+    return '<div class="stat"><div class="k">langkah</div><div class="v">' + (index + 1) + " / " + PAIRWISE_FRAMES.length + "</div></div>" +
+      '<div class="stat"><div class="k">pasangan dijawab</div><div class="v">' + frame.pairs + " / 3</div></div>" +
+      '<div class="stat"><div class="k">bobot</div><div class="v" style="font-size:15px">' +
+      (frame.weights ? DERIVED_WEIGHTS.map(function (w) { return V.num(w, 2); }).join(" · ") : "—") + "</div></div>";
+  });
+
+  document.getElementById("legend-pairwise").innerHTML =
+    "<span>Skala 1 sampai 9: 1 sama penting, 9 jauh lebih penting</span>" +
+    "<span>3 kriteria butuh 3 pasangan · 10 kriteria butuh 45</span>";
+
+  // =====================================================================
+  // 3. Satu decision tree
+  // =====================================================================
+  // Enam vendor mainan. bermasalah = label yang ingin ditebak.
+  const TOYS = [
+    { name: "V1", telat: 0.8, dokumen: 1, bermasalah: true },
+    { name: "V2", telat: 0.7, dokumen: 0, bermasalah: true },
+    { name: "V3", telat: 0.6, dokumen: 0, bermasalah: false },
+    { name: "V4", telat: 0.2, dokumen: 2, bermasalah: false },
+    { name: "V5", telat: 0.1, dokumen: 0, bermasalah: false },
+    { name: "V6", telat: 0.3, dokumen: 3, bermasalah: true },
+  ];
+
+  const TREE_FRAMES = [
+    { depth: 0, caption: "Enam vendor. Tiga pernah bermasalah, tiga tidak. Kita punya dua keterangan: <strong>tingkat keterlambatan</strong> dan <strong>jumlah dokumen ditolak</strong>." },
+    { depth: 1, caption: "Pertanyaan pertama dipilih yang paling memisahkan: <strong>keterlambatan di atas 0,5?</strong> Yang menjawab ya: V1, V2, V3." },
+    { depth: 2, caption: "Kelompok kiri masih campur. Ditanya lagi: <strong>ada dokumen ditolak?</strong> V1 masuk kelompok bermasalah, V2 dan V3 terpisah dari V1." },
+    { depth: 3, caption: "Kelompok kanan juga dibelah: <strong>dokumen ditolak lebih dari 2?</strong> V6 ternyata bermasalah walau jarang telat." },
+    { depth: 4, hold: 1800, caption: "Selesai. Vendor baru tinggal menuruni pohon: jawab pertanyaannya satu per satu sampai berhenti di sebuah kotak, lalu <strong>lihat isi kotak itu</strong>." },
+  ];
+
+  setup("tree", 288, TREE_FRAMES, function (ctx, view, previous, current, t) {
+    const pad = 16;
+    const inner = view.width - pad * 2;
+    const grow = current.depth > previous.depth ? t : 1;
+
+    V.sectionLabel(ctx, pad, 8, "satu pohon keputusan");
+
+    function nodeBox(x, y, w, label, members, kind) {
+      const color = kind === "question" ? Illus.cssVar("--c4")
+        : kind === "bad" ? Illus.cssVar("--danger")
+        : kind === "mixed" ? Illus.cssVar("--amber") : Illus.cssVar("--teal");
+      ctx.save();
+      ctx.fillStyle = Illus.mixColor(Illus.cssVar("--surface-1"), color, 0.16);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.4;
+      Illus.roundRect(ctx, x, y, w, 44, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      ctx.font = V.font(10.5, "600");
+      ctx.fillStyle = Illus.cssVar("--text-primary");
+      ctx.fillText(V.fit(ctx, label, w - 12), x + w / 2, y + 8);
+      ctx.font = V.font(10, null, true);
+      ctx.fillStyle = Illus.cssVar("--text-muted");
+      ctx.fillText(V.fit(ctx, members, w - 12), x + w / 2, y + 25);
+      ctx.restore();
+    }
+
+    function link(fromX, fromY, toX, toY, label) {
+      ctx.save();
+      ctx.strokeStyle = Illus.cssVar("--border-strong");
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(fromX, fromY);
+      ctx.lineTo(fromX, fromY + 12);
+      ctx.lineTo(toX, toY - 12);
+      ctx.lineTo(toX, toY);
+      ctx.stroke();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = V.font(9.5, "600");
+      ctx.fillStyle = Illus.cssVar("--text-muted");
+      ctx.fillText(label, (fromX + toX) / 2, (fromY + toY) / 2);
+      ctx.restore();
+    }
+
+    const boxWidth = Math.min(190, inner * 0.28);
+    const rootX = pad + inner / 2 - boxWidth / 2;
+
+    if (current.depth === 0) {
+      // sebaran awal: semua vendor masih dalam satu kelompok
+      const chipWidth = (inner - 50) / 6;
+      TOYS.forEach(function (toy, index) {
+        const x = pad + 25 + index * chipWidth;
+        const color = Illus.cssVar(toy.bermasalah ? "--danger" : "--teal");
+        ctx.save();
+        ctx.fillStyle = Illus.mixColor(Illus.cssVar("--surface-1"), color, 0.2);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.4;
+        Illus.roundRect(ctx, x, 40, chipWidth - 12, 58, 8);
+        ctx.fill();
+        ctx.stroke();
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        ctx.font = V.font(13, "600");
+        ctx.fillStyle = Illus.cssVar("--text-primary");
+        ctx.fillText(toy.name, x + (chipWidth - 12) / 2, 48);
+        ctx.font = V.font(9.5, null, true);
+        ctx.fillStyle = Illus.cssVar("--text-muted");
+        ctx.fillText("telat " + V.num(toy.telat, 1), x + (chipWidth - 12) / 2, 66);
+        ctx.fillText("tolak " + toy.dokumen, x + (chipWidth - 12) / 2, 79);
+        ctx.restore();
+      });
+      return;
+    }
+
+    ctx.save();
+    ctx.globalAlpha = current.depth === 1 ? grow : 1;
+    nodeBox(rootX, 30, boxWidth, "keterlambatan > 0,5 ?", "6 vendor · 3 bermasalah", "question");
+    ctx.restore();
+
+    if (current.depth >= 2) {
+      const leftX = pad + inner * 0.06;
+      ctx.save();
+      ctx.globalAlpha = current.depth === 2 ? grow : 1;
+      link(rootX + boxWidth / 2, 74, leftX + boxWidth / 2, 110, "ya");
+      nodeBox(leftX, 110, boxWidth, "ada dokumen ditolak ?", "V1 · V2 · V3", "question");
+      link(leftX + boxWidth / 2, 154, leftX + boxWidth * 0.1, 190, "ya");
+      nodeBox(leftX - boxWidth * 0.4, 190, boxWidth, "bermasalah", "V1", "bad");
+      link(leftX + boxWidth / 2, 154, leftX + boxWidth * 1.1, 190, "tidak");
+      nodeBox(leftX + boxWidth * 0.6, 190, boxWidth, "masih campur", "V2 bermasalah · V3 tidak", "mixed");
+      ctx.restore();
+    }
+
+    if (current.depth >= 3) {
+      const rightX = pad + inner * 0.62;
+      ctx.save();
+      ctx.globalAlpha = current.depth === 3 ? grow : 1;
+      link(rootX + boxWidth / 2, 74, rightX + boxWidth / 2, 110, "tidak");
+      nodeBox(rightX, 110, boxWidth, "dokumen ditolak > 2 ?", "V4 · V5 · V6", "question");
+      link(rightX + boxWidth / 2, 154, rightX + boxWidth * 0.1, 190, "ya");
+      nodeBox(rightX - boxWidth * 0.4, 190, boxWidth, "bermasalah", "V6", "bad");
+      link(rightX + boxWidth / 2, 154, rightX + boxWidth * 1.1, 190, "tidak");
+      nodeBox(rightX + boxWidth * 0.6, 190, boxWidth, "aman", "V4 · V5", "good");
+      ctx.restore();
+    }
+
+    if (current.depth >= 4) {
+      ctx.save();
+      ctx.globalAlpha = grow;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      ctx.font = V.font(11.5, "600");
+      ctx.fillStyle = Illus.cssVar("--text-secondary");
+      ctx.fillText(
+        "Satu kotak masih campur. Pohon yang lebih dalam bisa memisahkannya, tetapi mulai menghafal.",
+        pad + inner / 2, 250
+      );
+      ctx.restore();
+    }
+  }, function (frame, index) {
+    return '<div class="stat"><div class="k">langkah</div><div class="v">' + (index + 1) + " / " + TREE_FRAMES.length + "</div></div>" +
+      '<div class="stat"><div class="k">kedalaman</div><div class="v">' + Math.max(0, frame.depth - 1) + "</div></div>" +
+      '<div class="stat"><div class="k">vendor</div><div class="v">6</div></div>';
+  });
+
+  document.getElementById("legend-tree").innerHTML =
+    '<span><i style="background:' + Illus.cssVar("--c4") + '"></i>pertanyaan</span>' +
+    '<span><i style="background:' + Illus.cssVar("--danger") + '"></i>kelompok bermasalah</span>' +
+    '<span><i style="background:' + Illus.cssVar("--teal") + '"></i>kelompok aman</span>' +
+    '<span><i style="background:' + Illus.cssVar("--amber") + '"></i>kelompok masih campur</span>';
+
+  // =====================================================================
+  // 4. Random Forest
+  // =====================================================================
+  // Tujuh pohon dengan suara berbeda. Lima berkata "bermasalah".
+  const VOTES = [true, false, true, true, false, true, true];
+  const FOREST_FRAMES = [
+    { trees: 0, votes: 0, tally: false, caption: "Sekarang kita buat <strong>tujuh pohon</strong>, bukan satu. Tiap pohon dilatih dari contoh acak dan hanya boleh melihat sebagian keterangan." },
+    { trees: 7, votes: 0, tally: false, caption: "Karena bahan latihnya berbeda-beda, <strong>bentuk pertanyaannya juga berbeda</strong>. Tidak ada dua pohon yang persis sama." },
+    { trees: 7, votes: 3, tally: false, caption: "Satu vendor baru masuk. Vendor itu diturunkan ke setiap pohon, dan tiap pohon memberi jawabannya sendiri." },
+    { trees: 7, votes: 7, tally: false, caption: "Ketujuh pohon sudah menjawab. Lima berkata <strong>bermasalah</strong>, dua berkata aman. Perhatikan dua pohon itu <em>salah</em>, dan itu tidak apa-apa." },
+    { trees: 7, votes: 7, tally: true, hold: 1900, caption: "Jawaban akhirnya proporsi suara: <strong>5 dari 7 sama dengan 0,71</strong>. Inilah asal angka probabilitas yang tampil di layar vendor." },
+  ];
+
+  setup("forest", 262, FOREST_FRAMES, function (ctx, view, previous, current, t) {
+    const pad = 16;
+    const inner = view.width - pad * 2;
+    const grow = current.trees > previous.trees || current.votes > previous.votes ? t : 1;
+
+    V.sectionLabel(ctx, pad, 8, "tujuh pohon, tujuh jawaban");
+
+    const gap = 10;
+    const treeWidth = (inner - gap * 6) / 7;
+    VOTES.forEach(function (vote, index) {
+      if (index >= current.trees) return;
+      const x = pad + index * (treeWidth + gap);
+      const voted = index < current.votes;
+      const color = voted
+        ? Illus.cssVar(vote ? "--danger" : "--teal")
+        : Illus.cssVar("--border-strong");
+
+      ctx.save();
+      ctx.globalAlpha = index >= previous.trees && current.trees > previous.trees ? grow : 1;
+      ctx.fillStyle = voted
+        ? Illus.mixColor(Illus.cssVar("--surface-1"), color, 0.18)
+        : Illus.cssVar("--surface-1");
+      ctx.strokeStyle = color;
+      ctx.lineWidth = voted ? 1.6 : 1;
+      Illus.roundRect(ctx, x, 30, treeWidth, 92, 9);
+      ctx.fill();
+      ctx.stroke();
+
+      // gambar pohon sederhana: satu akar bercabang dua, tiap cabang bercabang lagi
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.4;
+      const cx = x + treeWidth / 2;
+      const seed = (index * 37) % 11 / 11;
+      ctx.beginPath();
+      ctx.moveTo(cx, 44);
+      ctx.lineTo(cx - treeWidth * 0.26, 70);
+      ctx.moveTo(cx, 44);
+      ctx.lineTo(cx + treeWidth * 0.26, 70);
+      ctx.moveTo(cx - treeWidth * 0.26, 70);
+      ctx.lineTo(cx - treeWidth * (0.16 + seed * 0.2), 94);
+      ctx.moveTo(cx - treeWidth * 0.26, 70);
+      ctx.lineTo(cx - treeWidth * 0.04, 94);
+      ctx.moveTo(cx + treeWidth * 0.26, 70);
+      ctx.lineTo(cx + treeWidth * (0.16 + (1 - seed) * 0.2), 94);
+      ctx.moveTo(cx + treeWidth * 0.26, 70);
+      ctx.lineTo(cx + treeWidth * 0.04, 94);
+      ctx.stroke();
+
+      [[cx, 44], [cx - treeWidth * 0.26, 70], [cx + treeWidth * 0.26, 70]].forEach(function (point) {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(point[0], point[1], 3, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      ctx.font = V.font(10, "600");
+      ctx.fillStyle = voted ? color : Illus.cssVar("--text-muted");
+      ctx.fillText(voted ? (vote ? "bermasalah" : "aman") : "pohon " + (index + 1), cx, 104);
+      ctx.restore();
+    });
+
+    if (current.tally) {
+      const yes = VOTES.filter(Boolean).length;
+      V.sectionLabel(ctx, pad, 140, "proporsi suara");
+      V.bar(ctx, {
+        x: pad, y: 158, w: inner, h: 22, max: VOTES.length,
+        value: yes, grow: previous.tally ? 1 : t,
+        color: Illus.cssVar("--danger"),
+      });
+      ctx.save();
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.font = V.font(12.5, "600", true);
+      ctx.fillStyle = Illus.cssVar("--surface-1");
+      ctx.fillText(yes + " dari " + VOTES.length, pad + 12, 169);
+      ctx.restore();
+
+      const boxWidth = (inner - 10) / 2;
+      V.statBox(ctx, {
+        x: pad, y: 194, w: boxWidth, h: 54,
+        label: "probabilitas bermasalah", value: V.num(yes / VOTES.length, 2), mono: true,
+        accent: Illus.cssVar("--danger"), sub: "5 ÷ 7 = 0,71",
+      });
+      V.statBox(ctx, {
+        x: pad + boxWidth + 10, y: 194, w: boxWidth, h: 54,
+        label: "di sistem", value: "400 pohon, bukan 7", valueSize: 13,
+        sub: "n_estimators=400 pada kedua model",
+      });
+    }
+  }, function (frame, index) {
+    const yes = VOTES.filter(Boolean).length;
+    return '<div class="stat"><div class="k">langkah</div><div class="v">' + (index + 1) + " / " + FOREST_FRAMES.length + "</div></div>" +
+      '<div class="stat"><div class="k">pohon menjawab</div><div class="v">' + frame.votes + " / 7</div></div>" +
+      '<div class="stat"><div class="k">probabilitas</div><div class="v">' +
+      (frame.tally ? V.num(yes / VOTES.length, 2) : "—") + "</div></div>";
+  });
+
+  document.getElementById("legend-forest").innerHTML =
+    '<span><i style="background:' + Illus.cssVar("--danger") + '"></i>pohon menjawab bermasalah</span>' +
+    '<span><i style="background:' + Illus.cssVar("--teal") + '"></i>pohon menjawab aman</span>' +
+    "<span>Tujuh pohon di sini hanya penyederhanaan</span>";
+})();
+</script>
+</body>
+</html>

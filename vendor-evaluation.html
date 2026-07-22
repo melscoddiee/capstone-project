@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evaluasi KPI bulanan dan risiko — ilustrasi</title>
+<link rel="stylesheet" href="assets/base.css?v=20260723063207">
+</head>
+<body>
+<div class="wrap">
+
+<div class="topbar"><a class="back" href="index.html">&larr; Semua modul</a> <span style="color:var(--text-muted)">/</span> <a class="back" href="vendor.html">Modul vendor</a></div>
+
+<header class="page">
+  <h1>Evaluasi KPI bulanan dan risiko</h1>
+  <p class="lede">Tahap ketiga menjawab pertanyaan ketiga: <strong>vendor ini masih layak dipakai
+  bulan depan?</strong> Lima KPI dinilai dengan rentang kategori yang divalidasi, dinormalisasi, lalu
+  ditimbang. Hasilnya disandingkan dengan Random Forest kedua yang memprediksi risiko periode
+  berikutnya. Dua penilaian, dua arah pandang, disimpan berdampingan.</p>
+</header>
+
+<div class="stage">
+  <div class="split">
+    <div class="split-main">
+      <canvas id="stage"></canvas>
+      <div class="legend" id="legend"></div>
+    </div>
+    <aside class="codepanel" id="codepanel"></aside>
+  </div>
+
+  <div class="controls" id="controls">
+    <button class="primary" data-play>Putar</button>
+    <button data-prev>&larr; Mundur</button>
+    <button data-next>Maju &rarr;</button>
+    <button data-reset>Ulang</button>
+    <span class="spacer"></span>
+    <span class="speed">Kecepatan
+      <input type="range" data-speed min="0.5" max="3" step="0.5" value="1">
+      <span data-speed-label>1.0x</span>
+    </span>
+  </div>
+
+  <input class="scrub" type="range" data-scrub min="0" value="0" step="1" aria-label="Geser langkah">
+
+  <div class="status" id="status"></div>
+  <div class="caption" id="caption"></div>
+</div>
+
+<p class="codestamp" id="codestamp"></p>
+<p class="codestamp" id="framestamp"></p>
+
+<h2>Kenapa penilai memilih kategori dulu, baru angka</h2>
+<p>Penilai tidak langsung mengetik angka bebas. Dia memilih dulu kategori
+<strong>Strong</strong>, <strong>Acceptable</strong>, atau <strong>Follow-up</strong>, dan angkanya
+harus berada di dalam rentang kategori itu. Kalau tidak cocok, permintaannya ditolak dengan pesan
+yang menyebut rentangnya. Tujuannya menahan pergeseran penilaian antar penilai: dua orang yang
+sama-sama menganggap kinerja "cukup" akan sama-sama terkunci di rentang 70 sampai 84, bukan yang
+satu memberi 71 dan yang lain 84 tanpa dasar.</p>
+<p>Kategori <code>follow_up</code> punya syarat tambahan: catatan tindak lanjut wajib diisi. Nilai
+rendah tanpa penjelasan tidak bisa disimpan.</p>
+
+<h2>Dua angka yang gampang tertukar</h2>
+<p><code>weighted_total_score</code> bernilai 0 sampai 1, sedangkan <code>total_score</code> dan
+<code>ahp_score</code> bernilai 0 sampai 100. Keduanya disimpan di baris yang sama dan isinya sama
+saja, hanya berbeda skala. Yang tampil di layar dan dipakai mengurutkan peringkat adalah
+<code>total_score</code>. Kalau saat defense ada angka 0,799 muncul di sebelah 79,9, keduanya
+memang hasil yang sama.</p>
+
+<h2>Bobot di sini benar-benar punya matriks pairwise</h2>
+<p>Berbeda dari skor seleksi di Tahap 2, bobot kelima KPI ini punya pasangan matriks perbandingan
+berpasangan yang tersimpan di tabel <code>ahp_pairwise_comparison</code>. Yang perlu dikatakan apa
+adanya: matriksnya <strong>diturunkan dari bobot</strong>, bukan sebaliknya.
+<code>_pairwise_scale</code> mengambil rasio dua bobot lalu memetakannya ke skala Saaty 1 sampai 9.
+Jadi matriks itu adalah penyajian ulang bobot yang sudah ditetapkan, bukan sumber asal bobotnya.
+Nilai <code>consistency_ratio</code> pada tabel versi kriteria juga konstanta yang ditulis di kode,
+bukan hasil hitungan eigenvector.</p>
+
+<h2>Satu fitur yang saat ini tidak pernah aktif</h2>
+<p>Fitur <code>compliance_gap_count</code> dimaksudkan menghitung berapa kriteria kepatuhan yang
+jatuh di bawah 70. Pada praktiknya nilainya <strong>selalu nol</strong>. Penyebabnya ada di
+<code>feature_builder.py</code>: pencocokan kata "compliance" dilakukan pada
+<code>criteria_domain or criteria_name</code>, sementara <code>ensure_default_criteria</code>
+mengisi domain kelima KPI dengan nilai <code>"General"</code>. Karena domainnya tidak kosong, nama
+kriterianya tidak pernah ikut diperiksa, sehingga KPI04 tidak pernah terdeteksi sebagai kriteria
+kepatuhan. Bobot fitur ini di model memang kecil, 0,0053, jadi dampaknya terhadap prediksi tipis,
+tetapi lebih baik disebutkan daripada diklaim berfungsi.</p>
+
+<h2>Model tidak mengubah skor, tapi bisa mengubah rekomendasi</h2>
+<p>Skor KPI dan keluaran model disimpan di kolom terpisah dan tidak pernah saling menimpa. Yang
+bisa berubah adalah kalimat rekomendasinya: risiko <code>high</code> mengganti rekomendasi menjadi
+penahanan, dan risiko <code>medium</code> pada vendor berstatus <em>Good</em> menurunkannya menjadi
+lanjut dengan kehati-hatian. Pada contoh di animasi ini risikonya <code>low</code>, sehingga
+rekomendasi aslinya bertahan.</p>
+
+<div class="srcbox">
+  <div class="k">Kode sumber</div>
+  <ul>
+    <li><code>create_vendor_evaluation</code> — vendor_evaluation_service.py:916, seluruh alur penilaian</li>
+    <li><code>SCORE_CATEGORY_RANGES</code> — vendor_evaluation_service.py:28, rentang tiga kategori</li>
+    <li><code>_is_score_valid_for_category</code> — :534 dan <code>_infer_score_category</code> — :526</li>
+    <li><code>_classify_status</code> — vendor_evaluation_service.py:555, ambang 80 dan 60</li>
+    <li><code>_derive_category_score</code> — :539, turunan punctuality / reliability / compliance</li>
+    <li><code>build_feature_payload</code> — feature_builder.py:38, dua belas fitur model</li>
+    <li><code>predict_vendor</code> — predict.py:89 dan <code>_build_explanation</code> — predict.py:59</li>
+    <li><code>_pairwise_scale</code> — vendor_evaluation_service.py:373, bobot menjadi skala Saaty</li>
+  </ul>
+</div>
+
+<footer>Nomor baris mengacu pada kondisi repo saat halaman ini dibuat.</footer>
+
+</div>
+
+<script src="assets/code.js?v=20260723063207"></script>
+<script src="assets/engine.js?v=20260723063207"></script>
+<script src="assets/vendor.js?v=20260723063207"></script>
+<script src="assets/vendor_frames.js?v=20260723063207"></script>
+<script>
+(function () {
+  const V = window.VendorIllus;
+  const Illus = window.Illus;
+  const DATA = V.frames();
+  const EVAL = DATA.evaluation;
+  const CATEGORY_COLOR = { strong: "--teal", acceptable: "--amber", follow_up: "--danger" };
+
+  // Nama kriteria aslinya terlalu panjang untuk satu baris kanvas. Nama pendek
+  // ini hanya untuk tampilan; nama lengkapnya tetap ada di tabel di bawah.
+  const SHORT_NAME = {
+    KPI01: "Ketepatan waktu",
+    KPI02: "Keandalan operasi",
+    KPI03: "Mutu pelaksanaan",
+    KPI04: "Kepatuhan & dokumen",
+    KPI05: "Kendali insiden",
+  };
+
+  function valueTextOf(step) {
+    return V.num(step.normalizedScore, 2) + " × " + V.num(step.normalizedWeight, 2) +
+      " = " + V.num(step.weightedScore, 4);
+  }
+
+  function frame(options) {
+    return Object.assign(
+      { reveal: { kpi: 0, total: false, derived: false, features: false, model: false, drivers: 0 }, active: {} },
+      options
+    );
+  }
+
+  const FRAMES = [
+    frame({
+      caption: "Procurement membuka form penilaian bulanan untuk <strong>PT Andalan Logistik</strong>. Lima kriteria aktif dengan bobot 0,25 · 0,20 · 0,20 · 0,20 · 0,15, seluruhnya berjumlah tepat 1,0.",
+      code: {
+        snippet: "vendor_eval_weights",
+        mark: ["total_weight = sum(_criterion_weight(criteria) for criteria in criteria_rows)", "if total_weight <= 0:"],
+        why: "<strong>Bobotnya dijumlahkan dulu, tidak diasumsikan sudah 1,0.</strong> Semua bobot nanti dibagi dengan total ini, sehingga penambahan atau pengurangan kriteria tidak merusak skala nilai akhirnya.",
+      },
+    }),
+    frame({
+      reveal: { kpi: 1, total: false, derived: false, features: false, model: false, drivers: 0 },
+      active: { kpi: 0 },
+      caption: "<strong>KPI01 On-Time Performance</strong> dinilai <em>Strong</em> dengan angka 88. Kategori dipilih dulu, angkanya harus masuk rentang 85 sampai 100.",
+      code: {
+        snippet: "vendor_valid_category",
+        mark: ["minimum, maximum = SCORE_CATEGORY_RANGES[score_category]", "return minimum <= score_value <= maximum"],
+        why: "<strong>Kategori dan angka harus konsisten.</strong> Penilai yang memilih Strong tetapi mengetik 60 akan ditolak. Ini yang menahan penilaian melenceng antar penilai yang berbeda.",
+      },
+    }),
+    frame({
+      reveal: { kpi: 3, total: false, derived: false, features: false, model: false, drivers: 0 },
+      active: { kpi: 2 },
+      caption: "<strong>KPI02</strong> dan <strong>KPI03</strong> keduanya <em>Acceptable</em>: 76 dan 82. Rentangnya 70 sampai 84, jadi keduanya sah.",
+      code: {
+        snippet: "vendor_eval_category",
+        mark: ["score_category = str(item.get(\"score_category\") or \"\").strip().lower()", "if score_category not in SCORE_CATEGORY_RANGES:"],
+        why: "<strong>Kategori wajib dikirim, tidak boleh kosong.</strong> Saat menyimpan, sistem tidak menebak kategorinya dari angka. <code>_infer_score_category</code> memang ada, tetapi hanya dipakai saat <em>membaca</em> baris lama yang tersimpan sebelum kolom <code>score_category</code> ada, misalnya di <code>_serialize_assessment_item</code>.",
+      },
+    }),
+    frame({
+      reveal: { kpi: 4, total: false, derived: false, features: false, model: false, drivers: 0 },
+      active: { kpi: 3 },
+      caption: "<strong>KPI04 Compliance & Documentation</strong> jatuh ke <em>Follow-up</em> dengan 64. Kategori ini <strong>mewajibkan catatan tindak lanjut</strong>; tanpa itu penilaian ditolak.",
+      code: {
+        snippet: "vendor_eval_category",
+        mark: ["if score_category == \"follow_up\" and not follow_up_note:", "follow_up_note = (item.get(\"tindak_lanjut\") or \"\").strip() or None"],
+        why: "<strong>Nilai rendah tidak boleh tanpa penjelasan.</strong> Aturan ini membuat setiap KPI bermasalah selalu punya catatan yang bisa ditindaklanjuti, bukan sekadar angka merah di laporan.",
+      },
+    }),
+    frame({
+      reveal: { kpi: 5, total: false, derived: false, features: false, model: false, drivers: 0 },
+      active: { kpi: 4 },
+      caption: "<strong>KPI05 Incident & Complaint Control</strong> dinilai <em>Strong</em> dengan 90. Kelima kriteria sudah terisi, jadi validasi kelengkapan lolos.",
+      code: {
+        snippet: "vendor_eval_validate",
+        mark: ["if len(received_ids) != len(set(received_ids)):", "missing_ids = sorted(str(criteria.id) for criteria in criteria_rows if criteria.id not in set(received_ids))"],
+        why: "<strong>Penilaian sebagian ditolak mentah-mentah.</strong> Kelima kriteria harus dikirim sekaligus, tanpa duplikat, tanpa kriteria di luar daftar aktif. Kalau gagal, tidak ada satu baris pun yang tersimpan.",
+      },
+    }),
+    frame({
+      reveal: { kpi: 5, total: false, derived: false, features: false, model: false, drivers: 0 },
+      active: { kpi: 0 },
+      caption: "Tiap nilai dibagi 100, bobotnya dibagi total bobot, lalu keduanya dikalikan. KPI01: <strong>0,88 × 0,25 = 0,2200</strong>.",
+      code: {
+        snippet: "vendor_eval_score",
+        mark: ["normalized_score = score_value / 100.0", "normalized_weight = _criterion_weight(criteria) / total_weight", "weighted_score = normalized_score * normalized_weight"],
+        why: "<strong>Normalisasi dilakukan dua kali, pada nilai dan pada bobot.</strong> Karena bobotnya sudah berjumlah 1,0, pembagian bobot di sini tidak mengubah apa pun sekarang. Tetapi kalau kriteria ditambah nanti, langkah ini yang menjaga hasilnya tetap berada di rentang 0 sampai 1.",
+      },
+    }),
+    frame({
+      reveal: { kpi: 5, total: true, derived: false, features: false, model: false, drivers: 0 },
+      caption: "Kelima kontribusi dijumlahkan menjadi <strong>0,799</strong>, lalu dikali 100 menjadi <strong>79,9</strong>. Perhatikan angkanya <em>0,1 di bawah</em> ambang Good.",
+      code: {
+        snippet: "vendor_classify_status",
+        mark: ["if total_score >= 80:", "if total_score >= 60:"],
+        why: "<strong>Ambangnya keras, tanpa zona abu-abu.</strong> Skor 79,9 dan 80,0 hanya berbeda 0,1 tetapi menghasilkan status, tingkat risiko, dan kalimat rekomendasi yang berbeda. Inilah alasan skor mentahnya ikut ditampilkan, bukan cuma labelnya.",
+      },
+    }),
+    frame({
+      reveal: { kpi: 5, total: true, derived: true, features: false, model: false, drivers: 0 },
+      caption: "Tiga skor turunan dihitung sebagai <strong>rata-rata sederhana</strong>, bukan rata-rata tertimbang: ketepatan 88, keandalan 82,67, kepatuhan 64.",
+      code: {
+        snippet: "vendor_category_score",
+        mark: ["return round(sum(scores) / len(scores), 2)", "if criteria.criteria_code not in criteria_codes:"],
+        why: "<strong>Bobot sengaja tidak ikut di sini.</strong> Keandalan menggabungkan tiga KPI (02, 03, 05) dengan bobot berbeda, tetapi rata-ratanya polos. Angka ini untuk dibaca manusia di dashboard, bukan untuk dipakai menghitung skor total.",
+      },
+    }),
+    frame({
+      reveal: { kpi: 5, total: true, derived: true, features: true, model: false, drivers: 0 },
+      caption: "Sekarang giliran model. Dua belas fitur dibangun dari <strong>dua evaluasi sebelumnya</strong>, riwayat dokumen, dan nilai bulan ini.",
+      code: {
+        snippet: "vendor_features_history",
+        mark: ["recent_scores = [float(performance.total_score or 0.0) for performance in previous_performances[:2]]", "score_window = recent_scores + [float(current_total_score)]"],
+        why: "<strong>Jendelanya tiga periode, bukan tiga bulan kalender.</strong> Yang diambil dua evaluasi terakhir ditambah yang sekarang. Kalau vendor baru dievaluasi sekali, jendelanya hanya berisi satu angka dan volatilitasnya otomatis nol.",
+      },
+    }),
+    frame({
+      reveal: { kpi: 5, total: true, derived: true, features: true, model: false, drivers: 0 },
+      caption: "Sebagian fitur bukan data mentah, melainkan <strong>proksi</strong> yang diturunkan dari sebaran nilai KPI bulan ini.",
+      code: {
+        snippet: "vendor_features_proxy",
+        mark: ["complaint_proxy = round((follow_up_ratio * 6.0) + (acceptable_ratio * 2.0), 4)", "late_response_proxy = min(1.0, round(float(follow_up_count + acceptable_count) / item_count, 4))"],
+        why: "<strong>Ini yang perlu diakui apa adanya.</strong> Sistem belum punya tabel keluhan dan waktu respons yang terhubung ke evaluasi, jadi angkanya dikarang dari rasio KPI. <code>late_response_rate</code> bernilai 0,6 semata-mata karena tiga dari lima KPI berada di bawah kategori Strong, bukan karena ada catatan keterlambatan nyata.",
+      },
+    }),
+    frame({
+      reveal: { kpi: 5, total: true, derived: true, features: true, model: true, drivers: 0 },
+      caption: "Random Forest mengembalikan probabilitas <strong>0,358</strong> untuk kelas <code>hold</code>. Ambangnya 0,5, jadi labelnya <code>stable</code>.",
+      code: {
+        snippet: "vendor_predict",
+        mark: ["positive_probability = _get_probability(artifacts.model, input_frame)", "prediction_label = positive_label if positive_probability >= threshold else negative_label", "risk_level, legacy_category = _risk_band(positive_probability)"],
+        why: "<strong>Target modelnya bukan mutu vendor, melainkan kejadian di masa depan.</strong> <code>hold_next_period</code> berarti kemungkinan vendor perlu ditahan periode berikutnya. Label <em>Good</em> yang tampil di layar hanyalah terjemahan dari pita probabilitas, bukan penilaian kinerja tersendiri.",
+      },
+    }),
+    frame({
+      reveal: { kpi: 5, total: true, derived: true, features: true, model: true, drivers: 0 },
+      caption: "Probabilitas itu lalu dipetakan ke tiga pita risiko. 0,358 berada di bawah 0,45, jadi risikonya <strong>low</strong> dan kategorinya <em>Good</em>.",
+      code: {
+        snippet: "vendor_risk_band",
+        mark: ["if probability >= 0.67:", "if probability >= 0.45:", "return \"low\", \"Good\""],
+        why: "<strong>Ada dua ambang yang berbeda dan mudah tertukar.</strong> Ambang 0,5 menentukan label <code>hold</code> atau <code>stable</code>, sedangkan 0,67 dan 0,45 menentukan pita risiko. Skor 0,358 kebetulan berada di bawah keduanya, tetapi nilai 0,48 akan menghasilkan <code>stable</code> sekaligus risiko <em>medium</em>.",
+      },
+    }),
+    frame({
+      reveal: { kpi: 5, total: true, derived: true, features: true, model: true, drivers: 3 },
+      active: { driver: 0 },
+      caption: "Model juga menyebut <strong>tiga fitur paling berpengaruh</strong> pada kasus ini. Yang teratas: <code>late_response_rate</code> bernilai 0,6 padahal median datanya 0,142.",
+      code: {
+        snippet: "vendor_explanation",
+        mark: ["impact_score = abs(feature_value - median_value) / spread * max(importance, 0.0001)", "drivers.sort(key=lambda item: float(item[\"impact_score\"]), reverse=True)"],
+        why: "<strong>Ini bukan SHAP.</strong> Rumusnya sederhana: seberapa jauh nilai fitur dari median, dibagi sebaran, dikali importance global model. Cukup untuk menunjuk fitur mana yang tidak biasa pada kasus ini, tetapi tidak bisa diklaim sebagai kontribusi sebenarnya terhadap prediksi.",
+      },
+    }),
+    frame({
+      reveal: { kpi: 5, total: true, derived: true, features: true, model: true, drivers: 3 },
+      caption: "Karena risikonya <strong>low</strong>, rekomendasi asli dari skor KPI bertahan. Kalau risikonya tinggi, kalimatnya akan diganti menjadi penahanan vendor.",
+      code: {
+        snippet: "vendor_eval_ml",
+        mark: ["if ml_risk_level == \"high\":", "elif ml_risk_level == \"medium\" and status_label == \"Good\":", "decision_note = ("],
+        why: "<strong>Model bisa memperketat rekomendasi, tidak pernah melonggarkannya.</strong> Kedua cabang hanya menurunkan nada rekomendasi. Tidak ada cabang yang menaikkan vendor berstatus Poor menjadi aman karena modelnya optimistis.",
+      },
+    }),
+    frame({
+      reveal: { kpi: 5, total: true, derived: true, features: true, model: true, drivers: 3 },
+      hold: 1700,
+      caption: "Semuanya disimpan dalam satu transaksi: baris performance, lima item penilaian, dan satu baris audit. Skor KPI dan keluaran model menempati <strong>kolom yang berbeda</strong>.",
+      code: {
+        snippet: "vendor_eval_persist",
+        mark: ["ahp_score=total_score,", "ml_probability=ml_probability,", "punctuality_score=_derive_category_score(criteria_rows, item_map, PUNCTUALITY_CODES),"],
+        why: "<strong>Tidak ada peleburan.</strong> <code>ahp_score</code> dan <code>ml_probability</code> berdiri sendiri, sehingga siapa pun bisa menelusuri ulang kontribusi masing-masing tanpa menjalankan ulang perhitungan. Peringkat vendor mengurutkan <code>total_score</code>, bukan keluaran model.",
+      },
+    }),
+  ];
+
+  const canvas = document.getElementById("stage");
+  const statusEl = document.getElementById("status");
+  const captionEl = document.getElementById("caption");
+  const legendEl = document.getElementById("legend");
+  const codeEl = document.getElementById("codepanel");
+
+  let view = null;
+
+  function layout() {
+    view = Illus.fitCanvas(canvas, 470);
+  }
+
+  function render(previous, current, t) {
+    const ctx = view.ctx;
+    const width = view.width;
+    const pad = 16;
+    const inner = width - pad * 2;
+
+    ctx.clearRect(0, 0, width, view.height);
+    ctx.fillStyle = Illus.cssVar("--map-bg");
+    ctx.fillRect(0, 0, width, view.height);
+
+    // ---------- lima KPI ----------
+    V.sectionLabel(ctx, pad, 8, "penilaian lima kpi · periode 2026-06");
+
+    // Lebar kolom diukur dari teks terpanjang yang benar-benar akan digambar,
+    // bukan dari persentase tetap, supaya tidak ada yang saling menabrak
+    // ketika kanvasnya menyempit.
+    ctx.font = V.font(11, "600", true);
+    const valueWidth = Math.max.apply(null, EVAL.steps.map(function (step) {
+      return ctx.measureText(valueTextOf(step)).width;
+    })) + 16;
+    ctx.font = V.font(9.5, "500", true);
+    const weightWidth = ctx.measureText("100 · w 0,00").width + 24;
+    const labelWidth = Math.min(230, Math.max(120, inner - valueWidth - 190)) ;
+    const stripWidth = Math.max(60, inner - labelWidth - valueWidth);
+
+    EVAL.steps.forEach(function (step, index) {
+      if (index >= current.reveal.kpi) return;
+      const isNew = index >= previous.reveal.kpi;
+      const alpha = isNew ? 0.25 + 0.75 * t : 1;
+      const y = 28 + index * 29;
+      const active = current.active.kpi === index;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      if (active) {
+        ctx.fillStyle = Illus.cssVar("--accent-soft");
+        Illus.roundRect(ctx, pad - 7, y - 5, inner + 14, 26, 7);
+        ctx.fill();
+      }
+
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      ctx.font = V.font(9.5, "500", true);
+      ctx.fillStyle = Illus.cssVar("--text-muted");
+      ctx.fillText(V.num(step.score, 0) + " · w " + V.num(step.weight, 2), pad + labelWidth - 12, y + 8);
+
+      ctx.textAlign = "left";
+      ctx.font = V.font(11.5, active ? "600" : "500");
+      ctx.fillStyle = active ? Illus.cssVar("--text-primary") : Illus.cssVar("--text-secondary");
+      ctx.fillText(
+        V.fit(ctx, step.code + " · " + SHORT_NAME[step.code], labelWidth - weightWidth),
+        pad, y + 8
+      );
+
+      V.categoryStrip(ctx, {
+        x: pad + labelWidth,
+        y: y + 3,
+        w: stripWidth,
+        h: 12,
+        value: isNew ? step.score * t : step.score,
+        highlight: step.category,
+      });
+
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      ctx.font = V.font(11, "600", true);
+      ctx.fillStyle = Illus.cssVar(CATEGORY_COLOR[step.category]);
+      ctx.fillText(valueTextOf(step), pad + inner, y + 8);
+      ctx.restore();
+    });
+
+    // ---------- skor total ----------
+    if (current.reveal.total) {
+      V.sectionLabel(ctx, pad, 182, "skor total · total_score");
+      const barY = 200;
+      V.bar(ctx, {
+        x: pad, y: barY, w: inner, h: 22, max: 100,
+        value: EVAL.totalScore,
+        grow: previous.reveal.total ? 1 : t,
+        color: Illus.cssVar(EVAL.kpiStatus === "Good" ? "--teal" : EVAL.kpiStatus === "Average" ? "--amber" : "--danger"),
+      });
+      V.threshold(ctx, { x: pad, y: barY, w: inner, h: 22, value: 60, label: "60 · Average" });
+      V.threshold(ctx, { x: pad, y: barY, w: inner, h: 22, value: 80, label: "80 · Good" });
+      ctx.save();
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.font = V.font(13, "600", true);
+      ctx.fillStyle = Illus.cssVar("--surface-1");
+      ctx.fillText(V.num(EVAL.totalScore, 1) + "  (" + V.num(EVAL.weightedTotalScore, 3) + ")", pad + 10, barY + 11);
+      ctx.restore();
+    }
+
+    // ---------- skor turunan ----------
+    if (current.reveal.derived) {
+      const gap = 10;
+      const boxWidth = (inner - gap * 2) / 3;
+      [
+        ["ketepatan", EVAL.derived.punctuality, "KPI01"],
+        ["keandalan", EVAL.derived.reliability, "KPI02+03+05"],
+        ["kepatuhan", EVAL.derived.compliance, "KPI04"],
+      ].forEach(function (row, index) {
+        V.statBox(ctx, {
+          x: pad + index * (boxWidth + gap), y: 240, w: boxWidth, h: 56,
+          label: row[0], value: V.num(row[1], 2), mono: true, sub: "rata-rata polos " + row[2],
+        });
+      });
+    }
+
+    // ---------- model risiko ----------
+    if (current.reveal.model) {
+      V.sectionLabel(ctx, pad, 302, "random forest · risiko periode berikutnya");
+      const barY = 320;
+      const probability = EVAL.mlResult.probability;
+      V.bar(ctx, {
+        x: pad, y: barY, w: inner, h: 18, max: 1,
+        value: probability,
+        grow: previous.reveal.model ? 1 : t,
+        color: Illus.cssVar(
+          EVAL.mlResult.risk_level === "low" ? "--teal" : EVAL.mlResult.risk_level === "medium" ? "--amber" : "--danger"
+        ),
+      });
+      // Ambang 0,45 dan 0,50 terlalu berdekatan untuk diberi label berdampingan,
+      // jadi label 0,50 ditaruh di atas batang dan dua lainnya di bawah.
+      V.threshold(ctx, { x: pad, y: barY, w: inner, h: 18, max: 1, value: 0.45, label: "0,45 medium" });
+      V.threshold(ctx, { x: pad, y: barY, w: inner, h: 18, max: 1, value: 0.67, label: "0,67 high" });
+      V.threshold(ctx, { x: pad, y: barY, w: inner, h: 18, max: 1, value: 0.5, color: Illus.cssVar("--accent") });
+      ctx.save();
+      ctx.font = V.font(9.5, "500");
+      ctx.fillStyle = Illus.cssVar("--accent");
+      ctx.textAlign = "center";
+      ctx.textBaseline = "bottom";
+      ctx.fillText("0,50 · ambang hold", pad + 0.5 * inner, barY - 3);
+      ctx.restore();
+      ctx.save();
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.font = V.font(11.5, "600", true);
+      ctx.fillStyle = Illus.cssVar("--surface-1");
+      ctx.fillText("p(hold) = " + V.num(probability, 3), pad + 10, barY + 9);
+      ctx.restore();
+    }
+
+    // ---------- tiga pendorong ----------
+    if (current.reveal.drivers > 0) {
+      V.sectionLabel(ctx, pad, 362, "tiga pendorong teratas · _build_explanation");
+      const maxImpact = Math.max.apply(null, EVAL.mlResult.explanation.map(function (item) { return item.impact_score; }));
+      EVAL.mlResult.explanation.slice(0, current.reveal.drivers).forEach(function (driver, index) {
+        V.scoreRow(ctx, {
+          x: pad,
+          y: 382 + index * 22,
+          w: inner,
+          labelWidth: labelWidth,
+          valueWidth: Math.min(210, inner * 0.30),
+          height: 12,
+          label: driver.feature,
+          sublabel: "med " + V.num(driver.median, 3),
+          value: driver.impact_score,
+          max: maxImpact,
+          grow: previous.reveal.drivers >= index + 1 ? 1 : t,
+          color: Illus.cssVar("--c3"),
+          active: current.active.driver === index,
+          valueText: "nilai " + V.num(driver.value, 2) + " · dampak " + V.num(driver.impact_score, 3),
+        });
+      });
+    } else if (current.reveal.features) {
+      // Sebelum penjelasan muncul, ruang yang sama dipakai menampilkan payload
+      // fitur apa adanya supaya penonton melihat apa yang masuk ke model.
+      V.sectionLabel(ctx, pad, 362, "payload fitur · build_feature_payload");
+      const columns = EVAL.mlFeatureColumns;
+      const perRow = Math.max(2, Math.floor(inner / 190));
+      ctx.save();
+      ctx.textBaseline = "middle";
+      columns.forEach(function (name, index) {
+        const column = index % perRow;
+        const row = Math.floor(index / perRow);
+        const x = pad + column * (inner / perRow);
+        const y = 384 + row * 17;
+        const value = EVAL.mlPayload[name];
+        const dead = name === "compliance_gap_count";
+        ctx.textAlign = "left";
+        ctx.font = V.font(10, null, true);
+        ctx.fillStyle = dead ? Illus.cssVar("--danger") : Illus.cssVar("--text-muted");
+        ctx.fillText(name, x, y);
+        ctx.textAlign = "right";
+        ctx.font = V.font(10, "600", true);
+        ctx.fillStyle = dead ? Illus.cssVar("--danger") : Illus.cssVar("--text-primary");
+        ctx.fillText(V.num(value, 2), x + inner / perRow - 14, y);
+      });
+      ctx.restore();
+    }
+  }
+
+  function renderStatus(frame, index) {
+    statusEl.innerHTML =
+      '<div class="stat"><div class="k">langkah</div><div class="v">' +
+      (index + 1) + " / " + FRAMES.length + "</div></div>" +
+      '<div class="stat"><div class="k">kpi dinilai</div><div class="v">' +
+      frame.reveal.kpi + " / 5</div></div>" +
+      '<div class="stat"><div class="k">total_score</div><div class="v">' +
+      (frame.reveal.total ? V.num(EVAL.totalScore, 1) : "—") + "</div></div>" +
+      '<div class="stat"><div class="k">status kpi</div><div class="v" style="font-size:15px">' +
+      (frame.reveal.total ? EVAL.kpiStatus : "—") + "</div></div>" +
+      '<div class="stat"><div class="k">risiko model</div><div class="v" style="font-size:15px">' +
+      (frame.reveal.model ? EVAL.mlResult.risk_level : "—") + "</div></div>";
+    captionEl.innerHTML = frame.caption;
+    if (frame.code) {
+      Illus.renderCode(codeEl, frame.code.snippet, frame.code.mark, frame.code.why);
+    }
+  }
+
+  document.getElementById("codestamp").textContent = Illus.codeStamp();
+  document.getElementById("framestamp").textContent = V.stamp();
+
+  legendEl.innerHTML =
+    '<span><i style="background:' + Illus.cssVar("--teal") + '"></i>Strong 85–100</span>' +
+    '<span><i style="background:' + Illus.cssVar("--amber") + '"></i>Acceptable 70–84</span>' +
+    '<span><i style="background:' + Illus.cssVar("--danger") + '"></i>Follow-up 0–69</span>' +
+    "<span>Versi kriteria " + EVAL.criteriaVersion + "</span>" +
+    "<span>Model " + EVAL.mlResult.model_version + "</span>";
+
+  layout();
+
+  let controls = null;
+  const player = Illus.createPlayer({
+    frames: FRAMES,
+    holdMs: 1400,
+    render: render,
+    onChange: function (frame, index) {
+      renderStatus(frame, index);
+      if (controls) controls.sync(index);
+    },
+  });
+
+  controls = Illus.bindControls(player, document.getElementById("controls").parentElement);
+  player.reset();
+
+  let resizeTimer = null;
+  window.addEventListener("resize", function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () { layout(); player.redraw(); }, 120);
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bagaimana kedua model dilatih — ilustrasi</title>
+<link rel="stylesheet" href="assets/base.css?v=20260723063207">
+</head>
+<body>
+<div class="wrap">
+
+<div class="topbar"><a class="back" href="index.html">&larr; Semua modul</a> <span style="color:var(--text-muted)">/</span> <a class="back" href="vendor.html">Modul vendor</a></div>
+
+<header class="page">
+  <h1>Bagaimana kedua model dilatih</h1>
+  <p class="lede">Dua model, dua dataset, dua target yang berbeda. Keduanya dilatih dengan pola yang
+  sama: bagi data, latih dua kandidat, ukur di data uji, lalu pilih pemenangnya secara otomatis.
+  Halaman ini juga menyebutkan apa yang <strong>belum boleh diklaim</strong> dari angka-angka ini.</p>
+</header>
+
+<div class="stage">
+  <div class="split">
+    <div class="split-main">
+      <canvas id="stage"></canvas>
+      <div class="legend" id="legend"></div>
+    </div>
+    <aside class="codepanel" id="codepanel"></aside>
+  </div>
+
+  <div class="controls" id="controls">
+    <button class="primary" data-play>Putar</button>
+    <button data-prev>&larr; Mundur</button>
+    <button data-next>Maju &rarr;</button>
+    <button data-reset>Ulang</button>
+    <span class="spacer"></span>
+    <span class="speed">Kecepatan
+      <input type="range" data-speed min="0.5" max="3" step="0.5" value="1">
+      <span data-speed-label>1.0x</span>
+    </span>
+  </div>
+
+  <input class="scrub" type="range" data-scrub min="0" value="0" step="1" aria-label="Geser langkah">
+
+  <div class="status" id="status"></div>
+  <div class="caption" id="caption"></div>
+</div>
+
+<p class="codestamp" id="codestamp"></p>
+<p class="codestamp" id="framestamp"></p>
+
+<h2 id="jujur">Yang tidak boleh diklaim dari angka ini</h2>
+<p>Ini bagian terpenting halaman ini, dan sebaiknya disampaikan sendiri sebelum ditanyakan.</p>
+<div class="howto">
+  <ul>
+    <li><strong>Datanya sintetis.</strong> Kedua model dilatih dari bundel di
+    <code>backend/fixtures/vendor_module_roadmap_dummy/</code> yang dibangkitkan oleh
+    <code>scripts/generate_vendor_module_roadmap_dummy.py</code>, bukan dari vendor yang benar-benar
+    beroperasi. Metrik apa pun di halaman ini mengukur seberapa baik model mempelajari pola yang
+    memang sengaja ditanam ke dalam data itu.</li>
+    <li><strong>Datanya kecil.</strong> Model risiko diuji pada 36 baris. Satu prediksi salah
+    menggeser recall sekitar tiga poin persen. Angka seperti 0,9617 terdengar presisi, tetapi selang
+    kepercayaannya lebar pada ukuran sampel sebesar itu.</li>
+    <li><strong>Akurasi 0,9867 pada model seleksi bukan prestasi yang mengejutkan.</strong> Label
+    <code>final_recommendation</code> di dataset itu dibangkitkan dari aturan yang sebagian besar
+    ditentukan oleh <code>qualification_status</code> dan skor tertimbang, dan kedua hal itu ikut
+    diberikan ke model sebagai fitur. Jadi sebagian tugasnya memang mendekati menyalin ulang aturan
+    yang sudah diketahui.</li>
+    <li><strong>Belum ada pemantauan setelah model dipakai.</strong> Tidak ada pencatatan prediksi
+    versus kenyataan, tidak ada deteksi pergeseran distribusi, dan tidak ada penjadwalan latih
+    ulang. Berkas registry menyimpan metrik saat pelatihan, bukan kinerja saat berjalan.</li>
+  </ul>
+</div>
+<p>Yang <em>bisa</em> diklaim: alur pelatihannya sudah berbentuk pipeline yang benar. Pembagian data
+tidak acak melainkan berbasis waktu, ada tahap kalibrasi terpisah, pemilihan pemenang dilakukan oleh
+kode dan bukan oleh selera, seluruh artefaknya berversi, dan kode prediksi menolak fitur yang
+hilang alih-alih menebaknya diam-diam.</p>
+
+<h2>Kenapa pembagiannya berbasis waktu, bukan acak</h2>
+<p>Model risiko memprediksi <strong>periode berikutnya</strong>. Kalau data dibagi acak, baris bulan
+Februari bisa masuk data latih sementara baris bulan Januari masuk data uji, sehingga model belajar
+dari masa depan untuk menebak masa lalu. Metriknya akan terlihat bagus tanpa arti apa pun.
+<code>build_time_splits</code> mengurutkan periode lalu memotongnya di 60 persen dan 80 persen:
+lima periode awal untuk latih, dua untuk kalibrasi, dua terakhir untuk uji.</p>
+<p>Model seleksi memakai pemotongan berurutan 70 / 15 / 15 pada data yang sudah diurutkan menurut
+tanggal asesmen. Prinsipnya sama, hanya tanpa tahap kalibrasi karena targetnya multikelas.</p>
+
+<h2>Kenapa ada tahap kalibrasi terpisah</h2>
+<p>Random Forest cenderung mengeluarkan probabilitas yang terlalu percaya diri. Karena sistem
+memakai angka probabilitasnya secara langsung, bukan hanya label menang atau kalahnya,
+<code>CalibratedClassifierCV</code> dengan metode sigmoid dijalankan pada potongan kalibrasi supaya
+angka 0,358 benar-benar berarti sekitar 36 persen. Skor Brier 0,0994 adalah ukuran seberapa baik
+kalibrasi itu bekerja: makin kecil makin baik.</p>
+
+<h2>Challenger yang tidak pernah jadi challenger</h2>
+<p>Kode berniat memakai XGBoost sebagai penantang, tetapi
+<code>build_challenger</code> memeriksa apakah pustakanya terpasang. Di lingkungan ini tidak, jadi
+yang dipakai adalah <code>HistGradientBoosting</code> bawaan scikit-learn. Nama keluarga model di
+registry, <code>HistGradientBoostingFallback</code>, memang mencatat kejadian itu. Kalau ditanya
+kenapa tidak pakai XGBoost, jawabannya bukan karena dicoba lalu kalah, melainkan karena pustakanya
+tidak terpasang saat pelatihan dijalankan.</p>
+
+<div class="srcbox">
+  <div class="k">Kode sumber</div>
+  <ul>
+    <li><code>build_time_splits</code> — train_model.py:62, pembagian berbasis periode</li>
+    <li><code>_calibrate_if_possible</code> — train_model.py:105, kalibrasi sigmoid</li>
+    <li><code>build_random_forest</code> — train_model.py:114 dan <code>build_challenger</code> — :125</li>
+    <li><code>evaluate_model</code> — train_model.py:153 dan <code>choose_champion</code> — :197</li>
+    <li><code>build_splits</code> — train_selection_model.py:68, pemotongan 70 / 15 / 15</li>
+    <li><code>choose_champion</code> — train_selection_model.py:176, kriteria berbeda untuk multikelas</li>
+    <li><code>load_model_artifacts</code> — model_loader.py:51, pemuatan artefak dengan cache</li>
+    <li>Perintah latih ulang — <code>python -m app.ml.train_model</code> dan <code>python -m app.ml.train_selection_model</code></li>
+  </ul>
+</div>
+
+<footer>Nomor baris mengacu pada kondisi repo saat halaman ini dibuat.</footer>
+
+</div>
+
+<script src="assets/code.js?v=20260723063207"></script>
+<script src="assets/engine.js?v=20260723063207"></script>
+<script src="assets/vendor.js?v=20260723063207"></script>
+<script src="assets/vendor_frames.js?v=20260723063207"></script>
+<script>
+(function () {
+  const V = window.VendorIllus;
+  const Illus = window.Illus;
+  const DATA = V.frames();
+  const RISK = DATA.models.risk;
+  const SELECTION = DATA.models.selection;
+
+  // Metrik yang ditampilkan per model. Kunci mengikuti nama di registry.json
+  // apa adanya supaya tidak ada penamaan ulang yang menyesatkan.
+  const RISK_METRICS = [
+    { key: "pr_auc", label: "pr_auc", note: "kriteria utama" },
+    { key: "f1", label: "f1", note: "kriteria kedua" },
+    { key: "recall", label: "recall", note: "kriteria ketiga" },
+    { key: "precision", label: "precision", note: "" },
+    { key: "brier", label: "brier", note: "makin kecil makin baik", invert: true },
+  ];
+  const SELECTION_METRICS = [
+    { key: "f1_macro", label: "f1_macro", note: "kriteria utama" },
+    { key: "accuracy", label: "accuracy", note: "kriteria kedua" },
+    { key: "recall_macro", label: "recall_macro", note: "kriteria ketiga" },
+    { key: "precision_macro", label: "precision_macro", note: "" },
+  ];
+
+  const RISK_PERIODS = RISK.metadata.period_splits;
+
+  function frame(options) {
+    return Object.assign(
+      { model: "risk", reveal: { split: false, metrics: 0, champion: false, importance: false }, active: {} },
+      options
+    );
+  }
+
+  const FRAMES = [
+    frame({
+      caption: "Model pertama memprediksi <strong><code>hold_next_period</code></strong>: apakah vendor perlu ditahan pada periode berikutnya. Datanya 162 baris fitur yang digabung dengan tabel hasil lewat pasangan vendor dan periode.",
+      code: {
+        snippet: "vendor_train_split",
+        mark: ["unique_periods = sorted(data_frame[\"period_end\"].astype(str).unique().tolist())", "if len(unique_periods) < 4:"],
+        why: "<strong>Periode diurutkan lebih dulu.</strong> Seluruh pembagian data bertumpu pada urutan waktu ini. Kalau periodenya kurang dari empat, script berhenti dengan error alih-alih membuat pembagian yang tidak bermakna.",
+      },
+    }),
+    frame({
+      reveal: { split: true, metrics: 0, champion: false, importance: false },
+      caption: "Data dipotong <strong>menurut waktu</strong>, bukan diacak: lima periode pertama untuk latih, dua untuk kalibrasi, dua terakhir untuk uji. Hasilnya 90 / 36 / 36 baris.",
+      code: {
+        snippet: "vendor_train_split",
+        mark: ["train_cutoff = max(2, int(len(unique_periods) * 0.6))", "calibration_cutoff = max(train_cutoff + 1, int(len(unique_periods) * 0.8))", "test_periods = set(unique_periods[calibration_cutoff:])"],
+        why: "<strong>Inilah yang mencegah kebocoran waktu.</strong> Model dilatih hanya dengan data sampai Oktober 2025, lalu diuji pada Januari dan Februari 2026. Kalau pembagiannya acak, model bisa belajar dari bulan yang lebih baru untuk menebak bulan yang lebih lama, dan metriknya jadi tidak berarti.",
+      },
+    }),
+    frame({
+      reveal: { split: true, metrics: 0, champion: false, importance: false },
+      caption: "Nilai yang hilang diisi <strong>median dari data latih saja</strong>, lalu aturan pengisian yang sama diterapkan ke potongan kalibrasi dan uji.",
+      code: {
+        snippet: "vendor_train_impute",
+        mark: ["imputer = SimpleImputer(strategy=\"median\")", "transformed_frames.append(pd.DataFrame(imputer.transform(frame), columns=frame.columns))"],
+        why: "<strong>Perhatikan fit hanya sekali, pada data latih.</strong> Potongan lain memakai <code>transform</code>, bukan <code>fit_transform</code>. Kalau median dihitung ulang di data uji, informasi dari data uji bocor ke proses pelatihan. Median yang sama juga disimpan sebagai <code>feature_stats</code> supaya prediksi saat berjalan memakai angka yang identik.",
+      },
+    }),
+    frame({
+      reveal: { split: true, metrics: 0, champion: false, importance: false },
+      caption: "Dua kandidat dilatih berdampingan: <strong>Random Forest</strong> 400 pohon kedalaman 10, melawan gradient boosting sebagai penantang.",
+      code: {
+        snippet: "vendor_train_forest",
+        mark: ["n_estimators=400,", "class_weight=\"balanced\",", "random_state=42,"],
+        why: "<strong>Tiga pilihan yang perlu dijelaskan.</strong> <code>class_weight=\"balanced\"</code> mengimbangi kelas hold yang lebih sedikit. <code>max_depth=10</code> menahan pohon menghafal data yang cuma 90 baris. <code>random_state=42</code> membuat pelatihan bisa diulang dan menghasilkan model yang sama persis.",
+      },
+    }),
+    frame({
+      reveal: { split: true, metrics: 0, champion: false, importance: false },
+      caption: "Setelah dilatih, probabilitasnya <strong>dikalibrasi</strong> pada potongan kalibrasi memakai metode sigmoid.",
+      code: {
+        snippet: "vendor_train_calibrate",
+        mark: ["return CalibratedClassifierCV(model, method=\"sigmoid\", cv=\"prefit\").fit(x_calibration, y_calibration)", "if y_calibration.nunique() < 2:"],
+        why: "<strong>Kalibrasi penting karena angkanya dipakai, bukan cuma labelnya.</strong> Sistem menampilkan probabilitas 0,358 ke pengguna dan memakainya untuk pita risiko. Tanpa kalibrasi, Random Forest cenderung terlalu percaya diri. Kalau potongan kalibrasi kebetulan hanya berisi satu kelas, langkah ini dilewati dengan aman.",
+      },
+    }),
+    frame({
+      reveal: { split: true, metrics: 5, champion: false, importance: false },
+      caption: "Keduanya diukur pada potongan uji yang <strong>belum pernah dilihat</strong>. Random Forest unggul jauh pada pr_auc: 0,9617 melawan 0,7324.",
+      code: {
+        snippet: "vendor_train_metrics",
+        mark: ["predictions = (probabilities >= 0.5).astype(int)", "\"pr_auc\": round(float(average_precision_score(y_test, probabilities)), 4),", "\"brier\": round(float(brier_score_loss(y_test, probabilities)), 4),"],
+        why: "<strong>Kenapa pr_auc, bukan ROC-AUC.</strong> Kelas hold jumlahnya sedikit, dan pada data tidak seimbang ROC-AUC bisa terlihat bagus meski model buruk pada kelas minoritasnya. Brier ditambahkan khusus untuk mengukur mutu kalibrasi, bukan mutu klasifikasi.",
+      },
+    }),
+    frame({
+      reveal: { split: true, metrics: 5, champion: true, importance: false },
+      caption: "Pemenangnya <strong>dipilih oleh kode</strong>, bukan oleh selera: urutkan menurut pr_auc, lalu f1, lalu recall. Yang teratas menjadi champion dan artefaknya disimpan.",
+      code: {
+        snippet: "vendor_train_champion",
+        mark: ["float(item[1][\"metrics\"][\"pr_auc\"]),", "return ranked[0][0]"],
+        why: "<strong>Tiga kriteria berjenjang, bukan satu.</strong> Kalau pr_auc dua kandidat sama, penentunya f1, lalu recall. Recall diletakkan terakhir karena melewatkan vendor bermasalah lebih mahal daripada menandai vendor yang ternyata baik-baik saja.",
+      },
+    }),
+    frame({
+      reveal: { split: true, metrics: 5, champion: true, importance: true },
+      caption: "Model champion juga melaporkan <strong>fitur mana yang paling berpengaruh</strong> secara global. Tiga teratas: keterlambatan respons, rata-rata skor, dan jumlah keluhan.",
+      code: {
+        snippet: "vendor_train_importance",
+        mark: ["if hasattr(model, \"feature_importances_\"):", "raw_values = list(getattr(model, \"feature_importances_\"))"],
+        why: "<strong>Angka ini global, berlaku untuk seluruh dataset.</strong> Berbeda dari tiga pendorong yang tampil di halaman evaluasi, yang dihitung per vendor. Perhatikan <code>compliance_gap_count</code> nyaris nol, dan itu memang karena fiturnya selalu bernilai nol. Penjelasannya ada di halaman Tahap 3.",
+      },
+    }),
+    frame({
+      model: "selection",
+      reveal: { split: true, metrics: 0, champion: false, importance: false },
+      caption: "Model kedua berbeda sama sekali. Targetnya <strong><code>final_recommendation</code></strong> dengan tiga kelas, datanya 1000 baris asesmen seleksi, dan pembagiannya 70 / 15 / 15.",
+      code: {
+        snippet: "vendor_sel_split",
+        mark: ["train_cutoff = max(1, int(len(data_frame) * 0.7))", "validation_cutoff = max(train_cutoff + 1, int(len(data_frame) * 0.85))", "if len(data_frame) < 50:"],
+        why: "<strong>Dipotong per baris, bukan per periode.</strong> Datanya sudah diurutkan menurut tanggal asesmen di <code>load_dataset</code>, jadi urutan waktunya tetap terjaga. Tidak ada tahap kalibrasi karena yang dipakai sistem adalah kelas pemenangnya, bukan probabilitas mentahnya.",
+      },
+    }),
+    frame({
+      model: "selection",
+      reveal: { split: true, metrics: 0, champion: false, importance: false },
+      caption: "Status kualifikasi yang berupa teks diubah jadi angka berurutan sebelum masuk model: <strong>not_qualified 0, qualified_with_note 1, qualified 2</strong>.",
+      code: {
+        snippet: "vendor_sel_encoding",
+        mark: ["data_frame[\"qualification_code\"] = data_frame[\"qualification_status\"].map(QUALIFICATION_ENCODING).fillna(0).astype(int)", "return data_frame.sort_values([\"assessment_date\", \"vendor_id\"]).reset_index(drop=True)"],
+        why: "<strong>Pengkodean ordinal, bukan one-hot.</strong> Pilihan ini masuk akal karena ketiga status memang berjenjang. <code>fillna(0)</code> membuat status yang tidak dikenal jatuh ke nilai paling konservatif, yaitu belum terkualifikasi.",
+      },
+    }),
+    frame({
+      model: "selection",
+      reveal: { split: true, metrics: 4, champion: true, importance: false },
+      caption: "Random Forest kembali menang: f1_macro 0,9479 melawan 0,9338. Tetapi kriteria pemilihannya <strong>berbeda</strong> dari model pertama.",
+      code: {
+        snippet: "vendor_sel_champion",
+        mark: ["float(item[1][\"metrics\"][\"f1_macro\"]),", "float(item[1][\"metrics\"][\"accuracy\"]),"],
+        why: "<strong>f1_macro di atas accuracy, dan itu disengaja.</strong> Kelas <em>Not recommended</em> jumlahnya paling sedikit. Accuracy bisa tinggi hanya dengan menebak dua kelas besar dengan benar, sedangkan f1_macro memberi bobot sama ke ketiga kelas sehingga kelas kecil ikut menentukan pemenang.",
+      },
+    }),
+    frame({
+      model: "selection",
+      reveal: { split: true, metrics: 4, champion: true, importance: true },
+      caption: "Feature importance-nya menunjukkan hal yang perlu diakui jujur: <strong>tiga fitur teratas menyumbang 73 persen</strong>, dan ketiganya berhubungan langsung dengan kelengkapan dokumen.",
+      code: {
+        snippet: "vendor_sel_metrics",
+        mark: ["\"f1_macro\": round(float(f1_score(y_test, predictions, average=\"macro\", zero_division=0)), 4),", "\"accuracy\": round(float(accuracy_score(y_test, predictions)), 4),"],
+        why: "<strong>Akurasi 0,9867 perlu dibaca dengan hati-hati.</strong> Label pada dataset sintetis ini dibangkitkan dari aturan yang sebagian besar bergantung pada status kualifikasi dan skor tertimbang, dan keduanya diberikan ke model sebagai fitur. Jadi sebagian tugas model memang mendekati menyalin ulang aturan yang sudah diketahui.",
+      },
+    }),
+    frame({
+      model: "selection",
+      reveal: { split: true, metrics: 4, champion: true, importance: true },
+      hold: 1800,
+      caption: "Artefak yang tersimpan berversi dan lengkap: model, daftar kolom, statistik fitur, metadata, dan registry. Saat berjalan semuanya <strong>dimuat sekali lalu ditahan di memori</strong>.",
+      code: {
+        snippet: "vendor_selection_prepare",
+        mark: ["if \"median\" in stats:", "raise ValueError(f\"Missing required feature '{column_name}'.\")"],
+        why: "<strong>Fitur yang hilang diisi median dari pelatihan, bukan nol.</strong> Kalau kolomnya tidak dikenal sama sekali, kode melempar error alih-alih menebak. Sikap ini penting: prediksi yang salah karena diam-diam mengisi nol jauh lebih berbahaya daripada permintaan yang gagal dengan pesan jelas.",
+      },
+    }),
+  ];
+
+  const canvas = document.getElementById("stage");
+  const statusEl = document.getElementById("status");
+  const captionEl = document.getElementById("caption");
+  const legendEl = document.getElementById("legend");
+  const codeEl = document.getElementById("codepanel");
+
+  let view = null;
+
+  function layout() {
+    view = Illus.fitCanvas(canvas, 452);
+  }
+
+  function modelOf(frame) {
+    return frame.model === "selection" ? SELECTION : RISK;
+  }
+
+  function metricsOf(frame) {
+    return frame.model === "selection" ? SELECTION_METRICS : RISK_METRICS;
+  }
+
+  function registryEntry(model, name) {
+    return model.registry.filter(function (row) { return row.model_name === name; })[0];
+  }
+
+  function drawSplit(ctx, frame, x, y, w, t) {
+    const model = modelOf(frame);
+    const isRisk = frame.model !== "selection";
+    const segments = isRisk
+      ? [
+          { label: "latih", rows: model.metadata.train_rows, periods: RISK_PERIODS.train, color: "--c1" },
+          { label: "kalibrasi", rows: model.metadata.calibration_rows, periods: RISK_PERIODS.calibration, color: "--c4" },
+          { label: "uji", rows: model.metadata.test_rows, periods: RISK_PERIODS.test, color: "--c3" },
+        ]
+      : [
+          { label: "latih 70%", rows: model.metadata.train_rows, periods: null, color: "--c1" },
+          { label: "validasi 15%", rows: model.metadata.validation_rows, periods: null, color: "--c4" },
+          { label: "uji 15%", rows: model.metadata.test_rows, periods: null, color: "--c3" },
+        ];
+    const total = segments.reduce(function (sum, item) { return sum + item.rows; }, 0);
+
+    ctx.save();
+    let cursor = 0;
+    segments.forEach(function (segment) {
+      const segmentWidth = (segment.rows / total) * w * t;
+      ctx.fillStyle = Illus.cssVar(segment.color);
+      Illus.roundRect(ctx, x + cursor, y, Math.max(segmentWidth - 3, 2), 30, 6);
+      ctx.fill();
+
+      if (segmentWidth > 46) {
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.font = V.font(10.5, "600");
+        ctx.fillStyle = Illus.cssVar("--surface-1");
+        ctx.fillText(
+          V.fit(ctx, segment.label + " · " + segment.rows, segmentWidth - 18),
+          x + cursor + 9, y + 15
+        );
+      }
+      if (segment.periods) {
+        ctx.textAlign = "left";
+        ctx.textBaseline = "top";
+        ctx.font = V.font(9.5, null, true);
+        ctx.fillStyle = Illus.cssVar("--text-muted");
+        ctx.fillText(
+          V.fit(ctx, segment.periods[0] + " → " + segment.periods[segment.periods.length - 1], segmentWidth - 6),
+          x + cursor, y + 35
+        );
+      }
+      cursor += segmentWidth;
+    });
+
+    ctx.textAlign = "right";
+    ctx.textBaseline = "bottom";
+    ctx.font = V.font(10, null, true);
+    ctx.fillStyle = Illus.cssVar("--text-muted");
+    ctx.fillText(total + " baris · " + model.featureColumns.length + " fitur", x + w, y - 5);
+    ctx.restore();
+  }
+
+  function render(previous, current, t) {
+    const ctx = view.ctx;
+    const width = view.width;
+    const pad = 16;
+    const inner = width - pad * 2;
+    const model = modelOf(current);
+    const metrics = metricsOf(current);
+    const changedModel = previous.model !== current.model;
+    const grow = changedModel ? 1 : t;
+
+    ctx.clearRect(0, 0, width, view.height);
+    ctx.fillStyle = Illus.cssVar("--map-bg");
+    ctx.fillRect(0, 0, width, view.height);
+
+    V.sectionLabel(ctx, pad, 8, "pembagian data · target " + model.metadata.target_name);
+    if (current.reveal.split) {
+      drawSplit(ctx, current, pad, 32, inner, previous.reveal.split && !changedModel ? 1 : grow);
+    }
+
+    // ---------- champion melawan challenger ----------
+    if (current.reveal.metrics > 0) {
+      V.sectionLabel(ctx, pad, 92, "champion melawan challenger · diukur pada potongan uji");
+      const champion = registryEntry(model, "random_forest");
+      const challenger = registryEntry(model, "challenger");
+      const labelWidth = Math.min(190, inner * 0.26);
+      const columnWidth = (inner - labelWidth) / 2 - 12;
+
+      ctx.save();
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "left";
+      ctx.font = V.font(10.5, "600");
+      ctx.fillStyle = Illus.cssVar("--c2");
+      ctx.fillText(champion.model_family, pad + labelWidth, 118);
+      ctx.fillStyle = Illus.cssVar("--text-muted");
+      ctx.fillText(challenger.model_family, pad + labelWidth + columnWidth + 24, 118);
+      ctx.restore();
+
+      metrics.slice(0, current.reveal.metrics).forEach(function (metric, index) {
+        const y = 134 + index * 24;
+        const championValue = champion.metrics[metric.key];
+        const challengerValue = challenger.metrics[metric.key];
+        // Untuk brier, nilai kecil justru lebih baik, jadi pemenangnya dibalik.
+        // Kalau seri, tidak ada yang disorot: menandai salah satunya sebagai
+        // pemenang akan menyesatkan, karena metrik itu memang tidak membedakan.
+        const tie = championValue === challengerValue;
+        const championWins = !tie && (metric.invert ? championValue < challengerValue : championValue > challengerValue);
+        const challengerWins = !tie && !championWins;
+        const isNew = index >= previous.reveal.metrics || changedModel;
+
+        ctx.save();
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.font = V.font(11, "500", true);
+        ctx.fillStyle = Illus.cssVar("--text-secondary");
+        ctx.fillText(metric.label, pad, y + 7);
+        if (metric.note) {
+          ctx.font = V.font(9, "500");
+          ctx.fillStyle = Illus.cssVar("--text-muted");
+          ctx.textAlign = "right";
+          ctx.fillText(metric.note, pad + labelWidth - 12, y + 7);
+        }
+        ctx.restore();
+
+        [[championValue, championWins, pad + labelWidth], [challengerValue, challengerWins, pad + labelWidth + columnWidth + 24]]
+          .forEach(function (entry) {
+            const value = entry[0];
+            const wins = entry[1];
+            const barX = entry[2];
+            V.bar(ctx, {
+              x: barX, y: y, w: columnWidth - 54, h: 13, max: 1,
+              value: value, grow: isNew ? grow : 1,
+              color: Illus.cssVar(wins ? "--c2" : "--idle"),
+            });
+            ctx.save();
+            ctx.textAlign = "right";
+            ctx.textBaseline = "middle";
+            ctx.font = V.font(11, "600", true);
+            ctx.fillStyle = wins ? Illus.cssVar("--c2") : Illus.cssVar("--text-muted");
+            ctx.fillText(V.num(value, 4), barX + columnWidth - 4, y + 7);
+            ctx.restore();
+          });
+      });
+    }
+
+    // ---------- keputusan champion ----------
+    if (current.reveal.champion) {
+      const gap = 10;
+      const boxWidth = (inner - gap * 2) / 3;
+      const y = current.reveal.metrics >= 5 ? 258 : 234;
+      V.statBox(ctx, {
+        x: pad, y: y, w: boxWidth, h: 58,
+        label: "champion", value: model.metadata.model_family, valueSize: 13,
+        accent: Illus.cssVar("--c2"), sub: "is_active = true di registry",
+      });
+      V.statBox(ctx, {
+        x: pad + boxWidth + gap, y: y, w: boxWidth, h: 58,
+        label: "versi model", value: model.metadata.model_version, valueSize: 10, mono: true,
+        sub: "dipakai saat prediksi berjalan",
+      });
+      V.statBox(ctx, {
+        x: pad + (boxWidth + gap) * 2, y: y, w: boxWidth, h: 58,
+        label: "dilatih pada", value: String(model.metadata.generated_at).slice(0, 10), valueSize: 13, mono: true,
+        sub: "tersimpan di metadata.json",
+      });
+    }
+
+    // ---------- feature importance ----------
+    if (current.reveal.importance) {
+      const y = current.reveal.metrics >= 5 ? 330 : 306;
+      V.sectionLabel(ctx, pad, y, "feature importance global · model champion");
+      const entries = Object.keys(model.metadata.feature_importances)
+        .map(function (name) { return { name: name, value: model.metadata.feature_importances[name] }; })
+        .sort(function (a, b) { return b.value - a.value; })
+        .slice(0, 5);
+      const maxValue = entries[0].value;
+      entries.forEach(function (entry, index) {
+        V.scoreRow(ctx, {
+          x: pad, y: y + 20 + index * 19, w: inner,
+          labelWidth: Math.min(230, inner * 0.32),
+          valueWidth: 80, height: 11,
+          label: entry.name,
+          value: entry.value, max: maxValue,
+          grow: previous.reveal.importance && !changedModel ? 1 : grow,
+          color: Illus.cssVar("--c5"),
+          valueText: V.num(entry.value, 4),
+        });
+      });
+    }
+  }
+
+  function renderStatus(frame, index) {
+    const model = modelOf(frame);
+    statusEl.innerHTML =
+      '<div class="stat"><div class="k">langkah</div><div class="v">' +
+      (index + 1) + " / " + FRAMES.length + "</div></div>" +
+      '<div class="stat"><div class="k">model</div><div class="v" style="font-size:14px">' +
+      (frame.model === "selection" ? "rekomendasi seleksi" : "risiko periode depan") + "</div></div>" +
+      '<div class="stat"><div class="k">target</div><div class="v" style="font-size:14px">' +
+      model.metadata.target_name + "</div></div>" +
+      '<div class="stat"><div class="k">baris uji</div><div class="v">' +
+      model.metadata.test_rows + "</div></div>" +
+      '<div class="stat"><div class="k">fitur</div><div class="v">' +
+      model.featureColumns.length + "</div></div>";
+    captionEl.innerHTML = frame.caption;
+    if (frame.code) {
+      Illus.renderCode(codeEl, frame.code.snippet, frame.code.mark, frame.code.why);
+    }
+  }
+
+  document.getElementById("codestamp").textContent = Illus.codeStamp();
+  document.getElementById("framestamp").textContent = V.stamp();
+
+  legendEl.innerHTML =
+    '<span><i style="background:' + Illus.cssVar("--c1") + '"></i>data latih</span>' +
+    '<span><i style="background:' + Illus.cssVar("--c4") + '"></i>kalibrasi / validasi</span>' +
+    '<span><i style="background:' + Illus.cssVar("--c3") + '"></i>data uji</span>' +
+    '<span><i style="background:' + Illus.cssVar("--c2") + '"></i>pemenang metrik</span>' +
+    '<span>Dataset sintetis dari <code>fixtures/vendor_module_roadmap_dummy/</code></span>';
+
+  layout();
+
+  let controls = null;
+  const player = Illus.createPlayer({
+    frames: FRAMES,
+    holdMs: 1450,
+    render: render,
+    onChange: function (frame, index) {
+      renderStatus(frame, index);
+      if (controls) controls.sync(index);
+    },
+  });
+
+  controls = Illus.bindControls(player, document.getElementById("controls").parentElement);
+  player.reset();
+
+  let resizeTimer = null;
+  window.addEventListener("resize", function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () { layout(); player.redraw(); }, 120);
+  });
+})();
+</script>
+</body>
+</html>

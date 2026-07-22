@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Selection score dan Random Forest — ilustrasi</title>
+<link rel="stylesheet" href="assets/base.css?v=20260723063207">
+</head>
+<body>
+<div class="wrap">
+
+<div class="topbar"><a class="back" href="index.html">&larr; Semua modul</a> <span style="color:var(--text-muted)">/</span> <a class="back" href="vendor.html">Modul vendor</a></div>
+
+<header class="page">
+  <h1>Selection score dan Random Forest</h1>
+  <p class="lede">Tahap kedua menjawab pertanyaan yang berbeda: <strong>di antara vendor yang sudah
+  lolos, mana yang dipakai lebih dulu?</strong> Enam sub-skor digabung jadi satu skor tertimbang,
+  lalu sepuluh kolom fitur masuk ke Random Forest yang mengeluarkan probabilitas tiga kelas
+  rekomendasi.</p>
+</header>
+
+<div class="stage">
+  <div class="split">
+    <div class="split-main">
+      <canvas id="stage"></canvas>
+      <div class="legend" id="legend"></div>
+    </div>
+    <aside class="codepanel" id="codepanel"></aside>
+  </div>
+
+  <div class="controls" id="controls">
+    <button class="primary" data-play>Putar</button>
+    <button data-prev>&larr; Mundur</button>
+    <button data-next>Maju &rarr;</button>
+    <button data-reset>Ulang</button>
+    <span class="spacer"></span>
+    <span class="speed">Kecepatan
+      <input type="range" data-speed min="0.5" max="3" step="0.5" value="1">
+      <span data-speed-label>1.0x</span>
+    </span>
+  </div>
+
+  <input class="scrub" type="range" data-scrub min="0" value="0" step="1" aria-label="Geser langkah">
+
+  <div class="status" id="status"></div>
+  <div class="caption" id="caption"></div>
+</div>
+
+<p class="codestamp" id="codestamp"></p>
+<p class="codestamp" id="framestamp"></p>
+
+<h2>Kenapa disebut bergaya AHP, bukan AHP penuh</h2>
+<p>Kolom di database bernama <code>ahp_selection_score</code> dan bobotnya memang berjenjang seperti
+hierarki AHP. Tetapi bobot 0,25 sampai 0,05 itu <strong>ditulis langsung sebagai konstanta di
+kode</strong>, bukan diturunkan dari matriks perbandingan berpasangan lalu diuji rasio
+konsistensinya. Matriks pairwise yang sebenarnya tersimpan memang ada, tetapi dipakai untuk kriteria
+evaluasi KPI bulanan, bukan untuk keenam sub-skor seleksi ini.</p>
+<p>Ini perbedaan yang sebaiknya disebut sendiri saat defense sebelum ditanyakan. Yang dilakukan
+sistem adalah <em>weighted sum model</em> dengan bobot yang ditetapkan pakar, dan itu sah sebagai
+metode. Yang tidak boleh diklaim adalah bahwa bobotnya sudah lolos uji konsistensi AHP.</p>
+
+<h2>Skor biaya bersifat relatif, bukan absolut</h2>
+<p><code>_cost_score_comparative</code> membandingkan harga tengah vendor dengan <strong>median
+harga tengah seluruh vendor terkualifikasi</strong> yang sudah memasang penawaran. Rasionya lalu
+dijatuhkan ke enam pita nilai. Artinya skor biaya satu vendor bisa berubah tanpa vendor itu mengubah
+harganya sama sekali, cukup karena pesaingnya bertambah atau berkurang. Median-nya di-cache lima
+menit supaya menampilkan daftar panjang tidak memicu satu query per vendor.</p>
+<p>Kalau vendor belum memasang penawaran, nilainya 55 yang bersifat netral. Kalau median pasarnya
+belum bisa dihitung karena belum ada pembanding, nilainya 75.</p>
+
+<h2>Pengaman yang mengalahkan model</h2>
+<p>Setelah model bicara, ada satu blok terakhir yang bisa membatalkan hasilnya. Vendor berstatus
+<code>not_qualified</code> selalu dipaksa menjadi <code>not_recommended</code> dengan risiko minimal
+0,67, apa pun yang dikatakan Random Forest. Urutannya penting: pengaman berjalan
+<strong>sesudah</strong> model, sehingga model tidak pernah bisa meloloskan vendor yang dokumennya
+belum lengkap.</p>
+
+<h2>Yang perlu diakui soal fiturnya</h2>
+<p>Empat dari enam sub-skor hanya punya dua nilai yang mungkin. Kapabilitas bernilai 82 atau 58,
+kecocokan layanan 82 atau 58, responsivitas 78 atau 52, dan legalitas memilih di antara tiga angka
+tetap. Yang benar-benar bergerak halus hanya skor biaya dan skor pengalaman. Akibatnya sebagian
+besar variasi skor seleksi antar vendor berasal dari dua fitur itu saja, sementara sisanya lebih
+berperan sebagai penanda ada atau tidak adanya data.</p>
+<p>Perlu dicatat juga bahwa <code>required_docs_uploaded_count</code> yang masuk ke model hanya
+menghitung empat dokumen dasar, sedangkan qualification score di Tahap 1 menghitung dokumen
+kondisional juga. Kedua angka itu bisa berbeda untuk vendor yang sama, dan perbedaannya memang ada
+di kode.</p>
+
+<div class="srcbox">
+  <div class="k">Kode sumber</div>
+  <ul>
+    <li><code>_derive_selection_state</code> — vendor_service.py:307, rumus tertimbang dan pemanggilan model</li>
+    <li><code>_selection_feature_scores</code> — vendor_service.py:251, keenam sub-skor</li>
+    <li><code>_cost_score_comparative</code> — vendor_service.py:226, enam pita rasio harga</li>
+    <li><code>_get_pricing_benchmark</code> — vendor_service.py:184, median pasar dengan cache 5 menit</li>
+    <li><code>predict_vendor_selection</code> — predict_selection.py:75, Random Forest tiga kelas</li>
+    <li><code>_risk_signal</code> — predict_selection.py:62, probabilitas kelas menjadi satu angka risiko</li>
+    <li><code>decide_vendor_selection</code> — vendor_service.py:1753, keputusan manusia</li>
+  </ul>
+</div>
+
+<footer>Nomor baris mengacu pada kondisi repo saat halaman ini dibuat.</footer>
+
+</div>
+
+<script src="assets/code.js?v=20260723063207"></script>
+<script src="assets/engine.js?v=20260723063207"></script>
+<script src="assets/vendor.js?v=20260723063207"></script>
+<script src="assets/vendor_frames.js?v=20260723063207"></script>
+<script>
+(function () {
+  const V = window.VendorIllus;
+  const Illus = window.Illus;
+  const DATA = V.frames();
+
+  const FEATURES = [
+    { key: "legal_compliance_score", label: "Legalitas & dokumen", weight: 0.25, color: "--c1" },
+    { key: "logistics_capability_score", label: "Kapabilitas logistik", weight: 0.25, color: "--c2" },
+    { key: "cost_competitiveness_score", label: "Daya saing biaya", weight: 0.20, color: "--c3" },
+    { key: "service_fit_score", label: "Kecocokan layanan", weight: 0.15, color: "--c4" },
+    { key: "experience_reference_score", label: "Pengalaman & referensi", weight: 0.10, color: "--c5" },
+    { key: "responsiveness_score", label: "Responsivitas kontak", weight: 0.05, color: "--c1" },
+  ];
+
+  const CLASS_ORDER = ["Preferred", "Consider with caution", "Not recommended"];
+  const CLASS_COLOR = { "Preferred": "--teal", "Consider with caution": "--amber", "Not recommended": "--danger" };
+
+  function frame(options) {
+    return Object.assign(
+      { vendor: "lengkap", reveal: { features: 0, total: false, model: false, decision: false }, active: {} },
+      options
+    );
+  }
+
+  const FRAMES = [
+    frame({
+      caption: "<strong>PT Andalan Logistik</strong> sudah terkualifikasi. Sekarang pertanyaannya berbeda: dibanding vendor lain yang juga lolos, seberapa layak vendor ini dipakai lebih dulu?",
+      code: {
+        snippet: "vendor_selection_weights",
+        mark: ["base_scores = _selection_feature_scores(vendor, validation_state)"],
+        why: "<strong>Titik masuk tahap kedua.</strong> Fungsi ini dipanggil setiap kali profil vendor diserialisasi, jadi skornya selalu mencerminkan keadaan data terbaru, bukan potret lama.",
+      },
+    }),
+    frame({
+      reveal: { features: 1, total: false, model: false, decision: false },
+      active: { feature: 0 },
+      caption: "Sub-skor pertama, <strong>legalitas dan dokumen</strong>, bernilai 95 karena seluruh dokumen wajibnya sudah terverifikasi. Bobotnya paling besar, 0,25.",
+      code: {
+        snippet: "vendor_selection_features",
+        mark: ["legal_score = (", "if validation_state[\"documents_approved\"]"],
+        why: "<strong>Tiga nilai tetap, bukan skala kontinu.</strong> Dokumen terverifikasi bernilai 95, baru terunggah 72, belum lengkap 35. Tidak ada nilai di antaranya, jadi sub-skor ini lebih berperan sebagai penanda tahap daripada sebagai ukuran mutu.",
+      },
+    }),
+    frame({
+      reveal: { features: 2, total: false, model: false, decision: false },
+      active: { feature: 1 },
+      caption: "<strong>Kapabilitas logistik</strong> bernilai 82. Yang diperiksa hanya satu hal: apakah kolom satuan kapasitas terisi.",
+      code: {
+        snippet: "vendor_selection_features",
+        mark: ["capability_score = 82.0 if vendor.capability and (vendor.capability.capacity_unit or \"\").strip() else 58.0"],
+        why: "<strong>Ini pemeriksaan keberadaan data, bukan penilaian mutu.</strong> Vendor dengan enam truk dan vendor dengan satu motor mendapat 82 yang sama asal kolomnya terisi. Kalau kapabilitas mau benar-benar dinilai, kolom <code>fleet_count</code> dan <code>vehicle_type</code> harus ikut diperhitungkan.",
+      },
+    }),
+    frame({
+      reveal: { features: 3, total: false, model: false, decision: false },
+      active: { feature: 2 },
+      caption: "<strong>Daya saing biaya</strong> bernilai 88. Harga tengah vendor ini Rp 3,9 juta, sedangkan median pasar Rp 5 juta. Rasionya 0,78.",
+      code: {
+        snippet: "vendor_cost_score",
+        mark: ["ratio = mid_price / benchmark", "if ratio <= 0.85:", "return 88.0"],
+        why: "<strong>Skornya relatif terhadap pesaing, bukan terhadap angka mutlak.</strong> Rasio 0,78 jatuh ke pita kedua sehingga bernilai 88. Kalau bulan depan ada vendor yang lebih murah masuk, median bergeser dan skor vendor ini bisa turun tanpa dia mengubah harga sama sekali.",
+      },
+    }),
+    frame({
+      reveal: { features: 3, total: false, model: false, decision: false },
+      active: { feature: 2 },
+      caption: "Median pasarnya sendiri dihitung dari seluruh vendor terkualifikasi yang sudah memasang penawaran, lalu <strong>disimpan sementara selama lima menit</strong>.",
+      code: {
+        snippet: "vendor_pricing_benchmark",
+        mark: ["mid_prices = sorted(", "benchmark = float(mid_prices[len(mid_prices) // 2])"],
+        why: "<strong>Cache-nya bukan sekadar optimasi kosmetik.</strong> Tanpa itu, menampilkan daftar seratus vendor berarti seratus kali query median. Efek sampingnya, vendor baru yang masuk tidak langsung memengaruhi skor biaya sampai cache-nya kedaluwarsa.",
+      },
+    }),
+    frame({
+      reveal: { features: 6, total: false, model: false, decision: false },
+      active: { feature: 4 },
+      caption: "Tiga sub-skor terakhir menyusul: kecocokan layanan 82, <strong>pengalaman 77</strong>, responsivitas 78. Skor pengalaman satu-satunya yang benar-benar berjenjang.",
+      code: {
+        snippet: "vendor_selection_features",
+        mark: ["experience_score = float(", "45 + min(int(vendor.years_in_operation or 0), 10) * 4 + min(int(vendor.project_reference_count or 0), 20),"],
+        why: "<strong>Enam tahun beroperasi dan delapan referensi menghasilkan 45 + 24 + 8 = 77.</strong> Keduanya dibatasi supaya vendor lama tidak mendominasi: umur dihitung maksimal sepuluh tahun, referensi maksimal dua puluh, dan totalnya dipotong di 95.",
+      },
+    }),
+    frame({
+      reveal: { features: 6, total: true, model: false, decision: false },
+      caption: "Keenam sub-skor dikalikan bobotnya lalu dijumlahkan. Hasilnya <strong>85,75</strong>. Inilah angka yang tersimpan sebagai <code>ahp_selection_score</code>.",
+      code: {
+        snippet: "vendor_selection_weights",
+        mark: ["selection_score = round(", "base_scores[\"legal_compliance_score\"] * 0.25", "base_scores[\"responsiveness_score\"] * 0.05,"],
+        why: "<strong>Bobotnya konstanta di kode, bukan hasil turunan matriks pairwise.</strong> Jumlah keenamnya tepat 1,0. Kalau ditanya rasio konsistensinya, jawaban jujurnya: bobot ini ditetapkan pakar, dan matriks pairwise yang tersimpan dipakai untuk kriteria evaluasi bulanan, bukan untuk keenam sub-skor ini.",
+      },
+    }),
+    frame({
+      reveal: { features: 6, total: true, model: true, decision: false },
+      active: { klass: "Preferred" },
+      caption: "Sepuluh kolom fitur masuk ke <strong>Random Forest</strong>: sembilan sub-skor dan status, ditambah skor tertimbang tadi. Modelnya mengembalikan probabilitas untuk ketiga kelas sekaligus.",
+      code: {
+        snippet: "vendor_predict_selection",
+        mark: ["classes, probabilities = _get_probability_frame(artifacts.model, input_frame)", "predicted_label = max(probabilities_by_label.items(), key=lambda item: item[1])[0]"],
+        why: "<strong>Yang menang adalah kelas dengan probabilitas terbesar.</strong> Tidak ada ambang tetap seperti pada model risiko. Preferred menang dengan 0,871 melawan 0,125 dan 0,004.",
+      },
+    }),
+    frame({
+      reveal: { features: 6, total: true, model: true, decision: false },
+      caption: "Ketiga probabilitas lalu diperas jadi <strong>satu angka risiko onboarding</strong> lewat rumus tertimbang, bukan diambil dari salah satu kelas saja.",
+      code: {
+        snippet: "vendor_risk_signal",
+        mark: ["risk_probability = min(1.0, max(0.0, not_recommended_probability + caution_probability * 0.5 + (1.0 - preferred_probability) * 0.15))", "if risk_probability >= 0.67:"],
+        why: "<strong>Rumusnya buatan sendiri, bukan keluaran model.</strong> Kelas Not recommended dihitung penuh, Consider with caution setengah, lalu ditambah penalti dari seberapa jauh Preferred dari sempurna. Hasilnya dipotong ke rentang 0 sampai 1, lalu dibagi tiga pita: 0,67 tinggi dan 0,45 sedang.",
+      },
+    }),
+    frame({
+      vendor: "catatan",
+      reveal: { features: 6, total: true, model: true, decision: false },
+      active: { klass: "Consider with caution" },
+      caption: "<strong>CV Mitra Angkut</strong> mendapat skor 71,60 dan kelas <em>Consider with caution</em>. Perhatikan risikonya 0,671, tepat di atas ambang <strong>tinggi</strong>.",
+      code: {
+        snippet: "vendor_risk_signal",
+        mark: ["caution_probability = float(probabilities_by_label.get(\"Consider with caution\", 0.0))", "return round(risk_probability, 4), \"high\""],
+        why: "<strong>Kelas menengah pun bisa menghasilkan risiko tinggi.</strong> Probabilitas Consider with caution 0,911 dikali 0,5 sudah menghasilkan 0,455, lalu ditambah kontribusi dua suku lain menjadi 0,671. Jadi label kelas dan label risiko memang bisa terasa tidak sejalan, dan itu memang perilaku rumusnya.",
+      },
+    }),
+    frame({
+      vendor: "catatan",
+      reveal: { features: 6, total: true, model: true, decision: false },
+      active: { feature: 2 },
+      caption: "Penyebab utamanya terlihat di sub-skor: harga tengahnya Rp 6,2 juta melawan median Rp 5 juta, rasio 1,24, sehingga <strong>skor biayanya hanya 55</strong>.",
+      code: {
+        snippet: "vendor_cost_score",
+        mark: ["if ratio <= 1.30:", "return 55.0", "return 42.0"],
+        why: "<strong>Pita di atas median turun jauh lebih tajam.</strong> Rasio 1,24 langsung jatuh ke 55, padahal harganya cuma 24 persen di atas median. Vendor yang 30 persen lebih mahal turun lagi ke 42.",
+      },
+    }),
+    frame({
+      vendor: "kurang",
+      reveal: { features: 6, total: true, model: true, decision: false },
+      active: { klass: "Not recommended" },
+      caption: "<strong>UD Sinar Baru</strong> belum terkualifikasi. Model memang sudah memilih <em>Not recommended</em> dengan 0,998, tetapi keputusannya tidak diserahkan ke model.",
+      code: {
+        snippet: "vendor_selection_guard",
+        mark: ['if qualification_status == "not_qualified":', 'selection_status = "not_recommended"', "risk_probability = max(risk_probability, 0.67)"],
+        why: "<strong>Pengaman berjalan sesudah model, bukan sebelum.</strong> Blok ini menimpa apa pun keluaran Random Forest. Seandainya model salah dan memilih Preferred untuk vendor tanpa dokumen lengkap, hasilnya tetap dipaksa menjadi Not recommended dengan risiko minimal 0,67.",
+      },
+    }),
+    frame({
+      vendor: "lengkap",
+      reveal: { features: 6, total: true, model: true, decision: true },
+      hold: 1700,
+      caption: "Terakhir, <strong>procurement yang menuliskan keputusannya</strong>. Rekomendasi model mengisi kolom bantu; status seleksi baru berubah ketika endpoint keputusan dipanggil manusia.",
+      code: {
+        snippet: "vendor_decide_selection",
+        mark: ["vendor.selection_status = payload.selection_status", "vendor.operational_status = {", "reviewer_id=reviewer_user_id,"],
+        why: "<strong>Nilai yang tersimpan berasal dari payload, bukan dari model.</strong> Procurement boleh memilih berbeda dari rekomendasi, dan pilihannya tercatat di <code>vendor_review_log</code> lengkap dengan status sebelum dan sesudahnya. Jejak inilah yang membuat keputusan bisa diaudit.",
+      },
+    }),
+  ];
+
+  const canvas = document.getElementById("stage");
+  const statusEl = document.getElementById("status");
+  const captionEl = document.getElementById("caption");
+  const legendEl = document.getElementById("legend");
+  const codeEl = document.getElementById("codepanel");
+
+  let view = null;
+
+  function layout() {
+    view = Illus.fitCanvas(canvas, 428);
+  }
+
+  function render(previous, current, t) {
+    const ctx = view.ctx;
+    const width = view.width;
+    const pad = 16;
+    const inner = width - pad * 2;
+    const vendor = V.vendorByKey(current.vendor);
+    const changedVendor = previous.vendor !== current.vendor;
+    const grow = changedVendor ? 1 : t;
+
+    ctx.clearRect(0, 0, width, view.height);
+    ctx.fillStyle = Illus.cssVar("--map-bg");
+    ctx.fillRect(0, 0, width, view.height);
+
+    // ---------- enam sub-skor ----------
+    V.sectionLabel(ctx, pad, 8, "sub-skor seleksi · " + vendor.name);
+    ctx.save();
+    ctx.textAlign = "right";
+    ctx.textBaseline = "top";
+    ctx.font = V.font(10, null, true);
+    ctx.fillStyle = Illus.cssVar("--text-muted");
+    ctx.fillText("qualification_status: " + vendor.featureScores.qualification_status, width - pad, 8);
+    ctx.restore();
+
+    const labelWidth = Math.min(200, inner * 0.30);
+    const valueWidth = Math.min(160, inner * 0.24);
+    FEATURES.forEach(function (feature, index) {
+      if (index >= current.reveal.features) return;
+      const isNew = index >= previous.reveal.features;
+      const value = vendor.featureScores[feature.key];
+      V.scoreRow(ctx, {
+        x: pad,
+        y: 28 + index * 26,
+        w: inner,
+        labelWidth: labelWidth,
+        valueWidth: valueWidth,
+        height: 14,
+        label: feature.label,
+        sublabel: "w " + V.num(feature.weight, 2),
+        value: value,
+        max: 100,
+        grow: isNew ? grow : 1,
+        color: Illus.cssVar(feature.color),
+        active: current.active.feature === index,
+        valueText: V.num(value, 0) + " × " + V.num(feature.weight, 2) + " = " + V.num(value * feature.weight, 2),
+      });
+    });
+
+    // ---------- skor tertimbang ----------
+    if (current.reveal.total) {
+      V.sectionLabel(ctx, pad, 194, "skor tertimbang · ahp_selection_score");
+      const barY = 212;
+      V.bar(ctx, {
+        x: pad, y: barY, w: inner, h: 20, max: 100,
+        value: vendor.weightedScore,
+        grow: previous.reveal.total ? 1 : grow,
+        color: Illus.cssVar("--accent"),
+      });
+      V.threshold(ctx, { x: pad, y: barY, w: inner, h: 20, value: 80, label: "80" });
+      ctx.save();
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.font = V.font(12, "600", true);
+      ctx.fillStyle = Illus.cssVar("--surface-1");
+      ctx.fillText(V.num(vendor.weightedScore, 2), pad + 10, barY + 10);
+      ctx.restore();
+    }
+
+    // ---------- keluaran model ----------
+    if (current.reveal.model) {
+      V.sectionLabel(ctx, pad, 254, "random forest · probabilitas tiga kelas");
+      const probabilities = vendor.mlSelection.probabilities;
+      CLASS_ORDER.forEach(function (name, index) {
+        const value = probabilities[name] || 0;
+        V.scoreRow(ctx, {
+          x: pad,
+          y: 274 + index * 24,
+          w: inner,
+          labelWidth: labelWidth,
+          valueWidth: valueWidth,
+          height: 13,
+          label: name,
+          sublabel: name === vendor.mlSelection.recommendation ? "menang" : "",
+          value: value,
+          max: 1,
+          grow: previous.reveal.model ? 1 : grow,
+          color: Illus.cssVar(CLASS_COLOR[name]),
+          active: current.active.klass === name,
+          valueText: V.num(value, 3),
+        });
+      });
+
+      const boxGap = 10;
+      const boxCount = current.reveal.decision ? 4 : 3;
+      const boxWidth = (inner - boxGap * (boxCount - 1)) / boxCount;
+      const boxY = 356;
+      const riskColor = Illus.cssVar(
+        vendor.selection.onboarding_risk_label === "low" ? "--teal"
+          : vendor.selection.onboarding_risk_label === "medium" ? "--amber" : "--danger"
+      );
+      V.statBox(ctx, {
+        x: pad, y: boxY, w: boxWidth, h: 56,
+        label: "rekomendasi model", value: vendor.mlSelection.recommendation, valueSize: 12.5,
+        sub: "predict_vendor_selection",
+        accent: Illus.cssVar(CLASS_COLOR[vendor.mlSelection.recommendation]),
+      });
+      V.statBox(ctx, {
+        x: pad + boxWidth + boxGap, y: boxY, w: boxWidth, h: 56,
+        label: "risiko onboarding", value: V.num(vendor.selection.onboarding_risk_probability, 4),
+        mono: true, sub: vendor.selection.onboarding_risk_label + " · ambang 0,67 / 0,45",
+        accent: riskColor,
+      });
+      V.statBox(ctx, {
+        x: pad + (boxWidth + boxGap) * 2, y: boxY, w: boxWidth, h: 56,
+        label: "selection_status", value: vendor.selection.selection_status, valueSize: 12.5, mono: true,
+        // Untuk vendor belum terkualifikasi, nilai ini datang dari blok pengaman
+        // di akhir fungsi, bukan dari kelas yang dipilih model.
+        sub: vendor.featureScores.qualification_status === "not_qualified"
+          ? "dipaksa oleh pengaman" : "mengikuti kelas model",
+      });
+      if (current.reveal.decision) {
+        V.statBox(ctx, {
+          x: pad + (boxWidth + boxGap) * 3, y: boxY, w: boxWidth, h: 56,
+          label: "keputusan akhir", value: "ditulis procurement", valueSize: 12.5,
+          sub: "PATCH /vendors/{id}/selection",
+          accent: Illus.cssVar("--accent"),
+        });
+      }
+    }
+  }
+
+  function renderStatus(frame, index) {
+    const vendor = V.vendorByKey(frame.vendor);
+    statusEl.innerHTML =
+      '<div class="stat"><div class="k">langkah</div><div class="v">' +
+      (index + 1) + " / " + FRAMES.length + "</div></div>" +
+      '<div class="stat"><div class="k">vendor</div><div class="v" style="font-size:14px">' +
+      vendor.name + "</div></div>" +
+      '<div class="stat"><div class="k">skor tertimbang</div><div class="v">' +
+      (frame.reveal.total ? V.num(vendor.weightedScore, 2) : "—") + "</div></div>" +
+      '<div class="stat"><div class="k">rekomendasi</div><div class="v" style="font-size:14px">' +
+      (frame.reveal.model ? vendor.selection.selection_status : "—") + "</div></div>";
+    captionEl.innerHTML = frame.caption;
+    if (frame.code) {
+      Illus.renderCode(codeEl, frame.code.snippet, frame.code.mark, frame.code.why);
+    }
+  }
+
+  document.getElementById("codestamp").textContent = Illus.codeStamp();
+  document.getElementById("framestamp").textContent = V.stamp();
+
+  legendEl.innerHTML =
+    CLASS_ORDER.map(function (name) {
+      return '<span><i style="background:' + Illus.cssVar(CLASS_COLOR[name]) + '"></i>' + name + "</span>";
+    }).join("") +
+    '<span>Median pasar pembanding: ' + V.rupiah(DATA.marketBenchmark) + "</span>" +
+    "<span>Bobot 0,25 · 0,25 · 0,20 · 0,15 · 0,10 · 0,05</span>";
+
+  layout();
+
+  let controls = null;
+  const player = Illus.createPlayer({
+    frames: FRAMES,
+    holdMs: 1400,
+    render: render,
+    onChange: function (frame, index) {
+      renderStatus(frame, index);
+      if (controls) controls.sync(index);
+    },
+  });
+
+  controls = Illus.bindControls(player, document.getElementById("controls").parentElement);
+  player.reset();
+
+  let resizeTimer = null;
+  window.addEventListener("resize", function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () { layout(); player.redraw(); }, 120);
+  });
+})();
+</script>
+</body>
+</html>

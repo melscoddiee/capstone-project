@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modul vendor management — ilustrasi</title>
+<link rel="stylesheet" href="assets/base.css?v=20260723063207">
+</head>
+<body>
+<div class="wrap">
+
+<div class="topbar"><a class="back" href="index.html">&larr; Semua modul</a></div>
+
+<header class="page">
+  <h1>Ilustrasi modul vendor management</h1>
+  <p class="lede">Vendor tidak dipilih oleh satu angka. Ada tiga tahap berbeda yang memakai aturan
+  berbeda: gerbang kualifikasi yang murni deterministik, skor seleksi bergaya AHP yang dilanjutkan
+  Random Forest, lalu evaluasi KPI bulanan dengan Random Forest kedua. Tujuh ilustrasi berikut mengikuti
+  urutan itu, ditutup dua halaman yang membuktikan asal data dan cara modelnya dilatih.</p>
+</header>
+
+<div class="menu">
+
+  <a class="card" href="vendor-konsep.html">
+    <div class="num">Mulai dari sini</div>
+    <div class="ttl">Konsep AHP dan Random Forest</div>
+    <div class="desc">Empat animasi mungil tanpa kode dan tanpa data asli: kenapa bobot dibutuhkan,
+    bagaimana perbandingan berpasangan berubah jadi bobot, bagaimana satu decision tree memutuskan,
+    dan kenapa Random Forest memakai banyak pohon sekaligus.</div>
+    <div class="tags"><span class="tag">untuk pemula</span><span class="tag">tanpa kode</span><span class="tag">4 animasi</span></div>
+  </a>
+
+  <a class="card" href="vendor-pipeline.html">
+    <div class="num">Arsitektur</div>
+    <div class="ttl">Dari vendor mendaftar sampai masuk ranking</div>
+    <div class="desc">Perjalanan satu vendor: isi profil, unggah dokumen, submit, diverifikasi
+    procurement, dikualifikasi, diseleksi, lalu dievaluasi tiap bulan. Menjelaskan di mana manusia
+    memutuskan dan di mana model hanya memberi masukan.</div>
+    <div class="tags"><span class="tag">18 langkah</span><span class="tag">vendors.py</span><span class="tag">vendor_service.py</span></div>
+  </a>
+
+  <a class="card" href="vendor-qualification.html">
+    <div class="num">Tahap 1</div>
+    <div class="ttl">Qualification score sebagai gerbang</div>
+    <div class="desc">Dokumen 50, profil 30, kepatuhan 20. Tahap ini sengaja <strong>tanpa machine
+    learning</strong> karena kualifikasi adalah gerbang kepatuhan, bukan tebakan. Termasuk dokumen
+    kondisional untuk vendor sampah dan limbah B3.</div>
+    <div class="tags"><span class="tag">deterministik</span><span class="tag">50 / 30 / 20</span><span class="tag">vendor_service.py:1514</span></div>
+  </a>
+
+  <a class="card" href="vendor-selection.html">
+    <div class="num">Tahap 2</div>
+    <div class="ttl">Selection score dan Random Forest</div>
+    <div class="desc">Enam sub-skor jadi satu skor tertimbang, lalu sepuluh kolom fitur masuk ke
+    Random Forest tiga kelas: Preferred, Consider with caution, Not recommended. Menjelaskan skor
+    biaya komparatif terhadap median pasar dan pengaman untuk vendor belum terkualifikasi.</div>
+    <div class="tags"><span class="tag">3 kelas</span><span class="tag">10 fitur</span><span class="tag">predict_selection.py</span></div>
+  </a>
+
+  <a class="card" href="vendor-evaluation.html">
+    <div class="num">Tahap 3</div>
+    <div class="ttl">Evaluasi KPI bulanan dan risiko</div>
+    <div class="desc">Lima KPI dengan rentang kategori yang divalidasi, dinormalisasi, lalu
+    ditimbang. Hasilnya digabung dengan Random Forest kedua yang memprediksi risiko periode
+    berikutnya, termasuk tiga pendorong keputusannya.</div>
+    <div class="tags"><span class="tag">5 KPI</span><span class="tag">12 fitur</span><span class="tag">vendor_evaluation_service.py:916</span></div>
+  </a>
+
+  <a class="card" href="vendor-data.html">
+    <div class="num">Asal data</div>
+    <div class="ttl">Pembentukan dan sintesis dataset</div>
+    <div class="desc">Dari Excel klien dan registri publik DLH sampai jadi dua tabel latih, lalu satu
+    vendor ditelusuri baris demi baris supaya terlihat persis bagaimana fitur dan labelnya terbentuk.
+    Menjelaskan mana yang nyata, mana yang dibangkitkan, dan apa konsekuensinya.</div>
+    <div class="tags"><span class="tag">2 animasi</span><span class="tag">65 identitas nyata</span><span class="tag">seed 20260510</span></div>
+  </a>
+
+  <a class="card" href="vendor-model.html">
+    <div class="num">Pembuktian</div>
+    <div class="ttl">Bagaimana kedua model dilatih</div>
+    <div class="desc">Pembagian data berbasis waktu, champion melawan challenger, metrik yang
+    dipakai memilih pemenang, dan feature importance-nya. Termasuk pernyataan jujur soal asal
+    datasetnya dan apa yang belum bisa diklaim dari angka-angka ini.</div>
+    <div class="tags"><span class="tag">2 model</span><span class="tag">champion vs challenger</span><span class="tag">train_model.py</span></div>
+  </a>
+
+</div>
+
+<p class="note"><strong>Urutan sebenarnya di sistem:</strong> vendor melengkapi profil dan dokumen,
+procurement memverifikasi tiap dokumen, qualification score muncul sebagai alat bantu keputusan
+kualifikasi, baru vendor yang lolos masuk ke penilaian seleksi. Evaluasi KPI hanya berjalan untuk
+vendor yang statusnya sudah <code>approved</code>. Tiga kartu tahap di atas mengikuti urutan itu.</p>
+
+<h2>Tiga hal yang paling sering ditanyakan</h2>
+<div class="howto">
+  <ul>
+    <li><strong>Kenapa kualifikasi tidak memakai machine learning?</strong> Karena kelengkapan
+    dokumen adalah fakta yang bisa diperiksa, bukan sesuatu yang perlu diprediksi. Model dipakai di
+    tempat yang jawabannya memang belum diketahui: rekomendasi seleksi dan risiko periode depan.</li>
+    <li><strong>Apakah model yang memutuskan?</strong> Tidak. Ketiga tahap berakhir di endpoint yang
+    dipanggil manusia. Model mengisi kolom rekomendasi dan probabilitas; status akhirnya ditulis
+    lewat keputusan procurement dan tercatat di <code>vendor_review_log</code>.</li>
+    <li><strong>Datanya dari mana?</strong> Kedua model dilatih dari bundel sintetis di
+    <code>backend/fixtures/vendor_module_roadmap_dummy/</code>, bukan dari data operasional
+    berjalan. Halaman Pembuktian membahas konsekuensinya terhadap angka yang boleh dikutip.</li>
+  </ul>
+</div>
+
+<h2 id="sinkron">Menjaga angka tetap sinkron</h2>
+<p>Halaman vendor memakai dua berkas yang dibuat otomatis, keduanya <strong>tidak boleh diedit
+tangan</strong>. Jalankan ulang dari folder ini setiap kali backend berubah:</p>
+<div class="howto">
+  <ul style="list-style:none; padding-left:0">
+    <li><code>python3 tools/extract_snippets.py</code> — memperbarui potongan kode di panel kanan</li>
+    <li style="margin-top:.3rem"><code>../../backend/.venv/bin/python tools/build_vendor_frames.py</code>
+    — menghitung ulang seluruh angka vendor memakai fungsi produksi
+    (<code>compute_qualification_score</code>, <code>_derive_selection_state</code>,
+    <code>build_feature_payload</code>) dan memanggil kedua model terlatih yang asli</li>
+  </ul>
+  <p style="margin:.8rem 0 0; font-size:14.5px; color:var(--text-secondary)">
+  Vendor contohnya sintetis dan dirakit di dalam script, tetapi <strong>tidak ada satu pun hasil
+  perhitungan yang diketik tangan</strong>. Kalau nama fungsi di backend berubah, kedua script
+  berhenti dengan error, jadi ketidaksinkronan langsung ketahuan.</p>
+</div>
+
+<footer>
+  Halaman statis, tanpa koneksi ke backend maupun database. Jalankan dengan
+  <code>python3 -m http.server 8899</code> dari folder ini, lalu buka <code>localhost:8899</code>.
+</footer>
+
+</div>
+</body>
+</html>
