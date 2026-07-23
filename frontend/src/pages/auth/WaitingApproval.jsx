@@ -145,7 +145,7 @@ function buildTimeline(progress) {
       title: "Upload documents",
       description: isVendor
         ? "Qualification files, capability files, and supporting offer documents."
-        : "KTP, SIM, STNK, photos.",
+        : "KTP, SIM, and driver photo.",
       state: documentsComplete
         ? "done"
         : profileComplete
@@ -337,7 +337,7 @@ function MobileWaitingApprovalChecklist({ user, progress }) {
     },
     {
       title: t("driver.onboarding.document_upload", "Document Upload"),
-      subtitle: t("driver.onboarding.document_upload_desc", "Upload KTP, SIM, and STNK."),
+      subtitle: t("driver.onboarding.document_upload_desc", "Upload KTP, SIM, and driver photo."),
       state: hasDocuments || hasSubmitted ? "done" : hasCoreData ? "active" : "pending",
       icon: hasDocuments || hasSubmitted ? "check" : "",
     },

@@ -665,7 +665,6 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
     let active = true
     const documentPaths = [
       user?.photo_url,
-      user?.vehicle_photo_url,
       ...documents.map((document) => user?.[document.column]),
     ].filter(Boolean)
 
@@ -1387,9 +1386,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
       },
     }[mobileOnboardingStep]
 
-    const mobileRequiredDocuments = documents.filter(
-      (document) => !["photo_url", "vehicle_photo_url"].includes(document.column)
-    )
+    const mobileRequiredDocuments = documents.filter((document) => document.column !== "photo_url")
     const mobileSaveHint = isPendingWorkspace
       ? t("driver.onboarding.save_hint_pending", "Progress bisa disimpan sebagai draft kapan saja sebelum submit.")
       : t("driver.onboarding.save_hint_edit", "Perubahan di langkah ini bisa langsung disimpan kapan saja.")

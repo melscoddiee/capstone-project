@@ -14,6 +14,15 @@ import {
   updateAccountDetail as updateAccountDetailApi,
 } from "../../../lib/adminApi"
 import { getEffectiveRole } from "../../../utils/authFlow"
+import { getPendingDocumentDefinitions } from "../../../utils/pendingAccess"
+
+const DRIVER_VEHICLE_PROFILE_FIELDS = [
+  "plate",
+  "vehicle_type",
+  "fuel_type",
+  "capacity_bag",
+  "fuel_efficiency_kmpl",
+]
 
 function StatusBadge({ status }) {
   const styles = {
@@ -87,13 +96,7 @@ export default function AccountDetail({
 
   const documents = useMemo(() => {
     if (role === "driver") {
-      return [
-        { label: "KTP", column: "ktp_url", folder: "ktp" },
-        { label: "SIM", column: "sim_url", folder: "sim" },
-        { label: "STNK", column: "stnk_url", folder: "stnk" },
-        { label: "Vehicle Photo", column: "vehicle_photo_url", folder: "vehicle-photo" },
-        { label: "Photo", column: "photo_url", folder: "profile-photo" },
-      ]
+      return getPendingDocumentDefinitions("driver")
     }
     if (role === "vendor") {
       return [
@@ -176,10 +179,9 @@ export default function AccountDetail({
       } = form
 
       if (role === "driver") {
-        payload.capacity_bag = payload.capacity_bag ? Number(payload.capacity_bag) : null
-        payload.fuel_efficiency_kmpl = payload.fuel_efficiency_kmpl
-          ? Number(payload.fuel_efficiency_kmpl)
-          : null
+        DRIVER_VEHICLE_PROFILE_FIELDS.forEach((field) => {
+          delete payload[field]
+        })
       }
 
       await updateAccountDetailApi(id, payload)
@@ -264,13 +266,7 @@ export default function AccountDetail({
 
   const extraFields =
     role === "driver"
-      ? [
-          { key: "plate", label: "Plate Number" },
-          { key: "vehicle_type", label: "Vehicle Type" },
-          { key: "fuel_type", label: "Fuel Type" },
-          { key: "capacity_bag", label: "Capacity (Bags)" },
-          { key: "fuel_efficiency_kmpl", label: "Fuel Efficiency (km/L)" },
-        ]
+      ? []
       : role === "vendor"
       ? [
           { key: "company_name", label: "Company Name" },

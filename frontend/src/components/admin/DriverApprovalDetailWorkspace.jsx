@@ -8,18 +8,13 @@ import Select from "../ui/Select"
 import { createSignedDocumentUrl } from "../../lib/storage"
 import { getDefaultBirthdateView, getTodayInJakartaDate } from "../../lib/date"
 import {
-  DRIVER_FUEL_TYPE_OPTIONS,
-  DRIVER_VEHICLE_TYPE_OPTIONS,
   getBaliCityRegencyOptions,
   getBaliDistrictOptions,
-  getCapacityOptionsByVehicleType,
-  getFuelEfficiencyOptions,
 } from "../../utils/driverOnboardingConfig"
 import DriverApprovalActionBar from "./DriverApprovalActionBar"
 
 const TAB_ITEMS = [
   { key: "personal", label: "Personal Info", icon: "user" },
-  { key: "vehicle", label: "Vehicle Info", icon: "truck" },
   { key: "documents", label: "Documents", icon: "file" },
   { key: "review", label: "Review Summary", icon: "shield" },
   { key: "notification", label: "Notification", icon: "mail" },
@@ -377,7 +372,6 @@ export default function DriverApprovalDetailWorkspace({
   const [editingSection, setEditingSection] = useState("")
   const [signedDocumentUrls, setSignedDocumentUrls] = useState({})
   const profilePhotoUrl = signedDocumentUrls[profile?.photo_url] || ""
-  const vehiclePhotoUrl = signedDocumentUrls[profile?.vehicle_photo_url] || ""
   const joinedDate = formatDate(profile?.created_at)
   const documentCountLabel = `${documentStats.uploaded}/${documentStats.total}`
   const cityOptions = useMemo(() => getBaliCityRegencyOptions(), [])
@@ -385,22 +379,12 @@ export default function DriverApprovalDetailWorkspace({
     () => getBaliDistrictOptions(form.address_city_regency),
     [form.address_city_regency]
   )
-  const capacityOptions = useMemo(
-    () => getCapacityOptionsByVehicleType(form.vehicle_type),
-    [form.vehicle_type]
-  )
-  const fuelEfficiencyOptions = useMemo(
-    () => getFuelEfficiencyOptions(form.vehicle_type, form.fuel_type),
-    [form.fuel_type, form.vehicle_type]
-  )
   const isPersonalEditing = editingSection === "personal"
-  const isVehicleEditing = editingSection === "vehicle"
 
   useEffect(() => {
     let active = true
     const documentPaths = [
       profile?.photo_url,
-      profile?.vehicle_photo_url,
       ...documents.map((document) => profile?.[document.column]),
     ].filter(Boolean)
 
@@ -556,83 +540,6 @@ export default function DriverApprovalDetailWorkspace({
     )
   }
 
-  if (activeTab === "vehicle") {
-    tabContent = (
-      <SectionCard
-        title="Vehicle Information"
-        action={
-          <SectionEditAction
-            active={isVehicleEditing}
-            saving={saving}
-            onEdit={() => setEditingSection("vehicle")}
-            onCancel={() => setEditingSection("")}
-            onSave={() => void saveActiveSection()}
-          />
-        }
-      >
-        <div className="grid gap-6 lg:grid-cols-[240px_1fr]">
-          <div className="overflow-hidden rounded-[24px] border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950">
-            <div className="flex h-full min-h-72 items-center justify-center p-4">
-              {vehiclePhotoUrl ? (
-                <img
-                  src={vehiclePhotoUrl}
-                  alt={form.plate || "Vehicle"}
-                  className="max-h-64 w-full rounded-[20px] object-cover"
-                />
-              ) : (
-                <span className="inline-flex h-16 w-16 items-center justify-center rounded-3xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
-                  <DashboardIcon name="truck" className="h-7 w-7" />
-                </span>
-              )}
-            </div>
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-2">
-            <TextField label="License Plate" value={form.plate} disabled={!isVehicleEditing} onChange={(event) => onChange("plate", event.target.value)} />
-            <SelectField label="Vehicle Type" value={form.vehicle_type} disabled={!isVehicleEditing} onChange={(event) => onChange("vehicle_type", event.target.value)}>
-              {DRIVER_VEHICLE_TYPE_OPTIONS.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-            </SelectField>
-            <SelectField label="Fuel Type" value={form.fuel_type} disabled={!isVehicleEditing} onChange={(event) => onChange("fuel_type", event.target.value)}>
-              {DRIVER_FUEL_TYPE_OPTIONS.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-            </SelectField>
-            <SelectField
-              label="Capacity (Bags)"
-              value={form.capacity_bag}
-              disabled={!isVehicleEditing || !capacityOptions.length}
-              onChange={(event) => onChange("capacity_bag", event.target.value)}
-            >
-              {capacityOptions.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-            </SelectField>
-            <SelectField
-              label="Fuel Efficiency (km/L)"
-              value={form.fuel_efficiency_kmpl}
-              disabled={!isVehicleEditing || !fuelEfficiencyOptions.length}
-              onChange={(event) => onChange("fuel_efficiency_kmpl", event.target.value)}
-            >
-              {fuelEfficiencyOptions.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-            </SelectField>
-          </div>
-        </div>
-      </SectionCard>
-    )
-  }
-
   if (activeTab === "documents") {
     tabContent = (
       <SectionCard
@@ -643,7 +550,7 @@ export default function DriverApprovalDetailWorkspace({
           </span>
         }
       >
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {documents.map((document) => (
             <DocumentCard
               key={document.column}
