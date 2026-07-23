@@ -1,4 +1,6 @@
-import { CircleMarker, MapContainer, Marker, Pane, Polyline, Popup, TileLayer } from "react-leaflet"
+import { useCallback, useEffect, useState } from "react"
+import { divIcon } from "leaflet"
+import { CircleMarker, MapContainer, Marker, Pane, Polyline, Popup, TileLayer, useMap } from "react-leaflet"
 import { MAP_COLORS, createDepotIcon, createPinIcon, hasValidCoordinates } from "./mapUtils"
 import MapAutoFit from "./MapAutoFit"
 import { usePreferences } from "../../hooks/usePreferences"
@@ -66,6 +68,145 @@ function findNearestRoutePointIndex(point, routePath) {
 
 function toLatLng(point) {
   return [point.latitude, point.longitude]
+}
+
+function createRouteDirectionIcon(rotationDegrees, color, size = 22) {
+  return divIcon({
+    className: "",
+    html: `
+      <div style="
+        width:${size}px;
+        height:${size}px;
+        box-sizing:border-box;
+        border:2px solid ${color};
+        border-radius:9999px;
+        background:white;
+        display:flex;
+        align-items:center;
+        justify-content:center;
+        transform:rotate(${rotationDegrees}deg);
+        transform-origin:center;
+        box-shadow:0 2px 5px rgba(15,23,42,0.38);
+      ">
+        <svg width="${Math.round(size * 0.68)}" height="${Math.round(size * 0.68)}" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 2.5L19.5 20.5L12 16.5L4.5 20.5L12 2.5Z" fill="${color}" stroke="${color}" stroke-width="1" stroke-linejoin="round"/>
+        </svg>
+      </div>
+    `,
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
+  })
+}
+
+function angleDifferenceDegrees(left, right) {
+  const difference = Math.abs(left - right) % 360
+  return difference > 180 ? 360 - difference : difference
+}
+
+function RouteDirectionArrows({ points, spacingPixels = 220 }) {
+  const map = useMap()
+  const [arrows, setArrows] = useState([])
+
+  const refreshArrows = useCallback(() => {
+    if (points.length < 2) {
+      setArrows([])
+      return
+    }
+
+    const visibleBounds = map.getBounds().pad(0.2)
+    const nextArrows = []
+    const traversedSegmentGrid = new Map()
+    const segmentGridSizePixels = 24
+    let pixelsUntilNextArrow = spacingPixels * 0.7
+
+    for (let index = 1; index < points.length && nextArrows.length < 45; index += 1) {
+      const previous = points[index - 1]
+      const current = points[index]
+      const previousPixel = map.latLngToLayerPoint(previous)
+      const currentPixel = map.latLngToLayerPoint(current)
+      const deltaX = currentPixel.x - previousPixel.x
+      const deltaY = currentPixel.y - previousPixel.y
+      const segmentLengthPixels = Math.sqrt(deltaX ** 2 + deltaY ** 2)
+
+      if (segmentLengthPixels < 1) continue
+
+      const rotationDegrees = Math.atan2(deltaX, -deltaY) * (180 / Math.PI)
+      const segmentMidpointX = (previousPixel.x + currentPixel.x) / 2
+      const segmentMidpointY = (previousPixel.y + currentPixel.y) / 2
+      const segmentGridX = Math.floor(segmentMidpointX / segmentGridSizePixels)
+      const segmentGridY = Math.floor(segmentMidpointY / segmentGridSizePixels)
+      let isRepeatedReverseSegment = false
+
+      for (let gridOffsetX = -1; gridOffsetX <= 1 && !isRepeatedReverseSegment; gridOffsetX += 1) {
+        for (let gridOffsetY = -1; gridOffsetY <= 1 && !isRepeatedReverseSegment; gridOffsetY += 1) {
+          const gridKey = `${segmentGridX + gridOffsetX}:${segmentGridY + gridOffsetY}`
+          const earlierSegments = traversedSegmentGrid.get(gridKey) || []
+
+          isRepeatedReverseSegment = earlierSegments.some((earlierSegment) => {
+            const midpointDistance = Math.sqrt(
+              (earlierSegment.midpointX - segmentMidpointX) ** 2 +
+              (earlierSegment.midpointY - segmentMidpointY) ** 2
+            )
+
+            return (
+              midpointDistance <= 20 &&
+              angleDifferenceDegrees(earlierSegment.rotationDegrees, rotationDegrees) >= 145
+            )
+          })
+        }
+      }
+
+      let distanceAlongSegment = pixelsUntilNextArrow
+      while (distanceAlongSegment <= segmentLengthPixels && nextArrows.length < 45) {
+        const ratio = distanceAlongSegment / segmentLengthPixels
+        const latitude = previous[0] + (current[0] - previous[0]) * ratio
+        const longitude = previous[1] + (current[1] - previous[1]) * ratio
+
+        if (visibleBounds.contains([latitude, longitude])) {
+          nextArrows.push({
+            latitude,
+            longitude,
+            rotationDegrees,
+            color: isRepeatedReverseSegment ? "#d97706" : "#1d4ed8",
+          })
+        }
+
+        distanceAlongSegment += spacingPixels
+      }
+
+      const currentGridKey = `${segmentGridX}:${segmentGridY}`
+      const currentGridSegments = traversedSegmentGrid.get(currentGridKey) || []
+      currentGridSegments.push({
+        midpointX: segmentMidpointX,
+        midpointY: segmentMidpointY,
+        rotationDegrees,
+      })
+      traversedSegmentGrid.set(currentGridKey, currentGridSegments)
+      pixelsUntilNextArrow = distanceAlongSegment - segmentLengthPixels
+    }
+
+    setArrows(nextArrows)
+  }, [map, points, spacingPixels])
+
+  useEffect(() => {
+    const initialRefreshFrame = window.requestAnimationFrame(refreshArrows)
+    map.on("zoomend moveend resize", refreshArrows)
+
+    return () => {
+      window.cancelAnimationFrame(initialRefreshFrame)
+      map.off("zoomend moveend resize", refreshArrows)
+    }
+  }, [map, refreshArrows])
+
+  return arrows.map((arrow, index) => (
+    <Marker
+      key={`route-direction-${index}-${arrow.latitude.toFixed(6)}-${arrow.longitude.toFixed(6)}`}
+      position={[arrow.latitude, arrow.longitude]}
+      icon={createRouteDirectionIcon(arrow.rotationDegrees, arrow.color)}
+      interactive={false}
+      keyboard={false}
+    />
+  ))
 }
 
 function offsetCoordinate(latitude, longitude, eastMeters, northMeters) {
@@ -142,9 +283,9 @@ function buildRouteSegment(routePath, fromPoint, toPoint) {
   const toIndex = findNearestRoutePointIndex(toPoint, routePath)
   if (fromIndex < 0 || toIndex < 0) return fallbackSegment
 
-  const startIndex = Math.min(fromIndex, toIndex)
-  const endIndex = Math.max(fromIndex, toIndex)
-  const routeSegment = routePath.slice(startIndex, endIndex + 1).map(toLatLng)
+  const routeSegment = fromIndex <= toIndex
+    ? routePath.slice(fromIndex, toIndex + 1).map(toLatLng)
+    : routePath.slice(toIndex, fromIndex + 1).reverse().map(toLatLng)
 
   if (!routeSegment.length) return fallbackSegment
   return [toLatLng(fromPoint), ...routeSegment, toLatLng(toPoint)]
@@ -152,6 +293,7 @@ function buildRouteSegment(routePath, fromPoint, toPoint) {
 
 export default function RouteExecutionMap({ routeDetail, compact = false, progressMode = "tracking" }) {
   const { t } = usePreferences()
+  const [showDirectionArrows, setShowDirectionArrows] = useState(true)
   const routePath = (routeDetail?.route_geometry?.points || routeDetail?.route_path || []).filter((point) =>
     hasValidCoordinates(point.latitude, point.longitude)
   )
@@ -196,7 +338,7 @@ export default function RouteExecutionMap({ routeDetail, compact = false, progre
     : []
 
   return (
-    <div className={`overflow-hidden border border-slate-300 ${compact ? "rounded-2xl" : "rounded-[28px]"}`}>
+    <div className={`relative overflow-hidden border border-slate-300 ${compact ? "rounded-2xl" : "rounded-[28px]"}`}>
       <MapContainer
         center={[-8.65, 115.14]}
         zoom={12}
@@ -215,28 +357,35 @@ export default function RouteExecutionMap({ routeDetail, compact = false, progre
         <MapAutoFit points={polylinePoints} />
 
         {polylinePoints.length > 1 ? (
-          <Pane name="route-line-pane" style={{ zIndex: 320 }}>
-            <Polyline
-              positions={polylinePoints}
-              pathOptions={{
-                color: "rgba(255,255,255,0.96)",
-                weight: 10,
-                opacity: 0.98,
-                lineCap: "round",
-                lineJoin: "round",
-              }}
-            />
-            <Polyline
-              positions={polylinePoints}
-              pathOptions={{
-                color: MAP_COLORS[1],
-                weight: 5,
-                opacity: 0.92,
-                lineCap: "round",
-                lineJoin: "round",
-              }}
-            />
-          </Pane>
+          <>
+            <Pane name="route-line-pane" style={{ zIndex: 320 }}>
+              <Polyline
+                positions={polylinePoints}
+                pathOptions={{
+                  color: "rgba(255,255,255,0.96)",
+                  weight: 10,
+                  opacity: 0.98,
+                  lineCap: "round",
+                  lineJoin: "round",
+                }}
+              />
+              <Polyline
+                positions={polylinePoints}
+                pathOptions={{
+                  color: MAP_COLORS[1],
+                  weight: 5,
+                  opacity: 0.92,
+                  lineCap: "round",
+                  lineJoin: "round",
+                }}
+              />
+            </Pane>
+            {showDirectionArrows ? (
+              <Pane name="route-direction-pane" style={{ zIndex: 590 }}>
+                <RouteDirectionArrows points={polylinePoints} />
+              </Pane>
+            ) : null}
+          </>
         ) : null}
 
         {activeSegmentPoints.length > 1 ? (
@@ -372,6 +521,41 @@ export default function RouteExecutionMap({ routeDetail, compact = false, progre
           </Pane>
         ))}
       </MapContainer>
+      <button
+        type="button"
+        onClick={() => setShowDirectionArrows((currentValue) => !currentValue)}
+        aria-pressed={showDirectionArrows}
+        aria-label={t("route_detail.toggle_route_direction", "Tampilkan atau sembunyikan panah arah rute")}
+        title={t("route_detail.toggle_route_direction", "Tampilkan atau sembunyikan panah arah rute")}
+        className={`absolute left-3 top-[86px] z-[700] flex h-9 min-w-[62px] items-center justify-center gap-1.5 rounded-md border-2 bg-white px-2 text-[10px] font-extrabold shadow-md transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 ${
+          showDirectionArrows ? "border-blue-600 text-blue-700" : "border-slate-400 text-slate-600"
+        }`}
+      >
+        <span className={`text-base leading-none ${showDirectionArrows ? "text-blue-600" : "text-slate-400"}`}>➤</span>
+        <span>{showDirectionArrows ? "ON" : "OFF"}</span>
+      </button>
+      {(showDirectionArrows || visualStops.some((stop) => stop.visuallyOffset)) ? (
+        <div className="pointer-events-none absolute right-3 top-3 z-[700] max-w-[260px] rounded-xl border border-white/80 bg-slate-950/80 px-3 py-2 text-[11px] font-semibold text-white shadow-lg backdrop-blur-sm sm:text-xs">
+          {showDirectionArrows ? (
+            <>
+              <div className="flex items-center gap-2">
+                <span className="text-base leading-none text-blue-400">▲</span>
+                <span>{t("route_detail.route_direction", "Biru = arah perjalanan")}</span>
+              </div>
+              <div className="mt-1 flex items-center gap-2 font-medium text-slate-200">
+                <span className="text-base leading-none text-amber-500">▲</span>
+                <span>{t("route_detail.repeated_route_direction", "Oranye = ruas dilewati kembali")}</span>
+              </div>
+            </>
+          ) : null}
+          {visualStops.some((stop) => stop.visuallyOffset) ? (
+            <div className="mt-1 flex items-center gap-2 font-medium text-slate-200">
+              <span className="tracking-[-1px] text-teal-300">····</span>
+              <span>{t("route_detail.offset_marker_help", "Garis putus-putus = marker digeser agar terbaca")}</span>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   )
 }

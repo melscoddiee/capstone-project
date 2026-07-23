@@ -98,8 +98,10 @@ function StatCard({ label, value, helper, compact = false }) {
 function formatEvidenceMethod(value) {
   const labels = {
     ga_plus_2opt: "GA + 2-Opt",
+    ga_plus_hybrid_local_search: "GA + Or-opt + Window + 2-Opt",
     nearest_neighbor_2opt: "Nearest Neighbor + 2-Opt",
     nearest_neighbor_2opt_fallback: "Nearest Neighbor + 2-Opt",
+    nearest_neighbor_plus_hybrid_local_search: "Nearest Neighbor + Or-opt + Window + 2-Opt",
   }
   return labels[value] || String(value || "-").replaceAll("_", " ")
 }

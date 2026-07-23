@@ -35,8 +35,10 @@ function formatPercent(value) {
 function formatMethod(value) {
   const labels = {
     ga_plus_2opt: "GA + 2-Opt",
+    ga_plus_hybrid_local_search: "GA + Or-opt + Window + 2-Opt",
     nearest_neighbor_2opt: "Nearest Neighbor + 2-Opt",
     nearest_neighbor_2opt_fallback: "Nearest Neighbor + 2-Opt",
+    nearest_neighbor_plus_hybrid_local_search: "Nearest Neighbor + Or-opt + Window + 2-Opt",
   }
   return labels[value] || String(value || "-").replaceAll("_", " ")
 }
@@ -117,6 +119,10 @@ export default function RouteEvidencePage() {
   const comparisonRows = useMemo(() => {
     if (!routeDetail) return []
     const selectedMethod = evidence?.selected_method || routeDetail.routing_method
+    const isHybrid = [
+      "ga_plus_hybrid_local_search",
+      "nearest_neighbor_plus_hybrid_local_search",
+    ].includes(selectedMethod)
     const baseline = {
       label: "Nearest Neighbor + 2-Opt",
       distance: evidence?.nn_distance_km,
@@ -131,7 +137,14 @@ export default function RouteEvidencePage() {
       objectiveCost: evidence?.ga_objective_cost,
       status: selectedMethod === "ga_plus_2opt" ? "Selected route" : "Compared candidate",
     }
-    return [baseline, gaCandidate]
+    const hybridCandidate = {
+      label: formatMethod(selectedMethod),
+      distance: evidence?.optimized_distance_km,
+      duration: evidence?.optimized_duration_min,
+      objectiveCost: evidence?.selected_objective_cost,
+      status: "Selected route",
+    }
+    return isHybrid ? [baseline, gaCandidate, hybridCandidate] : [baseline, gaCandidate]
   }, [evidence, routeDetail])
 
   const interpretation = useMemo(() => {
@@ -141,7 +154,7 @@ export default function RouteEvidencePage() {
     if (stopCount <= 1) {
       return "Comparison is limited because this route contains only one stop."
     }
-    if (evidence.selected_method === "nearest_neighbor_2opt_fallback") {
+    if (["nearest_neighbor_2opt_fallback", "nearest_neighbor_plus_hybrid_local_search"].includes(evidence.selected_method)) {
       return "The nearest-neighbor-based route was selected because it produced the lowest available route cost for this cluster."
     }
     if (evidence.objective_metric === "duration_min" && Number.isFinite(Number(evidence.duration_improvement_pct))) {
