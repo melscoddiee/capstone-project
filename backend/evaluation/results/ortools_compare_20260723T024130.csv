@@ -1,0 +1,9 @@
+n_stops,replicate,seed,duration_nn_2opt_min,duration_hybrid_min,duration_ortools_min,distance_hybrid_km,distance_ortools_km,hybrid_gap_vs_ortools_pct,ortools_gain_vs_nn_2opt_pct,hybrid_matches_ortools,travel_matrix_source,objective_metric,hybrid_seconds,ortools_seconds
+10,1,1,159.49,147.12,145.77,125.653,124.004,-0.92,8.6,0,osrm_table,duration_min,0.042,3.013
+10,1,2,159.49,147.12,145.77,125.653,124.004,-0.92,8.6,0,osrm_table,duration_min,0.027,3.013
+10,2,1,173.05,172.53,172.53,145.332,145.332,0.0,0.3,1,osrm_table,duration_min,0.036,3.001
+10,2,2,173.05,172.53,172.53,145.332,145.332,0.0,0.3,1,osrm_table,duration_min,0.039,3.001
+20,1,1,178.32,178.12,172.81,149.338,139.153,-3.07,3.09,0,osrm_table,duration_min,0.068,3.001
+20,1,2,178.32,178.12,172.81,149.338,139.153,-3.07,3.09,0,osrm_table,duration_min,0.07,3.001
+20,2,1,203.39,189.85,189.85,147.903,147.903,0.0,6.66,1,osrm_table,duration_min,0.07,3.002
+20,2,2,203.39,189.85,189.85,147.903,147.903,0.0,6.66,1,osrm_table,duration_min,0.07,3.002

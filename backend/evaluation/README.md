@@ -75,9 +75,11 @@ Two scenarios need care when quoted:
   same operators and constants, minus the nearest-neighbour seed and the 2-opt
   refinement. It isolates what the hybrid design contributes.
 
-Note that production routing is a **hybrid**: nearest neighbour builds the initial
-solution, 2-opt refines it, that result seeds the GA population, and the better of
-the two is kept. Nearest neighbour is a component of the pipeline, not a rival to it.
+Note that production routing is a **hybrid**: nearest neighbour + 2-opt builds the
+seed, GA explores globally, and the better candidate is intensified by Or-opt block
+relocation, exact sliding-window permutations (up to six stops), and final 2-opt.
+Every local move must lower the same in-memory objective matrix, so this stage adds
+no OSRM calls and cannot make the selected matrix cost worse.
 
 `ga_selected_routes` and `nn_fallback_routes` record how often the GA result was
 kept versus the nearest-neighbour fallback.
@@ -135,8 +137,10 @@ docker exec backend python -m evaluation.run_balance_eval --all-dates
 ```
 
 The production pipeline applies this stage between clustering and routing via
-`refine_clusters_for_balance`, gated by `ASSIGNMENT_GA_ENABLED` (default off)
-with `ASSIGNMENT_GA_LAMBDA` (default 2.0, the knee of the measured trade-off).
+`refine_clusters_for_balance`, gated by `ASSIGNMENT_GA_ENABLED` (default on).
+The operational defaults are a 90% soft capacity target, a 100% hard capacity
+limit, a 480-minute route limit, and small-cluster repair for routes containing
+one through four pickups. Set the flag off only for a K-Means-only baseline.
 
 ## Charts
 

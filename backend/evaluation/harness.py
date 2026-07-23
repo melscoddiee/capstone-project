@@ -198,7 +198,7 @@ def evaluate_date(
     clusters = run_kmeans_clustering(jobs=deepcopy(jobs), vehicles=vehicles, run_id=run_id)
     # Mirrors production: the assignment GA stage applies only when the same
     # ASSIGNMENT_GA_ENABLED flag that gates the live pipeline is on.
-    clusters = refine_clusters_for_balance(clusters, run_id)
+    clusters = refine_clusters_for_balance(clusters, run_id, vehicles)
     clustering_elapsed = time.perf_counter() - started_at
 
     selected_distance = 0.0
@@ -245,7 +245,7 @@ def evaluate_date(
 
         if is_trivial:
             trivial_routes += 1
-        elif selected_method == "ga_plus_2opt":
+        elif selected_method in {"ga_plus_2opt", "ga_plus_hybrid_local_search"}:
             ga_selected_routes += 1
         else:
             nn_fallback_routes += 1

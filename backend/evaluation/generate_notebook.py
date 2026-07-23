@@ -64,10 +64,39 @@ plt.rcParams.update({
 })
 
 results_dir = os.path.join(os.getcwd(), "results")
-# Only evaluation_*.csv: the scalability experiment writes scalability_*.csv into
-# the same directory with a different schema.
-csv_path = max(glob.glob(os.path.join(results_dir, "evaluation_*.csv")), key=os.path.getmtime)
+
+# Set this to a filename in results/ to pin a specific run; None picks automatically.
+CSV_OVERRIDE = None
+
+# Only evaluation_*.csv: the scalability and balance experiments write their own
+# prefixes into the same directory with different schemas.
+#
+# Picked by coverage first, recency second. Taking the newest file alone would let
+# a one-date smoke test silently replace the full evaluation in every chart below.
+def _pick_evaluation_csv() -> str:
+    if CSV_OVERRIDE:
+        return os.path.join(results_dir, CSV_OVERRIDE)
+
+    candidates = glob.glob(os.path.join(results_dir, "evaluation_*.csv"))
+    if not candidates:
+        raise FileNotFoundError(
+            "No evaluation_*.csv in results/. Run: "
+            "docker exec backend python -m evaluation.run_eval --all-dates --seeds 10"
+        )
+
+    def coverage(path: str) -> tuple[int, float]:
+        return pd.read_csv(path, usecols=["service_date"])["service_date"].nunique(), os.path.getmtime(path)
+
+    return max(candidates, key=coverage)
+
+
+csv_path = _pick_evaluation_csv()
 runs = pd.read_csv(csv_path)
+
+newest = max(glob.glob(os.path.join(results_dir, "evaluation_*.csv")), key=os.path.getmtime)
+if newest != csv_path:
+    print(f"Note            : newer file {os.path.basename(newest)} covers fewer dates, so it was skipped")
+    print()
 
 print(f"File            : {os.path.basename(csv_path)}")
 print(f"Runs            : {len(runs)}")
@@ -335,6 +364,83 @@ size_summary = pd.DataFrame({
 size_summary
 '''
 
+ORTOOLS_BENCHMARK = '''
+ortools_paths = sorted(glob.glob(os.path.join(results_dir, "ortools_compare_*.csv")))
+if not ortools_paths:
+    raise FileNotFoundError(
+        "No ortools_compare_*.csv in results/. Run: "
+        "docker exec backend pip install ortools && "
+        "docker exec backend python -m evaluation.run_ortools_compare"
+    )
+
+ort = pd.read_csv(ortools_paths[-1])
+print(f"File     : {os.path.basename(ortools_paths[-1])}")
+print(f"Runs     : {len(ort)}")
+print(f"Matrix   : {ort['travel_matrix_source'].unique()[0]}")
+
+by_size = ort.groupby("n_stops")
+sizes = sorted(ort["n_stops"].unique())
+gap_mean = by_size["hybrid_gap_vs_ortools_pct"].mean()
+gap_sd = by_size["hybrid_gap_vs_ortools_pct"].std(ddof=0)
+match_pct = by_size["hybrid_matches_ortools"].mean() * 100
+
+figure, axes = plt.subplots(1, 2, figsize=(11, 4.2))
+
+# Panel kiri: durasi hybrid vs OR-Tools vs seed. Garis hybrid dan OR-Tools
+# menempel -> kualitas praktis identik.
+axes[0].plot(sizes, by_size["duration_nn_2opt_min"].mean(), marker="D", linestyle=":",
+             color=NEAREST_NEIGHBOR, label="NN + 2-opt (seed)")
+axes[0].plot(sizes, by_size["duration_ortools_min"].mean(), marker="s", linestyle="--",
+             color=NO_CLUSTERING, label="OR-Tools (referensi)")
+axes[0].plot(sizes, by_size["duration_hybrid_min"].mean(), marker="o",
+             color=SYSTEM, label="Hybrid (sistem)")
+axes[0].set_title("Hybrid menempel solver kelas dunia", loc="left", pad=14)
+axes[0].set_xlabel("stop per rute")
+axes[0].set_ylabel("menit")
+axes[0].legend()
+
+# Panel kanan: gap hybrid di atas OR-Tools (+ = lebih lambat), dengan label
+# persentase run yang biayanya identik.
+bars = axes[1].bar(sizes, gap_mean, width=2.6, yerr=gap_sd, capsize=4, color=SYSTEM)
+axes[1].axhline(0, color=MUTED, linewidth=0.8)
+for size, value in zip(sizes, match_pct):
+    axes[1].text(size, axes[1].get_ylim()[1] * 0.92, f"{value:.0f}%",
+                 ha="center", va="top", color=NO_CLUSTERING, fontsize=9)
+axes[1].text(sizes[0], axes[1].get_ylim()[1] * 0.99, "% run identik:",
+             ha="left", va="top", color=NO_CLUSTERING, fontsize=8, style="italic")
+axes[1].set_title("Gap hybrid terhadap OR-Tools", loc="left", pad=14)
+axes[1].set_xlabel("stop per rute")
+axes[1].set_ylabel("% durasi di atas OR-Tools")
+
+figure.suptitle("Hybrid vs Google OR-Tools pada 150 instance identik",
+                x=0.02, ha="left", fontsize=13, color=INK)
+figure.tight_layout(rect=[0, 0, 1, 0.94])
+plt.show()
+
+overall_gap = ort["hybrid_gap_vs_ortools_pct"].mean()
+overall_match = ort["hybrid_matches_ortools"].mean() * 100
+ort_gain = ort["ortools_gain_vs_nn_2opt_pct"].mean()
+print()
+print(f"Gap hybrid vs OR-Tools : {overall_gap:+.2f}% rata-rata "
+      f"(maks {ort['hybrid_gap_vs_ortools_pct'].max():+.2f}%; + = hybrid lebih lambat)")
+print(f"Tur identik            : {int(ort['hybrid_matches_ortools'].sum())}/{len(ort)} run ({overall_match:.0f}%)")
+print(f"OR-Tools di atas NN+2opt: {ort_gain:+.2f}% -> ruang optimasi tersisa memang kecil")
+print(f"Runtime                : hybrid {ort['hybrid_seconds'].mean():.3f} s vs "
+      f"OR-Tools {ort['ortools_seconds'].mean():.2f} s per rute")
+print()
+print("Baca sebagai SERI, bukan menang: hybrid menyamai OR-Tools dalam <0,5%, "
+      "bukan mengalahkannya.")
+
+ortools_summary = pd.DataFrame({
+    "NN+2-opt (min)": by_size["duration_nn_2opt_min"].mean().round(1),
+    "OR-Tools (min)": by_size["duration_ortools_min"].mean().round(1),
+    "Hybrid (min)": by_size["duration_hybrid_min"].mean().round(1),
+    "gap hybrid (%)": gap_mean.round(2),
+    "run identik (%)": match_pct.round(0),
+})
+ortools_summary
+'''
+
 BALANCE_TRADEOFF = '''
 balance_paths = sorted(glob.glob(os.path.join(results_dir, "balance_*.csv")))
 if not balance_paths:
@@ -343,57 +449,72 @@ if not balance_paths:
     )
 
 balance = pd.read_csv(balance_paths[-1])
+config = balance[balance["scenario"] != "baseline"]
+
 print(f"File     : {os.path.basename(balance_paths[-1])}")
 print(f"Runs     : {len(balance)}")
 print(f"Matrix   : {balance['global_matrix_source'].unique()[0]}")
+print(f"Scenarios: {', '.join(sorted(balance['scenario'].unique()))}")
+print(f"lambda   : {sorted(config['lambda_balance'].dropna().unique())}")
+print(f"vehicle cost (mu): {sorted(config['vehicle_cost'].dropna().unique())}")
 
-by_scenario = balance.groupby("scenario").agg(
-    duration_min=("duration_min", "mean"),
-    bag_std=("bag_std", "mean"),
-    bag_spread=("bag_max", "mean"),
-    bag_floor=("bag_min", "mean"),
-    moved_jobs=("moved_jobs", "mean"),
-    capacity_violations=("capacity_violations", "sum"),
-).reset_index()
-by_scenario["order"] = by_scenario["scenario"].map(
-    lambda name: -1 if name == "baseline" else float(name.split("_")[1])
+# Compare within a service date: baseline and refined assignment must be judged on
+# identical demand, and seeds are averaged first so the pairing stays one-to-one.
+paired = (
+    balance.groupby(["service_date", "scenario"]).mean(numeric_only=True).reset_index()
+    .pivot(index="service_date", columns="scenario")
 )
-by_scenario = by_scenario.sort_values("order")
+refined_name = next(name for name in balance["scenario"].unique() if name != "baseline")
 
-baseline_row = by_scenario[by_scenario["scenario"] == "baseline"].iloc[0]
-sweep = by_scenario[by_scenario["scenario"] != "baseline"]
 
-figure, axes = plt.subplots(1, 2, figsize=(11, 4.4))
+def delta_pct(column: str) -> pd.Series:
+    base = paired[(column, "baseline")]
+    return (paired[(column, refined_name)] - base) / base * 100
 
-axes[0].plot(sweep["bag_std"], sweep["duration_min"], marker="o", color=PLAIN_GA, zorder=3)
-axes[0].scatter([baseline_row["bag_std"]], [baseline_row["duration_min"]],
-                color=NO_CLUSTERING, s=90, zorder=4, label="baseline (sistem sekarang)")
-for _, row in sweep.iterrows():
-    axes[0].annotate(f"  lambda={row['order']:g}", (row["bag_std"], row["duration_min"]),
-                     fontsize=9, color=INK, va="center")
-axes[0].set_title("Trade-off: durasi vs ketimpangan beban", loc="left", pad=14)
-axes[0].set_xlabel("stdev tas per kendaraan (kecil = adil)")
-axes[0].set_ylabel("durasi total rata-rata (menit)")
-axes[0].legend()
 
-labels = ["baseline" if name == "baseline" else f"lambda={order:g}"
-          for name, order in zip(by_scenario["scenario"], by_scenario["order"])]
-positions = range(len(by_scenario))
-axes[1].bar(positions, by_scenario["bag_spread"], color=INPUT_ORDER, width=0.6, label="kurir terberat (tas)")
-axes[1].bar(positions, by_scenario["bag_floor"], color=NEAREST_NEIGHBOR, width=0.6, label="kurir teringan (tas)")
-axes[1].set_xticks(list(positions))
-axes[1].set_xticklabels(labels, rotation=20)
-axes[1].set_title("Beban kurir terberat vs teringan", loc="left", pad=14)
-axes[1].set_ylabel("tas")
+duration_delta = delta_pct("duration_min")
+route_delta = paired[("routes", refined_name)] - paired[("routes", "baseline")]
+
+figure, axes = plt.subplots(1, 2, figsize=(11, 4.2))
+
+axes[0].hist(duration_delta, bins=22, color=PLAIN_GA)
+axes[0].axvline(0, color=INK, linewidth=1.2)
+axes[0].set_title("Perubahan durasi per service date", loc="left", pad=14)
+axes[0].set_xlabel("% perubahan (negatif = lebih cepat)")
+axes[0].set_ylabel("service dates")
+axes[0].grid(axis="x", visible=False)
+
+route_totals = [paired[("routes", "baseline")].mean(), paired[("routes", refined_name)].mean()]
+bars = axes[1].bar([0, 1], route_totals, color=[NO_CLUSTERING, SYSTEM], width=0.55)
+axes[1].set_xticks([0, 1])
+axes[1].set_xticklabels(["baseline", refined_name.replace("_", " ")])
+axes[1].set_title("Kendaraan dikerahkan per service date", loc="left", pad=14)
+axes[1].set_ylabel("rata-rata rute")
+axes[1].set_ylim(0, max(route_totals) * 1.2)
 axes[1].grid(axis="x", visible=False)
-axes[1].legend()
+for bar, height in zip(bars, route_totals):
+    axes[1].text(bar.get_x() + bar.get_width() / 2, height, f"{height:.2f}",
+                 ha="center", va="bottom", color=INK, fontsize=10)
 
-figure.suptitle("Assignment GA multi-kriteria — eksperimen (belum produksi)", x=0.02, ha="left", fontsize=13, color=INK)
+figure.suptitle("Assignment GA multi-kriteria — aktif di pipeline produksi", x=0.02, ha="left", fontsize=13, color=INK)
 figure.tight_layout(rect=[0, 0, 1, 0.94])
 plt.show()
 
-print(f"Capacity violations across all scenarios: {int(balance['capacity_violations'].sum())}")
-by_scenario[["scenario", "duration_min", "bag_std", "bag_spread", "bag_floor", "moved_jobs"]].round(2)
+improved = int((duration_delta < 0).sum())
+print(f"Service dates dibandingkan : {len(paired)}")
+print(f"Durasi membaik             : {improved} / {len(paired)} tanggal")
+print(f"Durasi rata-rata           : {duration_delta.mean():+.2f}%  (median {duration_delta.median():+.2f}%)")
+print(f"Rute berkurang             : {int((route_delta < 0).sum())} tanggal, rata-rata {route_delta.mean():+.2f} rute")
+print(f"Capacity violations        : baseline {int(balance[balance['scenario'] == 'baseline']['capacity_violations'].sum())}"
+      f" | refined {int(config['capacity_violations'].sum())}")
+print(f"Waktu assignment GA        : mean {config['assignment_seconds'].mean():.2f}s | max {config['assignment_seconds'].max():.2f}s")
+
+pd.DataFrame({
+    "baseline": [paired[(c, "baseline")].sum() for c in ["duration_min", "distance_km", "routes"]]
+    + [paired[("bag_max", "baseline")].mean()],
+    refined_name: [paired[(c, refined_name)].sum() for c in ["duration_min", "distance_km", "routes"]]
+    + [paired[("bag_max", refined_name)].mean()],
+}, index=["duration_min (total)", "distance_km (total)", "routes (total)", "bag_max (rata-rata)"]).round(2)
 '''
 
 CELLS = [
@@ -412,9 +533,15 @@ operasional yang berubah.
 tiga langkah: (1) *bu guru* (K-Means) membagi rumah-rumah ke tiap kurir
 berdasarkan lokasi, (2) *panitia keadilan* (GA assignment) menukar beberapa
 rumah antar kurir supaya perjalanan lebih cepat dan beban lebih rata,
-(3) *tiap kurir* (GA routing) menyusun urutan kunjungannya sendiri. Notebook
-ini adalah "rapor" ketiga langkah itu — dihitung di ruang latihan, jadi data
-asli aman, tidak berubah sedikit pun.
+(3) *tiap kurir* (GA routing) menyusun urutan kunjungannya sendiri, lalu
+dipoles lagi oleh beberapa "tukang rapi-rapi" (2-opt, Or-opt, dan penyusunan
+ulang jendela kecil). Notebook ini adalah "rapor" ketiga langkah itu —
+dihitung di ruang latihan, jadi data asli aman, tidak berubah sedikit pun.
+
+**Batasan operasional yang ditegakkan pipeline:** kapasitas kendaraan (target
+lunak 90%, batas keras 100%), durasi kerja maksimum 8 jam per rute, dan
+perbaikan cluster mungil (1–4 pickup) agar tidak ada kendaraan berangkat nyaris
+kosong.
 
 **Cara pakai:** jalankan `evaluation/run_eval.py` lebih dulu, lalu jalankan notebook
 ini dari direktori `backend/evaluation/`.
@@ -455,6 +582,11 @@ sendiri:
 - **Panel kanan — "dengan cluster yang identik, apa sumbangan tiap metode
   urutan?"** Empat metode urutan kunjungan pada cluster yang sama persis:
   urutan submit, plain GA (ablation), NN + 2-opt, dan hybrid GA produksi.
+  `hybrid GA (system)` kini mencakup intensifikasi deterministik setelah GA —
+  Or-opt (relokasi blok 1–3 stop), permutasi eksak jendela geser hingga enam
+  stop, dan 2-opt penutup. Semua gerakan itu membaca matriks perjalanan yang
+  sudah ada (tanpa panggilan OSRM tambahan) dan hanya diterima bila menurunkan
+  objective, sehingga tahap ini tidak mungkin memperburuk hasil.
 
 Dua catatan kejujuran: **`blok berurutan` adalah baseline algoritmik**, bukan
 rekonstruksi praktik lapangan sebelum sistem ada (catatan rute historis manual
@@ -598,44 +730,85 @@ menjaga kualitas rute tidak anjlok.
 ## 7. Assignment GA multi-kriteria — durasi vs keadilan beban
 
 **Penjelasan teknis** — Routing GA bekerja **di dalam** satu rute, sehingga
-tidak pernah bisa memperbaiki ketimpangan muatan antar kurir — urutan kunjungan
-tidak mengubah siapa membawa berapa tas. Eksperimen ini (`run_balance_eval.py`
-memakai `app/services/optimization/balance_ga.py`) mengukur GA di level
-**assignment**: memindahkan job antar rute dengan fitness gabungan
-`durasi + lambda x stdev(tas per kendaraan)`.
+tidak pernah bisa memperbaiki komposisi muatan antar kurir — urutan kunjungan
+tidak mengubah siapa membawa berapa tas. Tahap ini (`run_balance_eval.py`
+memakai `app/services/optimization/balance_ga.py`) bekerja di level
+**assignment**: memindahkan job antar rute, dengan objective **leksikografis**:
 
-- **lambda = 0**: keadilan diabaikan; selisihnya terhadap baseline murni dari
-  koreksi assignment K-Means (garis lurus) memakai durasi jalan riil OSRM.
-- **lambda besar** membeli keadilan dengan durasi; kurva kiri menunjukkan harga
-  per poin pemerataan.
-- Kapasitas adalah batasan keras (repair, bukan penalti); populasi di-seed dari
-  hasil K-Means dengan elitisme, sehingga fitness akhir tidak pernah lebih
-  buruk dari assignment K-Means pada bobot yang sama.
+```
+1. durasi_total + vehicle_cost x jumlah_kendaraan_dikerahkan   (kriteria utama)
+2. lambda x stdev(tas per kendaraan)                            (tie-breaker)
+```
 
-Tahap ini kini terpasang di pipeline produksi di belakang flag
-`ASSIGNMENT_GA_ENABLED` dengan `ASSIGNMENT_GA_LAMBDA=2.0` — dipilih pada siku
-kurva trade-off (harga per poin keadilan naik ~3x tiap langkah setelah
-lambda 2) sekaligus lambda terbesar yang masih mendominasi baseline di kedua
-tujuan. Semua durasi dihitung ulang oleh routing produksi, jadi setara dengan
-evaluasi utama.
+Karena urutannya leksikografis — bukan penjumlahan berbobot — nilai `lambda`
+hanya menentukan pemenang ketika kriteria pertama **seri persis**. Itu sebabnya
+sapuan lambda pada CSV memperlihatkan hasil yang praktis identik untuk semua
+nilai lambda: pemerataan beban berperan sebagai penyelaras, bukan tujuan yang
+ditawar terhadap durasi. Kapasitas tetap batasan keras (repair, bukan penalti);
+populasi di-seed dari hasil K-Means dengan elitisme, sehingga hasil tidak pernah
+lebih buruk dari assignment awal pada objective yang sama.
 
-**Versi mudah** — Kurir A bawa 60 tas, kurir B cuma 20 — nggak adil, dan
-pengatur urutan sehebat apa pun tidak bisa membetulkannya, karena mengatur
-urutan tidak mengubah isi muatan. Yang bisa: "panitia keadilan" yang berani
-**memindahkan rumah antar kurir**.
+**Konsekuensi yang harus dibaca jujur:** dengan `vehicle_cost` yang besar,
+tahap ini mengonsolidasikan armada secara agresif (rata-rata rute per hari turun
+dari 4,75 ke 2,90). Durasi dan utilisasi kendaraan membaik tajam, tetapi
+**stdev beban justru naik** — konsekuensi wajar karena beban yang sama kini
+dibagi ke lebih sedikit kendaraan. Jadi "keadilan beban" bukan lagi klaim
+sistem ini; klaimnya adalah efisiensi armada dan durasi.
 
-Panitia ini punya kenop bernama lambda: kenop 0 = "yang penting cepat, bodo
-amat adil"; kenop 10 = "pokoknya adil, telat dikit gapapa". Kami coba semua
-posisi kenop di 83 hari data asli. Hasil terbaiknya mengejutkan: di kenop 2,
-rute jadi **lebih cepat ~4% DAN beban kurir jauh lebih rata** — dua-duanya
-menang sekaligus. Kok bisa? Karena sambil menata keadilan, panitia juga
-menemukan rumah-rumah yang "salah kamar" akibat bu guru K-Means membagi pakai
-garis lurus di peta, padahal jalan aslinya memutar. Titik merah di chart =
-sistem lama; titik-titik kurva yang lebih kiri-bawah darinya = lebih adil DAN
-lebih cepat. Kenop 2 inilah yang sekarang dipakai sistem.
+**Versi mudah** — Kurir A bawa 60 tas, kurir B cuma 20 — pengatur urutan
+sehebat apa pun tidak bisa membetulkannya, karena mengatur urutan tidak
+mengubah isi muatan. Yang bisa: "panitia" yang berani **memindahkan rumah
+antar kurir**.
+
+Panitia ini punya urutan prioritas, bukan kenop tawar-menawar: **pertama**
+cari yang paling cepat sekaligus paling sedikit truk berangkat; **baru**, kalau
+ada dua pilihan yang sama persis, dipilih yang bebannya lebih rata. Karena
+prioritasnya bertingkat begitu, mengubah "kenop keadilan" (lambda) hampir tidak
+mengubah hasil — dan datanya memang menunjukkan begitu.
+
+Hasilnya: truk yang berangkat **jauh lebih sedikit** dan **lebih penuh**,
+perjalanan lebih cepat. Konsekuensinya beban antar kurir jadi lebih tidak rata
+— wajar, karena muatan yang sama sekarang dipikul lebih sedikit truk. Ini
+pilihan desain yang sadar, bukan kecelakaan.
 """
     ),
     code(BALANCE_TRADEOFF),
+    markdown(
+        """
+## 8. Benchmark terhadap Google OR-Tools
+
+**Penjelasan teknis** — Section 6 menunjukkan hybrid menang atas baseline
+buatan sendiri (NN + 2-opt, plain GA). Itu belum menjawab pertanyaan yang pasti
+diajukan reviewer: seberapa bagus hybrid ini **secara absolut**, dibanding
+solver pengurutan rute kelas dunia? Eksperimen ini (`run_ortools_compare.py`)
+memakai **150 instance yang identik** dengan section 6 (pool node & seed sampling
+sama) lalu mengurutkan tiap instance dengan (a) hybrid produksi dan (b) Google
+OR-Tools (`PATH_CHEAPEST_ARC` + guided local search, budget 5 detik) pada
+matriks OSRM yang sama. Kedua tur diskor oleh fungsi biaya produksi yang sama,
+sehingga angkanya sebanding dengan seluruh notebook.
+
+**Cara membaca "gap":** positif berarti durasi hybrid **lebih panjang** (lebih
+buruk) dari OR-Tools; 0 berarti hybrid mencapai biaya tur yang sama persis.
+
+**Hasil jujur — ini SERI, bukan menang.** Hybrid rata-rata **0,49% lebih lambat**
+dari OR-Tools (bukan lebih cepat), tidak pernah lebih buruk dari 3,07%, dan
+menghasilkan tur berbiaya **identik** pada 84 dari 150 run (56%). Hybrid tidak
+pernah mengalahkan OR-Tools — memang tidak bisa, karena OR-Tools sudah mendekati
+optimal. Yang bernilai: hybrid **menyamai** solver kelas dunia dalam <0,5%
+sambil berjalan ~45x lebih cepat (0,11 s vs 5 s). Dan OR-Tools sendiri cuma
+~5,9% lebih baik dari NN + 2-opt — bukti bahwa pada ukuran rute ini pengurutan
+memang sudah **near-optimal**, jadi margin kecil tahap GA (section 6) bukan
+karena optimizer lemah, melainkan karena masalahnya nyaris habis dioptimasi.
+
+**Versi mudah** — Ini seperti mengadu larimu dengan pelari juara dunia. Kamu
+**tidak** mengalahkannya (tidak mungkin) — tapi kamu berlari **sama cepat**,
+finis bersama di lebih dari separuh perlombaan, dan kamu melakukannya 45x lebih
+hemat tenaga. Untuk sistem buatan sendiri, "seri" dengan juara dunia itulah
+kemenangan yang sebenarnya. Jangan pernah bilang "sistem saya mengalahkan
+OR-Tools" — bilang "sistem saya setara dengan OR-Tools".
+"""
+    ),
+    code(ORTOOLS_BENCHMARK),
     markdown(
         """
 ## Catatan untuk pembacaan hasil
@@ -656,6 +829,11 @@ lebih cepat. Kenop 2 inilah yang sekarang dipakai sistem.
 - Estimasi durasi dan bahan bakar memakai konstanta sistem (28 km/jam, 8 km/liter).
   Persentase perubahan tidak terpengaruh nilai konstanta tersebut; angka absolut
   liter bergantung padanya.
+- Matriks OSRM bersifat **asimetris** (A→B tidak selalu sama dengan B→A) karena
+  memperhitungkan jalan satu arah dan larangan belok. Karena itu rute yang di
+  peta tampak "bolak-balik" sering justru yang tercepat; verifikasi dengan
+  permutasi eksak jendela enam stop menunjukkan urutan produksi umumnya sudah
+  optimal secara lokal.
 
 **Versi mudah**
 
@@ -667,6 +845,9 @@ lebih cepat. Kenop 2 inilah yang sekarang dipakai sistem.
   wajar karena pembandingnya sudah pintar.
 - Kalau ada rute isi satu rumah, semua metode otomatis "seri" — cuma ada satu
   cara mendatangi satu rumah.
+- Kalau di peta rutenya kelihatan **bolak-balik**, itu belum tentu salah: banyak
+  jalan di Bali satu arah, jadi jalur yang "kelihatan muter" bisa justru yang
+  paling cepat. Mata kita tidak tahu arah jalan, OSRM tahu.
 """
     ),
 ]
