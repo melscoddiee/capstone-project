@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import math
 import random
+from itertools import permutations
 
 from app.services.optimization.common import (
     _average_coordinate,
@@ -12,18 +13,25 @@ from app.services.optimization.common import (
     _cluster_radius_km,
     _dominant_area_label,
     _haversine_distance_km,
+    _medoid_coordinate,
     _safe_int,
     _vehicle_capacity,
 )
 from app.services.optimization.constants import (
     AVERAGE_SPEED_KMPH,
+    CAPACITY_SOFT_TARGET_RATIO,
     GA_EARLY_STOPPING_PATIENCE,
     GA_ELITISM_COUNT,
     GA_GENERATIONS,
+    GA_LOCAL_SEARCH_MAX_ROUNDS,
     GA_MUTATION_RATE,
+    GA_OR_OPT_MAX_BLOCK_SIZE,
+    GA_OR_OPT_MAX_PASSES,
     GA_POPULATION_SIZE,
     GA_TOURNAMENT_SIZE,
     GA_TWO_OPT_MAX_PASSES,
+    GA_WINDOW_PERMUTATION_MAX_PASSES,
+    GA_WINDOW_PERMUTATION_SIZE,
     KMEANS_MAX_ITERATIONS,
     MAX_CENTROID_CROSSOVER_MULTIPLIER,
     MAX_CLUSTER_MERGE_DISTANCE_KM,
@@ -39,7 +47,6 @@ from app.services.optimization.constants import (
     UNDERSIZED_CLUSTER_FACTOR,
 )
 from app.services.route_runtime import build_travel_matrices
-
 
 def _select_initial_centroids(jobs: list[dict], cluster_count: int) -> list[tuple[float, float]]:
     if not jobs:
@@ -249,6 +256,12 @@ def _rebalance_clusters_for_capacity(clusters: list[dict]):
 
 
 def _merge_small_clusters(clusters: list[dict]):
+    """Greedily consolidate routes containing one through four pickups.
+
+    This is a cheap Haversine/capacity repair before the road-matrix assignment
+    stage.  The Assignment GA performs the final duration-aware decision and
+    can reopen an empty fleet slot when a Haversine merge is not road-feasible.
+    """
     if len(clusters) <= 1:
         return
 
@@ -257,44 +270,71 @@ def _merge_small_clusters(clusters: list[dict]):
         changed = False
         small_clusters = [
             cluster for cluster in clusters
-            if 0 < len(cluster["jobs"]) < MIN_CLUSTER_JOBS
+            if 0 < len(cluster["jobs"]) <= MIN_CLUSTER_JOBS
         ]
 
         if not small_clusters:
             break
 
         for source_cluster in small_clusters:
-            candidate_targets = [
-                cluster for cluster in clusters
-                if cluster["cluster_id"] != source_cluster["cluster_id"]
-                and (
-                    _haversine_distance_km(
-                        source_cluster["centroid"][0],
-                        source_cluster["centroid"][1],
-                        cluster["centroid"][0],
-                        cluster["centroid"][1],
-                    ) <= MAX_CLUSTER_MERGE_DISTANCE_KM
-                    or cluster["area_label"] == source_cluster["area_label"]
-                )
-            ]
-            if not candidate_targets:
+            if source_cluster not in clusters or not source_cluster["jobs"]:
                 continue
 
-            best_target = min(
-                candidate_targets,
-                key=lambda target_cluster: (
-                    0 if target_cluster["area_label"] == source_cluster["area_label"] else 1,
-                    abs(len(target_cluster["jobs"]) - len(source_cluster["jobs"])),
+            candidates = []
+            for target_cluster in clusters:
+                if target_cluster["cluster_id"] == source_cluster["cluster_id"]:
+                    continue
+
+                has_spatial_pair = (
+                    source_cluster["centroid"] != (0.0, 0.0)
+                    and target_cluster["centroid"] != (0.0, 0.0)
+                )
+                centroid_distance = (
                     _haversine_distance_km(
                         source_cluster["centroid"][0],
                         source_cluster["centroid"][1],
                         target_cluster["centroid"][0],
                         target_cluster["centroid"][1],
-                    ) if source_cluster["centroid"] != (0.0, 0.0) and target_cluster["centroid"] != (0.0, 0.0) else 0.0,
-                ),
-            )
+                    )
+                    if has_spatial_pair
+                    else 0.0
+                )
+                if has_spatial_pair and centroid_distance > MAX_CLUSTER_MERGE_DISTANCE_KM:
+                    continue
+                if not has_spatial_pair and target_cluster["area_label"] != source_cluster["area_label"]:
+                    continue
+
+                combined_jobs = target_cluster["jobs"] + source_cluster["jobs"]
+                candidate_vehicle = max(
+                    (target_cluster["vehicle"], source_cluster["vehicle"]),
+                    key=_vehicle_capacity,
+                )
+                combined_bags = _calculate_total_bag_count(combined_jobs)
+                hard_capacity = _vehicle_capacity(candidate_vehicle)
+                if combined_bags > hard_capacity:
+                    continue
+                if _cluster_max_distance_km(combined_jobs) > MAX_CLUSTER_MERGE_DISTANCE_KM:
+                    continue
+
+                soft_capacity = hard_capacity * CAPACITY_SOFT_TARGET_RATIO
+                candidates.append(
+                    (
+                        0 if combined_bags <= soft_capacity else 1,
+                        0 if target_cluster["area_label"] == source_cluster["area_label"] else 1,
+                        centroid_distance,
+                        _cluster_radius_km(combined_jobs),
+                        target_cluster,
+                        candidate_vehicle,
+                    )
+                )
+
+            if not candidates:
+                continue
+
+            *_, best_target, candidate_vehicle = min(candidates, key=lambda item: item[:-2])
 
             best_target["jobs"].extend(source_cluster["jobs"])
+            best_target["vehicle"] = candidate_vehicle
             best_target["centroid"] = _average_coordinate(best_target["jobs"])
             best_target["area_label"] = _dominant_area_label(best_target["jobs"])
             source_cluster["jobs"] = []
@@ -516,6 +556,12 @@ def run_kmeans_clustering(jobs: list[dict], vehicles: list[dict], run_id: str):
     _rebalance_clusters_for_capacity(cluster_shells)
     _rebalance_clusters_for_size_and_capacity(cluster_shells)
     _reassign_cluster_outliers(cluster_shells)
+    # The rebalance and outlier passes above can shrink a cluster below
+    # MIN_CLUSTER_JOBS again after the mid-pipeline merge, so merge once more
+    # before publishing; the follow-up capacity pass fixes any overload the
+    # merge introduced.
+    _merge_small_clusters(cluster_shells)
+    _rebalance_clusters_for_capacity(cluster_shells)
 
     clusters = []
     for index, cluster in enumerate(cluster_shells, start=1):
@@ -523,7 +569,7 @@ def run_kmeans_clustering(jobs: list[dict], vehicles: list[dict], run_id: str):
         total_bag_count = _calculate_total_bag_count(cluster["jobs"])
         estimated_capacity_usage = _cluster_capacity_usage(cluster["jobs"], vehicle)
         cluster_status = "optimized" if estimated_capacity_usage <= 100 else "adjusted"
-        centroid_latitude, centroid_longitude = _average_coordinate(cluster["jobs"])
+        centroid_latitude, centroid_longitude = _medoid_coordinate(cluster["jobs"])
 
         clusters.append(
             {
@@ -671,6 +717,180 @@ def _two_opt_improve_sequence(sequence: list[int], objective_matrix: list[list[f
     return best_sequence, best_cost
 
 
+def _or_opt_improve_sequence(
+    sequence: list[int],
+    objective_matrix: list[list[float]],
+    max_block_size: int = GA_OR_OPT_MAX_BLOCK_SIZE,
+    max_passes: int = GA_OR_OPT_MAX_PASSES,
+):
+    """Relocate an ordered block of one to three jobs to another position.
+
+    Unlike 2-opt, Or-opt can move a whole road pocket without reversing the
+    internal pickup order. This is the move needed by cases such as the Ubud
+    stop 8-11 regression where every single 2-opt reversal is non-improving.
+    """
+    if len(sequence) < 2:
+        return sequence[:], _route_cost_for_sequence(sequence, objective_matrix), 0
+
+    best_sequence = sequence[:]
+    best_cost = _route_cost_for_sequence(best_sequence, objective_matrix)
+    accepted_moves = 0
+
+    for _ in range(max_passes):
+        pass_sequence = best_sequence
+        pass_cost = best_cost
+        sequence_length = len(best_sequence)
+
+        for block_size in range(1, min(max_block_size, sequence_length - 1) + 1):
+            for start in range(sequence_length - block_size + 1):
+                block = best_sequence[start : start + block_size]
+                remaining = best_sequence[:start] + best_sequence[start + block_size :]
+
+                for insert_at in range(len(remaining) + 1):
+                    candidate = remaining[:insert_at] + block + remaining[insert_at:]
+                    if candidate == best_sequence:
+                        continue
+
+                    candidate_cost = _route_cost_for_sequence(candidate, objective_matrix)
+                    if candidate_cost + 1e-9 < pass_cost:
+                        pass_sequence = candidate
+                        pass_cost = candidate_cost
+
+        if pass_cost + 1e-9 >= best_cost:
+            break
+
+        best_sequence = pass_sequence
+        best_cost = pass_cost
+        accepted_moves += 1
+
+    return best_sequence, best_cost, accepted_moves
+
+
+def _bounded_sequence_cost(
+    left_job: int | None,
+    sequence: tuple[int, ...] | list[int],
+    right_job: int | None,
+    objective_matrix: list[list[float]],
+) -> float:
+    """Cost only the edges touched by a fixed-boundary route window."""
+    if not sequence:
+        left_index = 0 if left_job is None else left_job + 1
+        right_index = 0 if right_job is None else right_job + 1
+        return objective_matrix[left_index][right_index]
+
+    left_index = 0 if left_job is None else left_job + 1
+    right_index = 0 if right_job is None else right_job + 1
+    cost = objective_matrix[left_index][sequence[0] + 1]
+    for index in range(len(sequence) - 1):
+        cost += objective_matrix[sequence[index] + 1][sequence[index + 1] + 1]
+    cost += objective_matrix[sequence[-1] + 1][right_index]
+    return cost
+
+
+def _window_permutation_improve_sequence(
+    sequence: list[int],
+    objective_matrix: list[list[float]],
+    window_size: int = GA_WINDOW_PERMUTATION_SIZE,
+    max_passes: int = GA_WINDOW_PERMUTATION_MAX_PASSES,
+):
+    """Exactly optimize each sliding route window against fixed neighbours.
+
+    A six-job window evaluates at most 6! = 720 permutations. All evaluations
+    reuse the in-memory OSRM matrix and therefore require no routing API calls.
+    """
+    if len(sequence) < 2:
+        return sequence[:], _route_cost_for_sequence(sequence, objective_matrix), 0
+
+    best_sequence = sequence[:]
+    best_cost = _route_cost_for_sequence(best_sequence, objective_matrix)
+    effective_window_size = min(max(2, window_size), len(best_sequence))
+    accepted_windows = 0
+
+    for _ in range(max_passes):
+        improved = False
+
+        for start in range(len(best_sequence) - effective_window_size + 1):
+            end = start + effective_window_size
+            current_window = tuple(best_sequence[start:end])
+            left_job = best_sequence[start - 1] if start > 0 else None
+            right_job = best_sequence[end] if end < len(best_sequence) else None
+            current_window_cost = _bounded_sequence_cost(
+                left_job,
+                current_window,
+                right_job,
+                objective_matrix,
+            )
+            best_window = current_window
+            best_window_cost = current_window_cost
+
+            for candidate_window in permutations(current_window):
+                candidate_cost = _bounded_sequence_cost(
+                    left_job,
+                    candidate_window,
+                    right_job,
+                    objective_matrix,
+                )
+                if candidate_cost + 1e-9 < best_window_cost:
+                    best_window = candidate_window
+                    best_window_cost = candidate_cost
+
+            if best_window_cost + 1e-9 < current_window_cost:
+                best_sequence[start:end] = best_window
+                best_cost += best_window_cost - current_window_cost
+                accepted_windows += 1
+                improved = True
+
+        if not improved:
+            break
+
+    # Recalculate once to prevent accumulated floating-point deltas from being
+    # reported as the selected objective value.
+    best_cost = _route_cost_for_sequence(best_sequence, objective_matrix)
+    return best_sequence, best_cost, accepted_windows
+
+
+def _hybrid_local_search_sequence(sequence: list[int], objective_matrix: list[list[float]]):
+    """Intensify a GA candidate with Or-opt, exact windows, then 2-opt."""
+    best_sequence = sequence[:]
+    initial_cost = _route_cost_for_sequence(best_sequence, objective_matrix)
+    best_cost = initial_cost
+    total_or_opt_moves = 0
+    total_window_improvements = 0
+    total_two_opt_improvements = 0
+
+    for _ in range(GA_LOCAL_SEARCH_MAX_ROUNDS):
+        round_start_cost = best_cost
+
+        best_sequence, best_cost, or_opt_moves = _or_opt_improve_sequence(
+            best_sequence,
+            objective_matrix,
+        )
+        total_or_opt_moves += or_opt_moves
+
+        best_sequence, best_cost, window_improvements = _window_permutation_improve_sequence(
+            best_sequence,
+            objective_matrix,
+        )
+        total_window_improvements += window_improvements
+
+        before_two_opt = best_cost
+        best_sequence, best_cost = _two_opt_improve_sequence(best_sequence, objective_matrix)
+        if best_cost + 1e-9 < before_two_opt:
+            total_two_opt_improvements += 1
+
+        if best_cost + 1e-9 >= round_start_cost:
+            break
+
+    return best_sequence, best_cost, {
+        "initial_cost": initial_cost,
+        "final_cost": best_cost,
+        "objective_improvement": max(0.0, initial_cost - best_cost),
+        "or_opt_moves": total_or_opt_moves,
+        "window_improvements": total_window_improvements,
+        "two_opt_improvements": total_two_opt_improvements,
+    }
+
+
 def run_ga_routing(cluster_jobs: list[dict], depot: dict, seed_value: str):
     if not cluster_jobs:
         return {
@@ -758,11 +978,22 @@ def run_ga_routing(cluster_jobs: list[dict], depot: dict, seed_value: str):
     ga_sequence = best_sequence[:]
     ga_cost = best_cost
 
-    selected_method = "ga_plus_2opt"
+    pre_local_search_method = "ga_plus_2opt"
     if nn_cost + 1e-9 < best_cost:
         best_sequence = base_sequence[:]
         best_cost = nn_cost
-        selected_method = "nearest_neighbor_2opt_fallback"
+        pre_local_search_method = "nearest_neighbor_2opt_fallback"
+
+    pre_local_search_cost = best_cost
+    best_sequence, best_cost, local_search_stats = _hybrid_local_search_sequence(
+        best_sequence,
+        objective_matrix,
+    )
+    selected_method = (
+        "nearest_neighbor_plus_hybrid_local_search"
+        if pre_local_search_method == "nearest_neighbor_2opt_fallback"
+        else "ga_plus_hybrid_local_search"
+    )
 
     ordered_coordinate_jobs = [coordinate_jobs[index] for index in best_sequence]
     ordered_jobs = ordered_coordinate_jobs + sorted(non_coordinate_jobs, key=lambda item: item["job_code"])
@@ -781,6 +1012,9 @@ def run_ga_routing(cluster_jobs: list[dict], depot: dict, seed_value: str):
         "duration_matrix": duration_matrix,
         "job_sequence": best_sequence,
         "selected_method": selected_method,
+        "pre_local_search_method": pre_local_search_method,
+        "pre_local_search_objective_cost": pre_local_search_cost,
+        "local_search_stats": local_search_stats,
         "selected_objective_cost": best_cost,
         "nn_objective_cost": nn_cost,
         "ga_objective_cost": ga_cost,

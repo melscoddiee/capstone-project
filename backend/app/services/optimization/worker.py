@@ -7,9 +7,33 @@ from uuid import uuid4
 
 from app.core.supabase_client import supabase_admin
 from app.services.optimization.common import _fetch_all_rows, _insert_audit_log, _now, _set_run_failed
-from app.services.optimization.constants import WORKER_POLL_INTERVAL_SECONDS
+from app.services.optimization.constants import (
+    OPTIMIZATION_ALGORITHM_VERSION,
+    OPTIMIZATION_QUEUE_NAMESPACE,
+    WORKER_POLL_INTERVAL_SECONDS,
+)
 
 WORKER_ID = f"{os.getenv('HOSTNAME', 'optimization-worker')}:{uuid4()}"
+
+
+def _encode_task_name(task_name: str) -> str:
+    return f"{OPTIMIZATION_QUEUE_NAMESPACE}:{task_name}"
+
+
+def _decode_task_name(queued_task: str | None) -> str | None:
+    current_tasks = {
+        _encode_task_name("clusters"): "clusters",
+        _encode_task_name("optimize"): "optimize",
+    }
+    legacy_tasks = {
+        "clusters": "clusters",
+        "optimize": "optimize",
+        "route-opt-v2:clusters": "clusters",
+        "route-opt-v2:optimize": "optimize",
+    }
+    # The current worker may finish an older task that was already queued
+    # during deployment. New tasks use v3, so v2 workers cannot claim them.
+    return current_tasks.get(queued_task) or legacy_tasks.get(queued_task)
 
 
 def _fetch_pending_queue_rows():
@@ -22,8 +46,9 @@ def _fetch_pending_queue_rows():
 
 
 def queue_run_task(run: dict, task_name: str, target_status: str):
+    encoded_task_name = _encode_task_name(task_name)
     queued_task = run.get("queued_task")
-    if queued_task == task_name:
+    if queued_task == encoded_task_name:
         return False
 
     (
@@ -31,7 +56,7 @@ def queue_run_task(run: dict, task_name: str, target_status: str):
         .update(
             {
                 "run_status": target_status,
-                "queued_task": task_name,
+                "queued_task": encoded_task_name,
                 "worker_started_at": None,
                 "worker_heartbeat_at": None,
             }
@@ -40,7 +65,7 @@ def queue_run_task(run: dict, task_name: str, target_status: str):
         .execute()
     )
     run["status"] = target_status
-    run["queued_task"] = task_name
+    run["queued_task"] = encoded_task_name
     run["worker_started_at"] = None
     run["worker_heartbeat_at"] = None
     return True
@@ -85,14 +110,26 @@ def run_queued_optimization_jobs_once(load_run, generate_clusters_sync, optimize
 
     for row in pending_rows:
         run_id = row.get("run_code")
-        task_name = row.get("queued_task")
-        if not run_id or task_name not in {"clusters", "optimize"}:
+        queued_task = row.get("queued_task")
+        task_name = _decode_task_name(queued_task)
+        if not run_id or not task_name:
             continue
 
         claimed_row = _claim_run_task(row)
         if not claimed_row:
             continue
         try:
+            _insert_audit_log(
+                row["id"],
+                "optimization_task_claimed",
+                f"Task {task_name} claimed by current optimization worker",
+                {
+                    "worker_id": WORKER_ID,
+                    "algorithm_version": OPTIMIZATION_ALGORITHM_VERSION,
+                    "queue_namespace": OPTIMIZATION_QUEUE_NAMESPACE,
+                    "queued_task": queued_task,
+                },
+            )
             if task_name == "clusters":
                 generate_clusters_sync(run_id)
             else:

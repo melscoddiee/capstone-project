@@ -186,6 +186,33 @@ def _average_coordinate(items: list[dict]) -> tuple[float, float]:
     return latitude, longitude
 
 
+def _medoid_coordinate(items: list[dict]) -> tuple[float, float]:
+    """Return a real pickup coordinate nearest to the arithmetic centroid.
+
+    K-Means still needs the arithmetic centroid internally.  The medoid is for
+    presentation/persistence so a coastal cluster marker cannot be drawn in
+    the sea or at another location where no pickup exists.
+    """
+    coordinate_items = [item for item in items if item.get("has_coordinates")]
+    if not coordinate_items:
+        return 0.0, 0.0
+
+    centroid_latitude, centroid_longitude = _average_coordinate(coordinate_items)
+    medoid = min(
+        coordinate_items,
+        key=lambda item: (
+            _haversine_distance_km(
+                item["latitude"],
+                item["longitude"],
+                centroid_latitude,
+                centroid_longitude,
+            ),
+            item.get("job_code") or "",
+        ),
+    )
+    return medoid["latitude"], medoid["longitude"]
+
+
 def _dominant_area_label(jobs: list[dict]) -> str:
     if not jobs:
         return "Unassigned Area"

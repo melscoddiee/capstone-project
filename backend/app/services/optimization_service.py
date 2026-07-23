@@ -7,7 +7,13 @@ from fastapi import HTTPException
 
 from app.core.supabase_client import supabase_admin
 from app.services.optimization.algorithms import run_ga_routing, run_kmeans_clustering
-from app.services.optimization.balance_ga import refine_clusters_for_balance
+from app.services.optimization.balance_ga import (
+    ASSIGNMENT_GA_CAPACITY_SOFT_TARGET,
+    ASSIGNMENT_GA_MAX_CLUSTER_RADIUS_KM,
+    ASSIGNMENT_GA_MAX_ROUTE_DURATION_MIN,
+    ASSIGNMENT_GA_VEHICLE_COST_MIN,
+    refine_clusters_for_balance,
+)
 from app.services.optimization.common import (
     _average_coordinate,
     _calculate_pending_jobs,
@@ -27,6 +33,7 @@ from app.services.optimization.common import (
     _insert_audit_log,
     _insert_rows_in_chunks,
     _is_valid_coordinate,
+    _medoid_coordinate,
     _now,
     _safe_float,
     _safe_int,
@@ -42,6 +49,8 @@ from app.services.optimization.constants import (
     GA_GENERATIONS,
     GA_MUTATION_RATE,
     GA_POPULATION_SIZE,
+    MIN_CLUSTER_JOBS,
+    OPTIMIZATION_ALGORITHM_VERSION,
     STOP_SERVICE_MINUTES,
 )
 from app.services.route_runtime import build_navigation_url, build_route_geometry
@@ -73,7 +82,7 @@ def _build_route_optimization_evidence(
     estimated_fuel_l: float,
     service_minutes: int,
 ):
-    selected_method = routing_result.get("selected_method") or "ga_plus_2opt"
+    selected_method = routing_result.get("selected_method") or "ga_plus_hybrid_local_search"
     nn_distance_km = routing_result.get("nn_distance_km")
     ga_distance_km = routing_result.get("ga_distance_km")
     nn_duration_min = (
@@ -96,6 +105,16 @@ def _build_route_optimization_evidence(
     baseline_objective_cost = routing_result.get("nn_objective_cost")
     ga_objective_cost = routing_result.get("ga_objective_cost")
     selected_objective_cost = routing_result.get("selected_objective_cost")
+    pre_local_search_objective_cost = routing_result.get("pre_local_search_objective_cost")
+    local_search_stats = routing_result.get("local_search_stats") or {}
+    local_search_improvement = _safe_float(local_search_stats.get("objective_improvement"))
+
+    if local_search_improvement > 1e-9:
+        selection_reason = "hybrid_local_search_improved_candidate"
+    elif selected_method.startswith("nearest_neighbor"):
+        selection_reason = "nearest_neighbor_candidate_has_lower_objective_cost"
+    else:
+        selection_reason = "ga_candidate_has_lower_or_equal_objective_cost"
 
     return {
         "selected_method": selected_method,
@@ -115,15 +134,19 @@ def _build_route_optimization_evidence(
         "ga_distance_km": round(_safe_float(ga_distance_km), 2) if ga_distance_km is not None else None,
         "ga_duration_min": _safe_int(ga_duration_min) if ga_duration_min is not None else None,
         "ga_objective_cost": round(_safe_float(ga_objective_cost), 4) if ga_objective_cost is not None else None,
+        "pre_local_search_method": routing_result.get("pre_local_search_method"),
+        "pre_local_search_objective_cost": round(_safe_float(pre_local_search_objective_cost), 4) if pre_local_search_objective_cost is not None else None,
+        "local_search_objective_improvement": round(local_search_improvement, 4),
+        "local_search_stats": {
+            "or_opt_moves": _safe_int(local_search_stats.get("or_opt_moves")),
+            "window_improvements": _safe_int(local_search_stats.get("window_improvements")),
+            "two_opt_improvements": _safe_int(local_search_stats.get("two_opt_improvements")),
+        },
         "selected_objective_cost": round(_safe_float(selected_objective_cost), 4) if selected_objective_cost is not None else None,
         "distance_improvement_pct": _percentage_improvement(nn_distance_km, selected_matrix_distance_km),
         "duration_improvement_pct": _percentage_improvement(nn_duration_min, selected_matrix_duration_min),
         "supports_candidate_comparison": nn_distance_km is not None and selected_method is not None,
-        "selection_reason": (
-            "nearest_neighbor_candidate_has_lower_objective_cost"
-            if selected_method == "nearest_neighbor_2opt_fallback"
-            else "ga_candidate_has_lower_or_equal_objective_cost"
-        ),
+        "selection_reason": selection_reason,
     }
 
 
@@ -193,6 +216,14 @@ def create_optimization_run(service_date: str, trigger_type: str, job_codes: lis
                     "ga_generations": GA_GENERATIONS,
                     "ga_mutation_rate": GA_MUTATION_RATE,
                     "average_speed_kmph": AVERAGE_SPEED_KMPH,
+                    "capacity_hard_limit_pct": 100,
+                    "capacity_soft_target_pct": ASSIGNMENT_GA_CAPACITY_SOFT_TARGET * 100,
+                    "max_route_duration_min": ASSIGNMENT_GA_MAX_ROUTE_DURATION_MIN,
+                    "max_cluster_radius_km": ASSIGNMENT_GA_MAX_CLUSTER_RADIUS_KM,
+                    "vehicle_dispatch_cost_min": ASSIGNMENT_GA_VEHICLE_COST_MIN,
+                    "small_cluster_max_jobs": MIN_CLUSTER_JOBS,
+                    "cluster_marker_method": "pickup_medoid",
+                    "algorithm_version": OPTIMIZATION_ALGORITHM_VERSION,
                 },
             }
         )
@@ -254,6 +285,14 @@ def create_optimization_run(service_date: str, trigger_type: str, job_codes: lis
             "ga_generations": GA_GENERATIONS,
             "ga_mutation_rate": GA_MUTATION_RATE,
             "average_speed_kmph": AVERAGE_SPEED_KMPH,
+            "capacity_hard_limit_pct": 100,
+            "capacity_soft_target_pct": ASSIGNMENT_GA_CAPACITY_SOFT_TARGET * 100,
+            "max_route_duration_min": ASSIGNMENT_GA_MAX_ROUTE_DURATION_MIN,
+            "max_cluster_radius_km": ASSIGNMENT_GA_MAX_CLUSTER_RADIUS_KM,
+            "vehicle_dispatch_cost_min": ASSIGNMENT_GA_VEHICLE_COST_MIN,
+            "small_cluster_max_jobs": MIN_CLUSTER_JOBS,
+            "cluster_marker_method": "pickup_medoid",
+            "algorithm_version": OPTIMIZATION_ALGORITHM_VERSION,
         },
         "queued_task": None,
         "worker_started_at": None,
@@ -294,7 +333,7 @@ def _generate_clusters_for_run_sync(run_id: str):
         )
 
     clusters = run_kmeans_clustering(jobs=jobs, vehicles=vehicles, run_id=run_id)
-    clusters = refine_clusters_for_balance(clusters, run_id)
+    clusters = refine_clusters_for_balance(clusters, run_id, vehicles)
 
     (
         supabase_admin.table("routes")
@@ -358,6 +397,26 @@ def _generate_clusters_for_run_sync(run_id: str):
             "config_snapshot_json": run.get("config_snapshot"),
         },
     )
+    used_vehicle_codes = {cluster.get("vehicle_code") for cluster in clusters}
+    cluster_decisions = [
+        {
+            "cluster_code": cluster.get("cluster_code"),
+            "total_jobs": cluster.get("total_jobs"),
+            "total_bag_count": cluster.get("total_bag_count"),
+            "vehicle_code": cluster.get("vehicle_code"),
+            "vehicle_capacity_bag": cluster.get("vehicle_capacity_bag"),
+            "capacity_usage_pct": cluster.get("estimated_capacity_usage"),
+            "capacity_band": cluster.get("capacity_band"),
+            "estimated_route_duration_min": cluster.get("estimated_route_duration_min"),
+            "cluster_radius_km": cluster.get("avg_cluster_radius_km"),
+            "small_cluster_decision": cluster.get("small_cluster_decision") or (
+                {"decision": "not_a_small_cluster"}
+                if not 0 < cluster.get("total_jobs", 0) <= MIN_CLUSTER_JOBS
+                else {"decision": "retained", "reason": ["audit_unavailable"]}
+            ),
+        }
+        for cluster in clusters
+    ]
     _insert_audit_log(
         db_run_id,
         "clusters_generated",
@@ -365,6 +424,20 @@ def _generate_clusters_for_run_sync(run_id: str):
         {
             "total_clusters": len(clusters),
             "total_jobs": len(jobs),
+            "used_vehicle_count": len(used_vehicle_codes),
+            "idle_vehicle_codes": [
+                vehicle.get("vehicle_code")
+                for vehicle in vehicles
+                if vehicle.get("vehicle_code") not in used_vehicle_codes
+            ],
+            "constraints": {
+                "capacity_hard_limit_pct": 100,
+                "capacity_soft_target_pct": ASSIGNMENT_GA_CAPACITY_SOFT_TARGET * 100,
+                "max_route_duration_min": ASSIGNMENT_GA_MAX_ROUTE_DURATION_MIN,
+                "max_cluster_radius_km": ASSIGNMENT_GA_MAX_CLUSTER_RADIUS_KM,
+                "small_cluster_max_jobs": MIN_CLUSTER_JOBS,
+            },
+            "cluster_decisions": cluster_decisions,
         },
     )
 
@@ -393,6 +466,16 @@ def _generate_clusters_for_run_sync(run_id: str):
             2,
         ),
         "overloaded_clusters": sum(1 for cluster in clusters if cluster["estimated_capacity_usage"] > 100),
+        "over_duration_clusters": sum(
+            1
+            for cluster in clusters
+            if cluster.get("estimated_route_duration_min", 0) > ASSIGNMENT_GA_MAX_ROUTE_DURATION_MIN
+        ),
+        "used_vehicle_count": len(used_vehicle_codes),
+        "idle_vehicle_count": max(len(vehicles) - len(used_vehicle_codes), 0),
+        "small_cluster_count": sum(
+            1 for cluster in clusters if 0 < cluster["total_jobs"] <= MIN_CLUSTER_JOBS
+        ),
     }
     clear_run_task(db_run_id)
     return deepcopy(run)
@@ -410,7 +493,11 @@ def generate_clusters_for_run(run_id: str):
             run["db_run_id"],
             run["run_id"],
             "queued",
-            extra_updates={"queued_task": "clusters", "worker_started_at": None, "worker_heartbeat_at": None},
+            extra_updates={
+                "queued_task": run["queued_task"],
+                "worker_started_at": None,
+                "worker_heartbeat_at": None,
+            },
         )
         _insert_audit_log(
             run["db_run_id"],
@@ -727,7 +814,7 @@ def _optimize_run_sync(run_id: str):
         "total_distance_km": round(sum(route["total_distance_km"] for route in routes), 1),
         "total_estimated_duration_min": sum(route["estimated_duration_min"] for route in routes),
         "total_estimated_fuel_l": round(sum(route["estimated_fuel_l"] for route in routes), 2),
-        "nn_fallback_routes": sum(1 for route in routes if route.get("routing_method") in {"nearest_neighbor_fallback", "nearest_neighbor_2opt_fallback"}),
+        "nn_fallback_routes": sum(1 for route in routes if route.get("routing_method") in {"nearest_neighbor_fallback", "nearest_neighbor_2opt_fallback", "nearest_neighbor_plus_hybrid_local_search"}),
     }
     clear_run_task(db_run_id)
     return deepcopy(run)
@@ -749,7 +836,11 @@ def optimize_run(run_id: str):
             run["run_id"],
             "optimizing",
             total_clusters=run.get("total_clusters", 0),
-            extra_updates={"queued_task": "optimize", "worker_started_at": None, "worker_heartbeat_at": None},
+            extra_updates={
+                "queued_task": run["queued_task"],
+                "worker_started_at": None,
+                "worker_heartbeat_at": None,
+            },
         )
         _insert_audit_log(
             run["db_run_id"],
@@ -906,7 +997,7 @@ def _build_cluster_summary(
     vehicle: dict,
     cluster_status: str = "adjusted",
 ):
-    centroid_latitude, centroid_longitude = _average_coordinate(jobs)
+    centroid_latitude, centroid_longitude = _medoid_coordinate(jobs)
     normalized_jobs = list(jobs)
     return {
         "cluster_id": cluster_id,
@@ -1088,7 +1179,7 @@ def _load_optimization_run_from_db(run_id: str):
         "total_distance_km": round(sum(route["total_distance_km"] for route in routes), 1),
         "total_estimated_duration_min": sum(route["estimated_duration_min"] for route in routes),
         "total_estimated_fuel_l": round(sum(route["estimated_fuel_l"] for route in routes), 2),
-        "nn_fallback_routes": sum(1 for route in routes if route.get("routing_method") in {"nearest_neighbor_fallback", "nearest_neighbor_2opt_fallback"}),
+        "nn_fallback_routes": sum(1 for route in routes if route.get("routing_method") in {"nearest_neighbor_fallback", "nearest_neighbor_2opt_fallback", "nearest_neighbor_plus_hybrid_local_search"}),
     }
     clustering_summary = {
         "method": "kmeans",
@@ -1324,7 +1415,9 @@ def adjust_cluster(cluster_id: str, action: str, vehicle_code: str | None, split
             jobs=best_orientation["primary_jobs"],
             vehicle=current_vehicle,
         )
-        secondary_centroid_latitude, secondary_centroid_longitude = _average_coordinate(best_orientation["secondary_jobs"])
+        secondary_centroid_latitude, secondary_centroid_longitude = _medoid_coordinate(
+            best_orientation["secondary_jobs"]
+        )
         existing_codes = []
         for cluster_item in target_run.get("clusters", []):
             cluster_code_text = _display_code(cluster_item.get("cluster_code"))
