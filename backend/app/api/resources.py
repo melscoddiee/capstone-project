@@ -27,6 +27,7 @@ from app.services.resource_service import (
     create_vehicle,
     get_depot_options,
     get_pickup_node_options,
+    get_vendor_provider_options,
     get_vehicle_options,
     list_depots,
     list_drivers,
@@ -190,3 +191,8 @@ def vehicle_options(user=Depends(admin_only)):
 @router.get("/options/depots")
 def depot_options(user=Depends(admin_only)):
     return {"data": get_depot_options()}
+
+
+@router.get("/options/vendor-providers")
+def vendor_provider_options(user=Depends(admin_only)):
+    return {"data": get_vendor_provider_options()}

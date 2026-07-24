@@ -7,7 +7,7 @@ from urllib.parse import quote
 import httpx
 
 from app.services.optimization.common import _haversine_distance_km, _safe_float
-from app.services.optimization.constants import AVERAGE_SPEED_KMPH
+from app.services.optimization.constants import AVERAGE_SPEED_KMPH, STOP_SERVICE_MINUTES
 
 
 ROUTE_GEOMETRY_MODE = os.getenv("ROUTE_GEOMETRY_MODE", "mock").lower()
@@ -30,6 +30,39 @@ def get_tracking_runtime_config():
         "distance_threshold_meters": DRIVER_TRACKING_DISTANCE_THRESHOLD_METERS,
         "realtime_enabled": DRIVER_TRACKING_MODE in {"lite", "live"},
         "dev_mode": DRIVER_TRACKING_MODE in {"mock", "lite"},
+    }
+
+
+def build_route_operational_breakdown(
+    total_distance_km: float | int | None,
+    estimated_duration_min: float | int | None,
+    stops: list[dict],
+):
+    total_distance = max(_safe_float(total_distance_km), 0.0)
+    total_duration = max(int(round(_safe_float(estimated_duration_min))), 0)
+    service_duration = len(stops) * STOP_SERVICE_MINUTES
+    driving_duration = max(total_duration - service_duration, 0)
+
+    distance_through_last_stop = min(
+        sum(max(_safe_float(stop.get("distance_from_prev_km")), 0.0) for stop in stops),
+        total_distance,
+    )
+    travel_through_last_stop = min(
+        sum(max(int(round(_safe_float(stop.get("travel_time_from_prev_min")))), 0) for stop in stops),
+        driving_duration,
+    )
+
+    return {
+        "total_stops": len(stops),
+        "distance_through_last_stop_km": round(distance_through_last_stop, 1),
+        "return_to_depot_distance_km": round(max(total_distance - distance_through_last_stop, 0.0), 1),
+        "total_route_distance_km": round(total_distance, 1),
+        "travel_through_last_stop_duration_min": travel_through_last_stop,
+        "return_to_depot_duration_min": max(driving_duration - travel_through_last_stop, 0),
+        "driving_duration_min": driving_duration,
+        "service_duration_min": service_duration,
+        "service_minutes_per_stop": STOP_SERVICE_MINUTES,
+        "total_estimated_duration_min": total_duration,
     }
 
 

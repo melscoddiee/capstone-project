@@ -62,6 +62,7 @@ class VehicleCreate(StrictResourceModel):
     capacity_bag: int = Field(..., ge=0, le=100000)
     plate_number: str | None = Field(default=None, max_length=50)
     depot_id: UUID
+    vendor_id: UUID | None = None
     status: VehicleStatus = "available"
     fuel_type: str | None = Field(default=None, max_length=50)
     fuel_efficiency_kmpl: float | None = Field(default=None, ge=0, le=1000)
@@ -75,6 +76,7 @@ class VehicleUpdate(StrictResourceModel):
     capacity_bag: int | None = Field(default=None, ge=0, le=100000)
     plate_number: str | None = Field(default=None, max_length=50)
     depot_id: UUID | None = None
+    vendor_id: UUID | None = None
     status: VehicleStatus | None = None
     fuel_type: str | None = Field(default=None, max_length=50)
     fuel_efficiency_kmpl: float | None = Field(default=None, ge=0, le=1000)

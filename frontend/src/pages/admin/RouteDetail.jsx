@@ -279,10 +279,12 @@ export default function RouteDetailPage() {
     const stops = routeDetail?.stops || []
     const totalLegDistance = stops.reduce((sum, stop) => sum + (Number(stop.distance_from_prev_km) || 0), 0)
     const totalTravelTime = stops.reduce((sum, stop) => sum + (Number(stop.travel_time_from_prev_min) || 0), 0)
+    const breakdown = routeDetail?.operational_breakdown || null
     return {
       totalStops: stops.length,
       totalLegDistance: totalLegDistance.toFixed(1),
       totalTravelTime,
+      breakdown,
     }
   }, [routeDetail])
 
@@ -365,7 +367,7 @@ export default function RouteDetailPage() {
         driverName: routeDetail?.driver_name || null,
         stopCount,
         totalDistanceKm: routeDetail?.total_distance_km ?? Number(routeMetrics.totalLegDistance || 0),
-        totalTravelMinutes: routeDetail?.total_duration_min ?? routeMetrics.totalTravelTime ?? 0,
+        totalTravelMinutes: routeDetail?.estimated_duration_min ?? routeMetrics.totalTravelTime ?? 0,
         driverRecommendationCount: driverRecommendations.length,
         nextRecommendedStep,
       },
@@ -966,19 +968,50 @@ export default function RouteDetailPage() {
 
             <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
               <h2 className="text-xl font-semibold text-slate-900 dark:text-white">{t("route_detail.operational_snapshot", "Operational Snapshot")}</h2>
-              <div className="mt-4 space-y-3">
-                <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4 dark:border-slate-700/70 dark:bg-slate-950">
-                  <p className="text-sm text-slate-500 dark:text-slate-400">{t("route_detail.total_stops", "Total Stops")}</p>
-                  <p className="mt-1 text-lg font-semibold text-slate-900 dark:text-white">{routeMetrics.totalStops}</p>
+              {/* <p className="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">
+                {t("route_detail.operational_snapshot_help", "See how depot travel and stop service time form the route totals.")}
+              </p> */}
+              <div className="mt-4 space-y-4">
+                <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700/70">
+                  <div className="bg-slate-50 px-4 py-3 dark:bg-slate-900">
+                    <p className="text-sm font-semibold text-slate-900 dark:text-white">{t("route_detail.distance_breakdown", "Distance Breakdown")}</p>
+                  </div>
+                  {[
+                    [t("route_detail.through_last_stop", "Depot through last stop"), routeMetrics.breakdown ? `${routeMetrics.breakdown.distance_through_last_stop_km} km` : "-"],
+                    [t("route_detail.return_to_depot", "Return to depot"), routeMetrics.breakdown ? `${routeMetrics.breakdown.return_to_depot_distance_km} km` : "-"],
+                    [t("route_detail.full_route", "Full route"), routeMetrics.breakdown ? `${routeMetrics.breakdown.total_route_distance_km} km` : "-", true],
+                  ].map(([label, value, emphasized]) => (
+                    <div key={label} className="flex items-center justify-between gap-4 border-t border-slate-200 px-4 py-3 text-sm dark:border-slate-700/70">
+                      <span className="text-slate-500 dark:text-slate-400">{label}</span>
+                      <strong className={emphasized ? "text-base text-slate-950 dark:text-white" : "text-slate-900 dark:text-slate-100"}>{value}</strong>
+                    </div>
+                  ))}
                 </div>
-                <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4 dark:border-slate-700/70 dark:bg-slate-950">
-                  <p className="text-sm text-slate-500 dark:text-slate-400">{t("route_detail.visible_inter_stop_distance", "Visible Inter-stop Distance")}</p>
-                  <p className="mt-1 text-lg font-semibold text-slate-900 dark:text-white">{routeMetrics.totalLegDistance} km</p>
+
+                <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700/70">
+                  <div className="bg-slate-50 px-4 py-3 dark:bg-slate-900">
+                    <p className="text-sm font-semibold text-slate-900 dark:text-white">{t("route_detail.duration_breakdown", "Duration Breakdown")}</p>
+                  </div>
+                  {[
+                    [t("route_detail.driving_through_last_stop", "Driving through last stop"), routeMetrics.breakdown ? minutesToText(routeMetrics.breakdown.travel_through_last_stop_duration_min, language) : "-"],
+                    [t("route_detail.return_to_depot", "Return to depot"), routeMetrics.breakdown ? minutesToText(routeMetrics.breakdown.return_to_depot_duration_min, language) : "-"],
+                    [t("route_detail.service_time", "Service time"), routeMetrics.breakdown ? minutesToText(routeMetrics.breakdown.service_duration_min, language) : "-"],
+                    [t("route_detail.total_estimated_duration", "Total estimated duration"), routeMetrics.breakdown ? minutesToText(routeMetrics.breakdown.total_estimated_duration_min, language) : "-", true],
+                  ].map(([label, value, emphasized]) => (
+                    <div key={label} className="flex items-center justify-between gap-4 border-t border-slate-200 px-4 py-3 text-sm dark:border-slate-700/70">
+                      <span className="text-slate-500 dark:text-slate-400">{label}</span>
+                      <strong className={emphasized ? "text-base text-slate-950 dark:text-white" : "text-slate-900 dark:text-slate-100"}>{value}</strong>
+                    </div>
+                  ))}
                 </div>
-                <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4 dark:border-slate-700/70 dark:bg-slate-950">
-                  <p className="text-sm text-slate-500 dark:text-slate-400">{t("route_detail.travel_time_between_stops", "Travel Time Between Stops")}</p>
-                  <p className="mt-1 text-lg font-semibold text-slate-900 dark:text-white">{minutesToText(routeMetrics.totalTravelTime, language)}</p>
-                </div>
+
+                <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">
+                  {routeMetrics.breakdown
+                    ? t("route_detail.service_time_formula", "Service time: {stops} stops × {minutes} minutes.")
+                        .replace("{stops}", routeMetrics.breakdown.total_stops)
+                        .replace("{minutes}", routeMetrics.breakdown.service_minutes_per_stop)
+                    : t("route_detail.breakdown_unavailable", "Breakdown is unavailable for this route.")}
+                </p>
               </div>
             </div>
 

@@ -31,7 +31,7 @@ const initialForm = {
   service_area: "Kuta Utara",
   latitude: "",
   longitude: "",
-  non_organic_package: "medium_40l",
+  non_organic_package: "none",
   organic_package: "none",
   pickup_day: "monday",
   pickup_day_preferences: ["monday"],
@@ -40,11 +40,6 @@ const initialForm = {
   subscription_months: "6",
   custom_subscription_months: "",
   preferred_start_date: "",
-  referral_code: "",
-  discovery_source: "website",
-  tax_invoice_required: false,
-  tax_information: "",
-  interest_reason: "",
   additional_note: "",
 }
 
@@ -67,109 +62,38 @@ const pickupDayOptions = [
 
 const packageCatalog = [
   {
-    code: "non_organic_30l",
-    title: "Non-organic 30L",
-    subtitle: "2 color-coded bins",
+    code: "non_organic_m",
+    title: "Non-organic Set M",
+    subtitle: "1 red M bin + 1 green M bin",
     price: "Rp 150.000 / month",
     pickup: "1x / week",
     wasteType: "non_organic",
     formValue: "medium_40l",
-    capacity: "1 set, size M",
-    demand: 2,
     priceIdr: 150000,
     available: true,
   },
   {
-    code: "non_organic_60l",
-    title: "Non-organic 60L",
-    subtitle: "2 color-coded bins",
+    code: "non_organic_l",
+    title: "Non-organic Set L",
+    subtitle: "1 red L bin + 1 green L bin",
     price: "Rp 175.000 / month",
     pickup: "1x / week",
     wasteType: "non_organic",
     formValue: "large_120l",
-    capacity: "1 set, size L",
-    demand: 4,
     priceIdr: 175000,
     available: true,
   },
   {
-    code: "non_organic_200l",
-    title: "Non-organic 200L",
-    subtitle: "2 color-coded bins",
+    code: "non_organic_xl",
+    title: "Non-organic Set XL",
+    subtitle: "1 black XL bin",
     price: "Rp 295.000 / month",
     pickup: "1x / week",
     wasteType: "non_organic",
     formValue: "extra_large_200l",
-    capacity: "1 set, size XL",
-    demand: 12,
     priceIdr: 295000,
     available: true,
     note: "Bin price excluded",
-  },
-  {
-    code: "organic_30l",
-    title: "Organic 30L",
-    subtitle: "Organic bucket",
-    price: "Rp 150.000 / month",
-    pickup: "3x / week",
-    wasteType: "organic",
-    formValue: "bucket_1",
-    capacity: "Organic bucket",
-    demand: "review",
-    priceIdr: 150000,
-    available: true,
-  },
-  {
-    code: "organic_40l",
-    title: "Organic 40L",
-    subtitle: "Organic bucket",
-    price: "Rp 300.000 / month",
-    pickup: "3x / week",
-    wasteType: "organic",
-    formValue: "bucket_2",
-    capacity: "Organic bucket",
-    demand: "review",
-    priceIdr: 300000,
-    available: true,
-  },
-  {
-    code: "organic_60l",
-    title: "Organic 60L",
-    subtitle: "Organic bucket",
-    price: "Rp 450.000 / month",
-    pickup: "3x / week",
-    wasteType: "organic",
-    formValue: "bucket_3",
-    capacity: "Organic bucket",
-    demand: "review",
-    priceIdr: 450000,
-    available: true,
-  },
-  {
-    code: "organic_80l",
-    title: "Organic 80L",
-    subtitle: "Organic bucket",
-    price: "Rp 600.000 / month",
-    pickup: "3x / week",
-    wasteType: "organic",
-    formValue: "bucket_4",
-    capacity: "Organic bucket",
-    demand: "review",
-    priceIdr: 600000,
-    available: true,
-  },
-  {
-    code: "organic_100l",
-    title: "Organic 100L",
-    subtitle: "Organic bucket",
-    price: "Rp 750.000 / month",
-    pickup: "3x / week",
-    wasteType: "organic",
-    formValue: "bucket_5",
-    capacity: "Organic bucket",
-    demand: "review",
-    priceIdr: 750000,
-    available: true,
   },
 ]
 
@@ -178,17 +102,6 @@ const subscriptionOptions = [
   ["9", "9 months"],
   ["12", "12 months"],
   ["custom", "Custom duration"],
-]
-
-const sourceOptions = [
-  ["referral", "Referral"],
-  ["instagram", "Instagram"],
-  ["facebook", "Facebook"],
-  ["truck", "Waste collection truck"],
-  ["school_poster", "Poster at school"],
-  ["website", "Website"],
-  ["event", "Event"],
-  ["other", "Other"],
 ]
 
 const baliTestLocation = {
@@ -261,9 +174,7 @@ function inputErrorClass() {
 function selectedPackageCodes(form) {
   const codes = []
   const nonOrganic = packageCatalog.find((item) => item.wasteType === "non_organic" && item.formValue === form.non_organic_package)
-  const organic = packageCatalog.find((item) => item.wasteType === "organic" && item.formValue === form.organic_package)
   if (nonOrganic) codes.push(nonOrganic.code)
-  if (organic) codes.push(organic.code)
   return codes
 }
 
@@ -292,12 +203,6 @@ function formatDateTime(value) {
 
 function formatReadable(value) {
   return String(value || "-").replace(/_/g, " ")
-}
-
-function isOrganicEligible(form) {
-  const village = String(form.village || "").trim().toLowerCase()
-  const district = String(form.district || "").trim().toLowerCase()
-  return village === "canggu" || district === "ubud"
 }
 
 function isBaliCoordinate(latitude, longitude) {
@@ -375,9 +280,7 @@ export default function ServiceRegistration() {
       form.pickup_day_preferences.length === Number(form.frequency_per_week) &&
       Number(form.subscription_months) >= 6 &&
       Number(form.subscription_months) <= 36 &&
-      (form.non_organic_package !== "none" || form.organic_package !== "none") &&
-      (form.customer_type !== "business" || form.business_name.trim()) &&
-      (!form.tax_invoice_required || form.tax_information.trim())
+      form.non_organic_package !== "none"
     )
   }, [form])
 
@@ -434,26 +337,15 @@ export default function ServiceRegistration() {
 
   function togglePackage(packageItem) {
     setForm((current) => {
-      if (packageItem.wasteType === "non_organic") {
-        const isSelected = current.non_organic_package === packageItem.formValue
-        const frequency = current.organic_package !== "none" ? "3" : "1"
-        const pickupDays = normalizePickupDays(current.pickup_day_preferences, Number(frequency))
-        return {
-          ...current,
-          non_organic_package: isSelected ? "none" : packageItem.formValue,
-          frequency_per_week: frequency,
-          pickup_day_preferences: pickupDays,
-          pickup_day: pickupDays[0] || "monday",
-        }
-      }
-
-      const isSelected = current.organic_package === packageItem.formValue
-      const frequency = isSelected ? "1" : "3"
-      const pickupDays = normalizePickupDays(current.pickup_day_preferences, Number(frequency))
+      const isSelected = current.non_organic_package === packageItem.formValue
+      const pickupDays = normalizePickupDays(current.pickup_day_preferences, 1)
       return {
         ...current,
-        organic_package: isSelected ? "none" : packageItem.formValue,
-        frequency_per_week: frequency,
+        customer_type: "household",
+        business_name: "",
+        non_organic_package: isSelected ? "none" : packageItem.formValue,
+        organic_package: "none",
+        frequency_per_week: "1",
         pickup_day_preferences: pickupDays,
         pickup_day: pickupDays[0] || "monday",
       }
@@ -526,7 +418,7 @@ export default function ServiceRegistration() {
     }
   }
 
-  function useCurrentLocation() {
+  function detectCurrentLocation() {
     setError("")
 
     if (!navigator.geolocation) {
@@ -552,7 +444,7 @@ export default function ServiceRegistration() {
         applyReverseGeocode(latitude, longitude).finally(() => setLocationLoading(false))
       },
       () => {
-        setError(t("customer.service.err_geo_denied", "Unable to get your location. Please allow location access or complete the address manually."))
+        setError(t("customer.service.err_geo_denied", "Unable to get your location. Enable location access in your browser, then try again."))
         setLocationLoading(false)
       },
       { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
@@ -580,6 +472,9 @@ export default function ServiceRegistration() {
       delete submitForm.custom_subscription_months
       const payload = {
         ...submitForm,
+        customer_type: "household",
+        business_name: null,
+        organic_package: "none",
         address: [form.address, form.address_note ? `Note: ${form.address_note}` : ""].filter(Boolean).join("\n"),
         service_area: form.service_area || form.district,
         pickup_day: form.pickup_day_preferences[0] || form.pickup_day,
@@ -587,7 +482,7 @@ export default function ServiceRegistration() {
         subscription_months: Number(form.subscription_months),
         latitude: Number(form.latitude),
         longitude: Number(form.longitude),
-        frequency_per_week: Number(form.frequency_per_week),
+        frequency_per_week: 1,
         preferred_start_date: form.preferred_start_date || null,
       }
       const response = user
@@ -651,10 +546,6 @@ export default function ServiceRegistration() {
   const subscriptionSubtotal = monthlySubtotal * subscriptionMonths
   const vatAmount = Math.round(subscriptionSubtotal * 0.11)
   const paymentTotal = subscriptionSubtotal + vatAmount
-  const selectedDemand = selectedPackages
-    .filter((item) => item.wasteType === "non_organic" && Number.isFinite(item.demand))
-    .reduce((total, item) => total + Number(item.demand), 0)
-  const organicSelected = form.organic_package !== "none"
   const locationCaptured = isBaliCoordinate(form.latitude, form.longitude)
   const cityOptions = Object.keys(baliServiceAreas)
   const districtOptions = baliServiceAreas[form.city_regency] || []
@@ -678,10 +569,7 @@ export default function ServiceRegistration() {
   const existingNonOrganicPlan = packageCatalog.find(
     (item) => item.wasteType === "non_organic" && item.formValue === existingApplication?.non_organic_package
   )
-  const existingOrganicPlan = packageCatalog.find(
-    (item) => item.wasteType === "organic" && item.formValue === existingApplication?.organic_package
-  )
-  const existingPlanNames = [existingNonOrganicPlan?.title, existingOrganicPlan?.title].filter(Boolean)
+  const existingPlanNames = [existingNonOrganicPlan?.title].filter(Boolean)
   const existingPickupDays = Array.isArray(existingApplication?.pickup_day_preferences) && existingApplication.pickup_day_preferences.length
     ? existingApplication.pickup_day_preferences
     : [existingApplication?.pickup_day].filter(Boolean)
@@ -694,8 +582,6 @@ export default function ServiceRegistration() {
     selectedPickupDays.length !== requiredPickupDays ? "pickup day count does not match frequency" : "",
     customDurationInvalid || subscriptionMonths < 6 || subscriptionMonths > 36 ? "subscription duration must be 6-36 months" : "",
     selectedPackages.length === 0 ? "no package selected" : "",
-    form.customer_type === "business" && !form.business_name.trim() ? "business name missing" : "",
-    form.tax_invoice_required && !form.tax_information.trim() ? "tax information missing" : "",
   ].filter(Boolean)
   useRegisterPageSnapshot({
     pageState: {
@@ -967,17 +853,10 @@ export default function ServiceRegistration() {
                 <Field label={t("customer.service.phone", "Whatsapp phone number")} required>
                   <input className={inputClass()} value={form.phone} onChange={(event) => updateField("phone", event.target.value)} />
                 </Field>
-                <Field label={t("customer.service.customer_type", "Customer type")} required>
-                  <Select value={form.customer_type} onChange={(event) => updateField("customer_type", event.target.value)}>
-                    <option value="household">{t("customer.service.type_household", "Household")}</option>
-                    <option value="business">{t("customer.service.type_business", "Business")}</option>
-                  </Select>
-                </Field>
-                {form.customer_type === "business" ? (
-                  <Field label={t("customer.service.business_name", "Business name")} required full>
-                    <input className={inputClass()} value={form.business_name} onChange={(event) => updateField("business_name", event.target.value)} />
-                  </Field>
-                ) : null}
+                <div className="rounded-2xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-800 dark:border-teal-400/20 dark:bg-teal-500/10 dark:text-teal-100">
+                  <p className="font-bold">{t("customer.service.household_scope", "Household service")}</p>
+                  <p className="mt-1">{t("customer.service.household_scope_desc", "This registration is currently available for household non-organic pickup only.")}</p>
+                </div>
               </div>
             </section>
 
@@ -1016,13 +895,15 @@ export default function ServiceRegistration() {
                 <div className="md:col-span-2">
                   <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-950/70 lg:flex-row lg:items-center lg:justify-between">
                     <div>
-                      <p className="text-sm font-bold text-slate-800 dark:text-white">{t("customer.service.pickup_point", "Pickup point")}</p>
+                      <p className="text-sm font-bold text-slate-800 dark:text-white">
+                        {t("customer.service.pickup_point", "Pickup point")} <span className="text-rose-500">*</span>
+                      </p>
                       <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                        {locationCaptured ? t("customer.service.pickup_point_captured", "Location captured for routing and pickup scheduling.") : t("customer.service.pickup_point_prompt", "Use current location to capture the exact pickup point.")}
+                        {locationCaptured ? t("customer.service.pickup_point_captured", "Location captured for routing and pickup scheduling.") : t("customer.service.pickup_point_prompt", "Required: tap Use Current Location before continuing to payment.")}
                       </p>
                     </div>
                     <div className="flex flex-col gap-2 sm:flex-row">
-                      <button type="button" onClick={useCurrentLocation} disabled={locationLoading} className="rounded-2xl border border-teal-500 px-5 py-3 text-sm font-bold text-teal-700 transition hover:bg-teal-50 disabled:cursor-wait disabled:opacity-60 dark:text-teal-200 dark:hover:bg-teal-500/10">
+                      <button type="button" onClick={detectCurrentLocation} disabled={locationLoading} className="rounded-2xl border border-teal-500 px-5 py-3 text-sm font-bold text-teal-700 transition hover:bg-teal-50 disabled:cursor-wait disabled:opacity-60 dark:text-teal-200 dark:hover:bg-teal-500/10">
                         {locationLoading ? t("customer.service.detecting", "Detecting...") : locationCaptured ? t("customer.service.update_location", "Update Location") : t("customer.service.use_current_location", "Use Current Location")}
                       </button>
                       {canUseTestLocation ? (
@@ -1044,7 +925,6 @@ export default function ServiceRegistration() {
               <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
                 {packageCatalog.map((packageItem) => {
                   const selected = selectedCodes.includes(packageItem.code)
-                  const organicReview = packageItem.wasteType === "organic" && !isOrganicEligible(form)
                   return (
                     <button
                       key={packageItem.code}
@@ -1060,7 +940,7 @@ export default function ServiceRegistration() {
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <p className={`text-sm font-bold ${selected ? "text-white" : "text-slate-900 dark:text-white"}`}>{packageItem.title}</p>
-                          <p className={`mt-1 text-xs font-semibold uppercase tracking-[0.14em] ${selected ? "text-teal-50" : "text-teal-700 dark:text-teal-300"}`}>{packageItem.wasteType === "organic" ? t("customer.service.waste_organic", "Organic") : t("customer.service.waste_non_organic", "Non-organic")}</p>
+                          <p className={`mt-1 text-xs font-semibold uppercase tracking-[0.14em] ${selected ? "text-teal-50" : "text-teal-700 dark:text-teal-300"}`}>{t("customer.service.waste_non_organic", "Non-organic")}</p>
                         </div>
                         <span className={`mt-1 h-4 w-4 rounded-full border ${selected ? "border-teal-100 bg-teal-200/70 shadow-[0_0_0_4px_rgba(255,255,255,0.16)]" : "border-slate-300 dark:border-slate-600"}`} />
                       </div>
@@ -1070,11 +950,7 @@ export default function ServiceRegistration() {
                         <p>{packageItem.pickup}</p>
                       </div>
                       <p className={`mt-3 text-xs ${selected ? "font-semibold text-teal-50/90" : "text-slate-500 dark:text-slate-400"}`}>
-                        {packageItem.wasteType === "non_organic"
-                          ? t("customer.service.pkg_demand", "{capacity} -> demand {demand}", { capacity: packageItem.capacity, demand: packageItem.demand })
-                          : organicReview
-                            ? t("customer.service.pkg_review_outside", "Operational review required outside Canggu/Ubud")
-                            : t("customer.service.pkg_review_route", "Organic route review required")}
+                        {t("customer.service.pkg_load_auto", "Operational load is calculated automatically for route planning.")}
                       </p>
                       {packageItem.note ? <p className={`mt-2 text-xs font-semibold ${selected ? "text-amber-50" : "text-amber-600 dark:text-amber-300"}`}>{packageItem.note}</p> : null}
                     </button>
@@ -1161,24 +1037,14 @@ export default function ServiceRegistration() {
                 <Field label={t("customer.service.preferred_start_date", "Preferred start date")}>
                   <input type="date" className={inputClass()} value={form.preferred_start_date} onChange={(event) => updateField("preferred_start_date", event.target.value)} />
                 </Field>
-                <Field label={t("customer.service.discovery", "Where did you find us?")}>
-                  <Select value={form.discovery_source || ""} onChange={(event) => updateField("discovery_source", event.target.value)}>
-                    {sourceOptions.map(([value]) => <option key={value} value={value}>{t(`customer.service.src_${value}`, value)}</option>)}
-                  </Select>
-                </Field>
               </div>
               <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600 dark:border-slate-700 dark:bg-slate-950/70 dark:text-slate-300">
                 <p className="font-bold text-slate-800 dark:text-white">{t("customer.service.package_rules", "Package rules")}</p>
                 <div className="mt-2 grid gap-2 md:grid-cols-3">
                   <span>{t("customer.service.rule_min", "Minimum subscription: 6 months")}</span>
                   <span>{t("customer.service.rule_vat", "Price excludes 11% VAT")}</span>
-                  <span>{selectedDemand ? t("customer.service.rule_demand", "Routing demand: {demand}", { demand: selectedDemand }) : t("customer.service.rule_organic_review", "Organic service needs review")}</span>
+                  <span>{t("customer.service.rule_scope", "Scope: household non-organic pickup")}</span>
                 </div>
-                {organicSelected ? (
-                  <p className="mt-3 text-amber-600 dark:text-amber-300">
-                    {t("customer.service.organic_notice", "Organic service follows the website rule: currently available around Canggu and Ubud, so it will be reviewed before activation.")}
-                  </p>
-                ) : null}
               </div>
             </section>
 
@@ -1229,25 +1095,8 @@ export default function ServiceRegistration() {
             </section>
 
             <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-slate-900/70">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white">{t("customer.service.additional_info", "Additional Information")}</h2>
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">{t("customer.service.additional_info", "Notes")}</h2>
               <div className="mt-4 grid gap-4 md:grid-cols-2">
-                <Field label={t("customer.service.referral_code", "Referral code")}>
-                  <input className={inputClass()} value={form.referral_code} onChange={(event) => updateField("referral_code", event.target.value)} />
-                </Field>
-                <Field label={t("customer.service.tax_invoice", "Tax invoice")}>
-                  <div className="flex h-[46px] items-center gap-3 rounded-xl border border-slate-200 px-4 dark:border-white/10">
-                    <input type="checkbox" checked={form.tax_invoice_required} onChange={(event) => updateField("tax_invoice_required", event.target.checked)} />
-                    <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">{t("customer.service.tax_invoice_checkbox", "I need a tax invoice")}</span>
-                  </div>
-                </Field>
-                {form.tax_invoice_required ? (
-                  <Field label={t("customer.service.tax_information", "Tax information")} required full>
-                    <textarea className={`${inputClass()} min-h-24 resize-y`} value={form.tax_information} onChange={(event) => updateField("tax_information", event.target.value)} />
-                  </Field>
-                ) : null}
-                <Field label={t("customer.service.interest_reason", "Why are you interested?")} full>
-                  <textarea className={`${inputClass()} min-h-24 resize-y`} value={form.interest_reason} onChange={(event) => updateField("interest_reason", event.target.value)} />
-                </Field>
                 <Field label={t("customer.service.other_notes", "Other notes")} full>
                   <textarea className={`${inputClass()} min-h-24 resize-y`} value={form.additional_note} onChange={(event) => updateField("additional_note", event.target.value)} />
                 </Field>

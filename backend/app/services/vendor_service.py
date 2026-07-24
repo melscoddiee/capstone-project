@@ -5,7 +5,7 @@ from uuid import UUID
 
 import bcrypt
 from fastapi import HTTPException, status
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.profile_cache import invalidate_profile_cache
@@ -125,6 +125,111 @@ def _sync_vendor_review_state(
 
     supabase_admin.table("profiles").update(payload).eq("id", user_id).execute()
     invalidate_profile_cache(user_id)
+
+
+def _parse_profile_timestamp(value: str | None) -> datetime | None:
+    if not value:
+        return None
+
+    try:
+        return datetime.fromisoformat(str(value).replace("Z", "+00:00")).replace(tzinfo=None)
+    except ValueError:
+        return None
+
+
+def _fetch_vendor_account_profiles() -> list[dict]:
+    profiles_by_id: dict[str, dict] = {}
+
+    for column_name in ("requested_role", "role"):
+        response = (
+            supabase_admin.table("profiles")
+            .select("id,username,full_name,email,phone,role,requested_role,status,review_note,reviewed_by,reviewed_at,created_at")
+            .eq(column_name, "vendor")
+            .execute()
+        )
+
+        for profile in response.data or []:
+            profile_id = profile.get("id")
+            if profile_id:
+                profiles_by_id[profile_id] = profile
+
+    return list(profiles_by_id.values())
+
+
+def _vendor_status_from_profile_status(profile_status: str | None) -> str:
+    normalized_status = str(profile_status or "").strip().lower()
+    if normalized_status == "approved":
+        return "approved"
+    if normalized_status == "rejected":
+        return "rejected"
+    if normalized_status in {"on_hold", "send_back", "revision_requested"}:
+        return "on_hold"
+    return "pending"
+
+
+def _sync_vendor_accounts_from_profiles(db: Session) -> None:
+    profiles = _fetch_vendor_account_profiles()
+    if not profiles:
+        return
+
+    existing_vendors = _vendor_query(db).all()
+    vendor_by_user_id = {
+        str(vendor.user_id): vendor
+        for vendor in existing_vendors
+        if vendor.user_id
+    }
+    vendor_by_email = {
+        str(vendor.email).lower(): vendor
+        for vendor in existing_vendors
+        if vendor.email
+    }
+    changed = False
+
+    for profile in profiles:
+        profile_id = str(profile.get("id") or "")
+        if not profile_id:
+            continue
+
+        email = str(profile.get("email") or f"{profile_id}@vendor.local").strip().lower()
+        vendor = vendor_by_user_id.get(profile_id) or vendor_by_email.get(email)
+        profile_status = str(profile.get("status") or "").strip().lower()
+        vendor_status = _vendor_status_from_profile_status(profile_status)
+
+        if vendor:
+            if not vendor.user_id:
+                vendor.user_id = profile_id
+                changed = True
+            if not vendor.email and email:
+                vendor.email = email
+                changed = True
+            if not vendor.phone or vendor.phone == "-":
+                vendor.phone = profile.get("phone") or "-"
+                changed = True
+            if profile_status in {"submitted", "draft"} and not getattr(vendor, "submitted_for_review_at", None):
+                vendor.submitted_for_review_at = _parse_profile_timestamp(profile.get("created_at")) or datetime.utcnow()
+                changed = True
+            continue
+
+        vendor = Vendor(
+            user_id=profile_id,
+            name=profile.get("full_name") or profile.get("username") or "Vendor",
+            status=vendor_status,
+            email=email,
+            phone=profile.get("phone") or "-",
+            password_hash="managed-by-existing-auth",
+            is_active=False,
+            review_note=profile.get("review_note"),
+            reviewed_by=profile.get("reviewed_by"),
+            reviewed_at=_parse_profile_timestamp(profile.get("reviewed_at")),
+            submitted_for_review_at=_parse_profile_timestamp(profile.get("created_at")) or datetime.utcnow(),
+        )
+        db.add(vendor)
+        vendor_by_user_id[profile_id] = vendor
+        vendor_by_email[email] = vendor
+        changed = True
+
+    if changed:
+        db.commit()
 
 
 def _normalize_document_type(document_type: str) -> str:
@@ -387,6 +492,17 @@ def _derive_selection_state(vendor: Vendor, validation_state: dict) -> dict:
         recommendation = "Not recommended"
         risk_probability = max(risk_probability, 0.67)
         risk_label = "high" if risk_probability >= 0.67 else risk_label
+    elif vendor.selection_status:
+        # Manual procurement decisions must override the model-derived
+        # recommendation. The Random Forest result remains useful for risk,
+        # but it should not flip a vendor back from Selected to Backup after an
+        # admin has explicitly changed the decision.
+        selection_status = vendor.selection_status
+        recommendation = vendor.selection_recommendation or {
+            "preferred": "Selected for operation",
+            "consider_with_caution": "Backup vendor",
+            "not_recommended": "Not selected",
+        }[selection_status]
 
     return {
         "qualification_status": vendor.qualification_status or qualification_status,
@@ -1225,10 +1341,29 @@ def list_vendor_profiles(
     page_size: int = 20,
     qualified_only: bool = False,
     selected_only: bool = False,
+    review_queue: bool = False,
 ) -> dict:
+    _sync_vendor_accounts_from_profiles(db)
     query = _vendor_query(db)
     if status_filter:
         query = query.filter(Vendor.status == status_filter)
+
+    if review_queue and not qualified_only and not selected_only:
+        # Stage 1 should stay focused on submissions that still need a review
+        # decision from the vendor portal. Seeded benchmark rows do not submit
+        # through onboarding, so they stay out of the default demo/review queue.
+        # Once a vendor is approved as qualified/qualified with note, it moves
+        # to Stage 2 (Ranking & Recommendation) and drops out of the default
+        # review queue while remaining searchable through explicit filters and
+        # detail URLs.
+        query = query.filter(
+            Vendor.submitted_for_review_at.isnot(None),
+            or_(
+                Vendor.status != "approved",
+                Vendor.qualification_status.is_(None),
+                ~Vendor.qualification_status.in_(("qualified", "qualified_with_note")),
+            )
+        )
 
     if qualified_only:
         # Used by the Ranking & Recommendation page so it does not paginate

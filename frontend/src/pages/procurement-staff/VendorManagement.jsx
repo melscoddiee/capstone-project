@@ -22,7 +22,7 @@ import DashboardIcon from "../../components/layout/DashboardIcon"
 import ProcurementLayout from "../../components/layout/ProcurementLayout"
 import { useRegisterPageSnapshot } from "../../hooks/usePageSnapshot"
 import { usePreferences } from "../../hooks/usePreferences"
-import { getVendorDashboardSummary, listAllVendors, listVendorsPage } from "../../lib/vendorsApi"
+import { listAllVendors, listVendorsPage } from "../../lib/vendorsApi"
 
 const VENDOR_PAGE_SIZE = 20
 
@@ -30,7 +30,7 @@ export default function VendorManagement() {
   const navigate = useNavigate()
   const { language, t } = usePreferences()
   const [vendors, setVendors] = useState([])
-  const [summaryData, setSummaryData] = useState(null)
+  const [queueSummaryVendors, setQueueSummaryVendors] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [pageData, setPageData] = useState(null)
@@ -71,13 +71,22 @@ export default function VendorManagement() {
         return
       }
 
-      const data = await listVendorsPage({
-        page: targetPage,
-        pageSize: 20,
-        search: search.trim() || undefined,
-      })
+      const [data, queueItems] = await Promise.all([
+        listVendorsPage({
+          page: targetPage,
+          pageSize: 20,
+          search: search.trim() || undefined,
+          reviewQueue: true,
+        }),
+        listAllVendors({
+          pageSize: 100,
+          search: search.trim() || undefined,
+          reviewQueue: true,
+        }),
+      ])
       setPageData(data)
       setVendors(data.items || [])
+      setQueueSummaryVendors(queueItems)
     } catch (nextError) {
       setError(nextError.message)
       setPageData(null)
@@ -87,15 +96,6 @@ export default function VendorManagement() {
     }
   }, [hasGlobalFilter, page, search])
 
-  const loadSummary = useCallback(async () => {
-    try {
-      const globalData = await getVendorDashboardSummary()
-      setSummaryData(globalData)
-    } catch {
-      setSummaryData(null)
-    }
-  }, [])
-
   useEffect(() => {
     const timeoutId = setTimeout(() => {
       void loadVendors(page)
@@ -104,24 +104,8 @@ export default function VendorManagement() {
   }, [loadVendors, page])
 
   useEffect(() => {
-    void loadSummary()
-  }, [loadSummary])
-
-  useEffect(() => {
     setPage(1)
   }, [documentFilter, endDateFilter, qualificationFilter, search, startDateFilter])
-
-  const summary = useMemo(() => {
-    const vendorSummary = summaryData?.vendors || {}
-    return {
-      total: vendorSummary.total ?? 0,
-      approved: vendorSummary.approved ?? 0,
-      pending: vendorSummary.pending ?? 0,
-      onHold: vendorSummary.on_hold ?? 0,
-      rejected: vendorSummary.rejected ?? 0,
-      verified: vendorSummary.documents_approved ?? 0,
-    }
-  }, [summaryData])
 
   const filteredVendors = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase()
@@ -149,6 +133,17 @@ export default function VendorManagement() {
       return matchesQualification && matchesDocument && matchesStartDate && matchesEndDate && matchesSearch
     })
   }, [documentFilter, endDateFilter, qualificationFilter, search, startDateFilter, vendors])
+  const summary = useMemo(() => {
+    const summarySource = hasGlobalFilter ? filteredVendors : queueSummaryVendors
+    return {
+      total: hasGlobalFilter ? filteredVendors.length : pageData?.total ?? queueSummaryVendors.length,
+      approved: summarySource.filter((vendor) => vendor.ready_for_selection || ["qualified", "qualified_with_note"].includes(vendor.qualification_status)).length,
+      pending: summarySource.filter((vendor) => vendor.status === "pending").length,
+      onHold: summarySource.filter((vendor) => ["on_hold", "revision_requested"].includes(vendor.status)).length,
+      rejected: summarySource.filter((vendor) => vendor.status === "rejected").length,
+      verified: summarySource.filter((vendor) => vendor.documents_approved).length,
+    }
+  }, [filteredVendors, hasGlobalFilter, pageData?.total, queueSummaryVendors])
   const activeFilterCount = [
     qualificationFilter !== "all",
     documentFilter !== "all",
@@ -179,6 +174,7 @@ export default function VendorManagement() {
       "Filter document state",
       "Filter created date range",
       "Open vendor detail",
+      "Open Ranking & Recommendation for qualified vendors",
     ],
     summaryCards: [
       { label: "Total Vendors", value: summary.total },
@@ -190,6 +186,7 @@ export default function VendorManagement() {
     pageData: {
       readyForEvaluation: summary.verified,
       readinessBlockers: reviewBlockers,
+      defaultQueue: "excludes vendors already approved as qualified or qualified with note",
       filters: { search: search.trim(), qualificationFilter, documentFilter, startDateFilter, endDateFilter },
       nextRecommendedStep: reviewBlockers[0] || "Open vendor detail before publishing qualification decision",
     },
@@ -201,7 +198,7 @@ export default function VendorManagement() {
         <ApprovalPageHeader
           eyebrow="Vendor Review"
           title="Vendor review queue"
-          description="Validate vendor profiles and documents, then decide whether each vendor is qualified for the selection shortlist."
+          description="Validate vendor profiles and documents, then move qualified vendors into Ranking & Recommendation."
           action={
             <button
               type="button"
@@ -351,7 +348,7 @@ export default function VendorManagement() {
           {loading ? (
             <ApprovalLoadingState
               message="Loading vendor review queue..."
-              detail={hasGlobalFilter ? "Checking matching vendors across the review dataset." : "Preparing the current vendor page."}
+              detail={hasGlobalFilter ? "Checking matching vendors across the review dataset." : "Preparing vendors that still need a qualification decision."}
             />
           ) : displayedVendors.length ? (
             <>
@@ -481,7 +478,9 @@ export default function VendorManagement() {
             </>
           ) : (
             <div className="px-4 py-12 text-center text-sm text-slate-500 dark:text-slate-400">
-              {t("vendor.management.empty", "No vendors match the selected review filters.")}
+              {hasGlobalFilter
+                ? t("vendor.management.empty", "No vendors match the selected review filters.")
+                : t("vendor.management.empty_review_queue", "No vendors are waiting for review. Qualified vendors are available in Ranking & Recommendation.")}
             </div>
           )}
         </ApprovalTableCard>

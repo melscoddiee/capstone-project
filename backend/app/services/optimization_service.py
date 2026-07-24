@@ -53,7 +53,11 @@ from app.services.optimization.constants import (
     OPTIMIZATION_ALGORITHM_VERSION,
     STOP_SERVICE_MINUTES,
 )
-from app.services.route_runtime import build_navigation_url, build_route_geometry
+from app.services.route_runtime import (
+    build_navigation_url,
+    build_route_geometry,
+    build_route_operational_breakdown,
+)
 from app.services.optimization.state import ACTIVE_RUN_STATUSES, _OPTIMIZATION_STATUS, _ROUTES, _RUNS
 from app.services.optimization.worker import clear_run_task, queue_run_task, run_queued_optimization_jobs_once
 
@@ -1566,7 +1570,13 @@ def adjust_cluster(cluster_id: str, action: str, vehicle_code: str | None, split
 def get_route_detail(route_id: str):
     route = _ROUTES.get(route_id)
     if route and all(stop.get("stop_id") for stop in route.get("stops", [])):
-        return deepcopy(route)
+        route_detail = deepcopy(route)
+        route_detail["operational_breakdown"] = build_route_operational_breakdown(
+            route_detail.get("total_distance_km"),
+            route_detail.get("estimated_duration_min"),
+            route_detail.get("stops", []),
+        )
+        return route_detail
 
     response = _execute_with_retry(
         lambda: (
@@ -1751,6 +1761,11 @@ def get_route_detail(route_id: str):
         "estimated_duration_min": _safe_int(route_record.get("estimated_duration_min")),
         "estimated_fuel_l": _safe_float(route_record.get("estimated_fuel_l")),
         "stops": stops,
+        "operational_breakdown": build_route_operational_breakdown(
+            route_record.get("total_distance_km"),
+            route_record.get("estimated_duration_min"),
+            stops,
+        ),
         "routing_method": "ga",
         "route_path": rendered_route_path,
         "route_geometry": route_geometry,

@@ -218,6 +218,7 @@ def list_vendor_profiles_route(
     ready: bool | None = Query(default=None),
     qualified_only: bool = Query(default=False, alias="qualified_only"),
     selected_only: bool = Query(default=False, alias="selected_only"),
+    review_queue: bool = Query(default=False, alias="review_queue"),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
     db: Session = Depends(get_db),
@@ -232,6 +233,7 @@ def list_vendor_profiles_route(
         page_size,
         qualified_only=qualified_only,
         selected_only=selected_only,
+        review_queue=review_queue,
     )
 
 

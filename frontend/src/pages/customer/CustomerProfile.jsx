@@ -13,9 +13,9 @@ import { customerMenu } from "./customerNavigation"
 const CUSTOMER_TEST_SUPPORT_EMAIL = "customer-testing@wastecollection.test"
 
 const PACKAGE_LABELS = {
-  medium_40l: "Medium 40L",
-  large_120l: "Large 120L",
-  extra_large_200l: "Extra Large 200L",
+  medium_40l: "Non-organic Set M",
+  large_120l: "Non-organic Set L",
+  extra_large_200l: "Non-organic Set XL",
   bucket_1: "Organic 30L",
   bucket_2: "Organic 40L",
   bucket_3: "Organic 60L",
@@ -457,7 +457,7 @@ export default function CustomerProfile() {
                     <InfoRow label={t("customer.profile.label.business_name", "Business name")} value={application.business_name} />
                     <InfoRow label={t("customer.profile.label.phone", "Phone")} value={application.phone} />
                     <InfoRow label={t("customer.profile.label.service_type", "Service type")} value={formatLabel(application.service_type)} />
-                    <InfoRow label={t("customer.profile.label.package", "Package")} value={[application.non_organic_package, application.organic_package].filter((item) => item && item !== "none").map(formatLabel).join(" + ")} />
+                    <InfoRow label={t("customer.profile.label.package", "Package")} value={[application.non_organic_package, application.organic_package].filter((item) => item && item !== "none").map(formatPackageName).join(" + ")} />
                   </dl>
                 ) : (
                   <div className="rounded-2xl border border-dashed border-teal-300 bg-teal-50 p-6 text-sm leading-6 text-teal-800 dark:border-teal-500/30 dark:bg-teal-500/10 dark:text-teal-100">

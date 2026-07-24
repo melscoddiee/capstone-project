@@ -4,8 +4,8 @@ from typing import Literal
 from pydantic import BaseModel, EmailStr, Field, root_validator, validator
 
 
-CustomerType = Literal["household", "business"]
-NonOrganicPackage = Literal["none", "medium_40l", "large_120l", "extra_large_200l", "already_subscribed", "other"]
+CustomerType = Literal["household"]
+NonOrganicPackage = Literal["none", "medium_40l", "large_120l", "extra_large_200l"]
 OrganicPackage = Literal["none", "bucket_1", "bucket_2", "bucket_3", "bucket_4", "bucket_5", "other"]
 PickupDay = Literal["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 DiscoverySource = Literal[
@@ -63,14 +63,14 @@ class ServiceApplicationCreate(BaseModel):
         if values.get("latitude") == 0 and values.get("longitude") == 0:
             raise ValueError("latitude and longitude cannot both be 0")
 
-        if values.get("customer_type") == "business" and not values.get("business_name"):
-            raise ValueError("business_name is required for business customers")
-
         if values.get("tax_invoice_required") and not values.get("tax_information"):
             raise ValueError("tax_information is required when tax_invoice_required is true")
 
-        if values.get("non_organic_package") == "none" and values.get("organic_package") == "none":
-            raise ValueError("at least one service package must be selected")
+        if values.get("non_organic_package") == "none":
+            raise ValueError("a non-organic service package must be selected")
+
+        if values.get("organic_package") != "none":
+            raise ValueError("organic service is outside the current household registration scope")
 
         preferences = values.get("pickup_day_preferences") or [values.get("pickup_day")]
         unique_preferences = list(dict.fromkeys(preferences))

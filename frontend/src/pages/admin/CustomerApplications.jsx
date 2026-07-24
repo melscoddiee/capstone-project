@@ -17,9 +17,9 @@ import {
 
 const PACKAGE_LABELS = {
   none: "None",
-  medium_40l: "Non-organic 30L",
-  large_120l: "Non-organic 60L",
-  extra_large_200l: "Non-organic 200L",
+  medium_40l: "Non-organic Set M",
+  large_120l: "Non-organic Set L",
+  extra_large_200l: "Non-organic Set XL",
   bucket_1: "Organic 30L",
   bucket_2: "Organic 40L",
   bucket_3: "Organic 60L",

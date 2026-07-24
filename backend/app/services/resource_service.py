@@ -77,6 +77,21 @@ def _fetch_all_rows(table_name: str, select_query: str = "*", order_by: str | No
     return rows
 
 
+def _fetch_vehicle_rows_with_provider(select_query: str = "*", order_by: str | None = None):
+    try:
+        return _fetch_all_rows("vehicles", select_query, order_by=order_by)
+    except Exception as error:
+        if "vendor_id" not in str(error):
+            raise
+        fallback_select = ",".join(
+            part.strip()
+            for part in select_query.split(",")
+            if part.strip() and part.strip() != "vendor_id"
+        ) or "*"
+        rows = _fetch_all_rows("vehicles", fallback_select, order_by=order_by)
+        return [{**row, "vendor_id": None} for row in rows]
+
+
 def _get_single_row(table_name: str, row_id: str):
     query = (
         supabase_admin.table(table_name)
@@ -277,15 +292,31 @@ def list_vehicles():
     vehicles = _fetch_all_rows("vehicles", order_by="vehicle_code")
     depots = _fetch_all_rows("depots", "id,depot_code,name")
     depot_map = {item["id"]: item for item in depots}
+    vendor_ids = sorted({item.get("vendor_id") for item in vehicles if item.get("vendor_id")})
+    vendors = (
+        _fetch_all_rows(
+            "vendors",
+            "id,name,company_name,status,qualification_status,selection_status",
+            order_by="company_name",
+        )
+        if vendor_ids
+        else []
+    )
+    vendor_map = {item["id"]: item for item in vendors}
 
     serialized = []
     for item in vehicles:
         depot = depot_map.get(item.get("depot_id"))
+        vendor = vendor_map.get(item.get("vendor_id"))
+        vendor_name = (vendor.get("company_name") or vendor.get("name")) if vendor else None
         serialized.append(
             {
                 **item,
                 "depot_name": depot["name"] if depot else "-",
                 "depot_code_ref": depot["depot_code"] if depot else "-",
+                "vendor_provider_name": vendor_name or "-",
+                "vendor_provider_status": vendor.get("status") if vendor else None,
+                "vendor_provider_selection_status": vendor.get("selection_status") if vendor else None,
             }
         )
 
@@ -316,8 +347,15 @@ def list_drivers(reference_date: str | None = None):
     )
 
     drivers = sync_driver_master_records()
-    vehicles = _fetch_all_rows("vehicles", "id,vehicle_code")
-    vehicle_map = {item["id"]: item["vehicle_code"] for item in vehicles}
+    vehicles = _fetch_vehicle_rows_with_provider("id,vehicle_code,vendor_id")
+    vehicle_map = {item["id"]: item for item in vehicles}
+    driver_vendor_ids = sorted({item.get("vendor_id") for item in vehicles if item.get("vendor_id")})
+    driver_vendors = (
+        _fetch_all_rows("vendors", "id,name,company_name", order_by="company_name")
+        if driver_vendor_ids
+        else []
+    )
+    driver_vendor_map = {item["id"]: item for item in driver_vendors}
 
     today = _normalize_date_filter(reference_date) or _operational_today_iso()
     try:
@@ -345,6 +383,9 @@ def list_drivers(reference_date: str | None = None):
 
     enriched = []
     for item in drivers:
+        default_vehicle = vehicle_map.get(item.get("default_vehicle_id"), {})
+        default_vendor = driver_vendor_map.get(default_vehicle.get("vendor_id"))
+        default_vendor_name = (default_vendor.get("company_name") or default_vendor.get("name")) if default_vendor else None
         driver_workload = workload.get(item.get("id"), {})
         active_route_count = driver_workload.get("active_route_count", 0)
         today_route_count = driver_workload.get("date_route_count", 0)
@@ -354,7 +395,8 @@ def list_drivers(reference_date: str | None = None):
         enriched.append(
             {
                 **item,
-                "default_vehicle_code": vehicle_map.get(item.get("default_vehicle_id"), "-"),
+                "default_vehicle_code": default_vehicle.get("vehicle_code") or "-",
+                "vendor_provider_name": default_vendor_name or "-",
                 "availability_date": today,
                 "active_route_count": active_route_count,
                 "selected_date_active_route_count": selected_date_active_route_count,
@@ -469,3 +511,26 @@ def get_vehicle_options():
 def get_depot_options():
     rows = _fetch_all_rows("depots", "id,depot_code,name", order_by="depot_code")
     return [{"value": item["id"], "label": f"{item['depot_code']} - {item['name']}"} for item in rows]
+
+
+def get_vendor_provider_options():
+    rows = _fetch_all_rows(
+        "vendors",
+        "id,name,company_name,status,qualification_status,selection_status",
+        order_by="company_name",
+    )
+    eligible_rows = [
+        item
+        for item in rows
+        if item.get("status") == "approved"
+        or item.get("qualification_status") in {"qualified", "qualified_with_note"}
+        or item.get("selection_status") in {"preferred", "backup"}
+    ]
+
+    return [
+        {
+            "value": item["id"],
+            "label": item.get("company_name") or item.get("name") or str(item["id"]),
+        }
+        for item in eligible_rows
+    ]

@@ -115,3 +115,8 @@ export async function getDepotOptions() {
   const response = await api.get("/resources/options/depots")
   return unwrap(response)
 }
+
+export async function getVendorProviderOptions() {
+  const response = await api.get("/resources/options/vendor-providers")
+  return unwrap(response)
+}

@@ -19,6 +19,47 @@ import {
   rejectVendorDocument,
 } from "../../lib/vendorsApi"
 
+function isReadyForSelectionStage(vendor) {
+  return (
+    vendor?.status === "approved" &&
+    ["qualified", "qualified_with_note"].includes(vendor?.qualification_status)
+  )
+}
+
+function StageTransferPanel({ vendor, onOpenRanking }) {
+  const { t } = usePreferences()
+
+  return (
+    <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-emerald-900 shadow-sm dark:border-emerald-300/60 dark:bg-emerald-400/10 dark:text-emerald-100">
+      <p className="text-xs font-semibold uppercase tracking-wide">
+        {t("procurement.vendor_detail.stage_two_ready", "Moved to Stage 2")}
+      </p>
+      <h3 className="mt-2 text-lg font-semibold">
+        {t("procurement.vendor_detail.ranking_ready_title", "Ready for Ranking & Recommendation")}
+      </h3>
+      <p className="mt-2 text-sm leading-6">
+        {t(
+          "procurement.vendor_detail.ranking_ready_desc",
+          "This vendor is already qualified and no longer appears in the default Vendor Review queue. Continue selection from the ranking workspace."
+        )}
+      </p>
+      <div className="mt-4 rounded-lg border border-emerald-200 bg-white/70 px-3 py-2 text-sm dark:border-emerald-300/40 dark:bg-slate-950/30">
+        <span className="font-semibold">
+          {t("procurement.vendor_detail.current_recommendation", "Current recommendation")}:
+        </span>{" "}
+        {vendor.selection_recommendation || t("vendor.selection_recommendation.pending", "Pending")}
+      </div>
+      <button
+        type="button"
+        onClick={onOpenRanking}
+        className="mt-4 inline-flex h-11 w-full items-center justify-center rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white transition hover:bg-emerald-700 dark:bg-emerald-300 dark:text-slate-950 dark:hover:bg-emerald-200"
+      >
+        {t("procurement.vendor_detail.open_ranking", "Open Ranking & Recommendation")}
+      </button>
+    </div>
+  )
+}
+
 export default function ProcurementVendorDetail() {
   const { t } = usePreferences()
   const navigate = useNavigate()
@@ -28,6 +69,7 @@ export default function ProcurementVendorDetail() {
   const [error, setError] = useState("")
   const [actionBusy, setActionBusy] = useState("")
   const approvalReadiness = vendor ? getVendorApprovalReadiness(vendor) : null
+  const readyForSelectionStage = isReadyForSelectionStage(vendor)
 
   const loadVendor = useCallback(async (targetVendorId = vendorId) => {
     if (!targetVendorId) {
@@ -96,6 +138,10 @@ export default function ProcurementVendorDetail() {
 
     try {
       await reviewVendor(vendorId, payload)
+      if (["accept", "accept_with_note"].includes(payload.action)) {
+        navigate("/procurement/recommendations")
+        return
+      }
       await loadVendor()
     } catch (nextError) {
       setError(nextError.message)
@@ -133,7 +179,9 @@ export default function ProcurementVendorDetail() {
           <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
             <div className="min-w-0">
               <p className="text-sm font-semibold uppercase tracking-wide text-teal-600 dark:text-teal-300">
-                {t("procurement.vendor_detail.eyebrow", "Vendor Review")}
+                {readyForSelectionStage
+                  ? t("procurement.vendor_detail.stage_two_eyebrow", "Ranking & Recommendation")
+                  : t("procurement.vendor_detail.eyebrow", "Vendor Review")}
               </p>
               <div className="mt-3">
                 <h1 className="text-2xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-3xl">
@@ -165,15 +213,28 @@ export default function ProcurementVendorDetail() {
             <div className="flex flex-wrap items-center gap-3 xl:justify-end">
               <div
                 className={`rounded-lg border px-3 py-2 text-sm font-semibold ${
-                  approvalReadiness?.isReadyForApproval
+                  readyForSelectionStage
+                    ? "border-emerald-300 bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 dark:bg-transparent dark:text-emerald-100 dark:ring-emerald-300/70"
+                    : approvalReadiness?.isReadyForApproval
                     ? "border-emerald-300 bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 dark:bg-transparent dark:text-emerald-100 dark:ring-emerald-300/70"
                     : "border-amber-300 bg-amber-50 text-amber-700 ring-1 ring-amber-200 dark:bg-transparent dark:text-amber-100 dark:ring-amber-300/70"
                 }`}
               >
-                {approvalReadiness?.isReadyForApproval
+                {readyForSelectionStage
+                  ? t("procurement.vendor_detail.ready_for_ranking", "Ready for ranking")
+                  : approvalReadiness?.isReadyForApproval
                   ? t("procurement.vendor_detail.ready_for_approval", "Ready to qualify")
                   : t("procurement.vendor_detail.waiting_complete_package", "Waiting for complete package")}
               </div>
+              {readyForSelectionStage ? (
+                <button
+                  type="button"
+                  onClick={() => navigate("/procurement/recommendations")}
+                  className="inline-flex h-10 items-center justify-center rounded-lg border border-emerald-300 bg-emerald-50 px-4 text-sm font-semibold text-emerald-700 ring-1 ring-emerald-200 transition hover:bg-emerald-100 dark:bg-transparent dark:text-emerald-100 dark:ring-emerald-300/70 dark:hover:bg-emerald-400/10"
+                >
+                  {t("procurement.vendor_detail.open_ranking_short", "Ranking")}
+                </button>
+              ) : null}
               <button
                 type="button"
                 onClick={() => navigate("/procurement/vendors")}
@@ -208,27 +269,34 @@ export default function ProcurementVendorDetail() {
             vendor={vendor}
             actionBusy={actionBusy}
             reviewActions={
-              <ApprovalDecisionBar
-                title={t("procurement.vendor_detail.decision", "Decision")}
-                description={t("procurement.vendor_detail.decision_desc", "Decide whether this vendor is qualified for the selection shortlist. Document revision stays in this review flow.")}
-                disabled={!vendor || actionBusy.startsWith(`${vendorId}:`)}
-                acceptDisabled={!approvalReadiness?.isReadyForApproval}
-                acceptHelper={t("procurement.vendor_detail.approve_helper", "Qualify is available after profile, required uploads, and verification are complete. Use Qualified with Note only for conditional cases.")}
-                labels={{
-                  accept: t("procurement.vendor_detail.approve", "Qualify"),
-                  acceptWithNote: t("procurement.vendor_detail.qualify_with_note", "Qualify with Note"),
-                  send_back: t("procurement.vendor_detail.send_back", "Send Back"),
-                  reject: t("procurement.vendor_detail.reject", "Disqualify"),
-                  acceptWithNoteReason: t("procurement.vendor_detail.qualify_note_reason", "Qualification note"),
-                  sendBackReason: t("procurement.vendor_detail.send_back_reason", "Reason for send back"),
-                  rejectReason: t("procurement.vendor_detail.reject_reason", "Reason for disqualification"),
-                  reasonPlaceholder: t("procurement.vendor_detail.reason_placeholder", "Write the message that will be shared with the vendor"),
-                  save: t("procurement.vendor_detail.save_message", "Save Message"),
-                  fieldLabel: t("procurement.vendor_detail.message", "Message"),
-                }}
-                layout="stacked"
-                onAction={handleReviewVendor}
-              />
+              readyForSelectionStage ? (
+                <StageTransferPanel
+                  vendor={vendor}
+                  onOpenRanking={() => navigate("/procurement/recommendations")}
+                />
+              ) : (
+                <ApprovalDecisionBar
+                  title={t("procurement.vendor_detail.decision", "Decision")}
+                  description={t("procurement.vendor_detail.decision_desc", "Decide whether this vendor is qualified for the selection shortlist. Document revision stays in this review flow.")}
+                  disabled={!vendor || actionBusy.startsWith(`${vendorId}:`)}
+                  acceptDisabled={!approvalReadiness?.isReadyForApproval}
+                  acceptHelper={t("procurement.vendor_detail.approve_helper", "Qualify is available after profile, required uploads, and verification are complete. Use Qualified with Note only for conditional cases.")}
+                  labels={{
+                    accept: t("procurement.vendor_detail.approve", "Qualify"),
+                    acceptWithNote: t("procurement.vendor_detail.qualify_with_note", "Qualify with Note"),
+                    send_back: t("procurement.vendor_detail.send_back", "Send Back"),
+                    reject: t("procurement.vendor_detail.reject", "Disqualify"),
+                    acceptWithNoteReason: t("procurement.vendor_detail.qualify_note_reason", "Qualification note"),
+                    sendBackReason: t("procurement.vendor_detail.send_back_reason", "Reason for send back"),
+                    rejectReason: t("procurement.vendor_detail.reject_reason", "Reason for disqualification"),
+                    reasonPlaceholder: t("procurement.vendor_detail.reason_placeholder", "Write the message that will be shared with the vendor"),
+                    save: t("procurement.vendor_detail.save_message", "Save Message"),
+                    fieldLabel: t("procurement.vendor_detail.message", "Message"),
+                  }}
+                  layout="stacked"
+                  onAction={handleReviewVendor}
+                />
+              )
             }
             onVerifyDocument={handleVerifyDocument}
             onRejectDocument={handleRejectDocument}

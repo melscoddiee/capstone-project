@@ -137,6 +137,19 @@ class RouteStopDetail(BaseModel):
     stop_status: str
 
 
+class RouteOperationalBreakdown(BaseModel):
+    total_stops: int
+    distance_through_last_stop_km: float
+    return_to_depot_distance_km: float
+    total_route_distance_km: float
+    travel_through_last_stop_duration_min: int
+    return_to_depot_duration_min: int
+    driving_duration_min: int
+    service_duration_min: int
+    service_minutes_per_stop: int
+    total_estimated_duration_min: int
+
+
 class RouteDetail(BaseModel):
     route_id: str
     route_code: str
@@ -149,3 +162,4 @@ class RouteDetail(BaseModel):
     estimated_duration_min: int
     estimated_fuel_l: float
     stops: list[RouteStopDetail]
+    operational_breakdown: RouteOperationalBreakdown

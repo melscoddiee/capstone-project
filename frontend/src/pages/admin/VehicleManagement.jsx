@@ -4,6 +4,7 @@ import { usePreferences } from "../../hooks/usePreferences"
 import {
   createVehicle,
   getDepotOptions,
+  getVendorProviderOptions,
   getVehicles,
   toggleVehicleActive,
   updateVehicle,
@@ -29,6 +30,7 @@ export default function VehicleManagementPage() {
 
   const loadContext = useCallback(async () => ({
     depotOptions: await getDepotOptions(),
+    vendorProviderOptions: await getVendorProviderOptions(),
   }), [])
 
   return (
@@ -70,6 +72,7 @@ export default function VehicleManagementPage() {
         { label: "Plate Number", accessor: "plate_number" },
         { label: "Depot ID", accessor: "depot_id", muted: true },
         { label: "Depot", accessor: "depot_name" },
+        { label: "Vendor Provider", accessor: "vendor_provider_name" },
         { label: t("route_opt.status", "Status"), accessor: "status", type: "status" },
         { label: "Fuel Type", accessor: "fuel_type" },
         { label: "Fuel Efficiency", accessor: (row) => row.fuel_efficiency_kmpl ?? "-" },
@@ -90,6 +93,13 @@ export default function VehicleManagementPage() {
         { name: "capacity_bag", label: "Capacity Bag", type: "number", required: true, placeholder: "190" },
         { name: "plate_number", label: "Plate Number", placeholder: "B-1000" },
         { name: "depot_id", label: "Depot", type: "select", required: true, optionsKey: "depotOptions" },
+        {
+          name: "vendor_id",
+          label: "Vendor Provider",
+          type: "select",
+          optionsKey: "vendorProviderOptions",
+          helpText: "Optional bridge from procurement vendor selection to operational fleet.",
+        },
         { name: "status", label: t("route_opt.status", "Status"), type: "select", required: true, options: vehicleStatusOptions, defaultValue: "available" },
         { name: "fuel_type", label: "Fuel Type", placeholder: "diesel" },
         { name: "fuel_efficiency_kmpl", label: "Fuel Efficiency KM/L", type: "number", placeholder: "8" },

@@ -32,6 +32,7 @@
   }
 
   .vendor-role-mobile-shell .role-mobile-header {
+    z-index: 80 !important;
     border-bottom-color: var(--vendor-mobile-border) !important;
     background: color-mix(in srgb, var(--vendor-mobile-bg) 90%, transparent) !important;
   }
@@ -133,6 +134,7 @@
   .vendor-mobile-card,
   .vendor-mobile-alert,
   .vendor-mobile-loading {
+    scroll-margin-top: calc(env(safe-area-inset-top) + 5.25rem);
     border: 1px solid var(--vendor-mobile-border) !important;
     border-radius: 1.25rem !important;
     background: var(--vendor-mobile-surface) !important;

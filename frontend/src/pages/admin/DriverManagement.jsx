@@ -119,6 +119,8 @@ export default function DriverManagementPage() {
         { label: t("resource.availability", "Ketersediaan"), accessor: renderAvailability },
         { label: t("resource.active_routes_now", "Active routes now"), accessor: (row) => row.active_route_count ?? 0 },
         { label: t("resource.routes_selected_date", "Selected date routes"), accessor: (row) => row.today_route_count ?? 0 },
+        { label: "Default Vehicle", accessor: "default_vehicle_code" },
+        { label: "Vendor Provider", accessor: "vendor_provider_name" },
       ]}
       formFields={[
         { name: "driver_code", label: "Driver ID", readOnly: true, placeholder: "DRV-ECO-001" },

@@ -21,23 +21,23 @@ QUERY_RETRY_DELAY_SECONDS = 0.35
 
 NON_ORGANIC_PACKAGE_CATALOG = {
     "medium_40l": {
-        "customer_label": "Non-organic 30L",
-        "container_count": 1,
+        "customer_label": "Non-organic Set M",
+        "container_count": 2,
         "container_size_type": "M",
         "capacity_equivalent_m": 2,
         "frequency_per_week": 1,
         "price_idr": 150_000,
     },
     "large_120l": {
-        "customer_label": "Non-organic 60L",
-        "container_count": 1,
+        "customer_label": "Non-organic Set L",
+        "container_count": 2,
         "container_size_type": "L",
         "capacity_equivalent_m": 4,
         "frequency_per_week": 1,
         "price_idr": 175_000,
     },
     "extra_large_200l": {
-        "customer_label": "Non-organic 200L",
+        "customer_label": "Non-organic Set XL",
         "container_count": 1,
         "container_size_type": "XL",
         "capacity_equivalent_m": 12,

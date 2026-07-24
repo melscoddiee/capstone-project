@@ -29,6 +29,12 @@ const ACTION_TONE_CLASSES = {
   },
 }
 
+const ACTION_CURRENT_LABELS = {
+  preferred: "Already selected",
+  consider_with_caution: "Already backup",
+  not_recommended: "Already not selected",
+}
+
 const RISK_FILTERS = [
   { value: "all", label: "All risk levels" },
   { value: "low", label: "Low risk" },
@@ -76,6 +82,21 @@ function getRiskTone(label) {
   if (label === "medium") return "amber"
   if (label === "high") return "rose"
   return "slate"
+}
+
+function getSelectionStatusHint(status) {
+  if (status === "preferred") return "Operational primary vendor"
+  if (status === "consider_with_caution") return "Available as backup"
+  if (status === "not_recommended") return "Selection cancelled"
+  return "Waiting selection decision"
+}
+
+function getActionTitle(option, currentStatus) {
+  if (currentStatus === option.value) return ACTION_CURRENT_LABELS[option.value] || `${option.label} (current)`
+  if (option.value === "preferred") return currentStatus ? "Move to Selected" : option.label
+  if (option.value === "consider_with_caution") return currentStatus === "preferred" ? "Move to Backup" : option.label
+  if (option.value === "not_recommended") return currentStatus ? "Cancel Selection" : option.label
+  return option.label
 }
 
 function ConfirmSelectionModal({ open, vendor, action, note, setNote, onClose, onConfirm, loading, error }) {
@@ -506,7 +527,7 @@ export default function VendorRecommendations() {
               <tbody className="divide-y divide-slate-100 text-sm text-slate-700 dark:divide-slate-700/70 dark:text-slate-300">
                 {loading ? (
                   <tr>
-                    <td className="px-3 py-12text-center text-sm text-slate-500" colSpan={9}>
+                    <td className="px-3 py-12 text-center text-sm text-slate-500" colSpan={9}>
                       <div className="flex flex-col items-center gap-2">
                         <div className="h-6 w-6 animate-spin rounded-full border-2 border-slate-300 border-t-teal-500" />
                         Loading vendor selection data...
@@ -516,7 +537,7 @@ export default function VendorRecommendations() {
                 ) : null}
                 {!loading && tableVendors.length === 0 ? (
                   <tr>
-                    <td className="px-3 py-12text-center text-sm text-slate-500" colSpan={9}>
+                    <td className="px-3 py-12 text-center text-sm text-slate-500" colSpan={9}>
                       <div className="mx-auto max-w-md space-y-2">
                         <DashboardIcon name="clipboard" className="mx-auto h-8 w-8 text-slate-300" />
                         <p className="text-base font-semibold text-slate-600 dark:text-slate-300">
@@ -535,10 +556,11 @@ export default function VendorRecommendations() {
                   const isSelected = item.selection_status === "preferred"
                   const isBackup = item.selection_status === "consider_with_caution"
                   const rowHighlight = isSelected
-                    ? "bg-emerald-50/40 dark:bg-emerald-400/5"
+                    ? "bg-emerald-50/75 shadow-[inset_4px_0_0_#10b981] dark:bg-emerald-400/10 dark:shadow-[inset_4px_0_0_rgba(52,211,153,0.75)]"
                     : isBackup
-                    ? "bg-amber-50/40 dark:bg-amber-400/5"
+                    ? "bg-amber-50/75 shadow-[inset_4px_0_0_#f59e0b] dark:bg-amber-400/10 dark:shadow-[inset_4px_0_0_rgba(251,191,36,0.75)]"
                     : ""
+                  const selectionHint = getSelectionStatusHint(item.selection_status)
                   return (
                     <tr key={item.id} className={rowHighlight}>
                       <td className="px-3 py-3.5">
@@ -548,6 +570,11 @@ export default function VendorRecommendations() {
                           <div>
                             <p className="font-semibold text-slate-900 dark:text-white">{item.company_name || item.name}</p>
                             <p className="text-xs text-slate-400">{item.email || "-"}</p>
+                            {item.selection_status ? (
+                              <p className={`mt-1 text-xs font-semibold ${isSelected ? "text-emerald-700 dark:text-emerald-200" : isBackup ? "text-amber-700 dark:text-amber-200" : "text-rose-700 dark:text-rose-200"}`}>
+                                {selectionHint}
+                              </p>
+                            ) : null}
                           </div>
                         </div>
                       </td>
@@ -577,26 +604,33 @@ export default function VendorRecommendations() {
                         />
                       </td>
                       <td className="px-3 py-3.5 whitespace-nowrap">
-                        <Badge value={formatSelectionLabel(item.selection_status)} tone={getSelectionTone(item.selection_status)} />
+                        <div className="space-y-1">
+                          <Badge value={formatSelectionLabel(item.selection_status)} tone={getSelectionTone(item.selection_status)} />
+                          <p className="text-xs font-medium text-slate-400 dark:text-slate-500">{selectionHint}</p>
+                        </div>
                       </td>
                       <td className="px-3 py-4">
                         <div className="flex items-center gap-1">
                           {ACTION_OPTIONS.map((option) => {
                             const isCurrent = item.selection_status === option.value
                             const toneCls = ACTION_TONE_CLASSES[option.tone] || ACTION_TONE_CLASSES.emerald
+                            const actionTitle = getActionTitle(option, item.selection_status)
                             return (
                               <button
                                 key={option.value}
                                 type="button"
-                                onClick={() => openConfirm(item, option.value)}
+                                onClick={() => {
+                                  if (!isCurrent) openConfirm(item, option.value)
+                                }}
                                 disabled={Boolean(selectionBusy)}
-                                aria-label={option.label}
-                                title={isCurrent ? `${option.label} (current)` : option.label}
-                                className={`group relative inline-flex h-8 w-8 items-center justify-center rounded-md border transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-40 ${isCurrent ? toneCls.active : toneCls.idle}`}
+                                aria-label={actionTitle}
+                                aria-pressed={isCurrent}
+                                title={actionTitle}
+                                className={`group relative inline-flex h-8 w-8 items-center justify-center rounded-md border transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-40 ${isCurrent ? `${toneCls.active} cursor-default ring-2 ring-inset ring-current/15` : toneCls.idle}`}
                               >
                                 <DashboardIcon name={option.icon} className="h-3.5 w-3.5" />
                                 <span className="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-xs font-medium text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 dark:bg-slate-700">
-                                  {option.label}
+                                  {actionTitle}
                                 </span>
                               </button>
                             )

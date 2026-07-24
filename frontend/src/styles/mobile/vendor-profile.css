@@ -34,6 +34,7 @@
   }
 
   .vendor-role-mobile-shell .role-mobile-header {
+    z-index: 80 !important;
     border-bottom-color: var(--vendor-mobile-border) !important;
     background: color-mix(in srgb, var(--vendor-mobile-bg) 90%, transparent) !important;
   }
@@ -539,6 +540,7 @@
 
   .vendor-notifications-loading,
   .vendor-notifications-error {
+    scroll-margin-top: calc(env(safe-area-inset-top) + 5.25rem);
     margin-top: 0.8rem;
     border-radius: 1.25rem !important;
   }
@@ -1186,6 +1188,7 @@
 
   .vendor-notifications-loading,
   .vendor-notifications-error {
+    scroll-margin-top: calc(env(safe-area-inset-top) + 5.25rem);
     border-radius: 0.85rem;
     padding: 1.25rem 1.5rem;
     background: #ffffff;

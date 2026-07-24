@@ -39,6 +39,24 @@ def init_driver_route_tables() -> None:
         "ALTER TABLE stop_executions ADD COLUMN IF NOT EXISTS issue_note TEXT",
         "ALTER TABLE stop_executions ADD COLUMN IF NOT EXISTS proof_photo_url TEXT",
         "ALTER TABLE issues ADD COLUMN IF NOT EXISTS evidence_photo_urls TEXT",
+        """
+        DO $$
+        BEGIN
+            IF to_regclass('public.vehicles') IS NOT NULL AND to_regclass('public.vendors') IS NOT NULL THEN
+                ALTER TABLE public.vehicles ADD COLUMN IF NOT EXISTS vendor_id uuid;
+                IF NOT EXISTS (
+                    SELECT 1
+                    FROM pg_constraint
+                    WHERE conname = 'vehicles_vendor_id_fkey'
+                ) THEN
+                    ALTER TABLE public.vehicles
+                        ADD CONSTRAINT vehicles_vendor_id_fkey
+                        FOREIGN KEY (vendor_id) REFERENCES public.vendors(id) ON DELETE SET NULL;
+                END IF;
+                CREATE INDEX IF NOT EXISTS idx_vehicles_vendor_id ON public.vehicles(vendor_id);
+            END IF;
+        END $$;
+        """,
     ]
 
     with engine.begin() as connection:
