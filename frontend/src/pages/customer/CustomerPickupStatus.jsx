@@ -465,6 +465,11 @@ export default function CustomerPickupStatus() {
               ) : null}
             </div>
           </div>
+          {canPay ? (
+            <p className="mt-4 text-sm font-medium text-amber-700 dark:text-amber-300 sm:text-right">
+              {t("customer.payment.return_to_sm4ils_tab", "After completing payment, return to the SM4ILS tab.")}
+            </p>
+          ) : null}
         </section>
 
         {error ? <NoticeBanner message={error} tone="error" onClose={() => setError("")} /> : null}

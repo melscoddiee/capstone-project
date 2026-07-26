@@ -636,7 +636,7 @@ export default function ServiceRegistration() {
             <div className="mx-auto h-10 w-10 animate-spin rounded-full border-2 border-teal-300 border-t-transparent" />
             <h2 className="mt-5 text-xl font-bold">{t("customer.service.redirect_title", "Preparing your payment")}</h2>
             <p className="mt-2 text-sm leading-6 text-slate-300">
-              {t("customer.service.redirect_desc", "You will be redirected to choose a payment method.")}
+              {t("customer.service.redirect_desc", "You will be redirected to choose a payment method. After completing payment, return to the SM4ILS tab.")}
             </p>
           </div>
         </div>
@@ -690,6 +690,11 @@ export default function ServiceRegistration() {
                 <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-500 dark:text-slate-400">
                   {t("customer.service.existing_desc", "Application {code} is already recorded. Manage your current plan and payment details here.", { code: existingApplication.application_code })}
                 </p>
+                {existingPaymentPending ? (
+                  <p className="mt-3 text-sm font-medium text-amber-700 dark:text-amber-300">
+                    {t("customer.payment.return_to_sm4ils_tab", "After completing payment, return to the SM4ILS tab.")}
+                  </p>
+                ) : null}
               </div>
               <div className="flex flex-col gap-2 sm:flex-row">
                 {existingPaymentPending ? (
@@ -1111,9 +1116,14 @@ export default function ServiceRegistration() {
           </div>
 
           <div className="flex flex-col gap-3 border-t border-slate-100 px-6 py-5 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              {t("customer.service.submit_footer", "After submitting, you will continue to the payment page.")}
-            </p>
+            <div className="space-y-1">
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                {t("customer.service.submit_footer", "After submitting, you will continue to the payment page.")}
+              </p>
+              <p className="text-sm font-medium text-amber-700 dark:text-amber-300">
+                {t("customer.payment.return_to_sm4ils_tab", "After completing payment, return to the SM4ILS tab.")}
+              </p>
+            </div>
             <button
               type="submit"
               disabled={!canSubmit || submitting || redirectingPayment}

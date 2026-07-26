@@ -28,6 +28,7 @@ const customerId = {
   "customer.profile.account_label": "Pelanggan Pengangkutan Sampah",
   "customer.profile.greeting": "Hai, {name}!",
   "customer.profile.load_failed": "Gagal memuat profil pelanggan.",
+  "customer.payment.return_to_sm4ils_tab": "Setelah pembayaran selesai, kembali ke tab SM4ILS.",
   "customer.profile.default_name": "Pelanggan",
 
   // Profile - mobile
@@ -249,7 +250,7 @@ const customerId = {
 
   // Service registration
   "customer.service.redirect_title": "Menyiapkan pembayaranmu",
-  "customer.service.redirect_desc": "Kamu akan diarahkan untuk memilih metode pembayaran.",
+  "customer.service.redirect_desc": "Kamu akan diarahkan untuk memilih metode pembayaran. Setelah pembayaran selesai, kembali ke tab SM4ILS.",
   "customer.service.brand_link": "Layanan Pengangkutan Sampah",
   "customer.service.customer_account": "Akun Pelanggan",
   "customer.service.overview_eyebrow": "Ringkasan layanan pelanggan",

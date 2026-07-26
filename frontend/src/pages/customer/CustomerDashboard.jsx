@@ -179,7 +179,10 @@ function CustomerMobileDashboard({
                 <span>
                   <DashboardIcon name="clock" className="h-7 w-7" />
                 </span>
-                <strong>{paymentLoading ? t("customer.dashboard.preparing_payment", "Preparing payment...") : t("customer.dashboard.continue_payment", "Continue Payment")}</strong>
+                <span>
+                  <strong>{paymentLoading ? t("customer.dashboard.preparing_payment", "Preparing payment...") : t("customer.dashboard.continue_payment", "Continue Payment")}</strong>
+                  <small>{t("customer.payment.return_to_sm4ils_tab", "After completing payment, return to the SM4ILS tab.")}</small>
+                </span>
                 <DashboardIcon name="chevronRight" className="h-7 w-7" />
               </button>
             ) : (
@@ -426,6 +429,11 @@ export default function CustomerDashboard() {
               ) : null}
             </div>
           </div>
+          {canContinuePayment ? (
+            <p className="mt-4 text-sm font-medium text-amber-700 dark:text-amber-300 sm:text-right">
+              {t("customer.payment.return_to_sm4ils_tab", "After completing payment, return to the SM4ILS tab.")}
+            </p>
+          ) : null}
         </div>
 
         {error ? <NoticeBanner message={error} tone="error" onClose={() => setError("")} /> : null}

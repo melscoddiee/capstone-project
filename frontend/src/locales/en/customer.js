@@ -28,6 +28,7 @@ const customerEn = {
   "customer.profile.account_label": "Waste Collection Customer",
   "customer.profile.greeting": "Hi, {name}!",
   "customer.profile.load_failed": "Failed to load customer profile.",
+  "customer.payment.return_to_sm4ils_tab": "After completing payment, return to the SM4ILS tab.",
   "customer.profile.default_name": "Customer",
 
   // Profile - mobile
@@ -249,7 +250,7 @@ const customerEn = {
 
   // Service registration
   "customer.service.redirect_title": "Preparing your payment",
-  "customer.service.redirect_desc": "You will be redirected to choose a payment method.",
+  "customer.service.redirect_desc": "You will be redirected to choose a payment method. After completing payment, return to the SM4ILS tab.",
   "customer.service.brand_link": "Waste Collection Service",
   "customer.service.customer_account": "Customer Account",
   "customer.service.overview_eyebrow": "Customer service overview",
