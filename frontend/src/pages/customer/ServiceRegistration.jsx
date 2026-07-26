@@ -115,8 +115,13 @@ const baliTestLocation = {
   longitude: "115.138519",
 }
 
-function isLocalTestingMode() {
-  return import.meta.env.DEV || ["localhost", "127.0.0.1"].includes(window.location.hostname)
+// Defense demo only: set this to false after the demo before the next production deployment.
+const enableBaliTestLocationForDefenseDemo = true
+
+function canUseBaliTestLocation() {
+  return enableBaliTestLocationForDefenseDemo
+    || import.meta.env.DEV
+    || ["localhost", "127.0.0.1"].includes(window.location.hostname)
 }
 
 function Field({ label, children, required = false, full = false }) {
@@ -231,7 +236,7 @@ export default function ServiceRegistration() {
   const [paymentLoading, setPaymentLoading] = useState(false)
   const [error, setError] = useState("")
   const [result, setResult] = useState(null)
-  const canUseTestLocation = isLocalTestingMode()
+  const canUseTestLocation = canUseBaliTestLocation()
 
   useEffect(() => {
     if (!user) return
@@ -853,10 +858,11 @@ export default function ServiceRegistration() {
                 <Field label={t("customer.service.phone", "Whatsapp phone number")} required>
                   <input className={inputClass()} value={form.phone} onChange={(event) => updateField("phone", event.target.value)} />
                 </Field>
-                <div className="rounded-2xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-800 dark:border-teal-400/20 dark:bg-teal-500/10 dark:text-teal-100">
-                  <p className="font-bold">{t("customer.service.household_scope", "Household service")}</p>
-                  <p className="mt-1">{t("customer.service.household_scope_desc", "This registration is currently available for household non-organic pickup only.")}</p>
-                </div>
+                <Field label={t("customer.service.service_type", "Service type")} required>
+                  <Select value={form.customer_type} onChange={(event) => updateField("customer_type", event.target.value)}>
+                    <option value="household">{t("customer.service.household_option", "Household")}</option>
+                  </Select>
+                </Field>
               </div>
             </section>
 
@@ -884,13 +890,13 @@ export default function ServiceRegistration() {
                   </Select>
                 </Field>
                 <Field label={t("customer.service.village", "Village")}>
-                  <input className={inputClass()} value={form.village} onChange={(event) => updateField("village", event.target.value)} placeholder={t("customer.service.village_placeholder", "Example: Canggu, Ubud, Jimbaran")} />
+                  <input className={`${inputClass()} customer-service-compact-placeholder`} value={form.village} onChange={(event) => updateField("village", event.target.value)} placeholder={t("customer.service.village_placeholder", "e.g. Canggu")} />
                 </Field>
                 <Field label={t("customer.service.full_address", "Full address")} required full>
                   <textarea className={`${inputClass()} min-h-28 resize-y`} value={form.address} onChange={(event) => updateField("address", event.target.value)} placeholder={t("customer.service.full_address_placeholder", "Road name, house number, building, landmark")} />
                 </Field>
                 <Field label={t("customer.service.address_note", "Address note")} full>
-                  <input className={inputClass()} value={form.address_note} onChange={(event) => updateField("address_note", event.target.value)} placeholder={t("customer.service.address_note_placeholder", "Example: blue gate, first house from the corner")} />
+                  <input className={`${inputClass()} customer-service-compact-placeholder`} value={form.address_note} onChange={(event) => updateField("address_note", event.target.value)} placeholder={t("customer.service.address_note_placeholder", "e.g. blue gate")} />
                 </Field>
                 <div className="md:col-span-2">
                   <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-950/70 lg:flex-row lg:items-center lg:justify-between">

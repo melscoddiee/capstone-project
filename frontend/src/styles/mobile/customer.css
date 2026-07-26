@@ -184,6 +184,16 @@
     border-radius: 999px;
   }
 
+  .customer-role-mobile-shell .customer-service-compact-placeholder {
+    font-size: 0.95rem !important;
+  }
+
+  .customer-role-mobile-shell .customer-service-compact-placeholder::placeholder {
+    color: var(--customer-mobile-subtle);
+    font-size: 0.82rem;
+    font-weight: 750;
+  }
+
   .customer-mobile-pickup-card {
     min-height: 12.5rem;
     border: 1px solid color-mix(in srgb, var(--customer-mobile-accent) 75%, var(--customer-mobile-border));

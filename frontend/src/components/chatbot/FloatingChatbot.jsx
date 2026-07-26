@@ -12,6 +12,7 @@ const PUBLIC_CHATBOT_PATH_PREFIXES = [
 ]
 const CHAT_SESSION_STORAGE_KEY_PREFIX = "w4c-chat-session-id"
 const CHAT_MESSAGES_STORAGE_KEY_PREFIX = "w4c-chat-messages"
+const CHAT_WORKSPACE_STORAGE_MIGRATION_KEY = "w4c-chat-workspace-storage-v2"
 const HISTORY_LIMIT = 8
 const STORED_MESSAGE_LIMIT = 50
 const SOURCE_DISPLAY_LIMIT = 3
@@ -632,6 +633,29 @@ function resolveViewerRole(user, pageScope) {
   return "guest"
 }
 
+function resolveChatWorkspace(pathname, pageScope, userRole) {
+  const pathWorkspace = ["admin", "customer", "vendor", "procurement", "driver"]
+    .find((workspace) => pathname === `/${workspace}` || pathname.startsWith(`/${workspace}/`))
+
+  if (pathWorkspace) {
+    return pathWorkspace
+  }
+
+  const normalizedScope = String(pageScope || "").toLowerCase()
+  const scopeWorkspace = ["admin", "customer", "vendor", "procurement", "driver"]
+    .find((workspace) => normalizedScope === workspace || normalizedScope.startsWith(`${workspace}_`))
+
+  if (scopeWorkspace) {
+    return scopeWorkspace
+  }
+
+  const normalizedRole = String(userRole || "").toLowerCase()
+  if (normalizedRole.includes("admin")) return "admin"
+  if (normalizedRole.includes("procurement")) return "procurement"
+  if (["customer", "vendor", "driver"].includes(normalizedRole)) return normalizedRole
+  return "public"
+}
+
 function buildWelcomeMessage(pageContext, pageSnapshot) {
   const pageLabel = pageContext?.pageLabel || "halaman ini"
   const status = String(pageSnapshot?.pageState?.status || "").trim()
@@ -651,7 +675,7 @@ function buildWelcomeMessage(pageContext, pageSnapshot) {
   return messageByScope[pageContext?.pageScope] || `${BASE_WELCOME_MESSAGE} Fokus saat ini: ${pageLabel}.${statusText}`
 }
 
-function buildChatScopeKey(user, userRole) {
+function buildChatScopeKey(user, userRole, chatWorkspace) {
   const userIdentity =
     user?.id ||
     user?.email ||
@@ -660,7 +684,7 @@ function buildChatScopeKey(user, userRole) {
     user?.requested_email ||
     "anonymous"
 
-  return `${CHAT_SESSION_STORAGE_KEY_PREFIX}:${userRole}:${userIdentity}`
+  return `${CHAT_SESSION_STORAGE_KEY_PREFIX}:${chatWorkspace}:${userRole}:${userIdentity}`
 }
 
 function buildChatMessagesStorageKey(chatScopeKey) {
@@ -765,6 +789,39 @@ function clearStoredChat(storageKey, messagesStorageKey) {
   }
 }
 
+function clearLegacyUnscopedChatStorage() {
+  if (typeof window === "undefined") {
+    return
+  }
+
+  try {
+    if (window.localStorage.getItem(CHAT_WORKSPACE_STORAGE_MIGRATION_KEY) === "done") {
+      return
+    }
+
+    const legacyKeys = []
+    const prefixes = [CHAT_SESSION_STORAGE_KEY_PREFIX, CHAT_MESSAGES_STORAGE_KEY_PREFIX]
+
+    for (let index = 0; index < window.localStorage.length; index += 1) {
+      const storageKey = window.localStorage.key(index)
+      if (!storageKey) continue
+
+      const prefix = prefixes.find((candidate) => storageKey.startsWith(`${candidate}:`))
+      if (!prefix) continue
+
+      const scopeSegments = storageKey.slice(prefix.length + 1).split(":")
+      if (scopeSegments.length === 2) {
+        legacyKeys.push(storageKey)
+      }
+    }
+
+    legacyKeys.forEach((storageKey) => window.localStorage.removeItem(storageKey))
+    window.localStorage.setItem(CHAT_WORKSPACE_STORAGE_MIGRATION_KEY, "done")
+  } catch {
+    // Storage cleanup is best-effort; workspace-scoped keys still prevent reuse.
+  }
+}
+
 function buildCurrentPageContext(pathname, pageContext, pageSnapshotSummary) {
   return {
     pathname,
@@ -832,6 +889,11 @@ export default function FloatingChatbot() {
   const { pageContext, pageSnapshot, pageSnapshotSummary } = usePageSnapshot()
   const webhookUrl = resolveWebhookUrl()
   const userRole = resolveViewerRole(user, pageContext.pageScope)
+  const chatWorkspace = resolveChatWorkspace(
+    location.pathname,
+    pageContext.pageScope,
+    userRole
+  )
   const isIndonesian = language === "id"
 
   const chatbotLayoutText = {
@@ -883,19 +945,21 @@ export default function FloatingChatbot() {
     buildPageTransition(null, currentPageContext)
   )
   const chatScopeKey = useMemo(
-    () => buildChatScopeKey(user, userRole),
-    [user, userRole]
+    () => buildChatScopeKey(user, userRole, chatWorkspace),
+    [chatWorkspace, user, userRole]
   )
   const chatMessagesStorageKey = useMemo(
     () => buildChatMessagesStorageKey(chatScopeKey),
     [chatScopeKey]
   )
+  const activeChatScopeKeyRef = useRef(chatScopeKey)
+  activeChatScopeKeyRef.current = chatScopeKey
   const [open, setOpen] = useState(false)
   const [input, setInput] = useState("")
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
   const [copiedMessageId, setCopiedMessageId] = useState("")
-  const [chatHydrated, setChatHydrated] = useState(false)
+  const [hydratedMessagesStorageKey, setHydratedMessagesStorageKey] = useState("")
   const [expanded, setExpanded] = useState(false)
   const [extendedHeight, setExtendedHeight] = useState(false)
   const [mobileDocked, setMobileDocked] = useState(false)
@@ -992,6 +1056,10 @@ export default function FloatingChatbot() {
   }, [welcomeMessage])
 
   useEffect(() => {
+    clearLegacyUnscopedChatStorage()
+  }, [])
+
+  useEffect(() => {
     const previousContext = previousPageContextRef.current
     const pageTransition = buildPageTransition(
       previousContext,
@@ -1003,7 +1071,7 @@ export default function FloatingChatbot() {
   }, [currentPageContext])
 
   useEffect(() => {
-    setChatHydrated(false)
+    setHydratedMessagesStorageKey("")
     setOpen(false)
     setInput("")
     setLoading(false)
@@ -1013,8 +1081,8 @@ export default function FloatingChatbot() {
       createWelcomeChatMessage(welcomeMessageRef.current),
       ...loadStoredChatMessages(chatMessagesStorageKey),
     ])
-    setChatHydrated(true)
-  }, [chatMessagesStorageKey, chatScopeKey])
+    setHydratedMessagesStorageKey(chatMessagesStorageKey)
+  }, [chatMessagesStorageKey])
 
   useEffect(() => {
     setMessages((current) => {
@@ -1031,12 +1099,12 @@ export default function FloatingChatbot() {
   }, [welcomeMessage])
 
   useEffect(() => {
-    if (!chatHydrated) {
+    if (hydratedMessagesStorageKey !== chatMessagesStorageKey) {
       return
     }
 
     persistStoredChatMessages(chatMessagesStorageKey, messages)
-  }, [chatHydrated, chatMessagesStorageKey, messages])
+  }, [chatMessagesStorageKey, hydratedMessagesStorageKey, messages])
 
   useEffect(() => {
     if (!open) {
@@ -1089,6 +1157,7 @@ export default function FloatingChatbot() {
     const message = String(nextMessage || "").trim()
     if (!message || loading) return
 
+    const requestChatScopeKey = chatScopeKey
     const sessionId = resolveChatSessionId(chatScopeKey)
     const history = buildHistoryPayload(messages)
     const pageTransition = latestPageTransitionRef.current
@@ -1159,6 +1228,10 @@ export default function FloatingChatbot() {
         throw new Error("Chatbot returned an empty response")
       }
 
+      if (activeChatScopeKeyRef.current !== requestChatScopeKey) {
+        return
+      }
+
       setMessages((current) => [
         ...current,
         {
@@ -1171,6 +1244,10 @@ export default function FloatingChatbot() {
         },
       ])
     } catch (err) {
+      if (activeChatScopeKeyRef.current !== requestChatScopeKey) {
+        return
+      }
+
       const errorMessage = normalizeChatError(err)
       setError(errorMessage)
       setMessages((current) => [
@@ -1178,7 +1255,9 @@ export default function FloatingChatbot() {
         { id: `assistant-error-${Date.now()}`, sender: "assistant", text: errorMessage },
       ])
     } finally {
-      setLoading(false)
+      if (activeChatScopeKeyRef.current === requestChatScopeKey) {
+        setLoading(false)
+      }
     }
   }
 
