@@ -6,6 +6,14 @@ services:
       dockerfile: Dockerfile.dev
     ports:
       - "5173:5173"
+      # Separate browser origins for defense-demo roles. Each port keeps its
+      # own Supabase session, so customer/admin/driver/vendor/procurement tabs
+      # can stay logged in at the same time during the presentation.
+      - "5174:5173"
+      - "5175:5173"
+      - "5176:5173"
+      - "5177:5173"
+      - "5178:5173"
     environment:
       - APP_ENV=development
       - API_PROXY_TARGET=http://backend:8000

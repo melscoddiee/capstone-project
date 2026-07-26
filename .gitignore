@@ -50,6 +50,7 @@ backend/fixtures/vendor_real/tier1_evidence_map.csv
 
 # Local DB backups (vendor tables, etc) — never commit
 backend/backups/
+backend/archives/defense_demo_reset/
 
 # Personal learning notes
 z-folder-belajar/
