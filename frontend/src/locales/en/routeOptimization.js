@@ -19,7 +19,9 @@ const routeOptimizationEn = {
   "route_opt.loading_saved_description":
     "The system is checking whether this service date already has cluster and route outputs.",
   "route_opt.loading_saved_short": "Loading saved cluster and route results for this date...",
-  "route_opt.batch_ready": "This batch is operationally ready.",
+  "route_opt.batch_ready": "Batch ready for clustering.",
+  "route_opt.load_run_for_date_error":
+    "Failed to load the saved optimization run for the selected service date.",
   "route_opt.step_service_date": "Step 1",
   "route_opt.select_service_date": "Select Service Date",
   "route_opt.select_service_date_help":

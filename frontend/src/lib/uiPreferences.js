@@ -28,7 +28,7 @@ export const UI_MESSAGES = LOCALE_MESSAGES
 
 export function translate(language, key, fallback, variables = {}) {
   const source = UI_MESSAGES[language] || UI_MESSAGES.en
-  const template = source[key] || fallback || key
+  const template = source[key] || UI_MESSAGES.en[key] || fallback || key
 
   return Object.entries(variables).reduce((text, [name, value]) => {
     return text.replaceAll(`{${name}}`, String(value))

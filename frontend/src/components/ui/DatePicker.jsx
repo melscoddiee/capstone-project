@@ -109,6 +109,10 @@ export default function DatePicker({
   minDate = "",
   maxDate = "",
   defaultViewDate = "",
+  markedDates = [],
+  markerTone = "emerald",
+  markerLabel = "",
+  clearLabel = "",
 }) {
   const { language } = usePreferences()
   const [open, setOpen] = useState(false)
@@ -117,6 +121,11 @@ export default function DatePicker({
   const minDateObj = useMemo(() => toUtcDate(minDate), [minDate])
   const maxDateObj = useMemo(() => toUtcDate(maxDate), [maxDate])
   const defaultViewObj = useMemo(() => toUtcDate(defaultViewDate), [defaultViewDate])
+  const markedDateSet = useMemo(
+    () => new Set(markedDates.map((date) => String(date))),
+    [markedDates]
+  )
+  const markerColorClass = markerTone === "rose" ? "bg-rose-500" : "bg-emerald-500"
   const todayIso = getTodayInJakartaDate()
   const todayDate = useMemo(() => toUtcDate(todayIso), [todayIso])
   const baseMonth = useMemo(
@@ -197,6 +206,16 @@ export default function DatePicker({
     onChange?.({
       target: {
         value: toIsoDate(nextDate),
+        name,
+      },
+    })
+    setOpen(false)
+  }
+
+  function clearDate() {
+    onChange?.({
+      target: {
+        value: "",
         name,
       },
     })
@@ -331,6 +350,7 @@ export default function DatePicker({
               const isSelected = value === iso
               const isToday = todayDate && iso === toIsoDate(todayDate)
               const isOutOfRange = isDateDisabled(day)
+              const isMarked = markedDateSet.has(iso)
 
               return (
                 <button
@@ -343,7 +363,7 @@ export default function DatePicker({
                   data-in-month={inMonth ? "true" : "false"}
                   data-today={isToday ? "true" : "false"}
                   data-disabled={isOutOfRange ? "true" : "false"}
-                  className={`mx-auto flex h-9 w-9 items-center justify-center rounded-xl text-sm transition disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent ${
+                  className={`relative mx-auto flex h-9 w-9 items-center justify-center rounded-xl pb-1 text-sm transition disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent ${
                     isSelected
                       ? "bg-teal-500 font-semibold text-white dark:bg-teal-500/20 dark:text-teal-100 dark:ring-1 dark:ring-teal-300/70"
                       : inMonth
@@ -352,10 +372,36 @@ export default function DatePicker({
                   } ${isToday && !isSelected ? "border border-teal-200 dark:border-teal-300/60" : ""}`}
                 >
                   {day.getUTCDate()}
+                  {isMarked ? (
+                    <span
+                      className={`absolute bottom-1 left-2 right-2 h-0.5 rounded-full ${markerColorClass}`}
+                      aria-hidden="true"
+                    />
+                  ) : null}
                 </button>
               )
             })}
           </div>
+
+          {clearLabel || (markerLabel && markedDateSet.size > 0) ? (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3 dark:border-slate-800">
+              {markerLabel && markedDateSet.size > 0 ? (
+                <div className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
+                  <span className={`h-0.5 w-6 rounded-full ${markerColorClass}`} aria-hidden="true" />
+                  <span>{markerLabel}</span>
+                </div>
+              ) : <span />}
+              {clearLabel ? (
+                <button
+                  type="button"
+                  onClick={clearDate}
+                  className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-700 dark:border-slate-700 dark:text-slate-300 dark:hover:border-teal-400/60 dark:hover:bg-teal-400/10 dark:hover:text-teal-100"
+                >
+                  {clearLabel}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       ) : null}
 

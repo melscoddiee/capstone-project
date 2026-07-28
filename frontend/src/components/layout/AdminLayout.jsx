@@ -27,39 +27,40 @@ export default function AdminLayout({ children }) {
     (path) => location.pathname === path || location.pathname.startsWith(`${path}/`)
   )
   const routeScopeMessage = canAccessEcoBaliRouteModule(user)
-    ? "Route optimization, monitoring, and reporting in this project are currently validated only for the EcoBali business site. Multi-site account data can still exist, but the route workflow remains intentionally scoped to EcoBali for this implementation."
-    : `This route workspace is scoped to EcoBali only. Your current account site is ${formatSiteLabel(user?.site)}, so route actions are intentionally restricted in this project.`
+    ? t("admin.route_scope_notice_allowed")
+    : t("admin.route_scope_notice_restricted", undefined, {
+        site: formatSiteLabel(user?.site),
+      })
 
   const standaloneItems = [
     { title: t("admin.menu_dashboard", "Dashboard"), path: "/admin/dashboard", icon: "dashboard" },
   ]
 
   const sections = [
-    ...(currentRole === "admin_operational"
-      ? [
-          {
-            key: "account-management",
-            title: "Account Management",
-            items: [
+    {
+      key: "account-management",
+      title: "Account Management",
+      items: [
+        { title: "Customer Applications", path: "/admin/customer-applications", icon: "clipboard" },
+        ...(currentRole === "admin_operational"
+          ? [
               {
                 title: "Driver",
                 path: "/admin/account/driver",
                 icon: "user",
                 isActive: (pathname) => pathname.startsWith("/admin/account/driver"),
               },
-            ],
-          },
-        ]
-      : []),
+            ]
+          : []),
+      ],
+    },
     {
       key: "operations",
       title: t("admin.section_operations", "Operations"),
       items: [
-        { title: "Customer Applications", path: "/admin/customer-applications", icon: "clipboard" },
         { title: t("admin.menu_pickup_data", "Pickup Data"), path: "/admin/pickup", icon: "clipboard" },
         { title: t("admin.menu_route_optimization", "Route Optimization"), path: "/admin/route", icon: "route" },
         { title: t("admin.menu_route_monitoring", "Route Monitoring"), path: "/admin/monitoring", icon: "activity" },
-        { title: t("admin.menu_route_history", "Route History"), path: "/admin/history", icon: "clock" },
       ],
     },
     {
@@ -77,7 +78,7 @@ export default function AdminLayout({ children }) {
       key: "reports",
       title: t("admin.section_reports", "Reports"),
       items: [
-        { title: t("admin.menu_route_summary", "Route Summary"), path: "/admin/report-route", icon: "barChart" },
+        { title: t("admin.menu_route_summary", "Route Summary"), path: "/admin/report-route", icon: "clock" },
         { title: t("admin.menu_issue_summary", "Issue Summary"), path: "/admin/report-issue", icon: "alert" },
       ],
     },
@@ -94,7 +95,7 @@ export default function AdminLayout({ children }) {
       accountLabel="Operations workspace"
       standaloneItems={standaloneItems}
       sections={sections}
-      sectionLabel="Operations"
+      sectionLabel=""
       storageKey="admin-sidebar-collapsed"
       sectionStorageKey="admin-sidebar-sections"
       homePath="/admin/dashboard"
@@ -102,7 +103,7 @@ export default function AdminLayout({ children }) {
       <div className="space-y-6">
         {showRouteScopeNotice ? (
           <NoticeBanner
-            message={t("admin.route_scope_notice", routeScopeMessage)}
+            message={routeScopeMessage}
             tone="info"
           />
         ) : null}

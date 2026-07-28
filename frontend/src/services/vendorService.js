@@ -1,4 +1,12 @@
 import axios from "axios"
+import { localizeApiError } from "../lib/api"
+import { DEFAULT_LANGUAGE, LANGUAGE_STORAGE_KEY, translate } from "../lib/uiPreferences"
+
+function activeLanguage() {
+  return typeof window === "undefined"
+    ? DEFAULT_LANGUAGE
+    : window.localStorage.getItem(LANGUAGE_STORAGE_KEY) || DEFAULT_LANGUAGE
+}
 
 function resolveApiBaseUrl() {
   const configuredBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim()
@@ -31,19 +39,24 @@ const vendorApi = axios.create({
 vendorApi.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.data?.detail) {
-      return Promise.reject(new Error(error.response.data.detail))
+    if (error.response) {
+      const localized = localizeApiError(error.response.data, error.response.status)
+      const localizedError = new Error(localized.message)
+      localizedError.code = localized.code
+      localizedError.detail = localized.detail
+      localizedError.status = error.response.status
+      return Promise.reject(localizedError)
     }
 
     if (error.code === "ECONNABORTED") {
       return Promise.reject(
-        new Error("Request timeout. Check backend connection and try again.")
+        new Error(translate(activeLanguage(), "api.timeout", "Request timeout. Check backend connection and try again."))
       )
     }
 
     if (error.message === "Network Error") {
       return Promise.reject(
-        new Error("Cannot reach backend API. Check VITE_API_BASE_URL and backend server.")
+        new Error(translate(activeLanguage(), "api.network_error", "Cannot reach backend API. Check the connection and try again."))
       )
     }
 

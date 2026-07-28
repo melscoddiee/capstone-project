@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { ApprovalPagination } from "../../components/admin/ApprovalWorkspace"
 import DashboardIcon from "../../components/layout/DashboardIcon"
 import ProcurementLayout from "../../components/layout/ProcurementLayout"
+import { usePreferences } from "../../hooks/usePreferences"
 import { useRegisterPageSnapshot } from "../../hooks/usePageSnapshot"
 import {
   createVendorEvaluation,
@@ -64,12 +65,12 @@ function buildItemState(criteria, currentItems = {}) {
   }, {})
 }
 
-function formatDate(value) {
+function formatDate(value, language) {
   if (!value) {
     return "-"
   }
 
-  return new Date(value).toLocaleDateString("id-ID", {
+  return new Date(value).toLocaleDateString(language === "id" ? "id-ID" : "en-GB", {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -80,8 +81,8 @@ function normalizeText(value) {
   return String(value || "").toLowerCase()
 }
 
-function getVendorName(vendor) {
-  return vendor?.company_name || vendor?.name || "Unnamed Vendor"
+function getVendorName(vendor, t) {
+  return vendor?.company_name || vendor?.name || t?.("procurement.evaluation.unnamed_vendor", "Unnamed Vendor") || "Unnamed Vendor"
 }
 
 function getCriterionGroup(criteriaName) {
@@ -112,15 +113,15 @@ function getMonthlyCriteria(criteria) {
   return criteria.filter((item) => MONTHLY_CORE_CRITERIA_CODES.includes(item.criteria_code))
 }
 
-function defaultGuidance(criteriaName) {
+function defaultGuidance(criteriaName, t) {
   const name = normalizeText(criteriaName)
   if (name.includes("operations response") || name.includes("operational coordination")) {
-    return "Strong (85-100) = operations response is fast and coordinated, Acceptable (70-84) = still manageable with minor gaps, Follow-up (0-69) = response or coordination is slow and disruptive."
+    return t("procurement.evaluation.guidance_operations", "Strong (85-100) = operations response is fast and coordinated, Acceptable (70-84) = still manageable with minor gaps, Follow-up (0-69) = response or coordination is slow and disruptive.")
   }
   if (name.includes("compliance") || name.includes("document")) {
-    return "Strong (85-100) = transport compliance and records are complete, Acceptable (70-84) = minor gaps exist, Follow-up (0-69) = repeated non-compliance or missing logistics records."
+    return t("procurement.evaluation.guidance_compliance", "Strong (85-100) = transport compliance and records are complete, Acceptable (70-84) = minor gaps exist, Follow-up (0-69) = repeated non-compliance or missing logistics records.")
   }
-  return "Strong (85-100) = logistics execution is consistently strong, Acceptable (70-84) = service is still acceptable with occasional issues, Follow-up (0-69) = repeated operational issues require action."
+  return t("procurement.evaluation.guidance_default", "Strong (85-100) = logistics execution is consistently strong, Acceptable (70-84) = service is still acceptable with occasional issues, Follow-up (0-69) = repeated operational issues require action.")
 }
 
 function getDraftStorageKey(vendorId) {
@@ -174,14 +175,14 @@ const SCORE_PRESETS = [
 ]
 
 const DOCUMENTATION_BASIS_OPTIONS = [
-  { value: "documented_records", label: "Route records" },
-  { value: "vendor_documents", label: "Vendor docs" },
-  { value: "manual_supporting_review", label: "Ops review note" },
+  { value: "documented_records", label: "Route records", labelKey: "procurement.evaluation.basis_route_records" },
+  { value: "vendor_documents", label: "Vendor docs", labelKey: "procurement.evaluation.basis_vendor_docs" },
+  { value: "manual_supporting_review", label: "Ops review note", labelKey: "procurement.evaluation.basis_ops_note" },
 ]
 
 const INCIDENT_OPTIONS = [
-  { value: "no", label: "No issue this month" },
-  { value: "yes", label: "Has issue" },
+  { value: "no", label: "No issue this month", labelKey: "procurement.evaluation.no_issue" },
+  { value: "yes", label: "Has issue", labelKey: "procurement.evaluation.has_issue" },
 ]
 
 const MONTHLY_PAGE_SIZE = 20
@@ -203,17 +204,22 @@ const STATUS_STYLES = {
 }
 
 function Badge({ value, type = "status" }) {
+  const { t } = usePreferences()
   const styles = type === "category" ? CATEGORY_STYLES : STATUS_STYLES
+  const translatedValue = type === "category"
+    ? t(`category.${String(value || "").toLowerCase()}`, value || "-")
+    : t(`status.${String(value || "").toLowerCase()}`, value || "-")
 
   return (
     <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold capitalize ring-1 ${styles[value] || "bg-slate-50 text-slate-600 ring-slate-200"}`}>
-      {value || "-"}
+      {translatedValue}
     </span>
   )
 }
 
-function getDocumentationBasisLabel(value) {
-  return DOCUMENTATION_BASIS_OPTIONS.find((option) => option.value === value)?.label || "Route records"
+function getDocumentationBasisLabel(value, t) {
+  const option = DOCUMENTATION_BASIS_OPTIONS.find((item) => item.value === value) || DOCUMENTATION_BASIS_OPTIONS[0]
+  return t(option.labelKey, option.label)
 }
 
 function SelectField({
@@ -224,6 +230,7 @@ function SelectField({
   disabled = false,
   helper = "",
 }) {
+  const { t } = usePreferences()
   return (
     <label className="space-y-2 text-sm font-medium text-slate-700 dark:text-slate-300">
       <span>{label}</span>
@@ -236,7 +243,7 @@ function SelectField({
         >
           {options.map((option) => (
             <option key={option.value} value={option.value}>
-              {option.label}
+              {option.labelKey ? t(option.labelKey, option.label) : option.label}
             </option>
           ))}
         </select>
@@ -251,14 +258,15 @@ function SelectField({
 }
 
 function LatestEvaluationPanel({ evaluation }) {
+  const { t } = usePreferences()
   if (!evaluation) {
     return (
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <p className="text-sm font-semibold uppercase tracking-wide text-slate-400">
-          Previous monthly result
+          {t("procurement.evaluation.previous_result", "Previous monthly result")}
         </p>
         <p className="mt-3 text-sm leading-6 text-slate-500">
-          No result yet. The first submission will create the baseline score and ML reference.
+          {t("procurement.evaluation.no_result", "No result yet. The first submission will create the baseline score and ML reference.")}
         </p>
       </section>
     )
@@ -267,24 +275,24 @@ function LatestEvaluationPanel({ evaluation }) {
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <p className="text-sm font-semibold uppercase tracking-wide text-slate-400">
-        Previous monthly result
+        {t("procurement.evaluation.previous_result", "Previous monthly result")}
       </p>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <div className="rounded-lg bg-slate-50 p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">AHP Score</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{t("procurement.evaluation.ahp_score", "AHP Score")}</p>
           <p className="mt-2 text-xl font-semibold text-slate-950">
             {evaluation.ahp_score ?? evaluation.total_score ?? "-"}
           </p>
-          <p className="mt-1 text-sm text-slate-500">Criteria {evaluation.criteria_version || "-"}</p>
+          <p className="mt-1 text-sm text-slate-500">{t("procurement.evaluation.criteria", "Criteria")} {evaluation.criteria_version || "-"}</p>
           <p className="mt-1 text-xs text-slate-400">{evaluation.scoring_version || "legacy"}</p>
         </div>
         <div className="rounded-lg bg-slate-50 p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">ML Prediction</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{t("procurement.evaluation.ml_prediction", "ML Prediction")}</p>
           <div className="mt-2">
             <Badge value={evaluation.ml_prediction || "Pending"} type="category" />
           </div>
           <p className="mt-2 text-sm text-slate-500">
-            Probability {evaluation.ml_probability != null ? `${Math.round(Number(evaluation.ml_probability) * 100)}%` : "-"}
+            {t("procurement.evaluation.probability", "Probability")} {evaluation.ml_probability != null ? `${Math.round(Number(evaluation.ml_probability) * 100)}%` : "-"}
           </p>
         </div>
       </div>
@@ -306,6 +314,7 @@ function EmptyState({ title, detail }) {
 }
 
 function StatStrip({ vendors, rankings, summary }) {
+  const { t } = usePreferences()
   const vendorSummary = summary?.vendors || {}
   const evaluationSummary = summary?.evaluations || {}
   const readyCount = vendorSummary.ready_for_evaluation ?? vendors.filter((vendor) => vendor.ready_for_evaluation).length
@@ -320,10 +329,10 @@ function StatStrip({ vendors, rankings, summary }) {
   return (
     <div className="grid gap-4 md:grid-cols-4">
       {[
-        ["Ready Logistics Vendors", readyCount, "Eligible for route and service KPI scoring", "check"],
-        ["Evaluated", evaluatedCount, "Latest logistics review records", "barChart"],
-        ["Average Logistics KPI", averageScore || "-", "Across evaluated route partners", "activity"],
-        ["Pending Verification", pendingCount, "Waiting for fleet and document approval", "shield"],
+        [t("procurement.evaluation.ready_vendors", "Ready Logistics Vendors"), readyCount, t("procurement.evaluation.ready_vendors_desc", "Eligible for route and service KPI scoring"), "check"],
+        [t("procurement.evaluation.evaluated", "Evaluated"), evaluatedCount, t("procurement.evaluation.evaluated_desc", "Latest logistics review records"), "barChart"],
+        [t("procurement.evaluation.average_kpi", "Average Logistics KPI"), averageScore || "-", t("procurement.evaluation.average_kpi_desc", "Across evaluated route partners"), "activity"],
+        [t("procurement.evaluation.pending_verification", "Pending Verification"), pendingCount, t("procurement.evaluation.pending_verification_desc", "Waiting for fleet and document approval"), "shield"],
       ].map(([label, value, helper, icon]) => (
         <div key={label} className="rounded-lg border border-slate-100 bg-white p-5 shadow-sm">
           <div className="flex items-start justify-between gap-3">
@@ -343,6 +352,7 @@ function StatStrip({ vendors, rankings, summary }) {
 }
 
 function ScoringGuidelinePanel() {
+  const { t } = usePreferences()
   return (
     <aside className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="flex items-center gap-3">
@@ -350,8 +360,8 @@ function ScoringGuidelinePanel() {
           <DashboardIcon name="info" className="h-5 w-5" />
         </div>
         <div>
-          <p className="font-semibold text-slate-950">Scoring scale</p>
-          <p className="text-sm text-slate-500">Pick a category, then enter a score in its allowed range.</p>
+          <p className="font-semibold text-slate-950">{t("procurement.evaluation.scoring_scale", "Scoring scale")}</p>
+          <p className="text-sm text-slate-500">{t("procurement.evaluation.scoring_scale_desc", "Pick a category, then enter a score in its allowed range.")}</p>
         </div>
       </div>
 
@@ -360,39 +370,39 @@ function ScoringGuidelinePanel() {
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm font-semibold text-slate-900">85-100</p>
             <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-              Strong
+              {t("procurement.evaluation.strong", "Strong")}
             </span>
           </div>
           <p className="mt-2 text-sm leading-6 text-slate-500">
-            Meets target. No corrective action needed.
+            {t("procurement.evaluation.strong_desc", "Meets target. No corrective action needed.")}
           </p>
         </div>
         <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm font-semibold text-slate-900">70-84</p>
             <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-700">
-              Acceptable
+              {t("procurement.evaluation.acceptable", "Acceptable")}
             </span>
           </div>
           <p className="mt-2 text-sm leading-6 text-slate-500">
-            Acceptable, but still needs monitoring.
+            {t("procurement.evaluation.acceptable_desc", "Acceptable, but still needs monitoring.")}
           </p>
         </div>
         <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm font-semibold text-slate-900">0-69</p>
             <span className="rounded-full bg-rose-100 px-2.5 py-1 text-xs font-semibold text-rose-700">
-              Follow-up
+              {t("procurement.evaluation.follow_up", "Follow-up")}
             </span>
           </div>
           <p className="mt-2 text-sm leading-6 text-slate-500">
-            Needs follow-up note and corrective action.
+            {t("procurement.evaluation.follow_up_desc", "Needs follow-up note and corrective action.")}
           </p>
         </div>
       </div>
 
       <div className="mt-4 rounded-2xl border border-sky-100 bg-sky-50 p-4 text-sm leading-6 text-sky-700">
-        Use route and delivery records as the default review basis. Add manual notes only for important exceptions.
+        {t("procurement.evaluation.basis_help", "Use route and delivery records as the default review basis. Add manual notes only for important exceptions.")}
       </div>
     </aside>
   )
@@ -412,6 +422,7 @@ function EvaluationDrawer({
   onFormChange,
   onItemChange,
 }) {
+  const { t } = usePreferences()
   const activeCriteria = useMemo(() => getMonthlyCriteria(criteria), [criteria])
   const groupedCriteria = useMemo(() => groupCriteria(activeCriteria), [activeCriteria])
   const activeCriteriaVersion = activeCriteria[0]?.criteria_version || vendor?.latest_evaluation?.criteria_version || "-"
@@ -422,13 +433,13 @@ function EvaluationDrawer({
     const rawValue = itemState.poin
     const scoreValue = Number(itemState.poin)
     if (!preset || rawValue === "" || rawValue == null || !Number.isFinite(scoreValue)) {
-      return "Choose category and score."
+      return t("procurement.evaluation.choose_category_score", "Choose category and score.")
     }
     if (scoreValue < preset.min || scoreValue > preset.max) {
-      return `Score must be ${preset.min}-${preset.max} for ${preset.label}.`
+      return t("procurement.evaluation.score_range_error", "Score must be {min}-{max} for {category}.", { min: preset.min, max: preset.max, category: t(`procurement.evaluation.${preset.value}`, preset.label) })
     }
     if (itemState.score_category === "follow_up" && !String(itemState.tindak_lanjut || "").trim()) {
-      return "Follow-up note is required."
+      return t("procurement.evaluation.follow_up_required", "Follow-up note is required.")
     }
     return ""
   }
@@ -438,16 +449,16 @@ function EvaluationDrawer({
   const validItemCount = activeCriteria.length - invalidItems.length
   const completionRatio = activeCriteria.length ? Math.round((validItemCount / activeCriteria.length) * 100) : 0
   const submitBlockers = [
-    !vendor?.ready_for_evaluation ? "Vendor readiness is incomplete." : "",
-    activeCriteria.length === 0 ? "No active KPI criteria are available." : "",
-    !form.documentationBasis ? "Choose review basis." : "",
-    needsIncidentSummary && !String(form.incidentSummary || "").trim() ? "Add incident summary." : "",
-    invalidItems.length ? `${invalidItems.length} KPI item${invalidItems.length > 1 ? "s need" : " needs"} a valid category, score, or note.` : "",
+    !vendor?.ready_for_evaluation ? t("procurement.evaluation.readiness_incomplete", "Vendor readiness is incomplete.") : "",
+    activeCriteria.length === 0 ? t("procurement.evaluation.no_active_kpi", "No active KPI criteria are available.") : "",
+    !form.documentationBasis ? t("procurement.evaluation.choose_review_basis", "Choose review basis.") : "",
+    needsIncidentSummary && !String(form.incidentSummary || "").trim() ? t("procurement.evaluation.add_incident_summary", "Add incident summary.") : "",
+    invalidItems.length ? t("procurement.evaluation.invalid_kpi_items", "{count} KPI item(s) need a valid category, score, or note.", { count: invalidItems.length }) : "",
   ].filter(Boolean)
   const canSubmit = Boolean(
     submitBlockers.length === 0,
   )
-  const submitHelperText = canSubmit ? "Ready to submit." : submitBlockers[0]
+  const submitHelperText = canSubmit ? t("procurement.evaluation.ready_submit", "Ready to submit.") : submitBlockers[0]
 
   if (!vendor) {
     return null
@@ -461,13 +472,13 @@ function EvaluationDrawer({
             <div>
               <div className="flex flex-wrap items-center gap-3">
                 <p className="text-xs font-semibold uppercase tracking-wide text-teal-600">
-                  Vendor evaluation
+                  {t("procurement.evaluation.title", "Vendor evaluation")}
                 </p>
                 <Badge value={vendor.ready_for_evaluation ? "ready" : "incomplete"} />
               </div>
-              <h2 className="mt-2 text-2xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-3xl">{getVendorName(vendor)}</h2>
+              <h2 className="mt-2 text-2xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-3xl">{getVendorName(vendor, t)}</h2>
               <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">
-                Review the monthly KPI checklist, publish the score, and save the performance support signal.
+                {t("procurement.evaluation.subtitle", "Review the monthly KPI checklist, publish the score, and save the performance support signal.")}
               </p>
             </div>
 
@@ -475,8 +486,8 @@ function EvaluationDrawer({
               type="button"
               onClick={onClose}
               className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700/80 dark:bg-slate-950 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-white"
-              aria-label="Close evaluation"
-              title="Close"
+              aria-label={t("procurement.evaluation.close", "Close evaluation")}
+              title={t("common.close", "Close")}
             >
               <DashboardIcon name="x" className="h-5 w-5" />
             </button>
@@ -507,7 +518,7 @@ function EvaluationDrawer({
               <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
                 <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
                   <label className="space-y-2 text-sm font-medium text-slate-700 dark:text-slate-300">
-                    <span>Monitoring Period</span>
+                    <span>{t("procurement.evaluation.monitoring_period", "Monitoring Period")}</span>
                     <input
                       type="month"
                       value={form.evaluationPeriod}
@@ -519,14 +530,14 @@ function EvaluationDrawer({
                   </label>
 
                   <div className="space-y-2 text-sm font-medium text-slate-700 dark:text-slate-300">
-                    <span>Flow</span>
+                    <span>{t("procurement.evaluation.flow", "Flow")}</span>
                     <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-700 dark:border-slate-700/80 dark:bg-slate-950 dark:text-slate-100">
-                      Monthly evaluation
+                      {t("procurement.evaluation.monthly", "Monthly evaluation")}
                     </div>
                   </div>
 
                   <SelectField
-                    label="Review Basis"
+                    label={t("procurement.evaluation.review_basis", "Review Basis")}
                     value={form.documentationBasis}
                     onChange={(event) => onFormChange("documentationBasis", event.target.value)}
                     options={DOCUMENTATION_BASIS_OPTIONS}
@@ -534,7 +545,7 @@ function EvaluationDrawer({
                   />
 
                   <SelectField
-                    label="Incident"
+                    label={t("procurement.evaluation.incident", "Incident")}
                     value={form.incidentFlag ? "yes" : "no"}
                     onChange={(event) => onFormChange("incidentFlag", event.target.value === "yes")}
                     options={INCIDENT_OPTIONS}
@@ -545,44 +556,44 @@ function EvaluationDrawer({
                 <div className="mt-4 grid gap-4 md:grid-cols-4">
                   <div className="rounded-lg bg-slate-50 px-4 py-3 dark:border dark:border-slate-700/70 dark:bg-slate-950">
                     <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                      Criteria Version
+                      {t("procurement.evaluation.criteria_version", "Criteria Version")}
                     </p>
                     <p className="mt-2 text-sm font-semibold text-slate-900 dark:text-white">{activeCriteriaVersion}</p>
                   </div>
                   <div className="rounded-lg bg-slate-50 px-4 py-3 dark:border dark:border-slate-700/70 dark:bg-slate-950">
                     <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                      Review Scope
+                      {t("procurement.evaluation.review_scope", "Review Scope")}
                     </p>
                     <p className="mt-2 text-sm font-semibold text-slate-900 dark:text-white">
-                      {activeCriteria.length} KPI items
+                      {activeCriteria.length} {t("procurement.evaluation.kpi_items", "KPI items")}
                     </p>
                   </div>
                   <div className="rounded-lg bg-slate-50 px-4 py-3 dark:border dark:border-slate-700/70 dark:bg-slate-950">
                     <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                      Scoring Version
+                      {t("procurement.evaluation.scoring_version", "Scoring Version")}
                     </p>
                     <p className="mt-2 text-sm font-semibold text-slate-900 dark:text-white">
-                      Category range v1
+                      {t("procurement.evaluation.category_range", "Category range v1")}
                     </p>
                   </div>
                   <div className="rounded-lg bg-slate-50 px-4 py-3 dark:border dark:border-slate-700/70 dark:bg-slate-950">
                     <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                      Draft Sync
+                      {t("procurement.evaluation.draft_sync", "Draft Sync")}
                     </p>
                     <p className="mt-2 text-sm font-semibold text-slate-900 dark:text-white">
-                      Local autosave
+                      {t("procurement.evaluation.local_autosave", "Local autosave")}
                     </p>
                   </div>
                 </div>
 
                 {needsIncidentSummary ? (
                   <label className="mt-4 block space-y-2 text-sm font-medium text-slate-700 dark:text-slate-300">
-                    <span>Incident Summary</span>
+                    <span>{t("procurement.evaluation.incident_summary", "Incident Summary")}</span>
                     <textarea
                       value={form.incidentSummary}
                       onChange={(event) => onFormChange("incidentSummary", event.target.value)}
                       className="min-h-[100px] w-full rounded-lg border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 dark:border-slate-700/80 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-teal-400/20"
-                      placeholder="Summarize the issue, impact, and current handling."
+                      placeholder={t("procurement.evaluation.incident_placeholder", "Summarize the issue, impact, and current handling.")}
                       disabled={submitting}
                       required={needsIncidentSummary}
                     />
@@ -599,11 +610,11 @@ function EvaluationDrawer({
               <LatestEvaluationPanel evaluation={vendor.latest_evaluation} />
 
               {loading ? (
-                <EmptyState title="Loading criteria" detail="Preparing the logistics KPI checklist." />
+                <EmptyState title={t("procurement.evaluation.loading_criteria", "Loading criteria")} detail={t("procurement.evaluation.loading_criteria_desc", "Preparing the logistics KPI checklist.")} />
               ) : null}
 
               {!loading && activeCriteria.length === 0 ? (
-                <EmptyState title="No criteria available" detail="Evaluation criteria have not been configured yet." />
+                <EmptyState title={t("procurement.evaluation.no_criteria", "No criteria available")} detail={t("procurement.evaluation.no_criteria_desc", "Evaluation criteria have not been configured yet.")} />
               ) : null}
 
               {!loading &&
@@ -616,7 +627,7 @@ function EvaluationDrawer({
                     <summary className="flex cursor-pointer list-none items-center justify-between gap-4 border-b border-slate-100 px-5 py-4 dark:border-slate-700/70">
                       <div>
                         <p className="text-base font-semibold text-slate-950 dark:text-white">{groupName}</p>
-                        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{groupItems.length} KPI items</p>
+                        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{groupItems.length} {t("procurement.evaluation.kpi_items", "KPI items")}</p>
                       </div>
                       <DashboardIcon name="chevronRight" className="h-5 w-5 text-slate-400" />
                     </summary>
@@ -626,8 +637,8 @@ function EvaluationDrawer({
                         const itemState = form.items[item.criteria_id] || {}
                         const rawScore = itemState.poin
                         const score = Number(itemState.poin)
-                        const guidance = item.scoring_guidance || defaultGuidance(item.criteria_name)
-                        const sourceHint = KPI_SOURCE_HINTS[item.criteria_code] || "Source hint: route log, supporting transport document, or operations review note"
+                        const guidance = item.scoring_guidance || defaultGuidance(item.criteria_name, t)
+                        const sourceHint = t(`procurement.evaluation.source_${String(item.criteria_code || "default").toLowerCase()}`, KPI_SOURCE_HINTS[item.criteria_code] || "Source hint: route log, supporting transport document, or operations review note")
                         const selectedPreset = SCORE_PRESETS.find((preset) => preset.value === itemState.score_category)
                         const scoreIsValid =
                           selectedPreset &&
@@ -649,7 +660,7 @@ function EvaluationDrawer({
                                     </span>
                                   ) : null}
                                   <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
-                                    Weight {item.ahp_weight}
+                                    {t("procurement.evaluation.weight", "Weight")} {item.ahp_weight}
                                   </span>
                                   {item.criteria_version ? (
                                     <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
@@ -658,20 +669,20 @@ function EvaluationDrawer({
                                   ) : null}
                                 </div>
                                 <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
-                                  {item.description || "No criteria description available."}
+                                  {item.description || t("procurement.evaluation.no_criteria_description", "No criteria description available.")}
                                 </p>
                                 <p className="mt-2 text-xs font-medium uppercase tracking-wide text-slate-400">
                                   {sourceHint}
                                 </p>
                                 <div className="mt-3 rounded-2xl border border-sky-100 bg-sky-50 px-4 py-3 text-sm leading-6 text-sky-700 dark:border-sky-300/50 dark:bg-slate-950 dark:text-sky-100">
-                                  <span className="font-semibold text-sky-900 dark:text-sky-100">Score rule: </span>
+                                  <span className="font-semibold text-sky-900 dark:text-sky-100">{t("procurement.evaluation.score_rule", "Score rule")}: </span>
                                   {guidance}
                                 </div>
                               </div>
 
                               <div className="space-y-3">
                                 <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700/70 dark:bg-slate-950">
-                                  <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">Category</p>
+                                  <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">{t("procurement.evaluation.category", "Category")}</p>
                                   <div className="mt-2 grid grid-cols-3 gap-2">
                                     {SCORE_PRESETS.map((preset) => (
                                       <button
@@ -690,7 +701,7 @@ function EvaluationDrawer({
                                             : "border-slate-200 bg-white text-slate-700 hover:border-teal-200 hover:bg-teal-50 dark:border-slate-700/70 dark:bg-slate-950 dark:text-slate-300 dark:hover:border-teal-400/50 dark:hover:bg-teal-400/10"
                                         }`}
                                       >
-                                        <span className="block text-sm font-semibold">{preset.label}</span>
+                                        <span className="block text-sm font-semibold">{t(`procurement.evaluation.${preset.value}`, preset.label)}</span>
                                         <span className="mt-1 block text-[11px] font-medium opacity-80">{preset.helper}</span>
                                       </button>
                                     ))}
@@ -700,7 +711,7 @@ function EvaluationDrawer({
                                 <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
                                   <div className="space-y-2">
                                     <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                                      Numeric Score
+                                      {t("procurement.evaluation.numeric_score", "Numeric Score")}
                                     </p>
                                     <input
                                       type="number"
@@ -710,22 +721,22 @@ function EvaluationDrawer({
                                       onChange={(event) => onItemChange(item.criteria_id, "poin", event.target.value)}
                                       className="w-full rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 dark:border-slate-700/80 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-teal-400/20"
                                       disabled={submitting || !selectedPreset}
-                                      placeholder={selectedPreset ? `${selectedPreset.min}-${selectedPreset.max}` : "Choose category first"}
+                                      placeholder={selectedPreset ? `${selectedPreset.min}-${selectedPreset.max}` : t("procurement.evaluation.choose_category_first", "Choose category first")}
                                       required
                                     />
                                     <p className={`text-xs ${scoreIsValid || !selectedPreset ? "text-slate-400" : "text-rose-600"}`}>
                                       {selectedPreset
-                                        ? `Allowed range: ${selectedPreset.min}-${selectedPreset.max}`
-                                        : "Choose category before entering a score."}
+                                        ? t("procurement.evaluation.allowed_range", "Allowed range: {min}-{max}", { min: selectedPreset.min, max: selectedPreset.max })
+                                        : t("procurement.evaluation.choose_category_before_score", "Choose category before entering a score.")}
                                     </p>
                                   </div>
 
                                   <div className="rounded-lg border border-slate-200 bg-white px-4 py-3 dark:border-slate-700/70 dark:bg-slate-950">
                                     <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                                      Review Basis
+                                      {t("procurement.evaluation.review_basis", "Review Basis")}
                                     </p>
                                     <p className="mt-2 text-sm font-medium text-slate-700 dark:text-slate-200">
-                                      {getDocumentationBasisLabel(form.documentationBasis)}
+                                      {getDocumentationBasisLabel(form.documentationBasis, t)}
                                     </p>
                                   </div>
                                 </div>
@@ -733,13 +744,13 @@ function EvaluationDrawer({
                                 {itemState.score_category === "follow_up" ? (
                                   <div className="space-y-2">
                                     <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                                      Follow-up Note
+                                      {t("procurement.evaluation.follow_up_note", "Follow-up Note")}
                                     </p>
                                     <textarea
                                       value={itemState.tindak_lanjut ?? ""}
                                       onChange={(event) => onItemChange(item.criteria_id, "tindak_lanjut", event.target.value)}
                                       className="min-h-[108px] w-full rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 dark:border-slate-700/80 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-teal-400/20"
-                                      placeholder="Explain the issue, impact, and action needed."
+                                      placeholder={t("procurement.evaluation.follow_up_placeholder", "Explain the issue, impact, and action needed.")}
                                       disabled={submitting}
                                       required
                                     />
@@ -747,8 +758,8 @@ function EvaluationDrawer({
                                 ) : (
                                   <div className="rounded-lg border border-dashed border-slate-200 bg-white px-4 py-3 text-sm text-slate-500 dark:border-slate-700/80 dark:bg-slate-950 dark:text-slate-400">
                                     {itemState.score_category === "acceptable"
-                                      ? "Optional note for a minor gap."
-                                      : "No note needed for a strong result."}
+                                      ? t("procurement.evaluation.optional_minor_note", "Optional note for a minor gap.")
+                                      : t("procurement.evaluation.no_note_strong", "No note needed for a strong result.")}
                                   </div>
                                 )}
                               </div>
@@ -765,14 +776,14 @@ function EvaluationDrawer({
               <ScoringGuidelinePanel />
               <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
                 <p className="text-sm font-semibold uppercase tracking-wide text-slate-400">
-                  Vendor readiness
+                  {t("procurement.evaluation.vendor_readiness", "Vendor readiness")}
                 </p>
                 <div className="mt-4 space-y-3">
                   {[
-                    ["Profile and fleet setup complete", vendor.profile_complete],
-                    ["Required logistics documents uploaded", vendor.required_documents_uploaded],
-                    ["Transport documents verified", vendor.documents_approved],
-                    ["Ready for route service evaluation", vendor.ready_for_evaluation],
+                    [t("procurement.evaluation.profile_fleet_complete", "Profile and fleet setup complete"), vendor.profile_complete],
+                    [t("procurement.evaluation.documents_uploaded", "Required logistics documents uploaded"), vendor.required_documents_uploaded],
+                    [t("procurement.evaluation.documents_verified", "Transport documents verified"), vendor.documents_approved],
+                    [t("procurement.evaluation.route_eval_ready", "Ready for route service evaluation"), vendor.ready_for_evaluation],
                   ].map(([label, done]) => (
                     <div key={label} className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-3 dark:border dark:border-slate-700/70 dark:bg-slate-950">
                       <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{label}</span>
@@ -782,11 +793,11 @@ function EvaluationDrawer({
                 </div>
                 <div className="mt-4 rounded-lg border border-slate-100 bg-slate-50 px-4 py-3 dark:border-slate-700/70 dark:bg-slate-950">
                   <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                    Review completion
+                    {t("procurement.evaluation.review_completion", "Review completion")}
                   </p>
                   <p className="mt-2 text-base font-semibold text-slate-900 dark:text-white">{completionRatio}%</p>
                   <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                    Based on valid scores across all active KPI items.
+                    {t("procurement.evaluation.review_completion_desc", "Based on valid scores across all active KPI items.")}
                   </p>
                   {invalidItems.length ? (
                     <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-700">
@@ -809,16 +820,16 @@ function EvaluationDrawer({
                   onClick={onClose}
                   className="rounded-lg border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700/80 dark:text-slate-200 dark:hover:bg-white/5"
                 >
-                  Cancel
+                  {t("common.cancel", "Cancel")}
                 </button>
                 <button
                   type="submit"
                   disabled={loading || submitting || !canSubmit}
                   className="inline-flex items-center justify-center gap-2 rounded-lg border border-teal-300 bg-teal-50 px-5 py-3 text-sm font-semibold text-teal-700 transition hover:bg-teal-100 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-transparent dark:text-teal-100 dark:hover:bg-teal-400/10"
-                  title={canSubmit ? "Submit evaluation" : submitHelperText}
+                  title={canSubmit ? t("procurement.evaluation.submit", "Submit evaluation") : submitHelperText}
                 >
                   <DashboardIcon name="check" className="h-4 w-4" />
-                  {submitting ? "Saving Evaluation..." : "Submit Evaluation"}
+                  {submitting ? t("procurement.evaluation.saving", "Saving Evaluation...") : t("procurement.evaluation.submit", "Submit Evaluation")}
                 </button>
               </div>
             </div>
@@ -830,6 +841,7 @@ function EvaluationDrawer({
 }
 
 export default function VendorEvaluation() {
+  const { t, language } = usePreferences()
   const [allVendors, setAllVendors] = useState([])
   const [criteria, setCriteria] = useState([])
   const [rankings, setRankings] = useState([])
@@ -938,9 +950,9 @@ export default function VendorEvaluation() {
       : 0
   )
   const evaluationBlockers = [
-    !readyCount ? "no vendor ready for evaluation" : "",
-    pendingCount ? `${pendingCount} vendor(s) pending verification` : "",
-    activeVendor && !activeVendor.ready_for_evaluation ? "active vendor is not ready for evaluation" : "",
+    !readyCount ? t("procurement.evaluation.snapshot_no_ready", "no vendor ready for evaluation") : "",
+    pendingCount ? t("procurement.evaluation.snapshot_pending", "{count} vendor(s) pending verification", { count: pendingCount }) : "",
+    activeVendor && !activeVendor.ready_for_evaluation ? t("procurement.evaluation.snapshot_active_not_ready", "active vendor is not ready for evaluation") : "",
   ].filter(Boolean)
 
   useRegisterPageSnapshot({
@@ -948,16 +960,16 @@ export default function VendorEvaluation() {
       status: loading ? "loading" : error ? "error" : activeVendor ? "evaluation drawer open" : evaluationBlockers[0] || "ready",
     },
     visibleActions: [
-      "Search logistics vendor",
-      "Filter readiness",
-      activeVendor ? "Submit evaluation" : "",
-      activeVendor ? "Close evaluation drawer" : "",
+      t("procurement.evaluation.search", "Search logistics vendor"),
+      t("procurement.evaluation.filter_readiness", "Filter readiness"),
+      activeVendor ? t("procurement.evaluation.submit", "Submit evaluation") : "",
+      activeVendor ? t("procurement.evaluation.close", "Close evaluation drawer") : "",
     ].filter(Boolean),
     summaryCards: [
-      { label: "Ready Logistics Vendors", value: readyCount },
-      { label: "Evaluated", value: evaluatedCount },
-      { label: "Average Logistics KPI", value: averageScore || "-" },
-      { label: "Pending Verification", value: pendingCount },
+      { label: t("procurement.evaluation.ready_vendors", "Ready Logistics Vendors"), value: readyCount },
+      { label: t("procurement.evaluation.evaluated", "Evaluated"), value: evaluatedCount },
+      { label: t("procurement.evaluation.average_kpi", "Average Logistics KPI"), value: averageScore || "-" },
+      { label: t("procurement.evaluation.pending_verification", "Pending Verification"), value: pendingCount },
     ],
     pageData: {
       readyForEvaluation: readyCount,
@@ -967,8 +979,8 @@ export default function VendorEvaluation() {
       filters: { search: search.trim(), readinessFilter },
       readinessBlockers: evaluationBlockers,
       nextRecommendedStep: activeVendor
-        ? activeVendor.ready_for_evaluation ? "Complete KPI scores and submit evaluation" : "Resolve vendor readiness blockers before evaluation"
-        : readyCount ? "Open a ready vendor evaluation drawer" : "Complete vendor review and document approval first",
+        ? activeVendor.ready_for_evaluation ? t("procurement.evaluation.next_complete_scores", "Complete KPI scores and submit evaluation") : t("procurement.evaluation.next_resolve_readiness", "Resolve vendor readiness blockers before evaluation")
+        : readyCount ? t("procurement.evaluation.next_open_ready", "Open a ready vendor evaluation drawer") : t("procurement.evaluation.next_complete_review", "Complete vendor review and document approval first"),
     },
   })
 
@@ -993,7 +1005,7 @@ export default function VendorEvaluation() {
         incidentSummary: savedDraft.incidentSummary || "",
         items: buildItemState(criteria, savedDraft.items),
       })
-      setDraftNotice("Draft restored from autosave.")
+      setDraftNotice(t("procurement.evaluation.draft_restored", "Draft restored from autosave."))
       return
     }
 
@@ -1047,7 +1059,7 @@ export default function VendorEvaluation() {
   async function handleSubmit(event) {
     event.preventDefault()
     if (!activeVendor?.ready_for_evaluation) {
-      setDrawerError("Vendor is not ready for evaluation.")
+      setDrawerError(t("procurement.evaluation.vendor_not_ready", "Vendor is not ready for evaluation."))
       return
     }
 
@@ -1093,7 +1105,7 @@ export default function VendorEvaluation() {
       setPageData(vendorData)
       setRankings(rankingData)
       setSummary(summaryData)
-      setSuccess(`Evaluation saved for ${result.vendor_name} with score ${result.total_score}.`)
+      setSuccess(t("procurement.evaluation.saved", "Evaluation saved for {vendor} with score {score}.", { vendor: result.vendor_name, score: result.total_score }))
       clearDraft(activeVendor.id)
       setDraftNotice("")
       setForm((current) => ({
@@ -1114,13 +1126,13 @@ export default function VendorEvaluation() {
       <div className="space-y-6">
         <section>
           <p className="text-sm font-semibold uppercase tracking-[0.2em] text-teal-600">
-            Evaluation
+                {t("procurement.evaluation.title", "Evaluation")}
           </p>
           <h1 className="mt-3 text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
-            Choose a vendor to evaluate
+                {t("procurement.evaluation.choose_vendor", "Choose a vendor to evaluate")}
           </h1>
           <p className="mt-4 max-w-3xl text-base leading-7 text-slate-500">
-            Evaluate logistics partners using simplified KPI scoring, while the performance category remains a supporting signal after each review is published.
+                {t("procurement.evaluation.page_desc", "Evaluate logistics partners using simplified KPI scoring, while the performance category remains a supporting signal after each review is published.")}
           </p>
         </section>
 
@@ -1136,9 +1148,9 @@ export default function VendorEvaluation() {
           <div className="border-b border-slate-100 p-5">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
               <div>
-                <p className="text-xl font-semibold text-slate-950">Vendor evaluation queue — operational vendors only</p>
+                <p className="text-xl font-semibold text-slate-950">{t("procurement.evaluation.queue_title", "Vendor evaluation queue — operational vendors only")}</p>
                 <p className="mt-1 text-sm text-slate-500">
-                  Monthly KPI assessment for vendors currently selected or kept as backup. Vendors that are not yet selected do not appear here — visit Ranking &amp; Recommendation to select vendors first.
+                  {t("procurement.evaluation.queue_desc", "Monthly KPI assessment for vendors currently selected or kept as backup. Vendors that are not yet selected do not appear here — visit Ranking & Recommendation to select vendors first.")}
                 </p>
               </div>
 
@@ -1148,7 +1160,7 @@ export default function VendorEvaluation() {
                   <input
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
-                    placeholder="Search logistics vendor"
+                    placeholder={t("procurement.evaluation.search", "Search logistics vendor")}
                     className="w-full bg-transparent text-sm text-slate-700 outline-none placeholder:text-slate-400"
                   />
                 </div>
@@ -1158,9 +1170,9 @@ export default function VendorEvaluation() {
                   onChange={(event) => setReadinessFilter(event.target.value)}
                   className="h-11 rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 outline-none transition focus:border-teal-500"
                 >
-                  <option value="all">All readiness</option>
-                  <option value="ready">Ready only</option>
-                  <option value="incomplete">Need setup</option>
+                  <option value="all">{t("procurement.evaluation.all_readiness", "All readiness")}</option>
+                  <option value="ready">{t("procurement.evaluation.ready_only", "Ready only")}</option>
+                  <option value="incomplete">{t("procurement.evaluation.need_setup", "Need setup")}</option>
                 </select>
               </div>
             </div>
@@ -1170,12 +1182,12 @@ export default function VendorEvaluation() {
             <table className="w-full min-w-[920px] text-left">
               <thead className="bg-slate-50 text-sm text-slate-500">
                 <tr>
-                  <th className="px-6 py-4 font-semibold">Vendor Name</th>
-                  <th className="px-6 py-4 font-semibold">Status</th>
-                  <th className="px-6 py-4 font-semibold">Latest Score</th>
-                  <th className="px-6 py-4 font-semibold">Next-Period Risk</th>
-                  <th className="px-6 py-4 font-semibold">Latest Evaluation</th>
-                  <th className="px-6 py-4 text-right font-semibold">Action</th>
+                  <th className="px-6 py-4 font-semibold">{t("procurement.evaluation.vendor_name", "Vendor Name")}</th>
+                  <th className="px-6 py-4 font-semibold">{t("common.status", "Status")}</th>
+                  <th className="px-6 py-4 font-semibold">{t("procurement.evaluation.latest_score", "Latest Score")}</th>
+                  <th className="px-6 py-4 font-semibold">{t("procurement.evaluation.next_risk", "Next-Period Risk")}</th>
+                  <th className="px-6 py-4 font-semibold">{t("procurement.evaluation.latest_evaluation", "Latest Evaluation")}</th>
+                  <th className="px-6 py-4 text-right font-semibold">{t("common.action", "Action")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-sm text-slate-700">
@@ -1191,8 +1203,8 @@ export default function VendorEvaluation() {
                   <tr>
                     <td colSpan="6" className="px-6 py-12">
                       <EmptyState
-                        title="No vendors match this view"
-                        detail="Adjust the search or readiness filter to show more vendors."
+                        title={t("procurement.evaluation.no_match", "No vendors match this view")}
+                        detail={t("procurement.evaluation.no_match_desc", "Adjust the search or readiness filter to show more vendors.")}
                       />
                     </td>
                   </tr>
@@ -1206,12 +1218,12 @@ export default function VendorEvaluation() {
                         <td className="px-6 py-4">
                           <div className="flex items-center gap-3">
                             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-teal-50 text-sm font-semibold text-teal-700">
-                              {getVendorName(vendor).slice(0, 2).toUpperCase()}
+                              {getVendorName(vendor, t).slice(0, 2).toUpperCase()}
                             </div>
                             <div className="min-w-0">
-                              <p className="font-semibold text-slate-950">{getVendorName(vendor)}</p>
+                              <p className="font-semibold text-slate-950">{getVendorName(vendor, t)}</p>
                               <p className="mt-1 truncate text-xs text-slate-400">
-                                {capability?.service_type || "Logistics service capability not set"}
+                                {capability?.service_type || t("procurement.evaluation.capability_not_set", "Logistics service capability not set")}
                               </p>
                             </div>
                           </div>
@@ -1227,16 +1239,16 @@ export default function VendorEvaluation() {
                             {latest?.ahp_score ?? latest?.total_score ?? "-"}
                           </span>
                           <p className="mt-1 text-xs text-slate-400">
-                            {latest?.criteria_version || "No criteria version yet"}
+                            {latest?.criteria_version || t("procurement.evaluation.no_criteria_version", "No criteria version yet")}
                           </p>
                         </td>
                         <td className="px-6 py-4">
-                          <Badge value={latest?.ml_prediction || latest?.status || "Pending"} type="category" />
+                          <Badge value={latest?.ml_prediction || latest?.status || t("common.pending", "Pending")} type="category" />
                           <p className="mt-1 text-xs text-slate-400">
-                            {latest?.ml_probability != null ? `${Math.round(Number(latest.ml_probability) * 100)}% probability` : "Awaiting first prediction"}
+                            {latest?.ml_probability != null ? t("procurement.evaluation.probability_value", "{value}% probability", { value: Math.round(Number(latest.ml_probability) * 100) }) : t("procurement.evaluation.awaiting_prediction", "Awaiting first prediction")}
                           </p>
                         </td>
-                        <td className="px-6 py-4">{formatDate(latest?.created_at)}</td>
+                        <td className="px-6 py-4">{formatDate(latest?.created_at, language)}</td>
                         <td className="px-6 py-4 text-right">
                           <button
                             type="button"
@@ -1245,12 +1257,12 @@ export default function VendorEvaluation() {
                             className="inline-flex items-center justify-center gap-2 rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
                             title={
                               vendor.ready_for_evaluation
-                                ? "Evaluate vendor"
-                                : "Complete fleet profile, documents, and approval before evaluation"
+                                ? t("procurement.evaluation.evaluate_vendor", "Evaluate vendor")
+                                : t("procurement.evaluation.complete_before_evaluation", "Complete fleet profile, documents, and approval before evaluation")
                             }
                           >
                             <DashboardIcon name="clipboard" className="h-4 w-4" />
-                            Evaluate
+                            {t("procurement.evaluation.evaluate", "Evaluate")}
                           </button>
                         </td>
                       </tr>

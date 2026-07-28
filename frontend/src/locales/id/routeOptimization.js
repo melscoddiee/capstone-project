@@ -19,8 +19,9 @@ const routeOptimizationId = {
   "route_opt.loading_saved_description":
     "Sistem sedang memeriksa apakah service date ini sudah memiliki output cluster dan rute.",
   "route_opt.loading_saved_short": "Memuat hasil cluster dan rute yang sudah tersimpan untuk tanggal ini...",
-  "route_opt.batch_ready":
-    "Batch untuk tanggal ini sudah siap secara operasional. Kamu bisa langsung lanjut ke generate clusters.",
+  "route_opt.batch_ready": "Batch siap untuk clustering.",
+  "route_opt.load_run_for_date_error":
+    "Gagal memuat proses optimasi tersimpan untuk tanggal layanan yang dipilih.",
   "route_opt.step_service_date": "Step 1",
   "route_opt.select_service_date": "Pilih Service Date",
   "route_opt.select_service_date_help":
@@ -93,10 +94,10 @@ const routeOptimizationId = {
     "Jalankan route optimization untuk meninjau hasil rute final.",
   "route_opt.pickup_review_title": "Review Pickup Batch",
   "route_opt.pickup_review_subtitle":
-    "Source pickup data remains available below for audit and cross-checking.",
-  "route_opt.selected_service_date": "Selected Service Date",
-  "route_opt.batch_health": "Batch Health",
-  "route_opt.batch_health_value": "{validated}/{total} validated",
+    "Data sumber penjemputan tetap tersedia di bawah untuk audit dan pemeriksaan silang.",
+  "route_opt.selected_service_date": "Tanggal Layanan Terpilih",
+  "route_opt.batch_health": "Kondisi Batch",
+  "route_opt.batch_health_value": "{validated}/{total} tervalidasi",
   "route_opt.pickup_empty": "Tidak ada pickup jobs untuk service date ini.",
   "route_opt.job": "Job",
   "route_opt.job_code": "Kode Job",

@@ -1,4 +1,10 @@
 import axios from "axios"
+import {
+  DEFAULT_LANGUAGE,
+  LANGUAGE_STORAGE_KEY,
+  UI_MESSAGES,
+  translate,
+} from "./uiPreferences"
 
 function resolveApiBaseUrl() {
   const configuredBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim()
@@ -26,22 +32,35 @@ function delay(ms) {
   return new Promise((resolve) => window.setTimeout(resolve, ms))
 }
 
-function formatValidationDetail(detail) {
-  if (Array.isArray(detail)) {
-    return detail
-      .map((entry) => {
-        const path = Array.isArray(entry?.loc) ? entry.loc.slice(1).join(".") : ""
-        const label = path ? `${path}: ` : ""
-        return `${label}${entry?.msg || "Invalid value"}`
-      })
-      .join(" | ")
-  }
+function getActiveLanguage() {
+  if (typeof window === "undefined") return DEFAULT_LANGUAGE
+  return window.localStorage.getItem(LANGUAGE_STORAGE_KEY) || DEFAULT_LANGUAGE
+}
 
-  if (typeof detail === "string") {
-    return detail
-  }
+function fallbackCodeForStatus(status) {
+  if (status === 401) return "api.unauthorized"
+  if (status === 403) return "api.forbidden"
+  if (status === 404) return "api.not_found"
+  if (status === 409) return "api.conflict"
+  if (status === 422) return "api.validation_failed"
+  if (status === 429) return "api.too_many_requests"
+  if (typeof status === "number" && status >= 500) return "api.server_error"
+  return "api.request_failed"
+}
 
-  return ""
+export function localizeApiError(payload, status, language = getActiveLanguage()) {
+  const requestedCode = typeof payload?.error_code === "string" ? payload.error_code : ""
+  const code = UI_MESSAGES[language]?.[requestedCode] || UI_MESSAGES.en?.[requestedCode]
+    ? requestedCode
+    : fallbackCodeForStatus(status)
+  const fallback = language === "en" && typeof payload?.detail === "string"
+    ? payload.detail
+    : "Request failed."
+  return {
+    code,
+    message: translate(language, code, fallback, payload?.error_params || {}),
+    detail: payload?.detail,
+  }
 }
 
 export const api = axios.create({
@@ -84,21 +103,25 @@ api.interceptors.response.use(
       }
     }
 
-    if (error.response?.data?.detail) {
-      return Promise.reject(
-        new Error(formatValidationDetail(error.response.data.detail) || "Request failed.")
-      )
+    if (error.response) {
+      const localized = localizeApiError(error.response.data, status)
+      const localizedError = new Error(localized.message)
+      localizedError.code = localized.code
+      localizedError.detail = localized.detail
+      localizedError.status = status
+      localizedError.response = error.response
+      return Promise.reject(localizedError)
     }
 
     if (error.code === "ECONNABORTED") {
       return Promise.reject(
-        new Error("Request timeout. Check backend connection and try again.")
+        new Error(translate(getActiveLanguage(), "api.timeout", "Request timeout. Check backend connection and try again."))
       )
     }
 
     if (error.message === "Network Error") {
       return Promise.reject(
-        new Error("Cannot reach backend API. Check VITE_API_BASE_URL and backend server.")
+        new Error(translate(getActiveLanguage(), "api.network_error", "Cannot reach backend API. Check the backend connection and try again."))
       )
     }
 

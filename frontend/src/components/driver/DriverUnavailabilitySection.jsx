@@ -73,7 +73,7 @@ export default function DriverUnavailabilitySection() {
       setNote("")
       await load()
     } catch (err) {
-      setError(err?.response?.data?.detail || err.message || t("driver.leave_error", "Failed to record leave"))
+      setError(err.message || t("driver.leave_error", "Failed to record leave"))
     } finally {
       setSubmitting(false)
     }

@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom"
 import { ApprovalPagination } from "../../components/admin/ApprovalWorkspace"
 import DashboardIcon from "../../components/layout/DashboardIcon"
 import ProcurementLayout from "../../components/layout/ProcurementLayout"
+import { usePreferences } from "../../hooks/usePreferences"
 import { useRegisterPageSnapshot } from "../../hooks/usePageSnapshot"
 import { formatQualificationLabel, formatSelectionLabel } from "../../components/admin/vendorReviewUtils"
 import { decideVendorSelection, getVendorDashboardSummary, listVendorsPage } from "../../lib/vendorsApi"
@@ -65,9 +66,10 @@ function Badge({ value, tone = "slate" }) {
   )
 }
 
-function formatCurrencyRange(min, max) {
-  if (min == null || max == null) return "Price not set"
-  return `IDR ${Number(min).toLocaleString("id-ID")} - ${Number(max).toLocaleString("id-ID")}`
+function formatCurrencyRange(min, max, language, t) {
+  if (min == null || max == null) return t("procurement.recommendations.price_not_set", "Price not set")
+  const locale = language === "id" ? "id-ID" : "en-US"
+  return `IDR ${Number(min).toLocaleString(locale)} - ${Number(max).toLocaleString(locale)}`
 }
 
 function getSelectionTone(status) {
@@ -84,41 +86,42 @@ function getRiskTone(label) {
   return "slate"
 }
 
-function getSelectionStatusHint(status) {
-  if (status === "preferred") return "Operational primary vendor"
-  if (status === "consider_with_caution") return "Available as backup"
-  if (status === "not_recommended") return "Selection cancelled"
-  return "Waiting selection decision"
+function getSelectionStatusHint(status, t) {
+  if (status === "preferred") return t("procurement.recommendations.hint_preferred", "Operational primary vendor")
+  if (status === "consider_with_caution") return t("procurement.recommendations.hint_backup", "Available as backup")
+  if (status === "not_recommended") return t("procurement.recommendations.hint_not_selected", "Selection cancelled")
+  return t("procurement.recommendations.hint_pending", "Waiting selection decision")
 }
 
-function getActionTitle(option, currentStatus) {
-  if (currentStatus === option.value) return ACTION_CURRENT_LABELS[option.value] || `${option.label} (current)`
-  if (option.value === "preferred") return currentStatus ? "Move to Selected" : option.label
-  if (option.value === "consider_with_caution") return currentStatus === "preferred" ? "Move to Backup" : option.label
-  if (option.value === "not_recommended") return currentStatus ? "Cancel Selection" : option.label
+function getActionTitle(option, currentStatus, t) {
+  if (currentStatus === option.value) return t(`procurement.recommendations.current_${option.value}`, ACTION_CURRENT_LABELS[option.value] || `${option.label} (current)`)
+  if (option.value === "preferred") return currentStatus ? t("procurement.recommendations.move_selected", "Move to Selected") : t("procurement.recommendations.select_vendor", option.label)
+  if (option.value === "consider_with_caution") return currentStatus === "preferred" ? t("procurement.recommendations.move_backup", "Move to Backup") : t("procurement.recommendations.set_backup", option.label)
+  if (option.value === "not_recommended") return currentStatus ? t("procurement.recommendations.cancel_selection", "Cancel Selection") : t("procurement.recommendations.not_selected", option.label)
   return option.label
 }
 
 function ConfirmSelectionModal({ open, vendor, action, note, setNote, onClose, onConfirm, loading, error }) {
+  const { t } = usePreferences()
   if (!open || !vendor) return null
 
   const cfg = {
     preferred: {
-      title: "Konfirmasi Pilih Vendor",
-      desc: "Vendor ini akan masuk ke pool operasional aktif sebagai vendor utama.",
-      cta: "Confirm Select",
+      title: t("procurement.recommendations.confirm_select_title", "Confirm Vendor Selection"),
+      desc: t("procurement.recommendations.confirm_select_desc", "This vendor will enter the active operational pool as the primary vendor."),
+      cta: t("procurement.recommendations.confirm_select", "Confirm Select"),
       btn: "bg-emerald-600 hover:bg-emerald-700",
     },
     consider_with_caution: {
-      title: "Set Vendor sebagai Backup",
-      desc: "Vendor ini akan tersedia sebagai backup, aktif hanya bila dibutuhkan.",
-      cta: "Confirm Backup",
+      title: t("procurement.recommendations.confirm_backup_title", "Set Vendor as Backup"),
+      desc: t("procurement.recommendations.confirm_backup_desc", "This vendor will be available as a backup and activated only when needed."),
+      cta: t("procurement.recommendations.confirm_backup", "Confirm Backup"),
       btn: "bg-amber-600 hover:bg-amber-700",
     },
     not_recommended: {
-      title: "Mark sebagai Not Selected",
-      desc: "Vendor akan ditandai tidak terpilih pada putaran seleksi ini.",
-      cta: "Confirm Not Selected",
+      title: t("procurement.recommendations.confirm_not_selected_title", "Mark as Not Selected"),
+      desc: t("procurement.recommendations.confirm_not_selected_desc", "The vendor will be marked as not selected for this selection round."),
+      cta: t("procurement.recommendations.confirm_not_selected", "Confirm Not Selected"),
       btn: "bg-rose-600 hover:bg-rose-700",
     },
   }[action] || {}
@@ -130,22 +133,22 @@ function ConfirmSelectionModal({ open, vendor, action, note, setNote, onClose, o
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{cfg.desc}</p>
 
         <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-700 dark:bg-slate-950/40">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Vendor</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{t("procurement.recommendations.vendor", "Vendor")}</p>
           <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-white">{vendor.company_name || vendor.name}</p>
           <div className="mt-2 flex gap-4 text-xs text-slate-500 dark:text-slate-400">
-            <span>Selection Score: <span className="font-semibold text-slate-700 dark:text-slate-200">{vendor.selection_score ?? "-"}</span></span>
-            <span>Risk: <span className="font-semibold text-slate-700 dark:text-slate-200">{vendor.onboarding_risk_label || "-"}</span></span>
+            <span>{t("procurement.recommendations.selection_score", "Selection Score")}: <span className="font-semibold text-slate-700 dark:text-slate-200">{vendor.selection_score ?? "-"}</span></span>
+            <span>{t("procurement.recommendations.risk", "Risk")}: <span className="font-semibold text-slate-700 dark:text-slate-200">{t(`risk.${vendor.onboarding_risk_label}`, vendor.onboarding_risk_label || "-")}</span></span>
           </div>
         </div>
 
         <label className="mt-4 block text-sm font-medium text-slate-700 dark:text-slate-200">
-          Catatan (opsional)
+          {t("procurement.recommendations.note_optional", "Note (optional)")}
         </label>
         <textarea
           rows={3}
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          placeholder="Catatan untuk audit trail (alasan keputusan, kondisi khusus, dll)..."
+          placeholder={t("procurement.recommendations.note_placeholder", "Note for the audit trail (decision reason, special conditions, etc.)...")}
           className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder-slate-500"
         />
 
@@ -162,7 +165,7 @@ function ConfirmSelectionModal({ open, vendor, action, note, setNote, onClose, o
             disabled={loading}
             className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
           >
-            Cancel
+            {t("common.cancel", "Cancel")}
           </button>
           <button
             type="button"
@@ -170,7 +173,7 @@ function ConfirmSelectionModal({ open, vendor, action, note, setNote, onClose, o
             disabled={loading}
             className={`rounded-lg px-4 py-2 text-sm font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-50 ${cfg.btn}`}
           >
-            {loading ? "Saving..." : cfg.cta}
+            {loading ? t("common.saving", "Saving...") : cfg.cta}
           </button>
         </div>
       </div>
@@ -179,13 +182,14 @@ function ConfirmSelectionModal({ open, vendor, action, note, setNote, onClose, o
 }
 
 function SortHeader({ label, direction, onClick }) {
+  const { t } = usePreferences()
   const indicator = direction === "asc" ? "▲" : direction === "desc" ? "▼" : "⇅"
   return (
     <button
       type="button"
       onClick={onClick}
       className="flex items-center gap-1 text-left font-semibold text-slate-600 transition hover:text-teal-700 dark:text-slate-300 dark:hover:text-teal-300"
-      title="Klik untuk sort"
+      title={t("procurement.recommendations.sort_hint", "Click to sort")}
     >
       {label}
       <span className="text-xs text-slate-400">{indicator}</span>
@@ -195,6 +199,7 @@ function SortHeader({ label, direction, onClick }) {
 
 export default function VendorRecommendations() {
   const navigate = useNavigate()
+  const { t, language } = usePreferences()
   const [vendors, setVendors] = useState([])
   const [summaryData, setSummaryData] = useState(null)
   const [pageData, setPageData] = useState(null)
@@ -244,7 +249,7 @@ export default function VendorRecommendations() {
         setError("")
       } catch (err) {
         if (!active) return
-        setError(err instanceof Error ? err.message : "Failed to load vendor selection data.")
+        setError(err instanceof Error ? err.message : t("procurement.recommendations.load_failed", "Failed to load vendor selection data."))
         setPageData(null)
       } finally {
         if (active) setLoading(false)
@@ -255,7 +260,7 @@ export default function VendorRecommendations() {
     return () => {
       active = false
     }
-  }, [page, search])
+  }, [page, search, t])
 
   useEffect(() => {
     let active = true
@@ -313,8 +318,8 @@ export default function VendorRecommendations() {
     filterRecommendation !== "all"
 
   const selectionBlockers = [
-    !qualifiedCount ? "no qualified vendors ready for recommendation" : "",
-    !selectedCount && qualifiedCount ? "qualified vendors exist but no selected vendor yet" : "",
+    !qualifiedCount ? t("procurement.recommendations.snapshot_no_qualified", "no qualified vendors ready for recommendation") : "",
+    !selectedCount && qualifiedCount ? t("procurement.recommendations.snapshot_none_selected", "qualified vendors exist but no selected vendor yet") : "",
   ].filter(Boolean)
 
   useRegisterPageSnapshot({
@@ -322,15 +327,15 @@ export default function VendorRecommendations() {
       status: loading ? "loading" : error ? "error" : selectionBlockers[0] || "ready",
     },
     visibleActions: [
-      "Review vendor detail",
-      "Compare qualified candidates",
-      "Open procurement vendor review",
+      t("procurement.recommendations.review_detail", "Review vendor detail"),
+      t("procurement.recommendations.compare_candidates", "Compare qualified candidates"),
+      t("procurement.recommendations.open_review", "Open procurement vendor review"),
     ],
     summaryCards: [
-      { label: "Qualified Candidates", value: qualifiedCount },
-      { label: "Selected Vendors", value: selectedCount },
-      { label: "Backup Vendors", value: cautionCount },
-      { label: "Top Candidate", value: topVendor?.name || "-" },
+      { label: t("procurement.recommendations.qualified_candidates", "Qualified Candidates"), value: qualifiedCount },
+      { label: t("procurement.recommendations.selected_vendors", "Selected Vendors"), value: selectedCount },
+      { label: t("procurement.recommendations.backup_vendors", "Backup Vendors"), value: cautionCount },
+      { label: t("procurement.recommendations.top_candidate", "Top Candidate"), value: topVendor?.name || "-" },
     ],
     pageData: {
       qualifiedCandidates: qualifiedCount,
@@ -339,8 +344,8 @@ export default function VendorRecommendations() {
       topCandidate: topVendor?.name || "",
       readinessBlockers: selectionBlockers,
       nextRecommendedStep: qualifiedCount
-        ? "Review candidate details before shortlisting; recommendation is decision support"
-        : "Complete vendor qualification before using recommendations",
+        ? t("procurement.recommendations.next_review", "Review candidate details before shortlisting; recommendation is decision support")
+        : t("procurement.recommendations.next_qualify", "Complete vendor qualification before using recommendations"),
     },
   })
 
@@ -390,7 +395,7 @@ export default function VendorRecommendations() {
       setSummaryData(nextSummary)
       closeConfirm()
     } catch (err) {
-      setConfirmError(err instanceof Error ? err.message : "Failed to save vendor selection decision.")
+      setConfirmError(err instanceof Error ? err.message : t("procurement.recommendations.save_failed", "Failed to save vendor selection decision."))
     } finally {
       setSelectionBusy("")
     }
@@ -400,27 +405,27 @@ export default function VendorRecommendations() {
     <ProcurementLayout>
       <div className="space-y-6">
         <section className="rounded-[32px] border border-slate-200/80 bg-white p-8 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
-          <h1 className="text-3xl font-semibold text-slate-900 dark:text-white">Ranking & Recommendation</h1>
+          <h1 className="text-3xl font-semibold text-slate-900 dark:text-white">{t("procurement.recommendations.title", "Ranking & Recommendation")}</h1>
           <p className="mt-3 max-w-3xl text-slate-500 dark:text-slate-400">
-            Compare vendors that already passed Vendor Review. Use the score, risk, and recommendation output to select the main vendor, set a backup, or mark a qualified vendor as not selected.
+            {t("procurement.recommendations.subtitle", "Compare vendors that already passed Vendor Review. Use the score, risk, and recommendation output to select the main vendor, set a backup, or mark a qualified vendor as not selected.")}
           </p>
         </section>
 
         <section className="grid gap-4 md:grid-cols-4">
           <div className="rounded-[28px] border border-slate-200/80 bg-white p-5 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
-            <p className="text-sm text-slate-400">Qualified Candidates</p>
+            <p className="text-sm text-slate-400">{t("procurement.recommendations.qualified_candidates", "Qualified Candidates")}</p>
             <p className="mt-2 text-3xl font-semibold text-slate-900 dark:text-white">{qualifiedCount}</p>
           </div>
           <div className="rounded-[28px] border border-slate-200/80 bg-white p-5 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
-            <p className="text-sm text-slate-400">Selected Vendors</p>
+            <p className="text-sm text-slate-400">{t("procurement.recommendations.selected_vendors", "Selected Vendors")}</p>
             <p className="mt-2 text-3xl font-semibold text-emerald-700">{selectedCount}</p>
           </div>
           <div className="rounded-[28px] border border-slate-200/80 bg-white p-5 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
-            <p className="text-sm text-slate-400">Backup Vendors</p>
+            <p className="text-sm text-slate-400">{t("procurement.recommendations.backup_vendors", "Backup Vendors")}</p>
             <p className="mt-2 text-3xl font-semibold text-amber-700">{cautionCount}</p>
           </div>
           <div className="rounded-[28px] border border-slate-200/80 bg-white p-5 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
-            <p className="text-sm text-slate-400">Top Candidate</p>
+            <p className="text-sm text-slate-400">{t("procurement.recommendations.top_candidate", "Top Candidate")}</p>
             <p className="mt-2 text-lg font-semibold text-slate-900 dark:text-white">{topVendor?.name || "-"}</p>
           </div>
         </section>
@@ -434,7 +439,7 @@ export default function VendorRecommendations() {
         <section className="rounded-[28px] border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
             <div className="flex-1">
-              <label className="sr-only" htmlFor="vendor-search">Search vendors</label>
+              <label className="sr-only" htmlFor="vendor-search">{t("procurement.recommendations.search", "Search vendors")}</label>
               <div className="relative">
                 <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
@@ -447,7 +452,7 @@ export default function VendorRecommendations() {
                   type="text"
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
-                  placeholder="Search vendor name, contact, or email..."
+                  placeholder={t("procurement.recommendations.search_placeholder", "Search vendor name, contact, or email...")}
                   className="w-full rounded-lg border border-slate-300 bg-white px-9 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                 />
                 {searchInput ? (
@@ -455,7 +460,7 @@ export default function VendorRecommendations() {
                     type="button"
                     onClick={() => setSearchInput("")}
                     className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full px-2 py-0.5 text-xs text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
-                    title="Clear search"
+                    title={t("procurement.recommendations.clear_search", "Clear search")}
                   >
                     ✕
                   </button>
@@ -467,22 +472,22 @@ export default function VendorRecommendations() {
               <select
                 value={filterRisk}
                 onChange={(e) => setFilterRisk(e.target.value)}
-                title="Filter by risk level"
+                title={t("procurement.recommendations.filter_risk", "Filter by risk level")}
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 focus:border-teal-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
               >
                 {RISK_FILTERS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  <option key={opt.value} value={opt.value}>{t(`procurement.recommendations.risk_${opt.value}`, opt.label)}</option>
                 ))}
               </select>
 
               <select
                 value={filterRecommendation}
                 onChange={(e) => setFilterRecommendation(e.target.value)}
-                title="Filter by recommendation status"
+                title={t("procurement.recommendations.filter_status", "Filter by recommendation status")}
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 focus:border-teal-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
               >
                 {RECOMMENDATION_FILTERS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  <option key={opt.value} value={opt.value}>{t(`vendor.selection_recommendation.${opt.value}`, opt.label)}</option>
                 ))}
               </select>
 
@@ -490,10 +495,10 @@ export default function VendorRecommendations() {
                 <button
                   type="button"
                   onClick={resetFilters}
-                  title="Reset all filters"
+                  title={t("procurement.recommendations.reset_filters", "Reset all filters")}
                   className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-700 dark:border-slate-700 dark:text-slate-200 dark:hover:border-teal-400/50 dark:hover:bg-teal-400/10"
                 >
-                  Reset
+                  {t("procurement.recommendations.reset", "Reset")}
                 </button>
               ) : null}
             </div>
@@ -501,7 +506,7 @@ export default function VendorRecommendations() {
 
           {hasActiveFilter ? (
             <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
-              Showing {tableVendors.length} of {vendors.length} vendors on this page after filters.
+              {t("procurement.recommendations.showing", "Showing")} {tableVendors.length} {t("common.of", "of")} {vendors.length} {t("procurement.recommendations.page_count_suffix", "vendors on this page after filters.")}
             </p>
           ) : null}
         </section>
@@ -511,17 +516,17 @@ export default function VendorRecommendations() {
             <table className="w-full text-left">
               <thead className="bg-slate-50 text-sm text-slate-500 dark:bg-slate-900 dark:text-slate-400">
                 <tr>
-                  <th className="px-3 py-3.5 font-semibold">Vendor</th>
-                  <th className="px-3 py-3.5 font-semibold">Coverage</th>
-                  <th className="px-3 py-3.5 font-semibold">Capability</th>
-                  <th className="px-3 py-3.5 font-semibold">Commercial Offer</th>
-                  <th className="px-3 py-3.5 font-semibold">Qualification</th>
+                  <th className="px-3 py-3.5 font-semibold">{t("procurement.recommendations.vendor", "Vendor")}</th>
+                  <th className="px-3 py-3.5 font-semibold">{t("procurement.recommendations.coverage", "Coverage")}</th>
+                  <th className="px-3 py-3.5 font-semibold">{t("procurement.recommendations.capability", "Capability")}</th>
+                  <th className="px-3 py-3.5 font-semibold">{t("procurement.recommendations.commercial_offer", "Commercial Offer")}</th>
+                  <th className="px-3 py-3.5 font-semibold">{t("procurement.recommendations.qualification", "Qualification")}</th>
                   <th className="px-3 py-3.5 font-semibold">
-                    <SortHeader label="Selection Score" direction={sortDirection} onClick={toggleSort} />
+                    <SortHeader label={t("procurement.recommendations.selection_score", "Selection Score")} direction={sortDirection} onClick={toggleSort} />
                   </th>
-                  <th className="px-3 py-3.5 font-semibold">Risk</th>
-                  <th className="px-3 py-3.5 font-semibold">Recommendation</th>
-                  <th className="px-3 py-3.5 font-semibold">Action</th>
+                  <th className="px-3 py-3.5 font-semibold">{t("procurement.recommendations.risk", "Risk")}</th>
+                  <th className="px-3 py-3.5 font-semibold">{t("procurement.recommendations.recommendation", "Recommendation")}</th>
+                  <th className="px-3 py-3.5 font-semibold">{t("procurement.recommendations.action", "Action")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-sm text-slate-700 dark:divide-slate-700/70 dark:text-slate-300">
@@ -530,7 +535,7 @@ export default function VendorRecommendations() {
                     <td className="px-3 py-12 text-center text-sm text-slate-500" colSpan={9}>
                       <div className="flex flex-col items-center gap-2">
                         <div className="h-6 w-6 animate-spin rounded-full border-2 border-slate-300 border-t-teal-500" />
-                        Loading vendor selection data...
+                        {t("procurement.recommendations.loading", "Loading vendor selection data...")}
                       </div>
                     </td>
                   </tr>
@@ -541,12 +546,12 @@ export default function VendorRecommendations() {
                       <div className="mx-auto max-w-md space-y-2">
                         <DashboardIcon name="clipboard" className="mx-auto h-8 w-8 text-slate-300" />
                         <p className="text-base font-semibold text-slate-600 dark:text-slate-300">
-                          {hasActiveFilter ? "Tidak ada vendor cocok dengan filter ini" : "Belum ada vendor qualified untuk dipilih"}
+                          {hasActiveFilter ? t("procurement.recommendations.no_filter_match", "No vendors match these filters") : t("procurement.recommendations.no_qualified", "No qualified vendors are available for selection")}
                         </p>
                         <p className="text-xs text-slate-500 dark:text-slate-400">
                           {hasActiveFilter
-                            ? "Coba ubah search atau filter, atau klik Reset untuk lihat semua."
-                            : "Selesaikan Vendor Review terlebih dahulu agar vendor lolos qualification."}
+                            ? t("procurement.recommendations.no_filter_match_desc", "Change the search or filters, or select Reset to view all vendors.")
+                            : t("procurement.recommendations.no_qualified_desc", "Complete Vendor Review first so vendors can pass qualification.")}
                         </p>
                       </div>
                     </td>
@@ -560,13 +565,13 @@ export default function VendorRecommendations() {
                     : isBackup
                     ? "bg-amber-50/75 shadow-[inset_4px_0_0_#f59e0b] dark:bg-amber-400/10 dark:shadow-[inset_4px_0_0_rgba(251,191,36,0.75)]"
                     : ""
-                  const selectionHint = getSelectionStatusHint(item.selection_status)
+                  const selectionHint = getSelectionStatusHint(item.selection_status, t)
                   return (
                     <tr key={item.id} className={rowHighlight}>
                       <td className="px-3 py-3.5">
                         <div className="flex items-start gap-2">
-                          {isSelected ? <span title="Selected" className="mt-0.5 text-emerald-500">●</span> : null}
-                          {isBackup ? <span title="Backup" className="mt-0.5 text-amber-500">●</span> : null}
+                          {isSelected ? <span title={t("procurement.recommendations.selected", "Selected")} className="mt-0.5 text-emerald-500">●</span> : null}
+                          {isBackup ? <span title={t("procurement.recommendations.backup", "Backup")} className="mt-0.5 text-amber-500">●</span> : null}
                           <div>
                             <p className="font-semibold text-slate-900 dark:text-white">{item.company_name || item.name}</p>
                             <p className="text-xs text-slate-400">{item.email || "-"}</p>
@@ -586,18 +591,18 @@ export default function VendorRecommendations() {
                         <p className="mt-0.5 line-clamp-1 text-xs text-slate-400">{item.capability?.service_type || "-"}</p>
                       </td>
                       <td className="px-3 py-3.5 whitespace-nowrap">
-                        <p className="font-semibold text-slate-900 dark:text-white">{formatCurrencyRange(item.price_range_min, item.price_range_max)}</p>
+                        <p className="font-semibold text-slate-900 dark:text-white">{formatCurrencyRange(item.price_range_min, item.price_range_max, language, t)}</p>
                         <p className="mt-0.5 text-xs text-slate-400">{item.pricing_model || "-"}</p>
                       </td>
                       <td className="px-3 py-3.5 whitespace-nowrap">
-                        <Badge value={formatQualificationLabel(item.qualification_status)} tone={item.qualification_status === "qualified" ? "emerald" : "amber"} />
+                        <Badge value={t(`vendor.qualification.${item.qualification_status || "pending"}`, formatQualificationLabel(item.qualification_status))} tone={item.qualification_status === "qualified" ? "emerald" : "amber"} />
                       </td>
                       <td className="px-3 py-3.5 whitespace-nowrap font-semibold text-slate-900 dark:text-white">{item.selection_score ?? "-"}</td>
                       <td className="px-3 py-3.5 whitespace-nowrap">
                         <Badge
                           value={
                             item.onboarding_risk_probability != null
-                              ? `${Math.round(Number(item.onboarding_risk_probability) * 100)}% ${item.onboarding_risk_label || ""}`.trim()
+                              ? `${Math.round(Number(item.onboarding_risk_probability) * 100)}% ${t(`risk.${item.onboarding_risk_label}`, item.onboarding_risk_label || "")}`.trim()
                               : "-"
                           }
                           tone={getRiskTone(item.onboarding_risk_label)}
@@ -605,7 +610,7 @@ export default function VendorRecommendations() {
                       </td>
                       <td className="px-3 py-3.5 whitespace-nowrap">
                         <div className="space-y-1">
-                          <Badge value={formatSelectionLabel(item.selection_status)} tone={getSelectionTone(item.selection_status)} />
+                          <Badge value={t(`vendor.selection_recommendation.${item.selection_status || "pending"}`, formatSelectionLabel(item.selection_status))} tone={getSelectionTone(item.selection_status)} />
                           <p className="text-xs font-medium text-slate-400 dark:text-slate-500">{selectionHint}</p>
                         </div>
                       </td>
@@ -614,7 +619,7 @@ export default function VendorRecommendations() {
                           {ACTION_OPTIONS.map((option) => {
                             const isCurrent = item.selection_status === option.value
                             const toneCls = ACTION_TONE_CLASSES[option.tone] || ACTION_TONE_CLASSES.emerald
-                            const actionTitle = getActionTitle(option, item.selection_status)
+                            const actionTitle = getActionTitle(option, item.selection_status, t)
                             return (
                               <button
                                 key={option.value}
@@ -639,13 +644,13 @@ export default function VendorRecommendations() {
                           <button
                             type="button"
                             onClick={() => navigate(`/procurement/vendors/${item.id}`)}
-                            aria-label="Buka Review Vendor"
-                            title="Buka Review Vendor"
+                            aria-label={t("procurement.recommendations.open_review", "Open Vendor Review")}
+                            title={t("procurement.recommendations.open_review", "Open Vendor Review")}
                             className="group relative inline-flex h-8 w-8 items-center justify-center rounded-md border border-teal-200 text-teal-700 transition-all duration-150 hover:bg-teal-50 dark:border-teal-300/70 dark:text-teal-100 dark:hover:bg-teal-400/10"
                           >
                             <DashboardIcon name="clipboard" className="h-3.5 w-3.5" />
                             <span className="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-xs font-medium text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 dark:bg-slate-700">
-                              Buka Review Vendor
+                              {t("procurement.recommendations.open_review", "Open Vendor Review")}
                             </span>
                           </button>
                         </div>

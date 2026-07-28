@@ -72,16 +72,10 @@ export const PAGE_CONTEXT_RULES = [
     pageHint: "route progress, route status, next stop visibility, issue count, and execution monitoring.",
   },
   {
-    test: (pathname) => pathname === "/admin/history",
-    pageScope: "admin_route_history",
-    pageLabel: "Admin Route History",
-    pageHint: "route history, older service dates, completed routes, interrupted routes, and issue review.",
-  },
-  {
     test: (pathname) => pathname === "/admin/report-route",
-    pageScope: "admin_route_summary",
+    pageScope: "admin_route_history",
     pageLabel: "Admin Route Summary",
-    pageHint: "route summaries, route reporting, and aggregate route review.",
+    pageHint: "archived optimization runs, route execution history, older service dates, and route reporting.",
   },
   {
     test: (pathname) => pathname === "/admin/report-issue",

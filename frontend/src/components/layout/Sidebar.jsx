@@ -83,7 +83,6 @@ export default function Sidebar({ collapsed = false, onToggle }) {
           { title: t("admin.menu_pickup_data", "Pickup Data"), path: "/admin/pickup" },
           { title: t("admin.menu_route_optimization", "Route Optimization"), path: "/admin/route" },
           { title: t("admin.menu_route_monitoring", "Route Monitoring"), path: "/admin/monitoring" },
-          { title: t("admin.menu_route_history", "Route History"), path: "/admin/history" },
         ],
       },
       {

@@ -1,5 +1,5 @@
 import { Suspense, lazy } from "react"
-import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router-dom"
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom"
 
 import FloatingChatbot from "../components/chatbot/FloatingChatbot"
 import RouteModuleScopeGate from "../components/route/RouteModuleScopeGate"
@@ -28,7 +28,6 @@ const RouteDetail = lazy(() => import("../pages/admin/RouteDetail"))
 const RouteEvidence = lazy(() => import("../pages/admin/RouteEvidence"))
 const RouteMonitoring = lazy(() => import("../pages/admin/RouteMonitoring"))
 const RouteHistory = lazy(() => import("../pages/admin/RouteHistory"))
-const RouteSummary = lazy(() => import("../pages/admin/RouteSummary"))
 const IssueSummary = lazy(() => import("../pages/admin/IssueSummary"))
 const PickupNodes = lazy(() => import("../pages/admin/PickupNodes"))
 const PickupSchedules = lazy(() => import("../pages/admin/PickupSchedules"))
@@ -73,6 +72,17 @@ function LegacyVendorAccountDetailRedirect() {
   }
 
   return <Navigate to={`/admin/account/${role}/${id}`} replace />
+}
+
+function LegacyRouteHistoryRedirect() {
+  const location = useLocation()
+
+  return (
+    <Navigate
+      to={{ pathname: "/admin/report-route", search: location.search }}
+      replace
+    />
+  )
 }
 
 export default function AppRoutes() {
@@ -241,20 +251,14 @@ export default function AppRoutes() {
           />
           <Route
             path="/admin/history"
-            element={
-              <ProtectedRoute user={user} loading={loading} allowedRoles={operationsRoles}>
-                <RouteModuleScopeGate user={user}>
-                  <RouteHistory />
-                </RouteModuleScopeGate>
-              </ProtectedRoute>
-            }
+            element={<LegacyRouteHistoryRedirect />}
           />
           <Route
             path="/admin/report-route"
             element={
               <ProtectedRoute user={user} loading={loading} allowedRoles={operationsRoles}>
                 <RouteModuleScopeGate user={user}>
-                  <RouteSummary />
+                  <RouteHistory />
                 </RouteModuleScopeGate>
               </ProtectedRoute>
             }

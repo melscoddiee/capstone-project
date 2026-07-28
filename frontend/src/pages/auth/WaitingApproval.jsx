@@ -25,11 +25,11 @@ import {
 } from "../../utils/authFlow"
 import { getPendingProgress } from "../../utils/pendingAccess"
 
-function formatDateLabel(value) {
+function formatDateLabel(value, language) {
   if (!value) return "-"
 
   try {
-    return new Date(value).toLocaleDateString("id-ID", {
+    return new Date(value).toLocaleDateString(language === "id" ? "id-ID" : "en-GB", {
       day: "2-digit",
       month: "short",
       year: "numeric",
@@ -39,10 +39,10 @@ function formatDateLabel(value) {
   }
 }
 
-function formatStatusLabel(status, blocked) {
-  if (blocked) return "Blocked"
+function formatStatusLabel(status, blocked, t) {
+  if (blocked) return t("status.blocked", "Blocked")
   if (!status) return APPROVAL_STATUS.DRAFT
-  return String(status).replace(/_/g, " ")
+  return t(`status.${status}`, String(status).replace(/_/g, " "))
 }
 
 function statusTone(status, blocked) {
@@ -73,35 +73,35 @@ function statusTone(status, blocked) {
   return "bg-slate-100 text-slate-700"
 }
 
-function buildReviewNotice(status, note) {
+function buildReviewNotice(status, note, t) {
   if (status === APPROVAL_STATUS.SEND_BACK) {
     return {
       tone: "amber",
-      title: "Admin sent your account back for revision",
-      description: note || "Please update the requested data, then resubmit your onboarding package.",
+      title: t("waiting.revision_title", "Admin sent your account back for revision"),
+      description: note || t("waiting.revision_desc", "Please update the requested data, then resubmit your onboarding package."),
     }
   }
 
   if (status === APPROVAL_STATUS.ON_HOLD) {
     return {
       tone: "violet",
-      title: "Your account is currently on hold",
-      description: note || "Admin has paused the review temporarily and will contact you through the latest note.",
+      title: t("waiting.hold_title", "Your account is currently on hold"),
+      description: note || t("waiting.hold_desc", "Admin has paused the review temporarily and will contact you through the latest note."),
     }
   }
 
   if (status === APPROVAL_STATUS.REJECTED) {
     return {
       tone: "rose",
-      title: "Your account request was rejected",
-      description: note || "Please review the admin message carefully before continuing.",
+      title: t("waiting.rejected_title", "Your account request was rejected"),
+      description: note || t("waiting.rejected_desc", "Please review the admin message carefully before continuing."),
     }
   }
 
   return null
 }
 
-function buildTimeline(progress) {
+function buildTimeline(progress, t) {
   const status = progress.status
   const profileComplete = progress.profileComplete
   const documentsComplete = progress.documentsComplete
@@ -120,60 +120,60 @@ function buildTimeline(progress) {
   return [
     {
       key: "account",
-      stepLabel: "Step 1",
-      title: "Account ready",
-      description: "Registration completed.",
+      stepLabel: t("waiting.step", "Step {number}", { number: 1 }),
+      title: t("waiting.account_ready", "Account ready"),
+      description: t("waiting.registration_completed", "Registration completed."),
       state: "done",
-      ctaLabel: "Current page",
+      ctaLabel: t("waiting.current_page", "Current page"),
       ctaPath: "/waiting-approval",
       disabled: true,
       icon: "dashboard",
     },
     {
       key: "profile",
-      stepLabel: "Step 2",
-      title: "Complete profile",
-      description: isVendor ? "Qualification identity and company data." : "Identity and address.",
+      stepLabel: t("waiting.step", "Step {number}", { number: 2 }),
+      title: t("waiting.complete_profile", "Complete profile"),
+      description: isVendor ? t("waiting.vendor_profile_desc", "Qualification identity and company data.") : t("waiting.driver_profile_desc", "Identity and address."),
       state: profileComplete ? "done" : "current",
-      ctaLabel: "Profile",
+      ctaLabel: t("common.profile", "Profile"),
       ctaPath: profilePath,
       icon: "user",
     },
     {
       key: "documents",
-      stepLabel: "Step 3",
-      title: "Upload documents",
+      stepLabel: t("waiting.step", "Step {number}", { number: 3 }),
+      title: t("waiting.upload_documents", "Upload documents"),
       description: isVendor
-        ? "Qualification files, capability files, and supporting offer documents."
-        : "KTP, SIM, and driver photo.",
+        ? t("waiting.vendor_docs_desc", "Qualification files, capability files, and supporting offer documents.")
+        : t("waiting.driver_docs_desc", "KTP, SIM, and driver photo."),
       state: documentsComplete
         ? "done"
         : profileComplete
           ? "current"
           : "upcoming",
-      ctaLabel: "Upload",
+      ctaLabel: t("common.upload", "Upload"),
       ctaPath: documentsPath,
       icon: "file",
     },
     {
       key: "submit",
-      stepLabel: "Step 4",
-      title: "Submit",
-      description: documentsComplete ? "Send qualification package to review." : "Unlocks after all requirements.",
+      stepLabel: t("waiting.step", "Step {number}", { number: 4 }),
+      title: t("common.submit", "Submit"),
+      description: documentsComplete ? t("waiting.submit_desc", "Send qualification package to review.") : t("waiting.unlock_desc", "Unlocks after all requirements."),
       state: submitted || approved
         ? "done"
         : documentsComplete
           ? "current"
           : "upcoming",
-      ctaLabel: documentsComplete ? "Submit" : "Complete first",
+      ctaLabel: documentsComplete ? t("common.submit", "Submit") : t("waiting.complete_first", "Complete first"),
       ctaPath: profilePath,
       icon: "clipboard",
     },
     {
       key: "review",
-      stepLabel: "Step 5",
-      title: progress.siteBlocked ? "Scope check" : "Qualification review",
-      description: progress.siteBlocked ? "Outside active scope." : "Waiting verification and selection readiness check.",
+      stepLabel: t("waiting.step", "Step {number}", { number: 5 }),
+      title: progress.siteBlocked ? t("waiting.scope_check", "Scope check") : t("waiting.qualification_review", "Qualification review"),
+      description: progress.siteBlocked ? t("waiting.outside_scope", "Outside active scope.") : t("waiting.review_desc", "Waiting verification and selection readiness check."),
       state: progress.siteBlocked
         ? "blocked"
         : approved
@@ -181,17 +181,17 @@ function buildTimeline(progress) {
           : waitingAdmin
             ? "current"
             : "upcoming",
-      ctaLabel: progress.siteBlocked ? "Profile" : "Check",
+      ctaLabel: progress.siteBlocked ? t("common.profile", "Profile") : t("common.check", "Check"),
       ctaPath: profilePath,
       icon: progress.siteBlocked ? "alert" : "shield",
     },
     {
       key: "access",
-      stepLabel: "Step 6",
-      title: "Completed",
-      description: approved ? "Qualified and workspace unlocked." : "Available after approval.",
+      stepLabel: t("waiting.step", "Step {number}", { number: 6 }),
+      title: t("waiting.completed", "Completed"),
+      description: approved ? t("waiting.unlocked", "Qualified and workspace unlocked.") : t("waiting.after_approval", "Available after approval."),
       state: approved ? "done" : "upcoming",
-      ctaLabel: approved ? "Go to workspace" : "Wait approval",
+      ctaLabel: approved ? t("waiting.go_workspace", "Go to workspace") : t("waiting.wait_approval", "Wait approval"),
       ctaPath: approved ? getApprovedRoute({ role: progress.role }) : "/waiting-approval",
       disabled: !approved,
       icon: "home",
@@ -200,6 +200,7 @@ function buildTimeline(progress) {
 }
 
 function TimelineStepCard({ item, isLast, onNavigate }) {
+  const { t } = usePreferences()
   const palette = {
     done: {
       dot: "border-emerald-400 bg-white text-slate-700 shadow-[0_10px_24px_rgba(15,23,42,0.08)]",
@@ -281,7 +282,7 @@ function TimelineStepCard({ item, isLast, onNavigate }) {
           <span
             className={`rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] ${palette.badge}`}
           >
-            {item.state === "done" ? "Done" : item.state === "blocked" ? "Review" : "Open"}
+            {item.state === "done" ? t("status.done", "Done") : item.state === "blocked" ? t("common.review", "Review") : t("common.open", "Open")}
           </span>
         </div>
         <div className="mt-5 min-h-[96px]">
@@ -412,8 +413,8 @@ function MobileWaitingApprovalDashboard({ user, progress, onContinue, onLogout }
         <button
           type="button"
           onClick={onLogout}
-          aria-label="Logout"
-          title="Logout"
+          aria-label={t("workspace.logout", "Logout")}
+          title={t("workspace.logout", "Logout")}
           className="driver-mobile-workspace-logout"
         >
           <DashboardIcon name="logout" />
@@ -547,6 +548,7 @@ export default function WaitingApproval() {
   const navigate = useNavigate()
   const location = useLocation()
   const { user, refreshUser } = useAuth()
+  const { t, language } = usePreferences()
 
   async function handleLogout() {
     await supabase.auth.signOut()
@@ -558,9 +560,9 @@ export default function WaitingApproval() {
     () => vendorPendingProgress || getPendingProgress(user),
     [user, vendorPendingProgress]
   )
-  const roleLabel = getRoleLabel(progress.role)
+  const roleLabel = t(`role.${progress.role}`, getRoleLabel(progress.role))
   const siteLabel = formatSiteLabel(user?.site)
-  const timeline = useMemo(() => buildTimeline(progress), [progress])
+  const timeline = useMemo(() => buildTimeline(progress, t), [progress, t])
   const isApproved = user?.status === APPROVAL_STATUS.APPROVED
   const showVerificationAnnouncement =
     user?.status === APPROVAL_STATUS.SUBMITTED || Boolean(location.state?.showVerificationNotice)
@@ -576,31 +578,31 @@ export default function WaitingApproval() {
     [timeline]
   )
   const reviewNotice = useMemo(
-    () => buildReviewNotice(user?.status, user?.review_note),
-    [user?.review_note, user?.status]
+    () => buildReviewNotice(user?.status, user?.review_note, t),
+    [t, user?.review_note, user?.status]
   )
   const effectiveRole = getEffectiveRole(user)
   const isDriverWaitingWorkspace = progress.role === "driver" || effectiveRole === "driver"
   const isVendorWaitingWorkspace = progress.role === "vendor" || effectiveRole === "vendor"
   const hasMobileWaitingWorkspace = isDriverWaitingWorkspace || isVendorWaitingWorkspace
   const waitingApprovalSnapshot = useMemo(() => {
-    const statusLabel = formatStatusLabel(progress.status, progress.siteBlocked)
+    const statusLabel = formatStatusLabel(progress.status, progress.siteBlocked, t)
     const nextRecommendedStep = progress.siteBlocked
-      ? "Buka profil pending untuk cek scope site dan pastikan akun memang berada dalam area implementasi yang didukung."
+      ? t("waiting.next_check_scope", "Open the pending profile to check the site scope and confirm the account is within the supported implementation area.")
       : progress.status === APPROVAL_STATUS.SEND_BACK
-        ? "Buka langkah profile atau upload document yang sedang ditandai, revisi data, lalu submit ulang ke admin."
+        ? t("waiting.next_revision", "Open the flagged profile or document step, revise the data, then resubmit it to admin.")
         : progress.status === APPROVAL_STATUS.ON_HOLD
-          ? "Tunggu informasi lanjutan dari admin dan cek notice terbaru di halaman ini."
+          ? t("waiting.next_hold", "Wait for further information from admin and check the latest notice on this page.")
           : progress.status === APPROVAL_STATUS.REJECTED
-            ? "Baca catatan review dengan teliti lalu lanjutkan hanya jika admin meminta pengajuan ulang."
+            ? t("waiting.next_rejected", "Read the review note carefully and continue only if admin requests a new submission.")
             : progress.status === APPROVAL_STATUS.SUBMITTED
-              ? "Tunggu verifikasi admin sambil pantau status dan langkah yang sedang aktif di timeline."
+              ? t("waiting.next_submitted", "Wait for admin verification while monitoring the active status and timeline step.")
               : currentStep?.ctaPath === "/waiting-approval"
-                ? "Lengkapi langkah onboarding yang belum selesai agar akun bisa masuk tahap review."
-                : `Buka ${currentStep?.title || "langkah aktif"} dan selesaikan persyaratan yang masih tertahan.`
+                ? t("waiting.next_complete", "Complete the remaining onboarding steps so the account can enter review.")
+                : t("waiting.next_open_step", "Open {step} and complete the remaining requirements.", { step: currentStep?.title || t("waiting.active_step", "the active step") })
 
     return {
-      pageTitle: "Waiting Approval",
+      pageTitle: t("waiting.page_title", "Waiting Approval"),
       visibleActions: [
         currentStep?.ctaLabel,
         ...timeline
@@ -609,11 +611,11 @@ export default function WaitingApproval() {
           .map((item) => item.ctaLabel),
       ].filter(Boolean),
       summaryCards: [
-        { label: "Status", value: statusLabel },
-        { label: "Role", value: roleLabel },
-        { label: "Progress", value: `${completedSteps}/${timeline.length} steps complete` },
-        { label: "Current focus", value: currentStep?.title || "-" },
-        { label: "Site", value: siteLabel },
+        { label: t("common.status", "Status"), value: statusLabel },
+        { label: t("common.role", "Role"), value: roleLabel },
+        { label: t("waiting.progress", "Progress"), value: t("waiting.steps_complete", "{done}/{total} steps complete", { done: completedSteps, total: timeline.length }) },
+        { label: t("waiting.current_focus", "Current focus"), value: currentStep?.title || "-" },
+        { label: t("common.site", "Site"), value: siteLabel },
       ],
       pageState: {
         status: progress.siteBlocked ? "blocked" : progress.status || "draft",
@@ -642,6 +644,7 @@ export default function WaitingApproval() {
     reviewNotice?.title,
     roleLabel,
     siteLabel,
+    t,
     timeline,
   ])
   useRegisterPageSnapshot(waitingApprovalSnapshot)
@@ -721,8 +724,8 @@ export default function WaitingApproval() {
     return (
       <PendingWorkspaceLayout>
         <ApprovalRedirectScreen
-          title={`${roleLabel} access approved`}
-          message={`Your ${progress.role === "vendor" ? "vendor registration" : "onboarding"} has been verified. Redirecting you to the full ${roleLabel.toLowerCase()} workspace now.`}
+          title={t("waiting.access_approved", "{role} access approved", { role: roleLabel })}
+          message={t("waiting.redirect_message", "Your {process} has been verified. Redirecting you to the full {role} workspace now.", { process: progress.role === "vendor" ? t("waiting.vendor_registration", "vendor registration") : t("waiting.onboarding", "onboarding"), role: roleLabel.toLowerCase() })}
         />
       </PendingWorkspaceLayout>
     )
@@ -759,9 +762,9 @@ export default function WaitingApproval() {
                 <DashboardIcon name="info" className="h-5 w-5" />
               </span>
               <div>
-                <p className="text-lg font-semibold text-sky-950">Your account is under verification</p>
+                <p className="text-lg font-semibold text-sky-950">{t("waiting.verification_title", "Your account is under verification")}</p>
                 <p className="mt-2 text-sm leading-6 text-sky-900/80">
-                  Admin is reviewing your onboarding submission. Verification usually takes up to 2 working days, so please keep this dashboard available while waiting for the final approval.
+                  {t("waiting.verification_desc", "Admin is reviewing your onboarding submission. Verification usually takes up to 2 working days, so please keep this dashboard available while waiting for the final approval.")}
                 </p>
               </div>
             </div>
@@ -831,36 +834,36 @@ export default function WaitingApproval() {
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-3xl">
               <span className="inline-flex rounded-full border border-white/10 bg-white/12 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-white/82 backdrop-blur">
-                Pending Workspace
+                {t("waiting.pending_workspace", "Pending Workspace")}
               </span>
               <h1 className="mt-4 text-3xl font-semibold leading-tight lg:text-4xl">
-                {roleLabel} onboarding progress
+                {t("waiting.onboarding_progress", "{role} onboarding progress", { role: roleLabel })}
               </h1>
               <p className="mt-3 max-w-2xl text-sm leading-6 text-white/80 lg:text-base">
-                Track your onboarding stage and move straight to the next action before this account enters the main workspace.
+                {t("waiting.onboarding_progress_desc", "Track your onboarding stage and move straight to the next action before this account enters the main workspace.")}
               </p>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-3 lg:min-w-[360px]">
               <div className="rounded-2xl border border-white/10 bg-white/10 px-4 py-4 backdrop-blur">
-                <p className="text-xs uppercase tracking-[0.16em] text-white/65">Status</p>
+                <p className="text-xs uppercase tracking-[0.16em] text-white/65">{t("common.status", "Status")}</p>
                 <span
                   className={`mt-3 inline-flex rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] ${statusTone(
                     progress.status,
                     progress.siteBlocked
                   )}`}
                 >
-                  {formatStatusLabel(progress.status, progress.siteBlocked)}
+                  {formatStatusLabel(progress.status, progress.siteBlocked, t)}
                 </span>
               </div>
               <div className="rounded-2xl border border-white/10 bg-white/10 px-4 py-4 backdrop-blur">
-                <p className="text-xs uppercase tracking-[0.16em] text-white/65">Site</p>
+                <p className="text-xs uppercase tracking-[0.16em] text-white/65">{t("common.site", "Site")}</p>
                 <p className="mt-3 text-sm font-semibold text-white">{siteLabel}</p>
               </div>
               <div className="rounded-2xl border border-white/10 bg-white/10 px-4 py-4 backdrop-blur">
-                <p className="text-xs uppercase tracking-[0.16em] text-white/65">Created</p>
+                <p className="text-xs uppercase tracking-[0.16em] text-white/65">{t("common.created", "Created")}</p>
                 <p className="mt-3 text-sm font-semibold text-white">
-                  {formatDateLabel(user?.created_at)}
+                  {formatDateLabel(user?.created_at, language)}
                 </p>
               </div>
             </div>
@@ -871,25 +874,25 @@ export default function WaitingApproval() {
           <div className="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
             <div className="max-w-3xl">
               <p className="text-sm font-semibold uppercase tracking-[0.18em] text-slate-400">
-                Your Step
+                {t("waiting.your_step", "Your Step")}
               </p>
               <h2 className="mt-2 text-2xl font-semibold text-slate-900">
-                One clear next action
+                {t("waiting.one_next_action", "One clear next action")}
               </h2>
               <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">
-                Follow the onboarding flow and finish the current step.
+                {t("waiting.follow_flow", "Follow the onboarding flow and finish the current step.")}
               </p>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2 xl:min-w-[360px]">
               <div className="rounded-2xl border border-slate-200 bg-slate-50/80 px-4 py-4">
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">Progress</p>
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">{t("waiting.progress", "Progress")}</p>
                 <p className="mt-2 text-xl font-semibold text-slate-900">
-                  {completedSteps}/{timeline.length} steps complete
+                  {t("waiting.steps_complete", "{done}/{total} steps complete", { done: completedSteps, total: timeline.length })}
                 </p>
               </div>
               <div className="rounded-2xl border border-slate-200 bg-slate-50/80 px-4 py-4">
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">Next Focus</p>
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">{t("waiting.next_focus", "Next Focus")}</p>
                 <p className="mt-2 text-xl font-semibold text-slate-900">{currentStep?.title || "-"}</p>
               </div>
             </div>
@@ -927,10 +930,10 @@ export default function WaitingApproval() {
 
       <ConfirmDialog
         open={verificationDialogOpen}
-        title="Your account is under verification"
-        message="Your onboarding submission has been sent successfully. Admin verification usually takes up to 2 working days."
-        confirmLabel="Understood"
-        cancelLabel="Close"
+        title={t("waiting.verification_title", "Your account is under verification")}
+        message={t("waiting.dialog_message", "Your onboarding submission has been sent successfully. Admin verification usually takes up to 2 working days.")}
+        confirmLabel={t("waiting.understood", "Understood")}
+        cancelLabel={t("common.close", "Close")}
         onConfirm={handleCloseVerificationDialog}
         onClose={handleCloseVerificationDialog}
         tone="teal"

@@ -248,9 +248,11 @@ function WorkspaceSidebar({
         </div>
 
         <div ref={menuRef} className="flex-1 overflow-y-auto pr-1">
-          <div className="mb-4 px-2 text-[11px] uppercase tracking-[0.24em] text-white/55">
-            {sectionLabel}
-          </div>
+          {sectionLabel ? (
+            <div className="mb-4 px-2 text-[11px] uppercase tracking-[0.24em] text-white/55">
+              {sectionLabel}
+            </div>
+          ) : null}
 
           <div className="space-y-1">
             {(standaloneItems || []).map((item) => (
@@ -396,21 +398,21 @@ function WorkspaceActions({ homePath, sidebarCollapsed, onToggleSidebar, extraAc
               {showModuleSelection ? (
                 <WorkspaceActionButton
                   onClick={() => navigate("/admin")}
-                  title="Module selection"
-                  aria-label="Module selection"
+                  title={t("common.module_selection", "Module selection")}
+                  aria-label={t("common.module_selection", "Module selection")}
                   icon="home"
                 />
               ) : null}
               <WorkspaceActionButton
                 onClick={handleBack}
-                title="Go back"
-                aria-label="Go back"
+                title={t("common.go_back", "Go back")}
+                aria-label={t("common.go_back", "Go back")}
                 icon="arrowLeft"
               />
               <WorkspaceActionButton
                 onClick={() => setLogoutDialogOpen(true)}
-                title="Logout"
-                aria-label="Logout"
+                title={t("common.logout", "Logout")}
+                aria-label={t("common.logout", "Logout")}
                 icon="logout"
                 tone="rose"
               />

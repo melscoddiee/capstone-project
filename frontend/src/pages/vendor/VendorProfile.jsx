@@ -320,6 +320,7 @@ function SearchableMultiSelect({
   placeholder,
   required = false,
 }) {
+  const { t } = usePreferences()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
   const filteredOptions = options.filter((option) =>
@@ -381,7 +382,7 @@ function SearchableMultiSelect({
               ))}
             </div>
           ) : (
-            <p className="text-xs font-medium text-slate-400">No option selected yet.</p>
+            <p className="text-xs font-medium text-slate-400">{t("vendor.profile.no_option_selected", "No option selected yet.")}</p>
           )}
         </div>
 
@@ -419,7 +420,7 @@ function SearchableMultiSelect({
                   )
                 })
               ) : (
-                <p className="px-3 py-4 text-sm text-slate-400">No matching option.</p>
+                <p className="px-3 py-4 text-sm text-slate-400">{t("vendor.profile.no_matching_option", "No matching option.")}</p>
               )}
             </div>
           </div>
@@ -686,7 +687,6 @@ export default function VendorProfile() {
       setFeedback({
         tone: "error",
         message:
-          nextError.response?.data?.detail ||
           nextError.message ||
           "Failed to save vendor profile.",
       })
@@ -719,7 +719,7 @@ export default function VendorProfile() {
     } catch (nextError) {
       setFeedback({
         tone: "error",
-        message: nextError.response?.data?.detail || nextError.message || "Failed to submit profile for review.",
+        message: nextError.message || "Failed to submit profile for review.",
       })
     } finally {
       setSubmitting(false)
@@ -748,7 +748,7 @@ export default function VendorProfile() {
           className="vendor-mobile-profile-cancel-button"
           onClick={() => setMobileEditingSection("")}
         >
-          Batal
+          {t("vendor.profile.cancel", "Cancel")}
         </button>
         <button
           type="submit"
@@ -765,7 +765,7 @@ export default function VendorProfile() {
         onClick={() => setMobileEditingSection(activeSection)}
       >
         <DashboardIcon name="pencil" />
-        Edit
+        {t("vendor.profile.edit", "Edit")}
       </button>
     )
   ) : null
@@ -773,36 +773,36 @@ export default function VendorProfile() {
   const renderCompanySection = (action = null) => (
     <SectionCard
       icon="building"
-      title="Company Info"
-      description="Basic company identity used by procurement to review your vendor account."
+      title={t("vendor.profile.company_info", "Company Info")}
+      description={t("vendor.profile.company_info_desc", "Basic company identity used by procurement to review your vendor account.")}
       action={action}
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <FieldBlock label="Company Name" required>
-          <Input value={form.company_name} placeholder="Company Name" onChange={(event) => updateField("company_name", event.target.value)} />
+        <FieldBlock label={t("vendor.profile.company_name", "Company Name")} required>
+          <Input value={form.company_name} placeholder={t("vendor.profile.company_name", "Company Name")} onChange={(event) => updateField("company_name", event.target.value)} />
         </FieldBlock>
-        <FieldBlock label="Contact Person" required>
-          <Input value={form.contact_person} placeholder="Contact Person" onChange={(event) => updateField("contact_person", event.target.value)} />
+        <FieldBlock label={t("vendor.profile.contact_person", "Contact Person")} required>
+          <Input value={form.contact_person} placeholder={t("vendor.profile.contact_person", "Contact Person")} onChange={(event) => updateField("contact_person", event.target.value)} />
         </FieldBlock>
-        <FieldBlock label="Email">
-          <Input type="email" value={user?.email || form.email || ""} readOnly hint="Email login. Hubungi admin untuk mengubah." />
+        <FieldBlock label={t("common.email", "Email")}>
+          <Input type="email" value={user?.email || form.email || ""} readOnly hint={t("vendor.profile.email_login_hint", "Login email. Contact admin to change it.")} />
         </FieldBlock>
-        <FieldBlock label="Phone Number" required>
-          <Input value={form.phone} placeholder="Phone Number" onChange={(event) => updateField("phone", event.target.value)} />
+        <FieldBlock label={t("vendor.profile.phone_number", "Phone Number")} required>
+          <Input value={form.phone} placeholder={t("vendor.profile.phone_number", "Phone Number")} onChange={(event) => updateField("phone", event.target.value)} />
         </FieldBlock>
-        <FieldBlock label="Business Type" required>
-          <Input value={form.business_type} placeholder="Business Type" onChange={(event) => updateField("business_type", event.target.value)} />
+        <FieldBlock label={t("vendor.profile.business_type", "Business Type")} required>
+          <Input value={form.business_type} placeholder={t("vendor.profile.business_type", "Business Type")} onChange={(event) => updateField("business_type", event.target.value)} />
         </FieldBlock>
-        <FieldBlock label="Tax Number / NPWP" required>
-          <Input value={form.tax_number} placeholder="Tax Number / NPWP" onChange={(event) => updateField("tax_number", event.target.value)} />
+        <FieldBlock label={t("vendor.profile.tax_number", "Tax Number / NPWP")} required>
+          <Input value={form.tax_number} placeholder={t("vendor.profile.tax_number", "Tax Number / NPWP")} onChange={(event) => updateField("tax_number", event.target.value)} />
         </FieldBlock>
         <div className="md:col-span-2">
-          <FieldBlock label="Company Address" required>
+          <FieldBlock label={t("vendor.profile.company_address", "Company Address")} required>
             <textarea
               value={form.address}
               onChange={(event) => updateField("address", event.target.value)}
               rows={4}
-              placeholder="Office address or operational address"
+              placeholder={t("vendor.profile.address_placeholder", "Office address or operational address")}
               className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 dark:border-slate-700/80 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-teal-400/20"
             />
           </FieldBlock>
@@ -814,58 +814,58 @@ export default function VendorProfile() {
   const renderFleetSection = (action = null) => (
     <SectionCard
       icon="activity"
-      title="Service & Fleet"
-      description="Tell procurement what services, coverage, vehicles, and operating capacity you can support."
+      title={t("vendor.profile.service_fleet", "Service & Fleet")}
+      description={t("vendor.profile.service_fleet_desc", "Tell procurement what services, coverage, vehicles, and operating capacity you can support.")}
       action={action}
     >
       <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
         <div className="space-y-6">
           <SearchableMultiSelect
-            label="Vehicle Type"
-            helper="Choose every fleet type your company can support."
+            label={t("vendor.profile.vehicle_type", "Vehicle Type")}
+            helper={t("vendor.profile.vehicle_type_help", "Choose every fleet type your company can support.")}
             options={VEHICLE_TYPE_OPTIONS}
             value={form.vehicle_type}
             onChange={(value) => updateField("vehicle_type", value)}
             disabled={saving}
-            placeholder="Select vehicle types"
+            placeholder={t("vendor.profile.select_vehicle_types", "Select vehicle types")}
             required
           />
           <SearchableMultiSelect
-            label="Service Type"
-            helper="Select the logistics service categories you provide."
+            label={t("vendor.profile.service_type", "Service Type")}
+            helper={t("vendor.profile.service_type_help", "Select the logistics service categories you provide.")}
             options={SERVICE_TYPE_OPTIONS}
             value={form.service_type}
             onChange={(value) => updateField("service_type", value)}
             disabled={saving}
-            placeholder="Select service types"
+            placeholder={t("vendor.profile.select_service_types", "Select service types")}
             required
           />
           <div className="grid gap-4 md:grid-cols-2">
-            <FieldBlock label="Capacity Unit" required>
+            <FieldBlock label={t("vendor.profile.capacity_unit", "Capacity Unit")} required>
               <Select value={form.capacity_unit} onChange={(event) => updateField("capacity_unit", event.target.value)} disabled={saving}>
-                <option value="">Select capacity range</option>
+                <option value="">{t("vendor.profile.select_capacity", "Select capacity range")}</option>
                 {CAPACITY_UNIT_OPTIONS.map((option) => <option key={option} value={option}>{option}</option>)}
               </Select>
             </FieldBlock>
-            <FieldBlock label="Fleet Count" required>
-              <Input type="number" min="0" placeholder="Number of active fleet units" value={form.fleet_count} onChange={(event) => updateField("fleet_count", event.target.value)} />
+            <FieldBlock label={t("vendor.profile.fleet_count", "Fleet Count")} required>
+              <Input type="number" min="0" placeholder={t("vendor.profile.fleet_count_placeholder", "Number of active fleet units")} value={form.fleet_count} onChange={(event) => updateField("fleet_count", event.target.value)} />
             </FieldBlock>
-            <FieldBlock label="Backup Unit Availability">
+            <FieldBlock label={t("vendor.profile.backup_availability", "Backup Unit Availability")}>
               <Select value={form.backup_unit_available} onChange={(event) => updateField("backup_unit_available", event.target.value)} disabled={saving}>
-                <option value="">Select backup unit status</option>
+                <option value="">{t("vendor.profile.select_backup_status", "Select backup unit status")}</option>
                 {BACKUP_UNIT_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
               </Select>
             </FieldBlock>
-            <FieldBlock label="Years in Operation">
-              <Input type="number" min="0" placeholder="Company operation years" value={form.years_in_operation} onChange={(event) => updateField("years_in_operation", event.target.value)} />
+            <FieldBlock label={t("vendor.profile.years_operation", "Years in Operation")}>
+              <Input type="number" min="0" placeholder={t("vendor.profile.years_operation_placeholder", "Company operation years")} value={form.years_in_operation} onChange={(event) => updateField("years_in_operation", event.target.value)} />
             </FieldBlock>
           </div>
-          <FieldBlock label="Service Coverage" required>
+          <FieldBlock label={t("vendor.profile.service_coverage", "Service Coverage")} required>
             <textarea
               value={form.service_coverage}
               onChange={(event) => updateField("service_coverage", event.target.value)}
               rows={4}
-              placeholder="Cities, zones, or service corridors you can reliably cover."
+              placeholder={t("vendor.profile.service_coverage_help", "Cities, zones, or service corridors you can reliably cover.")}
               className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 dark:border-slate-700/80 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-teal-400/20"
             />
           </FieldBlock>
@@ -873,14 +873,14 @@ export default function VendorProfile() {
         <aside className="rounded-2xl border border-slate-100 bg-slate-50 p-5 dark:border-slate-700/70 dark:bg-slate-950">
           <div className="flex items-center gap-3">
             <DashboardIcon name="info" className="h-5 w-5 text-teal-700" />
-            <p className="font-semibold text-slate-900 dark:text-white">Capability preview</p>
+            <p className="font-semibold text-slate-900 dark:text-white">{t("vendor.profile.capability_preview", "Capability preview")}</p>
           </div>
           <div className="mt-5 space-y-4 text-sm leading-6 text-slate-600 dark:text-slate-400">
-            <p><span className="font-semibold text-slate-900 dark:text-white">Vehicles:</span> {form.vehicle_type.length ? form.vehicle_type.join(", ") : "Not selected"}</p>
-            <p><span className="font-semibold text-slate-900 dark:text-white">Services:</span> {form.service_type.length ? form.service_type.join(", ") : "Not selected"}</p>
-            <p><span className="font-semibold text-slate-900 dark:text-white">Capacity:</span> {form.capacity_unit || "Not selected"}</p>
-            <p><span className="font-semibold text-slate-900 dark:text-white">Fleet:</span> {form.fleet_count || "Not set"}</p>
-            <p><span className="font-semibold text-slate-900 dark:text-white">Coverage:</span> {form.service_coverage || "Not set"}</p>
+            <p><span className="font-semibold text-slate-900 dark:text-white">{t("vendor.profile.vehicles", "Vehicles")}:</span> {form.vehicle_type.length ? form.vehicle_type.join(", ") : t("vendor.profile.no_option_selected", "Not selected")}</p>
+            <p><span className="font-semibold text-slate-900 dark:text-white">{t("vendor.profile.services", "Services")}:</span> {form.service_type.length ? form.service_type.join(", ") : t("vendor.profile.no_option_selected", "Not selected")}</p>
+            <p><span className="font-semibold text-slate-900 dark:text-white">{t("vendor.profile.capacity", "Capacity")}:</span> {form.capacity_unit || t("vendor.profile.no_option_selected", "Not selected")}</p>
+            <p><span className="font-semibold text-slate-900 dark:text-white">{t("vendor.profile.fleet", "Fleet")}:</span> {form.fleet_count || t("common.not_set", "Not set")}</p>
+            <p><span className="font-semibold text-slate-900 dark:text-white">{t("vendor.profile.coverage", "Coverage")}:</span> {form.service_coverage || t("common.not_set", "Not set")}</p>
           </div>
         </aside>
       </div>
@@ -890,40 +890,40 @@ export default function VendorProfile() {
   const renderCommercialSection = (action = null) => (
     <SectionCard
       icon="clipboard"
-      title="Commercial Info"
-      description="Pricing and commercial terms help procurement understand your offer before review."
+      title={t("vendor.profile.commercial_info", "Commercial Info")}
+      description={t("vendor.profile.commercial_info_desc", "Pricing and commercial terms help procurement understand your offer before review.")}
       action={action}
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <FieldBlock label="Pricing Model" required>
+        <FieldBlock label={t("vendor.profile.pricing_model", "Pricing Model")} required>
           <Select value={form.pricing_model} onChange={(event) => updateField("pricing_model", event.target.value)} disabled={saving}>
-            <option value="">Select pricing model</option>
+            <option value="">{t("vendor.profile.select_pricing_model", "Select pricing model")}</option>
             {PRICING_MODEL_OPTIONS.map((option) => <option key={option} value={option}>{option}</option>)}
           </Select>
         </FieldBlock>
-        <FieldBlock label="Payment Term" required>
+        <FieldBlock label={t("vendor.profile.payment_term", "Payment Term")} required>
           <Select value={form.payment_term} onChange={(event) => updateField("payment_term", event.target.value)} disabled={saving}>
-            <option value="">Select payment term</option>
+            <option value="">{t("vendor.profile.select_payment_term", "Select payment term")}</option>
             {PAYMENT_TERM_OPTIONS.map((option) => <option key={option} value={option}>{option}</option>)}
           </Select>
         </FieldBlock>
-        <FieldBlock label="Price Range Min (IDR)" required>
-          <Input type="number" min="0" placeholder="Minimum quoted price" value={form.price_range_min} onChange={(event) => updateField("price_range_min", event.target.value)} />
+        <FieldBlock label={t("vendor.profile.price_min", "Price Range Min (IDR)")} required>
+          <Input type="number" min="0" placeholder={t("vendor.profile.price_min_placeholder", "Minimum quoted price")} value={form.price_range_min} onChange={(event) => updateField("price_range_min", event.target.value)} />
         </FieldBlock>
-        <FieldBlock label="Price Range Max (IDR)" required>
-          <Input type="number" min="0" placeholder="Maximum quoted price" value={form.price_range_max} onChange={(event) => updateField("price_range_max", event.target.value)} />
+        <FieldBlock label={t("vendor.profile.price_max", "Price Range Max (IDR)")} required>
+          <Input type="number" min="0" placeholder={t("vendor.profile.price_max_placeholder", "Maximum quoted price")} value={form.price_range_max} onChange={(event) => updateField("price_range_max", event.target.value)} />
         </FieldBlock>
-        <FieldBlock label="Lead Time Commitment">
-          <Input placeholder="Example: 24 hours for standard dispatch" value={form.lead_time_commitment} onChange={(event) => updateField("lead_time_commitment", event.target.value)} />
+        <FieldBlock label={t("vendor.profile.lead_time", "Lead Time Commitment")}>
+          <Input placeholder={t("vendor.profile.lead_time_placeholder", "Example: 24 hours for standard dispatch")} value={form.lead_time_commitment} onChange={(event) => updateField("lead_time_commitment", event.target.value)} />
         </FieldBlock>
-        <FieldBlock label="Project Reference Count">
-          <Input type="number" min="0" placeholder="Number of relevant references or projects" value={form.project_reference_count} onChange={(event) => updateField("project_reference_count", event.target.value)} />
+        <FieldBlock label={t("vendor.profile.reference_count", "Project Reference Count")}>
+          <Input type="number" min="0" placeholder={t("vendor.profile.reference_count_placeholder", "Number of relevant references or projects")} value={form.project_reference_count} onChange={(event) => updateField("project_reference_count", event.target.value)} />
         </FieldBlock>
-        <FieldBlock label="Certification Details">
-          <textarea value={form.certification_details} onChange={(event) => updateField("certification_details", event.target.value)} rows={5} placeholder="Summarize active certifications." className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 dark:border-slate-700/80 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-teal-400/20" />
+        <FieldBlock label={t("vendor.profile.certification_details", "Certification Details")}>
+          <textarea value={form.certification_details} onChange={(event) => updateField("certification_details", event.target.value)} rows={5} placeholder={t("vendor.profile.certification_placeholder", "Summarize active certifications.")} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 dark:border-slate-700/80 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-teal-400/20" />
         </FieldBlock>
-        <FieldBlock label="Project Reference">
-          <textarea value={form.project_history} onChange={(event) => updateField("project_history", event.target.value)} rows={5} placeholder="Describe key projects or relevant logistics experience." className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 dark:border-slate-700/80 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-teal-400/20" />
+        <FieldBlock label={t("vendor.profile.project_reference", "Project Reference")}>
+          <textarea value={form.project_history} onChange={(event) => updateField("project_history", event.target.value)} rows={5} placeholder={t("vendor.profile.project_reference_placeholder", "Describe key projects or relevant logistics experience.")} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 dark:border-slate-700/80 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-teal-400/20" />
         </FieldBlock>
       </div>
     </SectionCard>
@@ -945,21 +945,21 @@ export default function VendorProfile() {
     return (
       <SectionCard
         icon="file"
-        title="Documents"
-        description="Required documents are reviewed by procurement. Fix rejected or missing documents first."
+        title={t("vendor.profile.documents", "Documents")}
+        description={t("vendor.profile.documents_desc", "Required documents are reviewed by procurement. Fix rejected or missing documents first.")}
         action={action}
       >
         <div className="mb-6 grid gap-4 md:grid-cols-3">
           <div className="rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-600 dark:border dark:border-slate-700/70 dark:bg-slate-950 dark:text-slate-400">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Required uploaded</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{t("vendor.profile.required_uploaded", "Required uploaded")}</p>
             <p className="mt-2 text-2xl font-semibold text-slate-900">{requiredUploadedCount}/{REQUIRED_VENDOR_DOCUMENTS.length}</p>
           </div>
           <div className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">
-            <p className="text-xs font-semibold uppercase tracking-wide">Rejected</p>
+            <p className="text-xs font-semibold uppercase tracking-wide">{t("vendor.profile.rejected", "Rejected")}</p>
             <p className="mt-2 text-2xl font-semibold">{(vendor?.documents || []).filter((item) => item.status === "rejected").length}</p>
           </div>
           <div className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-700">
-            <p className="text-xs font-semibold uppercase tracking-wide">Pending review</p>
+            <p className="text-xs font-semibold uppercase tracking-wide">{t("vendor.profile.pending_review", "Pending review")}</p>
             <p className="mt-2 text-2xl font-semibold">{(vendor?.documents || []).filter((item) => item.status === "pending").length}</p>
           </div>
         </div>
@@ -1024,14 +1024,14 @@ export default function VendorProfile() {
     return (
       <SectionCard
         icon="shield"
-        title="Review Summary"
-        description="Track section completion and submit your profile when everything is ready."
+        title={t("vendor.profile.review_summary", "Review Summary")}
+        description={t("vendor.profile.review_summary_desc", "Track section completion and submit your profile when everything is ready.")}
       >
         {/* Progress indicator */}
         <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-700 dark:bg-slate-900">
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm font-semibold text-slate-900 dark:text-white">
-              Progress: {completedCount} of {sectionStatuses.length} sections complete
+              {t("vendor.profile.progress", "Progress")}: {completedCount} {t("common.of", "of")} {sectionStatuses.length} {t("vendor.profile.sections_complete", "sections complete")}
             </p>
             <span className={`text-xs font-semibold ${allSectionsComplete ? "text-emerald-700 dark:text-emerald-300" : "text-amber-700 dark:text-amber-300"}`}>
               {allSectionsComplete ? "Ready to submit" : `${sectionStatuses.length - completedCount} more to go`}
@@ -1070,14 +1070,14 @@ export default function VendorProfile() {
         {/* Submit for Review CTA */}
         {alreadySubmitted ? (
           <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm leading-6 text-emerald-800 dark:border-emerald-300/50 dark:bg-emerald-400/10 dark:text-emerald-100">
-            <p className="font-semibold">Profile submitted for review</p>
-            <p className="mt-1 text-xs">Procurement is now reviewing your profile. You can still update individual sections, but the review queue uses the data captured at submission time.</p>
+            <p className="font-semibold">{t("vendor.profile.submitted", "Profile submitted for review")}</p>
+            <p className="mt-1 text-xs">{t("vendor.profile.submitted_desc", "Procurement is now reviewing your profile. You can still update individual sections, but the review queue uses the data captured at submission time.")}</p>
           </div>
         ) : (
           <div className="mt-5 rounded-xl border border-sky-100 bg-sky-50 px-4 py-3 dark:border-sky-300/50 dark:bg-slate-950">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="font-semibold text-sky-900 dark:text-sky-100">Submit for procurement review</p>
+                <p className="font-semibold text-sky-900 dark:text-sky-100">{t("vendor.profile.submit_review", "Submit for procurement review")}</p>
                 <p className="mt-1 text-xs leading-5 text-sky-700 dark:text-sky-200">
                   {allSectionsComplete
                     ? "All sections look complete. Submit to send your profile into procurement's qualification queue."
@@ -1099,7 +1099,7 @@ export default function VendorProfile() {
 
         {vendor?.review_note ? (
           <div className="mt-3 rounded-xl border border-violet-200 bg-violet-50 px-4 py-3 text-sm leading-6 text-violet-800 dark:border-violet-300/50 dark:bg-violet-400/10 dark:text-violet-100">
-            <p className="font-semibold">Latest procurement note</p>
+            <p className="font-semibold">{t("vendor.profile.latest_note", "Latest procurement note")}</p>
             <p className="mt-1">{vendor.review_note}</p>
           </div>
         ) : null}
@@ -1129,7 +1129,7 @@ export default function VendorProfile() {
           ) : null}
 
           {loading ? (
-            <div className="vendor-mobile-profile-loading">Memuat profil...</div>
+            <div className="vendor-mobile-profile-loading">{t("vendor.profile.loading", "Loading profile...")}</div>
           ) : (
             <div className="vendor-mobile-profile-grid">
               {MOBILE_PROFILE_SECTIONS.map((section) => (
@@ -1154,12 +1154,12 @@ export default function VendorProfile() {
                 setActiveSection("company")
                 setMobileEditingSection("")
               }}
-              aria-label="Back to profile overview"
+              aria-label={t("vendor.profile.back_overview", "Back to profile overview")}
             >
               <DashboardIcon name="arrowLeft" />
             </button>
             <div>
-              <p>Profil Vendor</p>
+              <p>{t("vendor.profile.title", "Vendor Profile")}</p>
               <h1>{activeSectionMeta.labelKey ? t(activeSectionMeta.labelKey, activeSectionMeta.label) : activeSectionMeta.label}</h1>
             </div>
           </header>
@@ -1171,7 +1171,7 @@ export default function VendorProfile() {
           />
 
               {loading ? (
-            <div className="vendor-mobile-profile-loading">Memuat profil...</div>
+            <div className="vendor-mobile-profile-loading">{t("vendor.profile.loading", "Loading profile...")}</div>
           ) : (
             <>
               <div
@@ -1194,10 +1194,10 @@ export default function VendorProfile() {
       <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none lg:p-8">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <p className="text-sm font-semibold uppercase tracking-wide text-teal-600">Company Profile</p>
-            <h1 className="mt-3 text-4xl font-semibold text-slate-900 dark:text-white">Complete your vendor profile</h1>
+            <p className="text-sm font-semibold uppercase tracking-wide text-teal-600">{t("vendor.profile.company_profile", "Company Profile")}</p>
+            <h1 className="mt-3 text-4xl font-semibold text-slate-900 dark:text-white">{t("vendor.profile.complete_profile", "Complete your vendor profile")}</h1>
             <p className="mt-4 max-w-3xl text-base leading-7 text-slate-500 dark:text-slate-400">
-              Manage company data, service capacity, documents, review readiness, and account security in one place.
+              {t("vendor.profile.page_desc", "Manage company data, service capacity, documents, review readiness, and account security in one place.")}
             </p>
           </div>
           <div className="flex flex-col items-end gap-2">
@@ -1205,7 +1205,7 @@ export default function VendorProfile() {
             {vendor?.status === "approved" && vendor?.selection_status === "consider_with_caution" ? (
               <span className="inline-flex items-center gap-2 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800 ring-1 ring-amber-200 dark:bg-amber-400/15 dark:text-amber-100 dark:ring-amber-300/40">
                 <DashboardIcon name="layers" className="h-3 w-3" />
-                Backup vendor
+                {t("vendor.profile.backup_vendor", "Backup vendor")}
               </span>
             ) : null}
           </div>
@@ -1220,7 +1220,7 @@ export default function VendorProfile() {
 
       {loading ? (
         <div className="rounded-2xl border border-slate-200/80 bg-white p-8 text-slate-400 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
-          Loading company profile...
+          {t("vendor.profile.loading_company", "Loading company profile...")}
         </div>
       ) : (
         <form onSubmit={handleSave} className="space-y-6">
@@ -1264,17 +1264,17 @@ export default function VendorProfile() {
 
           <section className="grid gap-4 md:grid-cols-3">
             <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Required documents</p>
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{t("vendor.profile.required_documents", "Required documents")}</p>
               <p className="mt-2 text-2xl font-semibold text-slate-900 dark:text-white">{requiredUploadedCount}/{REQUIRED_VENDOR_DOCUMENTS.length}</p>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Uploaded required files</p>
+              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{t("vendor.profile.uploaded_required", "Uploaded required files")}</p>
             </div>
             <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Account readiness</p>
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{t("vendor.profile.account_readiness", "Account readiness")}</p>
               <p className="mt-2 text-2xl font-semibold capitalize text-slate-900 dark:text-white">{vendor?.ready_for_evaluation ? "Ready" : "In progress"}</p>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">For procurement review</p>
+              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{t("vendor.profile.for_review", "For procurement review")}</p>
             </div>
             <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm ring-0 dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Latest note</p>
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{t("vendor.profile.latest_note", "Latest note")}</p>
               <p className="mt-2 line-clamp-2 text-sm leading-6 text-slate-600 dark:text-slate-400">{vendor?.review_note || "No reviewer note yet."}</p>
             </div>
           </section>
