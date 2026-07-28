@@ -28,31 +28,15 @@ comment on column public.pickup_nodes.pickup_point_photo_url is
 comment on column public.pickup_nodes.customer_phone is
     'Customer WhatsApp/contact number available to assigned drivers for pickup coordination.';
 
--- Customer-portal applications are the authoritative source for customer
--- identity. This also repairs nodes created before customer_phone existed.
+-- Customer identity remains separate from the operational pickup-node name.
+-- Repair only the customer contact copied to nodes created before
+-- customer_phone existed; route services resolve the name from the linked
+-- application or imported metadata when building customer details.
 update public.pickup_nodes as node
-set node_name = coalesce(nullif(trim(application.business_name), ''), application.customer_name),
-    customer_phone = coalesce(nullif(trim(node.customer_phone), ''), application.phone)
+set customer_phone = coalesce(nullif(trim(node.customer_phone), ''), application.phone)
 from public.service_applications as application
 where application.pickup_node_id = node.id
-  and (
-      node.node_name ~* '^Pickup Node '
-      or nullif(trim(node.customer_phone), '') is null
-  );
-
--- Imported master nodes store the real customer name in raw metadata even
--- though their operational node_name was originally generated as
--- "Pickup Node ND-...". Use that name when no portal application is linked.
-update public.pickup_nodes as node
-set node_name = coalesce(
-        nullif(trim(metadata.raw_master_payload_json ->> 'customer_name'), ''),
-        nullif(trim(metadata.raw_master_payload_json ->> 'Nama'), ''),
-        nullif(trim(metadata.raw_master_payload_json ->> 'nama'), ''),
-        node.node_name
-    )
-from public.pickup_node_metadata as metadata
-where metadata.pickup_node_id = node.id
-  and node.node_name ~* '^Pickup Node ';
+  and nullif(trim(node.customer_phone), '') is null;
 
 -- Existing metadata may also contain a contact number. Backfill all common
 -- source-column spellings without inventing a phone when the source has none.

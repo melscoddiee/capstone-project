@@ -60,6 +60,18 @@ function isPendingWorkStop(stop) {
   return !isFinishedStop(stop)
 }
 
+function getPickupNodeName(stop, fallback = "-") {
+  const nodeName = String(stop?.node_name || "").trim()
+  const customerName = String(stop?.customer_name || "").trim()
+
+  if (nodeName && (!customerName || nodeName.toLocaleLowerCase() !== customerName.toLocaleLowerCase())) {
+    return nodeName
+  }
+
+  const nodeCode = String(stop?.node_code || "").trim()
+  return nodeCode ? `Pickup Node ${nodeCode}` : nodeName || fallback
+}
+
 function shouldFocusRemainingRoute(route, stops) {
   return Boolean(
     route?.is_replacement_route &&
@@ -425,7 +437,7 @@ function RouteTimeline({ stops, nextStop, t, onNavigateStop }) {
               <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-semibold leading-tight text-slate-900 dark:text-white">{stop.node_name}</p>
+                    <p className="font-semibold leading-tight text-slate-900 dark:text-white">{getPickupNodeName(stop)}</p>
                     <StatusPill value={stop.stop_status} />
                     {active ? (
                       <span className="rounded-full border border-sky-300 bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-700 ring-1 ring-sky-200 dark:bg-transparent dark:text-sky-100 dark:ring-sky-300/70">
@@ -663,7 +675,7 @@ function AssignmentSheet({ route, nextStop, serviceDate, onClose, onReview, onRe
 
         <div className="driver-mobile-assignment-stop mt-4 rounded-[20px] border border-slate-100 bg-slate-50 p-3 dark:border-slate-700/70 dark:bg-slate-950 sm:mt-5 sm:rounded-[24px] sm:p-4">
           <p className="text-sm font-semibold text-slate-900 dark:text-white">{t("driver.first_stop", "First Stop")}</p>
-          <p className="mt-2 text-lg font-semibold text-slate-950 dark:text-white">{nextStop?.node_name || "-"}</p>
+          <p className="mt-2 text-lg font-semibold text-slate-950 dark:text-white">{getPickupNodeName(nextStop)}</p>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{nextStop?.location || "-"}</p>
         </div>
 
@@ -765,7 +777,7 @@ function StopCompletionSheet({ stop, loading, onClose, onSubmit }) {
 
         <div className="mb-4 flex items-center gap-2 rounded-xl bg-slate-50 p-2.5 border border-slate-100">
           <DashboardIcon name="pin" className="w-4 h-4 text-teal-600 flex-shrink-0" />
-          <p className="text-xs font-bold text-slate-700 truncate w-full">{stop?.node_name || stop?.location || "-"}</p>
+          <p className="text-xs font-bold text-slate-700 truncate w-full">{getPickupNodeName(stop, stop?.location || "-")}</p>
         </div>
 
         <div className="space-y-4">
@@ -1099,7 +1111,7 @@ function AssignmentPreparationCard({ route, nextStop, progressPercent, completed
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
           {t("driver.first_stop", "First Stop")}
         </p>
-        <p className="mt-3 text-2xl font-semibold text-slate-950 dark:text-white">{nextStop?.node_name || "-"}</p>
+        <p className="mt-3 text-2xl font-semibold text-slate-950 dark:text-white">{getPickupNodeName(nextStop)}</p>
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{nextStop?.location || "-"}</p>
 
         <div className="mt-5 space-y-3">
@@ -1143,7 +1155,7 @@ function ActiveMissionCard({
         </div>
 
         <h3 className="mt-4 text-3xl font-semibold leading-tight text-slate-950 dark:text-white">
-          {nextStop?.node_name || t("driver.no_pending_stop", "No pending stop")}
+          {getPickupNodeName(nextStop, t("driver.no_pending_stop", "No pending stop"))}
         </h3>
         <p className="mt-2 text-base font-medium text-slate-600 dark:text-slate-400">
           {nextStop?.node_code || activeRoute?.route_code || "-"}
@@ -1334,7 +1346,7 @@ function MobileDashboardHome({
             </span>
           </div>
 
-          <h3>{nextStop?.node_name || t("driver.no_pending_stop", "No pending stop")}</h3>
+          <h3>{getPickupNodeName(nextStop, t("driver.no_pending_stop", "No pending stop"))}</h3>
           <p>{nextStop?.location || t("driver.route_clear", "Current route is clear")}</p>
         </div>
       </section>
@@ -1382,7 +1394,7 @@ function CustomerPickupDetailSheet({ stop, onClose }) {
   if (!stop) return null
 
   const detailRows = [
-    [t("driver.customer_name", "Customer name"), stop.customer_name || stop.node_name],
+    [t("driver.customer_name", "Customer name"), stop.customer_name],
     [t("driver.customer_phone", "WhatsApp / phone"), stop.customer_phone],
     [t("driver.house_number", "House / building number"), stop.house_number],
     [t("driver.pickup_address", "Pickup address"), stop.location],
@@ -1411,11 +1423,11 @@ function CustomerPickupDetailSheet({ stop, onClose }) {
           </div>
         )}
 
-        <dl className="mt-4 divide-y divide-slate-100 rounded-2xl border border-slate-200 px-4 dark:divide-slate-800 dark:border-slate-700">
+        <dl className="mt-5 divide-y divide-slate-200 dark:divide-slate-800">
           {detailRows.map(([label, value]) => (
-            <div key={label} className="py-3">
+            <div key={label} className="py-3.5">
               <dt className="text-xs font-semibold text-slate-500 dark:text-slate-400">{label}</dt>
-              <dd className="mt-1 whitespace-pre-line text-sm font-bold leading-5 text-slate-950 dark:text-white">{value || "-"}</dd>
+              <dd className="mt-1 whitespace-pre-line text-base font-extrabold leading-6 text-slate-950 dark:text-white">{value || "-"}</dd>
             </div>
           ))}
         </dl>
@@ -1453,7 +1465,7 @@ function MobileRoutePanel({
   locationTracking,
   onEnableLocation,
 }) {
-  const { t } = usePreferences()
+  const { t, language } = usePreferences()
   const locationActive = locationTracking?.status === "active"
   const locationRequesting = locationTracking?.status === "requesting"
   const [mapExpanded, setMapExpanded] = useState(false)
@@ -1465,6 +1477,7 @@ function MobileRoutePanel({
   const routeStatus = activeRoute?.route_status
   const isPendingConfirmation = routeStatus === "pending_driver_confirmation"
   const routeIsStarted = ["in_progress", "pickup_completed"].includes(routeStatus)
+  const scheduledPickupDate = activeRoute?.original_service_date || activeRoute?.service_date
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
@@ -1523,9 +1536,7 @@ function MobileRoutePanel({
         ) : null}
         <div className="mb-3 flex items-center justify-between gap-2">
           <span className="driver-mobile-current-badge whitespace-nowrap">
-            {isPendingConfirmation
-              ? t("driver.first_stop", "First Stop")
-              : t("driver.current_stop", "Current Stop")}
+            {formatServiceDate(scheduledPickupDate, language)}
           </span>
           {isPendingConfirmation ? (
             <span
@@ -1545,31 +1556,27 @@ function MobileRoutePanel({
                   ? t("driver.location_on_hint", "Location on — visible to admin")
                   : t("driver.location_off_hint", "Location off — tap to enable")
               }
-              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full ring-1 transition ${
-                locationActive
-                  ? "bg-emerald-50 text-emerald-600 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-400/40"
-                  : "bg-amber-50 text-amber-600 ring-amber-200 hover:bg-amber-100 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-400/40"
-              }`}
+              className={`driver-mobile-location-toggle ${locationActive ? "is-active" : "needs-attention"}`}
             >
               <DashboardIcon name={locationActive ? "pin" : "alert"} className="h-4 w-4" />
             </button>
           ) : null}
         </div>
 
-        <h2>{nextStop?.node_name || t("driver.no_pending_stop", "No pending stop")}</h2>
+        <h2>{getPickupNodeName(nextStop, t("driver.no_pending_stop", "No pending stop"))}</h2>
         <p>{nextStop?.location || t("driver.route_clear", "Current route is clear")}</p>
 
-        <div className="mt-2 flex flex-wrap items-center gap-2">
+        <div className="driver-mobile-stop-meta">
           {activeRoute?.vehicle_code ? (
-            <p className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+            <p className="driver-mobile-vehicle-pill inline-flex items-center gap-1.5 font-semibold text-slate-600 dark:text-slate-300">
               <DashboardIcon name="truck" className="h-3.5 w-3.5" />
               {[activeRoute.vehicle_code, activeRoute.vehicle_plate].filter(Boolean).join(" • ")}
             </p>
           ) : null}
           {nextStop ? (
-            <button type="button" onClick={() => setDetailStop(nextStop)} className="inline-flex min-h-7 items-center gap-1.5 rounded-full border border-teal-300 bg-teal-50 px-3 py-1 text-xs font-bold text-teal-700 transition hover:bg-teal-100 dark:border-teal-500/40 dark:bg-teal-500/10 dark:text-teal-200" aria-label={t("driver.view_pickup_detail", "View customer pickup details")}>
+            <button type="button" onClick={() => setDetailStop(nextStop)} className="driver-mobile-customer-detail-link" aria-label={t("driver.view_pickup_detail", "View customer pickup details")}>
               <DashboardIcon name="info" className="h-3.5 w-3.5" />
-              {t("driver.pickup_detail_button", "Pickup Detail")}
+              {t("driver.pickup_detail_button", "Customer Detail")}
             </button>
           ) : null}
         </div>
@@ -1673,7 +1680,7 @@ function MobileRoutePanel({
                   {completed ? <DashboardIcon name="check" /> : stop.stop_order || index + 1}
                 </span>
                 <div>
-                  <strong>{stop.node_name || stop.node_code}</strong>
+                  <strong>{getPickupNodeName(stop)}</strong>
                   <p>{completed ? t("driver.completed_at_sample", "Completed") : stop.location || stop.node_code}</p>
                 </div>
               </div>
@@ -2163,7 +2170,7 @@ function RouteExecutionPanel({
             {t("driver.next_stop", "Next Stop")}
           </p>
           <p className="mt-2 text-2xl font-semibold leading-tight text-slate-950">
-            {nextStop?.node_name || t("driver.no_pending_stop", "No pending stop")}
+            {getPickupNodeName(nextStop, t("driver.no_pending_stop", "No pending stop"))}
           </p>
           <p className="mt-1 text-sm font-semibold text-slate-500">{nextStop?.node_code || "-"}</p>
           <p className="mt-3 text-sm leading-6 text-slate-700">{nextStop?.location || "-"}</p>

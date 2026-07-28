@@ -335,7 +335,7 @@ export default function RouteHistoryPage() {
                 {t("history.subtitle_short")}
               </p>
             </div>
-            <div className="grid gap-3 sm:grid-cols-[220px_150px]">
+            <div className="grid gap-3 sm:grid-cols-[260px_200px]">
               <div>
                 <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">
                   {t("history.service_date", "Service Date")}
@@ -343,7 +343,7 @@ export default function RouteHistoryPage() {
                 <DatePicker
                   value={selectedServiceDate}
                   onChange={(event) => setSelectedServiceDate(event.target.value)}
-                  className="h-11 rounded-xl px-4 text-sm"
+                  className="h-11 rounded-xl px-4 text-sm whitespace-nowrap"
                   placeholder={t("history.all_dates", "All Available Dates")}
                   clearLabel={t("history.all_dates", "All Available Dates")}
                   markedDates={availableServiceDates}
@@ -353,7 +353,11 @@ export default function RouteHistoryPage() {
                 />
               </div>
               <div className="flex items-end">
-                <Button onClick={() => loadHistory({ silent: true })} loading={refreshing} className="h-11 py-0 text-sm font-semibold">
+                <Button
+                  onClick={() => loadHistory({ silent: true })}
+                  loading={refreshing}
+                  className="inline-flex h-11 items-center justify-center whitespace-nowrap px-4 py-0 text-center text-sm font-semibold leading-none"
+                >
                   {t("history.refresh", "Refresh History")}
                 </Button>
               </div>

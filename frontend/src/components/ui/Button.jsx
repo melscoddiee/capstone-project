@@ -15,7 +15,7 @@ export default function Button({
       type={type}
       onClick={onClick}
       disabled={loading || disabled}
-      className={`w-full py-3 rounded-xl text-white transition ${
+      className={`inline-flex w-full items-center justify-center rounded-xl py-3 text-center leading-tight text-white transition ${
         loading || disabled
           ? "bg-gray-400 cursor-not-allowed"
           : "bg-teal-600 hover:bg-teal-700"

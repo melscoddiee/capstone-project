@@ -746,7 +746,7 @@ def _auto_validation(payload: dict) -> tuple[bool, list[str]]:
 def _promote_to_pickup_master(application: dict, payload: dict):
     application_code = application["application_code"]
     node_code = _node_code(application_code)
-    node_name = payload.get("business_name") or payload["customer_name"]
+    node_name = f"Pickup Node {node_code}"
     service_type = payload["service_type"]
     non_organic = _non_organic_profile(payload)
     if not non_organic:

@@ -552,8 +552,8 @@ export default function RouteMonitoringPage() {
                 {t("monitoring.subtitle_short", "Prioritize routes that need action.")}
               </p>
             </div>
-            <div className="grid gap-3 sm:grid-cols-[260px_110px_190px]">
-              <div>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[260px_180px_190px]">
+              <div className="min-w-0">
                 <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">
                   {t("monitoring.service_date", "Service Date")}
                 </label>
@@ -563,16 +563,20 @@ export default function RouteMonitoringPage() {
                   className="h-11 w-full rounded-xl px-4 text-sm"
                 />
               </div>
-              <div className="flex items-end">
+              <div className="flex min-w-0 items-end">
                 <Button
                   onClick={() => setSelectedServiceDate("")}
-                  className="h-11 whitespace-nowrap bg-slate-700 px-4 py-0 text-sm font-semibold hover:bg-slate-800"
+                  className="h-11 whitespace-nowrap bg-slate-700 px-4 py-0 text-sm font-semibold leading-none hover:bg-slate-800"
                 >
                   {t("monitoring.all_dates", "All Dates")}
                 </Button>
               </div>
-              <div className="flex items-end">
-                <Button onClick={() => loadMonitoring({ silent: true })} loading={refreshing} className="h-11 py-0 text-sm font-semibold">
+              <div className="flex min-w-0 items-end sm:col-span-2 lg:col-span-1">
+                <Button
+                  onClick={() => loadMonitoring({ silent: true })}
+                  loading={refreshing}
+                  className="h-11 whitespace-nowrap px-4 py-0 text-sm font-semibold leading-none"
+                >
                   {t("monitoring.refresh", "Refresh Monitoring")}
                 </Button>
               </div>
@@ -909,7 +913,10 @@ export default function RouteMonitoringPage() {
                   />
                 </div>
 
-                <Button onClick={() => navigate(`/admin/route/${selectedRoute.route_id}?run=${selectedRoute.run_code}&focus=map`)} className="font-semibold">
+                <Button
+                  onClick={() => navigate(`/admin/route/${selectedRoute.route_id}?run=${selectedRoute.run_code}&focus=map`)}
+                  className="min-h-12 whitespace-nowrap px-4 py-3 text-center font-semibold leading-tight"
+                >
                   {t("monitoring.open_route_detail", "Open Route Detail")}
                 </Button>
               </div>

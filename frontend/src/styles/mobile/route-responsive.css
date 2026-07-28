@@ -168,6 +168,88 @@
     margin-top: 1rem !important;
   }
 
+  .driver-mobile-stop-meta {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 1rem;
+    margin-top: 0.65rem;
+  }
+
+  .role-mobile-content button.driver-mobile-location-toggle {
+    display: inline-flex;
+    width: 2.25rem;
+    height: 2.25rem;
+    min-height: auto !important;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .driver-mobile-location-toggle.is-active {
+    color: #059669 !important;
+  }
+
+  .driver-mobile-location-toggle.needs-attention {
+    color: var(--role-mobile-warning) !important;
+  }
+
+  .driver-mobile-location-toggle svg {
+    width: 1.45rem;
+    height: 1.45rem;
+  }
+
+  .driver-mobile-current-stop p.driver-mobile-vehicle-pill {
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    font-size: 0.78rem !important;
+    line-height: 1.2 !important;
+  }
+
+  .driver-mobile-vehicle-pill svg {
+    width: 0.9rem;
+    height: 0.9rem;
+  }
+
+  .role-mobile-content button.driver-mobile-customer-detail-link {
+    display: inline-flex;
+    width: auto;
+    min-height: auto !important;
+    align-items: center;
+    gap: 0.45rem;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    padding: 0 !important;
+    color: var(--role-mobile-accent) !important;
+    box-shadow: none !important;
+    font-size: 0.82rem !important;
+    font-weight: 900 !important;
+    line-height: 1.35;
+    text-align: left;
+  }
+
+  .role-mobile-content button.driver-mobile-customer-detail-link:hover {
+    background: transparent !important;
+    text-decoration: underline;
+    text-underline-offset: 0.2rem;
+  }
+
+  .driver-mobile-customer-detail-link svg {
+    width: 0.9rem;
+    height: 0.9rem;
+    flex: 0 0 auto;
+  }
+
   .driver-mobile-route-map-area {
     display: grid;
     gap: 0.75rem;

@@ -353,8 +353,8 @@ def _fetch_enriched_jobs_by_ids(job_ids: list[str]):
         enriched[job["id"]] = {
             **job,
             "node_code": node.get("node_code", "-"),
-            "node_name": customer.get("customer_name") or node.get("node_name", "-"),
-            "customer_name": customer.get("customer_name") or node.get("node_name", "-"),
+            "node_name": node.get("node_name", "-"),
+            "customer_name": customer.get("customer_name"),
             "location": node.get("address", "-"),
             "service_area": node.get("service_area") or "Unassigned Area",
             "latitude": latitude,
@@ -437,8 +437,8 @@ def _fetch_jobs_for_run(service_date: str, job_codes: list[str]):
             {
                 **job,
                 "node_code": node.get("node_code", "-"),
-                "node_name": customer.get("customer_name") or node.get("node_name", "-"),
-                "customer_name": customer.get("customer_name") or node.get("node_name", "-"),
+                "node_name": node.get("node_name", "-"),
+                "customer_name": customer.get("customer_name"),
                 "location": node.get("address", "-"),
                 "service_area": node.get("service_area") or "Unassigned Area",
                 "latitude": latitude,
