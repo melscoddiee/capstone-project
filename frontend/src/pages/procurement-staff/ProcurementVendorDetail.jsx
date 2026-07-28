@@ -321,6 +321,7 @@ export default function ProcurementVendorDetail() {
                   sendBackDisabled={revisionLimitReached}
                   holdDisabled={revisionLimitReached}
                   acceptDisabled={!approvalReadiness?.isReadyForApproval}
+                  hiddenActions={["accept_with_note", "hold", "send_back"]}
                   acceptHelper={
                     missingActiveSubmission || waitingForVendorResubmission || isComplianceReview
                       ? ""

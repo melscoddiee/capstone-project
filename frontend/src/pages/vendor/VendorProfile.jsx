@@ -175,6 +175,83 @@ function hasValue(value) {
   return String(value ?? "").trim().length > 0
 }
 
+function documentNeedsRevision(document) {
+  return Boolean(
+    document &&
+      (document.status === "rejected" ||
+        document.evidence_status === "rejected" ||
+        document.reject_reason)
+  )
+}
+
+function isTimestampAfter(value, reference) {
+  if (!value || !reference) {
+    return false
+  }
+  const timestamp = new Date(value).getTime()
+  const referenceTimestamp = new Date(reference).getTime()
+  return Number.isFinite(timestamp) && Number.isFinite(referenceTimestamp) && timestamp > referenceTimestamp
+}
+
+function getLatestRevisionLogs(vendor) {
+  const lastSendBackAt = vendor?.last_send_back_at
+  if (!lastSendBackAt) {
+    return []
+  }
+
+  const lastSendBackTime = new Date(lastSendBackAt).getTime()
+  if (!Number.isFinite(lastSendBackTime)) {
+    return []
+  }
+
+  return (vendor?.review_history || []).filter((log) => {
+    const logTime = new Date(log.created_at).getTime()
+    return (
+      Number.isFinite(logTime) &&
+      logTime >= lastSendBackTime - 5000 &&
+      log.actor_role === "procurement" &&
+      ["revision_requested", "rejected"].includes(log.action)
+    )
+  })
+}
+
+function getRequestedRevisionSections(vendor, documentsByType, revisionWorkSaved) {
+  if (vendor?.status !== "revision_requested" || revisionWorkSaved) {
+    return new Set()
+  }
+
+  const sections = new Set()
+  const logs = getLatestRevisionLogs(vendor)
+  const documentIds = new Set(
+    Object.values(documentsByType)
+      .filter(Boolean)
+      .map((document) => String(document.id))
+  )
+  const hasDocumentRevisionLog = logs.some((log) => {
+    if (log.entity_type !== "document") {
+      return false
+    }
+    const entityId = String(log.entity_id || "")
+    return (
+      documentIds.has(entityId) ||
+      ALL_VENDOR_DOCUMENTS.some((documentType) => entityId.endsWith(`:${documentType}`))
+    )
+  })
+
+  if (hasDocumentRevisionLog || ALL_VENDOR_DOCUMENTS.some((documentType) => documentNeedsRevision(documentsByType[documentType]))) {
+    sections.add("documents")
+  }
+
+  if (!sections.size && logs.some((log) => log.entity_type === "profile")) {
+    sections.add("company")
+    sections.add("fleet")
+    sections.add("commercial")
+    sections.add("documents")
+  }
+
+  return sections
+}
+
 function getSectionCompletion(sectionId, form, documentsByType) {
   const sectionFields = {
     company: [
@@ -192,7 +269,7 @@ function getSectionCompletion(sectionId, form, documentsByType) {
 
   if (sectionId === "documents") {
     const isCompletedDocument = (documentType) =>
-      documentsByType[documentType] && documentsByType[documentType].status !== "rejected"
+      documentsByType[documentType] && !documentNeedsRevision(documentsByType[documentType])
     const completed = REQUIRED_VENDOR_DOCUMENTS.filter(isCompletedDocument).length
     return {
       completed,
@@ -218,13 +295,23 @@ function getSectionIssueCount(sectionId, form, documentsByType) {
     return missingCount
   }
 
-  return missingCount
+  const missingRequiredCount = REQUIRED_VENDOR_DOCUMENTS.filter((documentType) => !documentsByType[documentType]).length
+  const revisionCount = ALL_VENDOR_DOCUMENTS.filter((documentType) =>
+    documentNeedsRevision(documentsByType[documentType])
+  ).length
+  return missingRequiredCount + revisionCount
 }
 
 function getSectionStatus(sectionId, form, documentsByType) {
   const completion = getSectionCompletion(sectionId, form, documentsByType)
   if (!completion.total) {
     return "Ready"
+  }
+  if (
+    sectionId === "documents" &&
+    ALL_VENDOR_DOCUMENTS.some((documentType) => documentNeedsRevision(documentsByType[documentType]))
+  ) {
+    return "Revision requested"
   }
   if (completion.completed === completion.total) {
     return "Complete"
@@ -242,6 +329,7 @@ function StatusBadge({ status }) {
     approved: "bg-emerald-50 text-emerald-700 ring-emerald-200",
     rejected: "bg-rose-50 text-rose-700 ring-rose-200",
     on_hold: "bg-violet-50 text-violet-700 ring-violet-200",
+    revision_requested: "bg-amber-50 text-amber-700 ring-amber-200",
   }
 
   return (
@@ -285,10 +373,10 @@ function FieldBlock({ label, required = false, children }) {
   )
 }
 
-function MobileSectionTile({ section, issueCount = 0, active = false, onClick }) {
+function MobileSectionTile({ section, issueCount = 0, revisionRequested = false, active = false, onClick }) {
   const { t } = usePreferences()
-  const complete = issueCount === 0
-  const attention = issueCount > 0
+  const complete = issueCount === 0 && !revisionRequested
+  const attention = issueCount > 0 || revisionRequested
 
   return (
     <button
@@ -300,7 +388,7 @@ function MobileSectionTile({ section, issueCount = 0, active = false, onClick })
         {complete ? (
           <DashboardIcon name="check" />
         ) : (
-          <span className="vendor-mobile-profile-tile-badge">{issueCount}</span>
+          <span className="vendor-mobile-profile-tile-badge">{issueCount || "!"}</span>
         )}
       </span>
       <span className="vendor-mobile-profile-tile-icon">
@@ -728,7 +816,7 @@ export default function VendorProfile() {
     } catch (nextError) {
       setFeedback({
         tone: "error",
-        message: nextError.message || "Failed to submit profile for review.",
+        message: nextError.detail || nextError.message || "Failed to submit profile for review.",
       })
     } finally {
       setSubmitting(false)
@@ -750,9 +838,19 @@ export default function VendorProfile() {
   const canEditActiveSection = activeSection === "documents" ? canEditDocuments : canEditProfile
   const canEditMobileSection = editableMobileSections.includes(activeSection) && canEditActiveSection
   const isEditingMobileSection = mobileEditingSection === activeSection
+  const revisionDocumentCount = ALL_VENDOR_DOCUMENTS.filter((documentType) =>
+    documentNeedsRevision(documentsByType[documentType])
+  ).length
+  const revisionWorkSaved =
+    !isRevisionVendor ||
+    isTimestampAfter(vendor?.revision_updated_at, vendor?.last_send_back_at) ||
+    ALL_VENDOR_DOCUMENTS.some((documentType) =>
+      isTimestampAfter(documentsByType[documentType]?.updated_at, vendor?.last_send_back_at)
+    )
+  const requestedRevisionSections = getRequestedRevisionSections(vendor, documentsByType, revisionWorkSaved)
   const mobileAllSectionsComplete = ["company", "fleet", "commercial", "documents"]
     .every((sectionId) => getSectionStatus(sectionId, form, documentsByType) === "Complete")
-  const canSubmitMobile = mobileAllSectionsComplete && (isDraftVendor || isRevisionVendor)
+  const canSubmitMobile = mobileAllSectionsComplete && (isDraftVendor || (isRevisionVendor && revisionWorkSaved))
   const mobileSectionAction = canEditMobileSection ? (
     isEditingMobileSection ? (
       <div className="vendor-mobile-profile-section-actions">
@@ -1032,6 +1130,7 @@ export default function VendorProfile() {
     ]
     const completedCount = sectionStatuses.filter(([, status]) => status === "Complete").length
     const allSectionsComplete = completedCount === sectionStatuses.length
+    const canSubmitReview = allSectionsComplete && (!isRevisionVendor || revisionWorkSaved)
     const alreadySubmitted = Boolean(vendor?.submitted_for_review_at)
     const reviewItems = [
       ...sectionStatuses,
@@ -1097,18 +1196,20 @@ export default function VendorProfile() {
                 <p className="font-semibold text-sky-900 dark:text-sky-100">{t("vendor.profile.submit_review", "Submit for procurement review")}</p>
                 <p className="mt-1 text-xs leading-5 text-sky-700 dark:text-sky-200">
                   {allSectionsComplete
-                    ? "All sections look complete. Submit to send your profile into procurement's qualification queue."
+                    ? isRevisionVendor && !revisionWorkSaved
+                      ? "Save at least one requested revision before resubmitting."
+                      : "All sections look complete. Submit to send your profile into procurement's qualification queue."
                     : "Complete every section above first. The Submit button activates automatically when you're ready."}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={handleSubmitForReview}
-                disabled={!allSectionsComplete || submitting}
+                disabled={!canSubmitReview || submitting}
                 className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-teal-600 px-4 text-sm font-semibold text-white transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <DashboardIcon name="check" className="h-4 w-4" />
-                {submitting ? "Submitting..." : "Submit for Review"}
+                {submitting ? "Submitting..." : isRevisionVendor ? "Resubmit" : "Submit for Review"}
               </button>
             </div>
           </div>
@@ -1149,11 +1250,28 @@ export default function VendorProfile() {
             <div className="vendor-mobile-profile-loading">{t("vendor.profile.loading", "Loading profile...")}</div>
           ) : (
             <div className="vendor-mobile-profile-overview">
+              {isRevisionVendor ? (
+                <div className="vendor-mobile-profile-revision-note">
+                  <p>{t("vendor.profile.revision_requested", "Revision requested")}</p>
+                  <span>
+                    {vendor?.review_note ||
+                      vendor?.last_send_back_reason ||
+                      t("vendor.profile.revision_requested_desc", "Open the marked section, edit the requested data, save it, then resubmit.")}
+                  </span>
+                </div>
+              ) : null}
               <button
                 type="button"
                 className="vendor-mobile-profile-submit-button"
                 disabled={!canSubmitMobile || submitting}
                 onClick={handleSubmitForReview}
+                title={
+                  isRevisionVendor && !canSubmitMobile
+                    ? revisionDocumentCount
+                      ? t("vendor.profile.replace_requested_documents", "Replace the requested document first, then save before resubmitting.")
+                      : t("vendor.profile.complete_sections_before_resubmit", "Complete and save every section before resubmitting.")
+                    : ""
+                }
               >
                 <DashboardIcon name="check" />
                 {submitting
@@ -1168,6 +1286,7 @@ export default function VendorProfile() {
                     key={section.id}
                     section={section}
                     issueCount={getSectionIssueCount(section.id, form, documentsByType)}
+                    revisionRequested={requestedRevisionSections.has(section.id)}
                     active={section.id === "company"}
                     onClick={() => openSection(section.id)}
                   />

@@ -21,6 +21,7 @@ export default function ApprovalDecisionBar({
   holdDisabled = false,
   acceptDisabled = false,
   acceptHelper = "",
+  hiddenActions = [],
   labels = {},
   layout = "inline",
   onAction,
@@ -55,6 +56,10 @@ export default function ApprovalDecisionBar({
   }
   const isOnHold = status === "on_hold"
   const isRejected = status === "rejected"
+  const hiddenActionSet = new Set(hiddenActions)
+  const showAcceptWithNote = copy.acceptWithNote && !hiddenActionSet.has("accept_with_note")
+  const showHold = !hiddenActionSet.has("hold")
+  const showSendBack = !hiddenActionSet.has("send_back")
 
   function closeDialog() {
     if (loading) {
@@ -132,7 +137,7 @@ export default function ApprovalDecisionBar({
               {copy.accept}
             </button>
 
-            {copy.acceptWithNote ? (
+            {showAcceptWithNote ? (
               <button
                 type="button"
                 disabled={disabled || loading}
@@ -147,31 +152,35 @@ export default function ApprovalDecisionBar({
               </button>
             ) : null}
 
-            <button
-              type="button"
-              disabled={disabled || loading || holdDisabled}
-              onClick={() => {
-                setDialogMode("hold")
-                setReason("")
-                setError("")
-              }}
-              className={`inline-flex h-11 items-center justify-center rounded-lg border px-4 text-sm font-semibold transition disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-100 disabled:text-slate-400 disabled:ring-0 ${ACTION_STYLES.hold}`}
-            >
-              {copy.hold}
-            </button>
+            {showHold ? (
+              <button
+                type="button"
+                disabled={disabled || loading || holdDisabled}
+                onClick={() => {
+                  setDialogMode("hold")
+                  setReason("")
+                  setError("")
+                }}
+                className={`inline-flex h-11 items-center justify-center rounded-lg border px-4 text-sm font-semibold transition disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-100 disabled:text-slate-400 disabled:ring-0 ${ACTION_STYLES.hold}`}
+              >
+                {copy.hold}
+              </button>
+            ) : null}
 
-            <button
-              type="button"
-              disabled={disabled || loading || sendBackDisabled}
-              onClick={() => {
-                setDialogMode("send_back")
-                setReason("")
-                setError("")
-              }}
-              className={`inline-flex h-11 items-center justify-center rounded-lg border px-4 text-sm font-semibold transition disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-100 disabled:text-slate-400 disabled:ring-0 dark:disabled:border-slate-700 dark:disabled:bg-transparent dark:disabled:text-slate-500 ${ACTION_STYLES.send_back}`}
-            >
-              {copy.send_back}
-            </button>
+            {showSendBack ? (
+              <button
+                type="button"
+                disabled={disabled || loading || sendBackDisabled}
+                onClick={() => {
+                  setDialogMode("send_back")
+                  setReason("")
+                  setError("")
+                }}
+                className={`inline-flex h-11 items-center justify-center rounded-lg border px-4 text-sm font-semibold transition disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-100 disabled:text-slate-400 disabled:ring-0 dark:disabled:border-slate-700 dark:disabled:bg-transparent dark:disabled:text-slate-500 ${ACTION_STYLES.send_back}`}
+              >
+                {copy.send_back}
+              </button>
+            ) : null}
 
             <button
               type="button"

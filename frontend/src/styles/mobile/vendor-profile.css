@@ -119,6 +119,32 @@
     padding-top: 3.65rem;
   }
 
+  .vendor-mobile-profile-revision-note {
+    margin-bottom: 1rem;
+    border: 1px solid color-mix(in srgb, var(--vendor-mobile-danger) 28%, var(--vendor-mobile-border));
+    border-radius: 1.15rem;
+    background: color-mix(in srgb, var(--vendor-mobile-danger) 9%, var(--vendor-mobile-surface));
+    padding: 0.85rem 0.95rem;
+    box-shadow: 0 14px 30px rgba(2, 6, 23, 0.14);
+  }
+
+  .vendor-mobile-profile-revision-note p {
+    color: var(--vendor-mobile-danger);
+    font-size: 0.78rem;
+    font-weight: 950;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .vendor-mobile-profile-revision-note span {
+    display: block;
+    margin-top: 0.35rem;
+    color: var(--vendor-mobile-text);
+    font-size: 0.86rem;
+    font-weight: 650;
+    line-height: 1.45;
+  }
+
   .vendor-mobile-profile-submit-button {
     position: absolute;
     z-index: 12;
@@ -456,6 +482,7 @@
   .vendor-mobile-profile-readonly input,
   .vendor-mobile-profile-readonly textarea,
   .vendor-mobile-profile-readonly select,
+  .vendor-mobile-profile-readonly label[for],
   .vendor-mobile-profile-readonly [role="button"]:not(.vendor-mobile-profile-edit-button):not(.vendor-mobile-profile-cancel-button):not(.vendor-mobile-profile-save-button),
   .vendor-mobile-profile-readonly button:not(.vendor-mobile-profile-edit-button):not(.vendor-mobile-profile-cancel-button):not(.vendor-mobile-profile-save-button) {
     pointer-events: none !important;

@@ -228,6 +228,7 @@ export default function VendorAccountDetail() {
             sendBackDisabled={revisionLimitReached}
             holdDisabled={revisionLimitReached}
             acceptDisabled={!approvalReadiness?.isReadyForApproval}
+            hiddenActions={["accept_with_note", "hold", "send_back"]}
             acceptHelper={
               missingActiveSubmission
                 ? t("account.vendor_not_submitted", "Decision actions stay locked until the vendor explicitly submits a complete package.")
