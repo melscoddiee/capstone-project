@@ -13,6 +13,7 @@ from app.schemas.vendor_evaluation import (
 )
 from app.schemas.vendor import (
     VendorDocumentCreate,
+    VendorDocumentReviewRequest,
     VendorDocumentResponse,
     VendorProfileCreate,
     VendorProfileDecisionRequest,
@@ -40,6 +41,7 @@ from app.services.vendor_service import (
     list_vendor_profiles,
     reject_vendor_profile,
     reject_vendor_document,
+    request_vendor_document_revision,
     review_vendor_profile,
     update_vendor_profile,
     submit_vendor_for_review,
@@ -190,10 +192,31 @@ def approve_vendor_document_route(
 def reject_vendor_document_route(
     vendor_id: str,
     document_id: str,
+    payload: VendorDocumentReviewRequest,
     db: Session = Depends(get_db),
     current_user=Depends(reviewer_only),
 ):
-    return reject_vendor_document(db, vendor_id, document_id, current_user["id"])
+    return reject_vendor_document(db, vendor_id, document_id, current_user["id"], payload.reason)
+
+
+@router.patch(
+    "/{vendor_id}/documents/{document_type}/request-revision",
+    response_model=VendorProfileResponse,
+)
+def request_vendor_document_revision_route(
+    vendor_id: str,
+    document_type: str,
+    payload: VendorDocumentReviewRequest,
+    db: Session = Depends(get_db),
+    current_user=Depends(reviewer_only),
+):
+    return request_vendor_document_revision(
+        db,
+        vendor_id,
+        document_type,
+        payload,
+        current_user["id"],
+    )
 
 
 @router.post(

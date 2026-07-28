@@ -190,6 +190,11 @@ def approve_user_by_admin(user_id: str, role: str, reviewer_id: str | None = Non
     normalized_role = normalize_role(role)
     if normalized_role not in ALLOWED_ROLES:
         raise HTTPException(status_code=400, detail="Invalid role")
+    if normalized_role == "vendor":
+        raise HTTPException(
+            status_code=409,
+            detail="Vendor qualification decisions must use the vendor review workflow.",
+        )
 
     existing_profile = _get_profile_by_id(user_id)
 
@@ -232,6 +237,11 @@ def apply_account_action(user_id: str, role: str, action: str, reason: str | Non
     normalized_role = normalize_role(role)
     if normalized_role not in ALLOWED_ROLES:
         raise HTTPException(status_code=400, detail="Invalid role")
+    if normalized_role == "vendor":
+        raise HTTPException(
+            status_code=409,
+            detail="Vendor qualification decisions must use the vendor review workflow.",
+        )
 
     if action not in ALLOWED_ACTIONS:
         raise HTTPException(status_code=400, detail="Invalid action")

@@ -7,6 +7,7 @@ import bcrypt
 from fastapi import HTTPException, status
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm.exc import StaleDataError
 
 from app.core.profile_cache import invalidate_profile_cache
 from app.core.supabase_client import supabase_admin
@@ -16,6 +17,7 @@ from app.schemas.vendor import (
     CompanyCreate,
     VendorCreate,
     VendorDocumentCreate,
+    VendorDocumentReviewRequest,
     VendorLogin,
     VendorProfileDecisionRequest,
     VendorSelectionDecisionRequest,
@@ -88,17 +90,30 @@ def _get_vendor_profile_row(user_id: str) -> dict | None:
     return result.data
 
 
-def _sync_profile_status(user_id: str, vendor_status: str) -> None:
-    payload: dict[str, str | None] = {"requested_role": "vendor"}
-
+def _profile_status_from_vendor_status(
+    vendor_status: str,
+    submitted_for_review_at=None,
+) -> str:
     if vendor_status == "approved":
-        payload.update({"status": "approved", "role": "vendor"})
-    elif vendor_status == "on_hold":
-        payload.update({"status": "on_hold"})
-    elif vendor_status == "rejected":
-        payload.update({"status": "rejected"})
-    else:
-        payload.update({"status": "submitted"})
+        return "approved"
+    if vendor_status == "on_hold":
+        return "on_hold"
+    if vendor_status == "rejected":
+        return "rejected"
+    if vendor_status == "revision_requested":
+        return "send_back"
+    return "submitted" if submitted_for_review_at else "draft"
+
+
+def _sync_profile_status(user_id: str, vendor_status: str, submitted_for_review_at=None) -> None:
+    profile_status = _profile_status_from_vendor_status(vendor_status, submitted_for_review_at)
+    payload: dict[str, str | None] = {
+        "requested_role": "vendor",
+        "status": profile_status,
+    }
+
+    if profile_status == "approved":
+        payload["role"] = "vendor"
 
     supabase_admin.table("profiles").update(payload).eq("id", user_id).execute()
     invalidate_profile_cache(user_id)
@@ -110,20 +125,19 @@ def _sync_vendor_review_state(
     reviewer_id: str | None,
     reason: str | None,
 ) -> None:
+    # This helper is called only after a procurement decision. A transition
+    # back to pending is Resume Review, so its existing submission remains live.
+    profile_status = "submitted" if vendor_status == "pending" else _profile_status_from_vendor_status(vendor_status)
     payload: dict[str, str | None] = {
         "requested_role": "vendor",
-        "status": "submitted",
+        "status": profile_status,
         "reviewed_by": reviewer_id,
         "reviewed_at": datetime.utcnow().isoformat(),
         "review_note": reason,
     }
 
-    if vendor_status == "approved":
-        payload.update({"status": "approved", "role": "vendor"})
-    elif vendor_status == "on_hold":
-        payload.update({"status": "on_hold"})
-    elif vendor_status == "rejected":
-        payload.update({"status": "rejected"})
+    if profile_status == "approved":
+        payload["role"] = "vendor"
 
     supabase_admin.table("profiles").update(payload).eq("id", user_id).execute()
     invalidate_profile_cache(user_id)
@@ -164,8 +178,10 @@ def _vendor_status_from_profile_status(profile_status: str | None) -> str:
         return "approved"
     if normalized_status == "rejected":
         return "rejected"
-    if normalized_status in {"on_hold", "send_back", "revision_requested"}:
+    if normalized_status == "on_hold":
         return "on_hold"
+    if normalized_status in {"send_back", "revision_requested"}:
+        return "revision_requested"
     return "pending"
 
 
@@ -207,7 +223,11 @@ def _sync_vendor_accounts_from_profiles(db: Session) -> None:
             if not vendor.phone or vendor.phone == "-":
                 vendor.phone = profile.get("phone") or "-"
                 changed = True
-            if profile_status in {"submitted", "draft"} and not getattr(vendor, "submitted_for_review_at", None):
+            if (
+                vendor.status != "revision_requested"
+                and profile_status == "submitted"
+                and not getattr(vendor, "submitted_for_review_at", None)
+            ):
                 vendor.submitted_for_review_at = _parse_profile_timestamp(profile.get("created_at")) or datetime.utcnow()
                 changed = True
             continue
@@ -223,7 +243,11 @@ def _sync_vendor_accounts_from_profiles(db: Session) -> None:
             review_note=profile.get("review_note"),
             reviewed_by=profile.get("reviewed_by"),
             reviewed_at=_parse_profile_timestamp(profile.get("reviewed_at")),
-            submitted_for_review_at=_parse_profile_timestamp(profile.get("created_at")) or datetime.utcnow(),
+            submitted_for_review_at=(
+                _parse_profile_timestamp(profile.get("created_at")) or datetime.utcnow()
+                if profile_status == "submitted"
+                else None
+            ),
         )
         db.add(vendor)
         vendor_by_user_id[profile_id] = vendor
@@ -575,6 +599,7 @@ def _serialize_review_log(log: VendorReviewLog) -> dict:
         "from_status": log.from_status,
         "to_status": log.to_status,
         "reviewer_id": log.reviewer_id,
+        "actor_role": getattr(log, "actor_role", None),
         "review_note": log.review_note,
         "reject_reason": log.reject_reason,
         "evidence_status": log.evidence_status,
@@ -598,7 +623,7 @@ def _current_journey_step(vendor: Vendor, validation_state: dict, latest_evaluat
         return "profile"
     if not validation_state["required_documents_uploaded"]:
         return "documents"
-    if vendor.status in {"pending", "on_hold", "rejected"}:
+    if vendor.status in {"pending", "revision_requested", "on_hold", "rejected"}:
         return "review"
     if vendor.status == "approved" and not latest_evaluation:
         return "selection"
@@ -615,9 +640,11 @@ def _log_review_event(
     from_status: str | None = None,
     to_status: str | None = None,
     reviewer_id: str | None = None,
+    actor_role: str | None = None,
     review_note: str | None = None,
     reject_reason: str | None = None,
     evidence_status: str | None = None,
+    snapshot_json: dict | None = None,
 ) -> None:
     db.add(
         VendorReviewLog(
@@ -628,11 +655,98 @@ def _log_review_event(
             from_status=from_status,
             to_status=to_status,
             reviewer_id=reviewer_id,
+            actor_role=actor_role,
             review_note=review_note,
             reject_reason=reject_reason,
             evidence_status=evidence_status,
+            snapshot_json=snapshot_json,
         )
     )
+
+
+def _commit_workflow(db: Session) -> None:
+    try:
+        db.commit()
+    except StaleDataError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Vendor data changed in another review session. Refresh before trying again.",
+        ) from exc
+
+
+def _timestamp(value) -> str | None:
+    return value.isoformat() if value else None
+
+
+def _build_submission_snapshot(vendor: Vendor) -> dict:
+    capability = getattr(vendor, "capability", None)
+    documents = getattr(vendor, "documents", None) or []
+    return {
+        "captured_at": datetime.utcnow().isoformat(),
+        "workflow_version": int(getattr(vendor, "workflow_version", 1) or 1),
+        "profile": {
+            field: getattr(vendor, field, None)
+            for field in (
+                "company_name", "contact_person", "email", "phone", "address",
+                "business_type", "tax_number", "service_coverage", "price_range_min",
+                "price_range_max", "pricing_model", "payment_term", "lead_time_commitment",
+                "backup_unit_available", "years_in_operation", "project_reference_count",
+                "certification_details", "project_history",
+            )
+        },
+        "capability": {
+            "vehicle_type": getattr(capability, "vehicle_type", None),
+            "service_type": getattr(capability, "service_type", None),
+            "capacity_unit": getattr(capability, "capacity_unit", None),
+            "fleet_count": getattr(capability, "fleet_count", None),
+        } if capability else None,
+        "documents": [
+            {
+                "id": str(getattr(document, "id", "")),
+                "document_type": getattr(document, "document_type", None),
+                "file_url": getattr(document, "file_url", None),
+                "status": getattr(document, "status", None),
+                "evidence_status": getattr(document, "evidence_status", None),
+                "resubmission_count": int(getattr(document, "resubmission_count", 0) or 0),
+                "updated_at": _timestamp(getattr(document, "updated_at", None)),
+            }
+            for document in sorted(documents, key=lambda item: getattr(item, "document_type", ""))
+        ],
+    }
+
+
+def _is_vendor_draft(vendor: Vendor) -> bool:
+    return vendor.status == "pending" and not vendor.submitted_for_review_at
+
+
+def _ensure_vendor_can_edit_profile(vendor: Vendor) -> None:
+    if _is_vendor_draft(vendor) or vendor.status == "revision_requested":
+        return
+    raise HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail={
+            "message": "This vendor profile is read-only in its current workflow state.",
+            "status": vendor.status,
+        },
+    )
+
+
+def _ensure_active_review_submission(vendor: Vendor) -> None:
+    if vendor.status == "pending" and vendor.submitted_for_review_at:
+        return
+    raise HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail="A procurement decision requires an active vendor submission.",
+    )
+
+
+def _is_after(value, baseline) -> bool:
+    if not value or not baseline:
+        return False
+    value_dt = value.replace(tzinfo=None) if getattr(value, "tzinfo", None) else value
+    baseline_dt = baseline.replace(tzinfo=None) if getattr(baseline, "tzinfo", None) else baseline
+    return value_dt > baseline_dt
 
 
 def get_vendor_validation_state(vendor: Vendor) -> dict:
@@ -801,8 +915,10 @@ def get_vendor_dashboard_summary(db: Session) -> dict:
         "total": len(vendors),
         "approved": 0,
         "pending": 0,
+        "revision_requested": 0,
         "on_hold": 0,
         "rejected": 0,
+        "compliance_review": 0,
         "profile_complete": 0,
         "required_documents_uploaded": 0,
         "documents_approved": 0,
@@ -821,6 +937,8 @@ def get_vendor_dashboard_summary(db: Session) -> dict:
     for vendor in vendors:
         if vendor.status in vendor_counts:
             vendor_counts[vendor.status] += 1
+        if vendor.qualification_status == "compliance_review":
+            vendor_counts["compliance_review"] += 1
 
         validation_state = get_vendor_validation_state(vendor)
         if validation_state["profile_complete"]:
@@ -982,7 +1100,9 @@ def _serialize_vendor(vendor: Vendor) -> dict:
         "revision_count": int(getattr(vendor, "revision_count", 0) or 0),
         "last_send_back_reason": getattr(vendor, "last_send_back_reason", None),
         "last_send_back_at": getattr(vendor, "last_send_back_at", None),
+        "revision_updated_at": getattr(vendor, "revision_updated_at", None),
         "submitted_for_review_at": getattr(vendor, "submitted_for_review_at", None),
+        "workflow_version": int(getattr(vendor, "workflow_version", 1) or 1),
         **validation_state,
     }
 
@@ -1040,6 +1160,7 @@ def _serialize_vendor_summary(vendor: Vendor, include_profile: bool = False) -> 
         "review_note": vendor.review_note or (profile or {}).get("review_note"),
         "reviewed_by": vendor.reviewed_by,
         "reviewed_at": vendor.reviewed_at or (profile or {}).get("reviewed_at"),
+        "workflow_version": int(getattr(vendor, "workflow_version", 1) or 1),
         "capability": _serialize_capability(vendor.capability),
         "current_journey_step": _current_journey_step(vendor, validation_state),
         "latest_evaluation": None,
@@ -1205,7 +1326,7 @@ def create_vendor_profile(db: Session, current_user: dict, data: VendorProfileCr
     vendor = _get_vendor_by_id(db, str(vendor.id))
 
     if vendor.user_id:
-        _sync_profile_status(vendor.user_id, "pending")
+        _sync_profile_status(vendor.user_id, "pending", None)
 
     return _serialize_vendor(vendor)
 
@@ -1216,7 +1337,9 @@ def update_vendor_profile(db: Session, current_user: dict, data: VendorProfileUp
     # vendor can save one section at a time without nulling fields in other
     # sections. The Submit for Review endpoint enforces full completeness.
     vendor = _get_or_create_vendor_for_user(db, current_user)
+    _ensure_vendor_can_edit_profile(vendor)
     provided = data.model_dump(exclude_unset=True) if hasattr(data, "model_dump") else data.dict(exclude_unset=True)
+    previous_status = vendor.status
 
     def set_text(field_name: str, value):
         text = (value or "").strip() if isinstance(value, str) else value
@@ -1255,9 +1378,9 @@ def update_vendor_profile(db: Session, current_user: dict, data: VendorProfileUp
     if "project_history" in provided:
         vendor.project_history = _clean_optional_text(provided["project_history"])
 
-    if vendor.status != "approved":
-        vendor.status = "pending"
-        vendor.is_active = False
+    if vendor.status == "revision_requested" and provided:
+        vendor.revision_updated_at = datetime.utcnow()
+    vendor.is_active = False
 
     capability_fields = {"vehicle_type", "service_type", "capacity_unit", "fleet_count"}
     if capability_fields & provided.keys():
@@ -1280,11 +1403,23 @@ def update_vendor_profile(db: Session, current_user: dict, data: VendorProfileUp
         if "fleet_count" in provided:
             capability.fleet_count = provided["fleet_count"]
 
-    db.commit()
+    _log_review_event(
+        db,
+        vendor_id=str(vendor.id),
+        entity_type="profile",
+        entity_id=str(vendor.id),
+        action="revision_saved" if vendor.status == "revision_requested" else "draft_saved",
+        from_status=previous_status,
+        to_status=vendor.status,
+        reviewer_id=current_user["id"],
+        actor_role="vendor",
+        review_note=f"Saved fields: {', '.join(sorted(provided.keys())) or 'none'}.",
+    )
+    _commit_workflow(db)
     vendor = _get_vendor_by_id(db, str(vendor.id))
 
     if vendor.user_id:
-        _sync_profile_status(vendor.user_id, vendor.status)
+        _sync_profile_status(vendor.user_id, vendor.status, vendor.submitted_for_review_at)
 
     return _serialize_vendor(vendor)
 
@@ -1295,6 +1430,13 @@ def submit_vendor_for_review(db: Session, current_user: dict) -> dict:
     # a vendor as ready for qualification after this stamp is present and the
     # required documents + profile are complete.
     vendor = _get_or_create_vendor_for_user(db, current_user)
+    if not (_is_vendor_draft(vendor) or vendor.status == "revision_requested"):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Only a draft or requested revision can be submitted for review.",
+        )
+
+    previous_status = vendor.status
     validation_state = get_vendor_validation_state(vendor)
 
     issues: list[str] = []
@@ -1302,20 +1444,58 @@ def submit_vendor_for_review(db: Session, current_user: dict) -> dict:
         issues.append("Profile is missing essential fields.")
     if not validation_state["required_documents_uploaded"]:
         issues.append("Some required documents have not been uploaded yet.")
+    rejected_required = [
+        document.document_type
+        for document in vendor.documents
+        if document.document_type in REQUIRED_DOCUMENT_TYPES and document.status == "rejected"
+    ]
+    if rejected_required:
+        issues.append(
+            "Replace rejected required documents before submitting: "
+            + ", ".join(_document_label(item) for item in rejected_required)
+            + "."
+        )
     if issues:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Cannot submit for review. " + " ".join(issues),
         )
 
+    if vendor.status == "revision_requested":
+        profile_changed = _is_after(vendor.revision_updated_at, vendor.last_send_back_at)
+        document_changed = any(
+            _is_after(document.updated_at, vendor.last_send_back_at)
+            for document in vendor.documents
+        )
+        if not profile_changed and not document_changed:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Update the requested profile data or replace a document before resubmitting.",
+            )
+
     vendor.submitted_for_review_at = datetime.utcnow()
-    if vendor.status not in {"approved", "on_hold"}:
-        vendor.status = "pending"
-    db.commit()
+    vendor.status = "pending"
+    vendor.submission_snapshot_json = _build_submission_snapshot(vendor)
+    snapshot = vendor.submission_snapshot_json
+    vendor.revision_updated_at = None
+    _log_review_event(
+        db,
+        vendor_id=str(vendor.id),
+        entity_type="submission",
+        entity_id=str(vendor.id),
+        action="resubmitted" if previous_status == "revision_requested" else "submitted",
+        from_status=previous_status,
+        to_status="pending",
+        reviewer_id=current_user["id"],
+        actor_role="vendor",
+        review_note="Vendor explicitly submitted the qualification package.",
+        snapshot_json=snapshot,
+    )
+    _commit_workflow(db)
     vendor = _get_vendor_by_id(db, str(vendor.id))
 
     if vendor.user_id:
-        _sync_profile_status(vendor.user_id, vendor.status)
+        _sync_profile_status(vendor.user_id, vendor.status, vendor.submitted_for_review_at)
 
     return _serialize_vendor(vendor)
 
@@ -1372,7 +1552,10 @@ def list_vendor_profiles(
         # review queue while remaining searchable through explicit filters and
         # detail URLs.
         query = query.filter(
-            Vendor.submitted_for_review_at.isnot(None),
+            or_(
+                Vendor.submitted_for_review_at.isnot(None),
+                Vendor.status == "revision_requested",
+            ),
             or_(
                 Vendor.status != "approved",
                 Vendor.qualification_status.is_(None),
@@ -1470,6 +1653,12 @@ def upload_vendor_document(
             detail="You can only upload documents for your own vendor profile.",
         )
 
+    if not (_is_vendor_draft(vendor) or vendor.status in {"revision_requested", "approved"}):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Documents are read-only while this vendor is submitted, on hold, or rejected.",
+        )
+
     document_type = _normalize_document_type(payload.document_type)
     existing_document = next(
         (document for document in vendor.documents if document.document_type == document_type),
@@ -1497,9 +1686,11 @@ def upload_vendor_document(
         )
         db.add(document)
 
-    if vendor.status != "approved":
-        vendor.status = "pending"
+    if vendor.status == "revision_requested":
+        vendor.revision_updated_at = datetime.utcnow()
         vendor.is_active = False
+    elif vendor.status == "approved" and document_type in get_required_documents_for_vendor(vendor):
+        _enter_compliance_review(vendor)
 
     _log_review_event(
         db,
@@ -1510,17 +1701,50 @@ def upload_vendor_document(
         from_status=previous_status,
         to_status="pending",
         reviewer_id=current_user["id"],
+        actor_role="vendor",
         review_note="Vendor uploaded or updated a document.",
         evidence_status=document.evidence_status,
     )
 
-    db.commit()
+    _commit_workflow(db)
     db.refresh(document)
 
     if vendor.user_id:
-        _sync_profile_status(vendor.user_id, vendor.status)
+        _sync_profile_status(vendor.user_id, vendor.status, vendor.submitted_for_review_at)
 
     return _serialize_document(document)
+
+
+def _enter_compliance_review(vendor: Vendor) -> None:
+    if vendor.qualification_status != "compliance_review":
+        vendor.pre_compliance_qualification_status = vendor.qualification_status or "qualified"
+        vendor.pre_compliance_operational_status = vendor.operational_status or "inactive"
+    vendor.qualification_status = "compliance_review"
+    vendor.operational_status = "suspended"
+    vendor.is_active = False
+
+
+def _restore_compliance_state_if_ready(vendor: Vendor) -> None:
+    if vendor.qualification_status != "compliance_review":
+        return
+    documents_by_type = {document.document_type: document for document in vendor.documents}
+    if any(
+        document_type not in documents_by_type
+        or documents_by_type[document_type].status not in VERIFIED_DOCUMENT_STATUSES
+        for document_type in get_required_documents_for_vendor(vendor)
+    ):
+        return
+    vendor.qualification_status = vendor.pre_compliance_qualification_status or "qualified"
+    vendor.operational_status = vendor.pre_compliance_operational_status or "inactive"
+    vendor.is_active = vendor.operational_status == "active"
+    vendor.pre_compliance_qualification_status = None
+    vendor.pre_compliance_operational_status = None
+
+
+def _ensure_document_review_allowed(vendor: Vendor) -> None:
+    if vendor.status == "approved":
+        return
+    _ensure_active_review_submission(vendor)
 
 
 def list_vendor_documents(db: Session, vendor_id: str) -> list[dict]:
@@ -1536,6 +1760,7 @@ def list_vendor_documents(db: Session, vendor_id: str) -> list[dict]:
 
 def approve_vendor_document(db: Session, vendor_id: str, document_id: str, reviewer_user_id: str) -> dict:
     vendor = _get_vendor_by_id(db, vendor_id)
+    _ensure_document_review_allowed(vendor)
     document = _get_vendor_document_by_id(vendor, document_id)
 
     previous_status = document.status
@@ -1544,6 +1769,7 @@ def approve_vendor_document(db: Session, vendor_id: str, document_id: str, revie
     document.reject_reason = None
     document.reviewed_by = reviewer_user_id
     document.reviewed_at = datetime.utcnow()
+    _restore_compliance_state_if_ready(vendor)
 
     _log_review_event(
         db,
@@ -1554,26 +1780,39 @@ def approve_vendor_document(db: Session, vendor_id: str, document_id: str, revie
         from_status=previous_status,
         to_status=document.status,
         reviewer_id=reviewer_user_id,
+        actor_role="procurement",
         review_note="Document approved during vendor verification.",
         evidence_status=document.evidence_status,
     )
 
-    db.commit()
+    _commit_workflow(db)
     db.refresh(document)
 
     return _serialize_document(document)
 
 
-def reject_vendor_document(db: Session, vendor_id: str, document_id: str, reviewer_user_id: str) -> dict:
+def reject_vendor_document(
+    db: Session,
+    vendor_id: str,
+    document_id: str,
+    reviewer_user_id: str,
+    reason: str,
+) -> dict:
     vendor = _get_vendor_by_id(db, vendor_id)
+    _ensure_document_review_allowed(vendor)
     document = _get_vendor_document_by_id(vendor, document_id)
 
+    previous_vendor_status = vendor.status
     previous_status = document.status
+    if vendor.status != "approved":
+        _move_vendor_to_revision(vendor, reason.strip())
     document.status = "rejected"
     document.evidence_status = "rejected"
-    document.reject_reason = document.reject_reason or "Document failed verification and requires resubmission."
+    document.reject_reason = reason.strip()
     document.reviewed_by = reviewer_user_id
     document.reviewed_at = datetime.utcnow()
+    if vendor.status == "approved" and document.document_type in get_required_documents_for_vendor(vendor):
+        _enter_compliance_review(vendor)
 
     _log_review_event(
         db,
@@ -1584,13 +1823,32 @@ def reject_vendor_document(db: Session, vendor_id: str, document_id: str, review
         from_status=previous_status,
         to_status=document.status,
         reviewer_id=reviewer_user_id,
+        actor_role="procurement",
         review_note="Document rejected during vendor verification.",
         reject_reason=document.reject_reason,
         evidence_status=document.evidence_status,
     )
+    if previous_vendor_status != "approved":
+        _log_review_event(
+            db,
+            vendor_id=str(vendor.id),
+            entity_type="profile",
+            entity_id=str(vendor.id),
+            action="revision_requested",
+            from_status=previous_vendor_status,
+            to_status=vendor.status,
+            reviewer_id=reviewer_user_id,
+            actor_role="procurement",
+            review_note=reason.strip(),
+            reject_reason=reason.strip(),
+            snapshot_json=vendor.submission_snapshot_json,
+        )
 
-    db.commit()
+    _commit_workflow(db)
     db.refresh(document)
+
+    if previous_vendor_status != "approved" and vendor.user_id:
+        _sync_vendor_review_state(vendor.user_id, vendor.status, reviewer_user_id, reason.strip())
 
     return _serialize_document(document)
 
@@ -1623,17 +1881,97 @@ def _clear_selection_state(vendor: Vendor) -> None:
 MAX_VENDOR_REVISIONS = 3
 
 
-def _reset_rejected_required_documents(vendor: Vendor) -> int:
-    # When procurement sends the vendor back for revision, only the rejected
-    # documents move back to "pending" so the vendor knows exactly what to
-    # re-upload. Already-verified docs keep their status so procurement does
-    # not have to re-verify everything after each round.
-    reset_count = 0
-    for document in vendor.documents:
-        if document.status == "rejected":
-            document.status = "pending"
-            reset_count += 1
-    return reset_count
+def _move_vendor_to_revision(vendor: Vendor, reason: str, *, increment: bool = True) -> None:
+    current_revisions = int(getattr(vendor, "revision_count", 0) or 0)
+    if increment and current_revisions >= MAX_VENDOR_REVISIONS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                f"Vendor has already exhausted the maximum {MAX_VENDOR_REVISIONS} revision rounds. "
+                "The only remaining decisions are Qualify or Disqualify."
+            ),
+        )
+    vendor.status = "revision_requested"
+    vendor.is_active = False
+    vendor.qualification_status = "not_qualified"
+    vendor.operational_status = "inactive"
+    vendor.review_note = reason
+    if increment:
+        vendor.revision_count = current_revisions + 1
+    vendor.last_send_back_reason = reason
+    vendor.last_send_back_at = datetime.utcnow()
+    vendor.revision_updated_at = None
+    vendor.submitted_for_review_at = None
+    _clear_selection_state(vendor)
+
+
+def request_vendor_document_revision(
+    db: Session,
+    vendor_id: str,
+    document_type: str,
+    payload: VendorDocumentReviewRequest,
+    reviewer_user_id: str,
+) -> dict:
+    vendor = _get_vendor_by_id(db, vendor_id)
+    _ensure_active_review_submission(vendor)
+    normalized_type = _normalize_document_type(document_type)
+    document = next(
+        (item for item in vendor.documents if item.document_type == normalized_type),
+        None,
+    )
+    previous_vendor_status = vendor.status
+    previous_document_status = document.status if document else None
+    reason = payload.reason.strip()
+
+    if payload.action == "reject" and document is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="A missing document cannot be rejected; request its upload instead.",
+        )
+
+    _move_vendor_to_revision(vendor, reason)
+
+    if document:
+        document.status = "rejected"
+        document.evidence_status = "rejected"
+        document.reject_reason = reason
+        document.reviewed_by = reviewer_user_id
+        document.reviewed_at = datetime.utcnow()
+
+    _log_review_event(
+        db,
+        vendor_id=str(vendor.id),
+        entity_type="document",
+        entity_id=str(document.id) if document else f"{vendor.id}:{normalized_type}",
+        action="rejected" if payload.action == "reject" else "revision_requested",
+        from_status=previous_document_status,
+        to_status="rejected" if document else "missing",
+        reviewer_id=reviewer_user_id,
+        actor_role="procurement",
+        review_note=reason,
+        reject_reason=reason if document else None,
+        evidence_status=document.evidence_status if document else "missing",
+        snapshot_json=vendor.submission_snapshot_json,
+    )
+    _log_review_event(
+        db,
+        vendor_id=str(vendor.id),
+        entity_type="profile",
+        entity_id=str(vendor.id),
+        action="revision_requested",
+        from_status=previous_vendor_status,
+        to_status=vendor.status,
+        reviewer_id=reviewer_user_id,
+        actor_role="procurement",
+        review_note=reason,
+        reject_reason=reason,
+        snapshot_json=vendor.submission_snapshot_json,
+    )
+    _commit_workflow(db)
+    vendor = _get_vendor_by_id(db, vendor_id)
+    if vendor.user_id:
+        _sync_vendor_review_state(vendor.user_id, vendor.status, reviewer_user_id, reason)
+    return _serialize_vendor(vendor)
 
 
 WASTE_SERVICE_KEYWORDS = ("rwm", "waste", "sampah")
@@ -1825,13 +2163,33 @@ def review_vendor_profile(
     vendor = _get_vendor_by_id(db, vendor_id)
     reason = (payload.reason or "").strip() or None
 
-    if payload.action in {"accept_with_note", "hold", "reject", "send_back"} and not reason:
+    if payload.action in {"accept_with_note", "hold", "reject", "send_back", "reopen"} and not reason:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Reason is required for qualified with note, hold, reject, or send back action.",
+            detail="Reason is required for qualified with note, hold, reject, send back, or reopen action.",
         )
 
     previous_status = vendor.status
+    if payload.action == "resume":
+        if vendor.status != "on_hold":
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Only an on-hold review can be resumed.")
+        if not vendor.submitted_for_review_at:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="The held vendor has no active submission to resume.")
+        vendor.status = "pending"
+        vendor.review_note = "Procurement resumed the qualification review."
+    elif payload.action == "reopen":
+        if vendor.status != "rejected":
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Only a rejected vendor can be reopened.")
+        vendor.revision_count = 0
+        _move_vendor_to_revision(vendor, reason, increment=False)
+    else:
+        _ensure_active_review_submission(vendor)
+        if int(getattr(vendor, "revision_count", 0) or 0) >= MAX_VENDOR_REVISIONS and payload.action in {"hold", "send_back"}:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="The maximum revision count was reached. Qualify or Disqualify this vendor.",
+            )
+
     if payload.action == "accept":
         validation_state = get_vendor_validation_state(vendor)
         if not validation_state["is_vendor_valid"]:
@@ -1847,10 +2205,10 @@ def review_vendor_profile(
         vendor.review_note = "Vendor qualified after procurement review."
     elif payload.action == "accept_with_note":
         validation_state = get_vendor_validation_state(vendor)
-        if not validation_state["profile_complete"] or not validation_state["required_documents_uploaded"] or validation_state["document_status"] == "rejected":
+        if not validation_state["profile_complete"] or not validation_state["documents_approved"]:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Vendor cannot be qualified with note until the profile is complete and required documents are uploaded without rejected required documents.",
+                detail="Vendor cannot be qualified with note until the profile and all base required documents are verified.",
             )
         _check_conditional_compliance(vendor, strict=False)
         vendor.status = "approved"
@@ -1866,26 +2224,8 @@ def review_vendor_profile(
         vendor.review_note = reason
         _clear_selection_state(vendor)
     elif payload.action == "send_back":
-        current_revisions = int(getattr(vendor, "revision_count", 0) or 0)
-        if current_revisions >= MAX_VENDOR_REVISIONS:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=(
-                    f"Vendor has already exhausted the maximum {MAX_VENDOR_REVISIONS} revision rounds. "
-                    "The only remaining decisions are Qualify or Disqualify."
-                ),
-            )
-        vendor.status = "revision_requested"
-        vendor.is_active = False
-        vendor.qualification_status = "not_qualified"
-        vendor.operational_status = "inactive"
-        vendor.review_note = reason
-        vendor.revision_count = current_revisions + 1
-        vendor.last_send_back_reason = reason
-        vendor.last_send_back_at = datetime.utcnow()
-        _reset_rejected_required_documents(vendor)
-        _clear_selection_state(vendor)
-    else:
+        _move_vendor_to_revision(vendor, reason)
+    elif payload.action == "reject":
         vendor.status = "rejected"
         vendor.is_active = False
         vendor.qualification_status = "not_qualified"
@@ -1900,15 +2240,17 @@ def review_vendor_profile(
         vendor_id=str(vendor.id),
         entity_type="profile",
         entity_id=str(vendor.id),
-        action=vendor.status,
+        action=payload.action,
         from_status=previous_status,
         to_status=vendor.status,
         reviewer_id=reviewer_user_id,
+        actor_role="procurement",
         review_note=vendor.review_note,
         reject_reason=reason if payload.action in {"hold", "reject", "send_back"} else None,
+        snapshot_json=vendor.submission_snapshot_json,
     )
 
-    db.commit()
+    _commit_workflow(db)
     vendor = _get_vendor_by_id(db, vendor_id)
 
     if vendor.user_id:
@@ -1927,7 +2269,12 @@ def decide_vendor_selection(
     validation_state = get_vendor_validation_state(vendor)
     qualification_status = vendor.qualification_status or validation_state["qualification_status"]
 
-    if vendor.status != "approved" or qualification_status not in {"qualified", "qualified_with_note"}:
+    if (
+        vendor.status != "approved"
+        or qualification_status not in {"qualified", "qualified_with_note"}
+        or not validation_state["profile_complete"]
+        or not validation_state["documents_approved"]
+    ):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Only qualified vendors can receive a selection decision.",
@@ -1958,9 +2305,11 @@ def decide_vendor_selection(
         from_status=previous_status,
         to_status=payload.selection_status,
         reviewer_id=reviewer_user_id,
+        actor_role="procurement",
         review_note=payload.reason,
+        snapshot_json=_build_submission_snapshot(vendor),
     )
 
-    db.commit()
+    _commit_workflow(db)
     vendor = _get_vendor_by_id(db, vendor_id)
     return _serialize_vendor(vendor)

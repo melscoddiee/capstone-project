@@ -1,7 +1,7 @@
 from datetime import datetime
 import uuid
 
-from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, JSON, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import declarative_base, relationship
 
@@ -50,8 +50,15 @@ class Vendor(Base):
     revision_count = Column(Integer, nullable=False, default=0, server_default="0")
     last_send_back_reason = Column(Text, nullable=True)
     last_send_back_at = Column(DateTime, nullable=True)
+    revision_updated_at = Column(DateTime, nullable=True)
     submitted_for_review_at = Column(DateTime, nullable=True)
+    submission_snapshot_json = Column(JSON, nullable=True)
+    pre_compliance_qualification_status = Column(String(40), nullable=True)
+    pre_compliance_operational_status = Column(String(40), nullable=True)
+    workflow_version = Column(Integer, nullable=False, default=1, server_default="1")
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+    __mapper_args__ = {"version_id_col": workflow_version}
 
     company = relationship(
         "Company",

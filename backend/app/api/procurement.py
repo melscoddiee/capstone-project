@@ -77,6 +77,8 @@ def init_procurement_tables() -> None:
             "ALTER TABLE vpe_assessment_item ADD COLUMN IF NOT EXISTS scoring_version VARCHAR(40)",
             "ALTER TABLE vpe_assessment_item ADD COLUMN IF NOT EXISTS evidence_status VARCHAR(30)",
             "ALTER TABLE vpe_assessment_item ADD COLUMN IF NOT EXISTS created_at TIMESTAMP WITHOUT TIME ZONE DEFAULT NOW()",
+            "ALTER TABLE vendor_review_logs ADD COLUMN IF NOT EXISTS actor_role VARCHAR(40)",
+            "ALTER TABLE vendor_review_logs ADD COLUMN IF NOT EXISTS snapshot_json JSONB",
         ]
 
         with engine.begin() as connection:

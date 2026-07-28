@@ -1,7 +1,7 @@
 from datetime import datetime
 import uuid
 
-from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, String, Text
+from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, JSON, String, Text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import declarative_base, relationship
 
@@ -130,7 +130,9 @@ class VendorReviewLog(Base):
     from_status = Column(String(30), nullable=True)
     to_status = Column(String(30), nullable=True)
     reviewer_id = Column(String(36), nullable=True, index=True)
+    actor_role = Column(String(40), nullable=True)
     review_note = Column(Text, nullable=True)
     reject_reason = Column(Text, nullable=True)
     evidence_status = Column(String(30), nullable=True)
+    snapshot_json = Column(JSON, nullable=True)
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow, index=True)

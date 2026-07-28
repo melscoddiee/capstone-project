@@ -17,7 +17,7 @@ import {
   getVendorDetail,
   reviewVendor,
   verifyVendorDocument,
-  rejectVendorDocument,
+  requestVendorDocumentRevision,
 } from "../../lib/vendorsApi"
 
 function isReadyForSelectionStage(vendor) {
@@ -73,6 +73,10 @@ export default function ProcurementVendorDetail() {
   const [actionBusy, setActionBusy] = useState("")
   const approvalReadiness = vendor ? getVendorApprovalReadiness(vendor) : null
   const readyForSelectionStage = isReadyForSelectionStage(vendor)
+  const waitingForVendorResubmission = vendor?.status === "revision_requested"
+  const revisionLimitReached = Number(vendor?.revision_count || 0) >= 3
+  const isComplianceReview = vendor?.qualification_status === "compliance_review"
+  const missingActiveSubmission = vendor?.status === "pending" && !vendor?.submitted_for_review_at
 
   const loadVendor = useCallback(async (targetVendorId = vendorId) => {
     if (!targetVendorId) {
@@ -118,13 +122,10 @@ export default function ProcurementVendorDetail() {
     setError("")
 
     try {
-      await rejectVendorDocument(targetVendorId, documentId)
-      if (reason) {
-        await reviewVendor(targetVendorId, {
-          action: "hold",
-          reason: `${getVendorDocumentLabel(documentType, t) || t("vendor.review.document", "Document")}: ${reason}`,
-        })
-      }
+      await requestVendorDocumentRevision(targetVendorId, documentType, {
+        action: "reject",
+        reason: `${getVendorDocumentLabel(documentType, t) || t("vendor.review.document", "Document")}: ${reason}`,
+      })
       await loadVendor()
     } catch (nextError) {
       setError(nextError.message)
@@ -161,8 +162,8 @@ export default function ProcurementVendorDetail() {
     setError("")
 
     try {
-      await reviewVendor(targetVendorId, {
-        action: "hold",
+      await requestVendorDocumentRevision(targetVendorId, documentType, {
+        action: "send_back",
         reason:
           reason ||
           t("procurement.vendor_detail.default_resubmission_reason", "Required document {document} must be uploaded or revised before vendor qualification.", {
@@ -280,6 +281,8 @@ export default function ProcurementVendorDetail() {
           <VendorReviewPanel
             vendor={vendor}
             actionBusy={actionBusy}
+            workflowLocked={missingActiveSubmission || waitingForVendorResubmission || vendor.status === "on_hold" || vendor.status === "rejected"}
+            revisionRequestDisabled={revisionLimitReached}
             reviewActions={
               readyForSelectionStage ? (
                 <StageTransferPanel
@@ -289,10 +292,40 @@ export default function ProcurementVendorDetail() {
               ) : (
                 <ApprovalDecisionBar
                   title={t("procurement.vendor_detail.decision", "Decision")}
-                  description={t("procurement.vendor_detail.decision_desc", "Decide whether this vendor is qualified for the selection shortlist. Document revision stays in this review flow.")}
-                  disabled={!vendor || actionBusy.startsWith(`${vendorId}:`)}
+                  description={
+                    missingActiveSubmission
+                      ? t(
+                          "procurement.vendor_detail.not_submitted",
+                          "Decision actions stay locked until the vendor explicitly submits a complete package."
+                        )
+                      : isComplianceReview
+                      ? t(
+                          "procurement.vendor_detail.compliance_review",
+                          "Qualification and selection are locked until every changed required document is verified."
+                        )
+                      : waitingForVendorResubmission
+                      ? t(
+                          "procurement.vendor_detail.waiting_resubmission",
+                          "Decision actions are locked until the vendor submits the requested revision."
+                        )
+                      : t("procurement.vendor_detail.decision_desc", "Decide whether this vendor is qualified for the selection shortlist. Document revision stays in this review flow.")
+                  }
+                  disabled={
+                    !vendor ||
+                    missingActiveSubmission ||
+                    isComplianceReview ||
+                    waitingForVendorResubmission ||
+                    actionBusy.startsWith(`${vendorId}:`)
+                  }
+                  status={vendor.status}
+                  sendBackDisabled={revisionLimitReached}
+                  holdDisabled={revisionLimitReached}
                   acceptDisabled={!approvalReadiness?.isReadyForApproval}
-                  acceptHelper={t("procurement.vendor_detail.approve_helper", "Qualify is available after profile, required uploads, and verification are complete. Use Qualified with Note only for conditional cases.")}
+                  acceptHelper={
+                    missingActiveSubmission || waitingForVendorResubmission || isComplianceReview
+                      ? ""
+                      : t("procurement.vendor_detail.approve_helper", "Qualify is available after profile, required uploads, and verification are complete. Use Qualified with Note only for conditional cases.")
+                  }
                   labels={{
                     accept: t("procurement.vendor_detail.approve", "Qualify"),
                     acceptWithNote: t("procurement.vendor_detail.qualify_with_note", "Qualify with Note"),

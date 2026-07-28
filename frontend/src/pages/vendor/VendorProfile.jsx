@@ -26,7 +26,7 @@ import {
 } from "../../lib/vendorsApi"
 import { createSignedDocumentUrl, openSignedDocument } from "../../lib/storage"
 import { APPROVAL_STATUS, getApprovedRoute, getEffectiveRole } from "../../utils/authFlow"
-import { VENDOR_MENU } from "./vendorNavigation"
+import { getVendorMenu } from "./vendorNavigation"
 
 const EMPTY_FORM = {
   company_name: "",
@@ -99,12 +99,12 @@ const BACKUP_UNIT_OPTIONS = [
 ]
 
 const PROFILE_SECTIONS = [
-  { id: "company", label: "Info Perusahaan", labelKey: "vendor.profile.section_company", icon: "building" },
-  { id: "fleet", label: "Layanan & Armada", labelKey: "vendor.profile.section_fleet", icon: "truck" },
-  { id: "commercial", label: "Info Komersial", labelKey: "vendor.profile.section_commercial", icon: "clipboard" },
-  { id: "documents", label: "Dokumen", labelKey: "vendor.profile.section_documents", icon: "file" },
+  { id: "company", label: "Company Info", labelKey: "vendor.profile.section_company", icon: "building" },
+  { id: "fleet", label: "Service & Fleet", labelKey: "vendor.profile.section_fleet", icon: "truck" },
+  { id: "commercial", label: "Commercial Info", labelKey: "vendor.profile.section_commercial", icon: "clipboard" },
+  { id: "documents", label: "Documents", labelKey: "vendor.profile.section_documents", icon: "file" },
   { id: "review", label: "Review Summary", labelKey: "vendor.profile.section_review", icon: "clipboard" },
-  { id: "security", label: "Keamanan Akun", labelKey: "vendor.profile.section_security", icon: "shield" },
+  { id: "security", label: "Account Security", labelKey: "vendor.profile.section_security", icon: "shield" },
 ]
 
 const MOBILE_PROFILE_SECTIONS = PROFILE_SECTIONS.filter(
@@ -191,11 +191,13 @@ function getSectionCompletion(sectionId, form, documentsByType) {
   }
 
   if (sectionId === "documents") {
-    const completed = REQUIRED_VENDOR_DOCUMENTS.filter((documentType) => documentsByType[documentType]).length
+    const isCompletedDocument = (documentType) =>
+      documentsByType[documentType] && documentsByType[documentType].status !== "rejected"
+    const completed = REQUIRED_VENDOR_DOCUMENTS.filter(isCompletedDocument).length
     return {
       completed,
       total: REQUIRED_VENDOR_DOCUMENTS.length,
-      missing: REQUIRED_VENDOR_DOCUMENTS.filter((documentType) => !documentsByType[documentType]),
+      missing: REQUIRED_VENDOR_DOCUMENTS.filter((documentType) => !isCompletedDocument(documentType)),
     }
   }
 
@@ -216,8 +218,7 @@ function getSectionIssueCount(sectionId, form, documentsByType) {
     return missingCount
   }
 
-  const rejectedCount = Object.values(documentsByType).filter((document) => document?.status === "rejected").length
-  return missingCount + rejectedCount
+  return missingCount
 }
 
 function getSectionStatus(sectionId, form, documentsByType) {
@@ -502,6 +503,10 @@ export default function VendorProfile() {
       return accumulator
     }, {})
   }, [vendor])
+  const isDraftVendor = vendor?.status === "pending" && !vendor?.submitted_for_review_at
+  const isRevisionVendor = vendor?.status === "revision_requested"
+  const canEditProfile = isDraftVendor || isRevisionVendor
+  const canEditDocuments = canEditProfile || vendor?.status === "approved"
 
   useEffect(() => {
     let active = true
@@ -628,33 +633,37 @@ export default function VendorProfile() {
         if (Number.isFinite(num)) payload[key] = num
       }
 
-      addText("company_name", form.company_name)
-      addText("contact_person", form.contact_person)
-      // Email is read-only (account identity, changed only by admin) — never
-      // send it from the profile form.
-      addText("phone", form.phone)
-      addText("address", form.address)
-      addText("business_type", form.business_type)
-      addText("tax_number", form.tax_number)
-      addText("service_coverage", form.service_coverage)
-      addNumber("price_range_min", form.price_range_min)
-      addNumber("price_range_max", form.price_range_max)
-      addText("pricing_model", form.pricing_model)
-      addText("payment_term", form.payment_term)
-      addText("lead_time_commitment", form.lead_time_commitment)
-      if (form.backup_unit_available !== "") {
-        payload.backup_unit_available = form.backup_unit_available === "yes"
+      if (activeSection === "company") {
+        addText("company_name", form.company_name)
+        addText("contact_person", form.contact_person)
+        addText("phone", form.phone)
+        addText("address", form.address)
+        addText("business_type", form.business_type)
+        addText("tax_number", form.tax_number)
+      } else if (activeSection === "fleet") {
+        addText("service_coverage", form.service_coverage)
+        addText("vehicle_type", serializeMultiValue(form.vehicle_type))
+        addText("service_type", serializeMultiValue(form.service_type))
+        addText("capacity_unit", form.capacity_unit)
+        addNumber("fleet_count", form.fleet_count)
+      } else if (activeSection === "commercial") {
+        addNumber("price_range_min", form.price_range_min)
+        addNumber("price_range_max", form.price_range_max)
+        addText("pricing_model", form.pricing_model)
+        addText("payment_term", form.payment_term)
+        addText("lead_time_commitment", form.lead_time_commitment)
+        if (form.backup_unit_available !== "") {
+          payload.backup_unit_available = form.backup_unit_available === "yes"
+        }
+        addNumber("years_in_operation", form.years_in_operation)
+        addNumber("project_reference_count", form.project_reference_count)
+        addText("certification_details", form.certification_details)
+        addText("project_history", form.project_history)
       }
-      addNumber("years_in_operation", form.years_in_operation)
-      addNumber("project_reference_count", form.project_reference_count)
-      addText("certification_details", form.certification_details)
-      addText("project_history", form.project_history)
-      addText("vehicle_type", serializeMultiValue(form.vehicle_type))
-      addText("service_type", serializeMultiValue(form.service_type))
-      addText("capacity_unit", form.capacity_unit)
-      addNumber("fleet_count", form.fleet_count)
 
-      const updatedVendor = await updateMyVendorProfile(payload)
+      const updatedVendor = Object.keys(payload).length
+        ? await updateMyVendorProfile(payload)
+        : vendor
       const nextVendorId = updatedVendor?.id || vendor?.id
 
       const selectedDocumentTypes = ALL_VENDOR_DOCUMENTS.filter(
@@ -738,8 +747,12 @@ export default function VendorProfile() {
   const activeSectionMeta =
     PROFILE_SECTIONS.find((section) => section.id === activeSection) || PROFILE_SECTIONS[0]
   const editableMobileSections = ["company", "fleet", "commercial", "documents"]
-  const canEditMobileSection = editableMobileSections.includes(activeSection)
+  const canEditActiveSection = activeSection === "documents" ? canEditDocuments : canEditProfile
+  const canEditMobileSection = editableMobileSections.includes(activeSection) && canEditActiveSection
   const isEditingMobileSection = mobileEditingSection === activeSection
+  const mobileAllSectionsComplete = ["company", "fleet", "commercial", "documents"]
+    .every((sectionId) => getSectionStatus(sectionId, form, documentsByType) === "Complete")
+  const canSubmitMobile = mobileAllSectionsComplete && (isDraftVendor || isRevisionVendor)
   const mobileSectionAction = canEditMobileSection ? (
     isEditingMobileSection ? (
       <div className="vendor-mobile-profile-section-actions">
@@ -755,7 +768,11 @@ export default function VendorProfile() {
           className="vendor-mobile-profile-save-button"
           disabled={saving}
         >
-          {saving ? "Menyimpan..." : hasSelectedDocuments ? "Simpan + Dokumen" : "Simpan"}
+          {saving
+            ? t("vendor.profile.saving", "Saving...")
+            : hasSelectedDocuments
+              ? t("vendor.profile.save_with_documents", "Save + Documents")
+              : t("vendor.profile.save", "Save")}
         </button>
       </div>
     ) : (
@@ -1131,16 +1148,31 @@ export default function VendorProfile() {
           {loading ? (
             <div className="vendor-mobile-profile-loading">{t("vendor.profile.loading", "Loading profile...")}</div>
           ) : (
-            <div className="vendor-mobile-profile-grid">
-              {MOBILE_PROFILE_SECTIONS.map((section) => (
-                <MobileSectionTile
-                  key={section.id}
-                  section={section}
-                  issueCount={getSectionIssueCount(section.id, form, documentsByType)}
-                  active={section.id === "company"}
-                  onClick={() => openSection(section.id)}
-                />
-              ))}
+            <div className="vendor-mobile-profile-overview">
+              <button
+                type="button"
+                className="vendor-mobile-profile-submit-button"
+                disabled={!canSubmitMobile || submitting}
+                onClick={handleSubmitForReview}
+              >
+                <DashboardIcon name="check" />
+                {submitting
+                  ? t("vendor.profile.submitting", "Submitting...")
+                  : isRevisionVendor
+                  ? t("vendor.profile.resubmit_review", "Resubmit")
+                  : t("vendor.profile.submit_review", "Submit")}
+              </button>
+              <div className="vendor-mobile-profile-grid">
+                {MOBILE_PROFILE_SECTIONS.map((section) => (
+                  <MobileSectionTile
+                    key={section.id}
+                    section={section}
+                    issueCount={getSectionIssueCount(section.id, form, documentsByType)}
+                    active={section.id === "company"}
+                    onClick={() => openSection(section.id)}
+                  />
+                ))}
+              </div>
             </div>
           )}
         </>
@@ -1174,11 +1206,12 @@ export default function VendorProfile() {
             <div className="vendor-mobile-profile-loading">{t("vendor.profile.loading", "Loading profile...")}</div>
           ) : (
             <>
-              <div
+              <fieldset
+                disabled={editableMobileSections.includes(activeSection) && !canEditActiveSection}
                 className={!isEditingMobileSection && canEditMobileSection ? "vendor-mobile-profile-readonly" : ""}
               >
                 {renderActiveSection(mobileSectionAction)}
-              </div>
+              </fieldset>
 
             </>
           )}
@@ -1252,7 +1285,7 @@ export default function VendorProfile() {
               </div>
               <button
                 type="submit"
-                disabled={saving}
+                disabled={saving || !canEditActiveSection}
                 className={`inline-flex h-11 items-center justify-center rounded-xl px-5 text-sm font-semibold text-white transition ${
                   saving ? "cursor-not-allowed bg-slate-300" : "bg-teal-600 hover:bg-teal-700"
                 }`}
@@ -1279,7 +1312,9 @@ export default function VendorProfile() {
             </div>
           </section>
 
-          {renderActiveSection()}
+          <fieldset disabled={editableMobileSections.includes(activeSection) && !canEditActiveSection}>
+            {renderActiveSection()}
+          </fieldset>
         </form>
       )}
       </div>
@@ -1289,11 +1324,11 @@ export default function VendorProfile() {
   if (isApprovedVendor) {
     return (
       <PortalLayout
-        brand="Vendor Workspace"
-        accountLabel="Vendor Profile"
-        menu={VENDOR_MENU}
-        mobileTitle="Profil"
-        mobileSubtitle="Kelola data akun"
+        brand={t("vendor.workspace.brand", "Vendor Workspace")}
+        accountLabel={t("vendor.profile.title", "Vendor Profile")}
+        menu={getVendorMenu(t)}
+        mobileTitle={t("vendor.nav.profile", "Profile")}
+        mobileSubtitle={t("vendor.profile.mobile_subtitle", "Manage account data")}
       >
         {pageContent}
       </PortalLayout>

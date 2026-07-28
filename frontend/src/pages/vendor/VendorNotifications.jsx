@@ -84,11 +84,24 @@ function buildNotifications(vendor, performance, t) {
     notifications.push({
       id: `status-rejected-${vendor.reviewed_at || vendor.created_at}`,
       icon: "alert",
-      title: t("vendor.notif.review_fix_title", "Admin review needs fixing"),
-      message: vendor.review_note || t("vendor.notif.review_fix_msg", "There is an admin note to follow up before approval."),
+      title: t("vendor.notif.disqualified_title", "Vendor disqualified"),
+      message: vendor.review_note || t("vendor.notif.disqualified_msg", "This decision is final unless procurement explicitly reopens it."),
       time: vendor.reviewed_at || vendor.created_at,
       tone: "rose",
-      actionLabel: t("vendor.notif.view_note", "View note"),
+      actionLabel: t("vendor.notif.view_note", "View decision"),
+      actionPath: "/vendor/profile?section=review",
+    })
+  }
+
+  if (vendor?.status === "revision_requested") {
+    notifications.push({
+      id: `status-revision-${vendor.reviewed_at || vendor.created_at}`,
+      icon: "alert",
+      title: t("vendor.notif.review_fix_title", "Revision requested"),
+      message: vendor.review_note || t("vendor.notif.review_fix_msg", "Follow the procurement note, save the correction, then resubmit."),
+      time: vendor.reviewed_at || vendor.created_at,
+      tone: "amber",
+      actionLabel: t("vendor.notif.fix_profile", "Fix profile"),
       actionPath: "/vendor/profile?section=review",
     })
   }
@@ -133,7 +146,7 @@ function buildNotifications(vendor, performance, t) {
     })
   }
 
-  if (vendor?.status && vendor.status !== "approved" && vendor.status !== "rejected") {
+  if (vendor?.status && !["approved", "rejected", "revision_requested", "on_hold"].includes(vendor.status)) {
     notifications.push({
       id: `status-${vendor.status}-${vendor.reviewed_at || vendor.created_at}`,
       icon: "shield",

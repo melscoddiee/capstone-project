@@ -110,12 +110,13 @@ export default function VendorAccount() {
         accumulator.total += 1
         if (vendor.status === "approved") accumulator.approved += 1
         if (vendor.status === "pending") accumulator.pending += 1
+        if (vendor.status === "revision_requested") accumulator.sentBack += 1
         if (vendor.status === "on_hold") accumulator.onHold += 1
         if (vendor.status === "rejected") accumulator.rejected += 1
         if (vendor.documents_approved) accumulator.verified += 1
         return accumulator
       },
-      { total: 0, approved: 0, pending: 0, onHold: 0, rejected: 0, verified: 0 }
+      { total: 0, approved: 0, pending: 0, sentBack: 0, onHold: 0, rejected: 0, verified: 0 }
     )
   }, [vendors])
 
@@ -157,10 +158,11 @@ export default function VendorAccount() {
           }
         />
 
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-7">
           <ApprovalMetricCard label={t("account.total_vendors", "Total Vendors")} value={summary.total} helper={t("account.all_vendor_profiles", "All vendor profiles")} icon="building" tone="teal" />
           <ApprovalMetricCard label={t("status.pending", "Pending")} value={summary.pending} helper={t("account.waiting_decision", "Waiting for approval decision")} icon="clock" tone="amber" />
-          <ApprovalMetricCard label={t("status.on_hold", "On Hold")} value={summary.onHold} helper={t("account.need_follow_up", "Need follow-up or revision")} icon="shield" tone="violet" />
+          <ApprovalMetricCard label={t("status.send_back", "Sent Back")} value={summary.sentBack} helper={t("vendor.management.sent_back_help", "Waiting for vendor correction and resubmission")} icon="file" tone="amber" />
+          <ApprovalMetricCard label={t("status.on_hold", "On Hold")} value={summary.onHold} helper={t("vendor.management.on_hold_help", "Review paused by procurement")} icon="shield" tone="violet" />
           <ApprovalMetricCard label={t("account.docs_verified", "Docs Verified")} value={summary.verified} helper={t("account.docs_verified_desc", "Required documents verified")} icon="shield" tone="emerald" />
           <ApprovalMetricCard label={t("status.approved", "Approved")} value={summary.approved} helper={t("account.vendor_selection_ready", "Can proceed to vendor selection")} icon="check" tone="emerald" />
           <ApprovalMetricCard label={t("status.rejected", "Rejected")} value={summary.rejected} helper={t("account.rejected_vendor_desc", "Rejected vendor submissions")} icon="x" tone="rose" />
@@ -182,6 +184,7 @@ export default function VendorAccount() {
             >
               <option value="all">{t("account.all_qualification", "All qualification status")}</option>
               <option value="pending">{t("account.pending_vendors", "Pending vendors")}</option>
+              <option value="revision_requested">{t("status.send_back", "Sent back vendors")}</option>
               <option value="on_hold">{t("account.on_hold_vendors", "On hold vendors")}</option>
               <option value="approved">{t("account.approved_vendors", "Approved vendors")}</option>
               <option value="rejected">{t("account.rejected_vendors", "Rejected vendors")}</option>
@@ -280,7 +283,14 @@ export default function VendorAccount() {
                               {t("common.view_detail", "View Detail")}
                             </button>
                             <AccountActionMenu
-                              disabled={actionBusy.startsWith(`${vendor.id}:`)}
+                              disabled={
+                                actionBusy.startsWith(`${vendor.id}:`) ||
+                                vendor.status !== "pending" ||
+                                !vendor.submitted_for_review_at ||
+                                Number(vendor.revision_count || 0) >= 3
+                              }
+                              acceptDisabled={!vendor.profile_complete || !vendor.documents_approved}
+                              acceptHelper={t("account.approve_requirements", "Approval requires a complete profile and verified required documents.")}
                               labels={actionLabels}
                               buildPayload={(action, reason) => ({ action, reason })}
                               onAction={(payload) => handleReviewVendor(vendor.id, payload)}

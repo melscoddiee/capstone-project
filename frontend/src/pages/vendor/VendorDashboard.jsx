@@ -50,13 +50,35 @@ function getNextAction(vendor, performance, t) {
     }
   }
 
-  if (vendor.status === "rejected") {
+  if (vendor.status === "revision_requested") {
     return {
       tone: "danger",
       icon: "alert",
       label: t("vendor.dashboard.view_note", "View Note"),
       title: t("vendor.dashboard.revision_needed", "Revision Needed"),
       description: vendor.review_note || t("vendor.dashboard.admin_note_needs_fix", "There is an admin note that needs follow-up."),
+      path: "/vendor/profile?section=review",
+    }
+  }
+
+  if (vendor.status === "on_hold") {
+    return {
+      tone: "warning",
+      icon: "clock",
+      label: t("vendor.dashboard.view_note", "View Note"),
+      title: t("vendor.status.on_hold", "Review On Hold"),
+      description: vendor.review_note || t("waiting.hold_desc", "Procurement paused this review."),
+      path: "/vendor/profile?section=review",
+    }
+  }
+
+  if (vendor.status === "rejected") {
+    return {
+      tone: "danger",
+      icon: "alert",
+      label: t("vendor.dashboard.view_note", "View Note"),
+      title: t("vendor.dashboard.disqualified", "Vendor Disqualified"),
+      description: vendor.review_note || t("waiting.rejected_desc", "This decision is final unless procurement reopens it."),
       path: "/vendor/profile?section=review",
     }
   }
@@ -136,8 +158,10 @@ function formatStatus(status, t) {
     approved: t("vendor.dashboard.status_active", "Active"),
     verified: t("vendor.dashboard.status_active", "Active"),
     pending: t("vendor.status.pending", "Pending"),
-    rejected: t("vendor.dashboard.status_revision", "Revision"),
+    revision_requested: t("vendor.dashboard.status_revision", "Revision"),
+    rejected: t("vendor.status.rejected", "Disqualified"),
     on_hold: t("vendor.status.on_hold", "On hold"),
+    compliance_review: t("vendor.status.compliance_review", "Compliance review"),
   }
 
   return map[status] || t("vendor.status.pending", "Pending")

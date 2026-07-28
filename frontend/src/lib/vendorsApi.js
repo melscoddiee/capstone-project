@@ -135,8 +135,20 @@ export async function verifyVendorDocument(vendorId, documentId) {
   return approveVendorDocument(vendorId, documentId)
 }
 
-export async function rejectVendorDocument(vendorId, documentId) {
-  const response = await api.patch(`/vendors/${vendorId}/documents/${documentId}/reject`)
+export async function rejectVendorDocument(vendorId, documentId, reason) {
+  const response = await api.patch(`/vendors/${vendorId}/documents/${documentId}/reject`, {
+    reason,
+    action: "reject",
+  })
+  clearVendorApiCache()
+  return response.data
+}
+
+export async function requestVendorDocumentRevision(vendorId, documentType, payload) {
+  const response = await api.patch(
+    `/vendors/${vendorId}/documents/${encodeURIComponent(documentType)}/request-revision`,
+    payload
+  )
   clearVendorApiCache()
   return response.data
 }

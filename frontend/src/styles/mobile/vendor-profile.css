@@ -114,6 +114,44 @@
     gap: 1rem;
   }
 
+  .vendor-mobile-profile-overview {
+    position: relative;
+    padding-top: 3.65rem;
+  }
+
+  .vendor-mobile-profile-submit-button {
+    position: absolute;
+    z-index: 12;
+    top: 0;
+    right: 0;
+    display: inline-flex;
+    min-height: 2.85rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    border: 1px solid color-mix(in srgb, var(--vendor-mobile-accent) 48%, var(--vendor-mobile-border));
+    border-radius: 999px;
+    background: var(--vendor-mobile-accent);
+    color: #fff;
+    padding: 0 1rem;
+    font-size: 0.8rem;
+    font-weight: 900;
+    box-shadow: 0 10px 24px color-mix(in srgb, var(--vendor-mobile-accent) 28%, transparent);
+  }
+
+  .vendor-mobile-profile-submit-button svg {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  .vendor-mobile-profile-submit-button:disabled {
+    cursor: not-allowed;
+    border-color: var(--vendor-mobile-border);
+    background: color-mix(in srgb, var(--vendor-mobile-muted) 18%, var(--vendor-mobile-surface));
+    color: var(--vendor-mobile-muted);
+    box-shadow: none;
+  }
+
   .vendor-mobile-profile-tile {
     position: relative;
     display: grid;

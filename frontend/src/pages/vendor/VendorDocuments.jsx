@@ -5,6 +5,7 @@ import DashboardIcon from "../../components/layout/DashboardIcon"
 import PendingWorkspaceLayout from "../../components/layout/PendingWorkspaceLayout"
 import PortalLayout from "../../components/layout/PortalLayout"
 import { useAuth } from "../../context/AuthContext"
+import { usePreferences } from "../../hooks/usePreferences"
 import {
   ALL_VENDOR_DOCUMENTS,
   REQUIRED_VENDOR_DOCUMENTS,
@@ -20,7 +21,7 @@ import {
 } from "../../lib/vendorsApi"
 import { openSignedDocument } from "../../lib/storage"
 import { APPROVAL_STATUS, getApprovedRoute, getEffectiveRole } from "../../utils/authFlow"
-import { VENDOR_MENU } from "./vendorNavigation"
+import { getVendorMenu } from "./vendorNavigation"
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024
 const ACCEPTED_TYPES = ["application/pdf", "image/jpeg", "image/png"]
@@ -32,12 +33,12 @@ const JOURNEY_STEPS = [
   ["result", "Monitoring"],
 ]
 
-function formatDate(value) {
+function formatDate(value, language = "en") {
   if (!value) {
     return "-"
   }
 
-  return new Date(value).toLocaleDateString("id-ID", {
+  return new Date(value).toLocaleDateString(language === "id" ? "id-ID" : "en-GB", {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -122,6 +123,7 @@ function DocumentCard({
   uploading,
   uploadProgress,
   onSelectFile,
+  language,
 }) {
   const status = existingDocument?.status || "missing"
   const hasSelectedFile = Boolean(selectedFile)
@@ -155,7 +157,7 @@ function DocumentCard({
             <div className="rounded-lg border border-slate-100 bg-slate-50 p-3 dark:border-slate-700/70 dark:bg-slate-950">
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Upload Date</p>
               <p className="mt-1 font-medium text-slate-700">
-                {formatDate(existingDocument?.updated_at || existingDocument?.created_at)}
+                {formatDate(existingDocument?.updated_at || existingDocument?.created_at, language)}
               </p>
             </div>
             <div className="rounded-lg border border-slate-100 bg-slate-50 p-3 dark:border-slate-700/70 dark:bg-slate-950">
@@ -169,7 +171,7 @@ function DocumentCard({
           <div className="mt-3 grid gap-3 text-sm text-slate-500 sm:grid-cols-3">
             <div className="rounded-lg border border-slate-100 bg-slate-50 p-3 dark:border-slate-700/70 dark:bg-slate-950">
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Expiry Date</p>
-              <p className="mt-1 font-medium text-slate-700">{formatDate(existingDocument?.expiry_date)}</p>
+              <p className="mt-1 font-medium text-slate-700">{formatDate(existingDocument?.expiry_date, language)}</p>
             </div>
             <div className="rounded-lg border border-slate-100 bg-slate-50 p-3 dark:border-slate-700/70 dark:bg-slate-950">
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Evidence Status</p>
@@ -206,7 +208,7 @@ function DocumentCard({
 
           {existingDocument?.reviewed_by || existingDocument?.reviewed_at ? (
             <p className="mt-3 text-xs font-medium uppercase tracking-wide text-slate-400">
-              Reviewed by {existingDocument?.reviewed_by || "Admin"} on {formatDate(existingDocument?.reviewed_at)}
+              Reviewed by {existingDocument?.reviewed_by || "Admin"} on {formatDate(existingDocument?.reviewed_at, language)}
             </p>
           ) : null}
 
@@ -254,6 +256,7 @@ function DocumentCard({
 export default function VendorDocuments() {
   const navigate = useNavigate()
   const { user } = useAuth()
+  const { language, t } = usePreferences()
   const [vendor, setVendor] = useState(null)
   const [selectedFiles, setSelectedFiles] = useState({})
   const [uploadingDocument, setUploadingDocument] = useState("")
@@ -515,7 +518,7 @@ export default function VendorDocuments() {
                           {formatLabel(item.entity_type)} • {formatLabel(item.action)}
                         </p>
                         <p className="text-xs uppercase text-slate-400">
-                          {item.created_at ? new Date(item.created_at).toLocaleDateString("id-ID") : "-"}
+                          {formatDate(item.created_at, language)}
                         </p>
                       </div>
                       <p className="mt-2 text-sm text-slate-500">
@@ -556,6 +559,7 @@ export default function VendorDocuments() {
                   uploading={uploadingDocument === documentType}
                   uploadProgress={uploadProgress[documentType] || 0}
                   onSelectFile={handleSelectFile}
+                  language={language}
                 />
               ))}
             </section>
@@ -591,10 +595,10 @@ export default function VendorDocuments() {
   if (isApprovedVendor) {
     return (
       <PortalLayout
-        brand="Vendor Workspace"
-        accountLabel="Document Upload"
-        menu={VENDOR_MENU}
-        mobileTitle="Dokumen"
+        brand={t("vendor.workspace.brand", "Vendor Workspace")}
+        accountLabel={t("vendor.documents.account_label", "Document Upload")}
+        menu={getVendorMenu(t)}
+        mobileTitle={t("vendor.profile.documents", "Documents")}
         mobileSubtitle={vendor?.company_name || user?.company_name || "Vendor"}
       >
         {pageContent}

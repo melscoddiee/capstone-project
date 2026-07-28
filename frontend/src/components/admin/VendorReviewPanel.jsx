@@ -32,6 +32,7 @@ export function VendorStatusBadge({ status }) {
     complete: "bg-emerald-50 text-emerald-700 ring-emerald-200",
     qualified: "bg-emerald-50 text-emerald-700 ring-emerald-200",
     qualified_with_note: "bg-amber-50 text-amber-700 ring-amber-200",
+    compliance_review: "bg-sky-50 text-sky-700 ring-sky-200",
     not_qualified: "bg-rose-50 text-rose-700 ring-rose-200",
     preferred: "bg-emerald-50 text-emerald-700 ring-emerald-200",
     consider_with_caution: "bg-amber-50 text-amber-700 ring-amber-200",
@@ -386,7 +387,7 @@ function DocumentFileCell({ row, onPreview }) {
   )
 }
 
-function DocumentActionMenu({ row, actionBusy, onVerify, onReject, onSendBack }) {
+function DocumentActionMenu({ row, actionBusy, workflowLocked, revisionRequestDisabled, onVerify, onReject, onSendBack }) {
   const { t } = usePreferences()
   const [open, setOpen] = useState(false)
   const containerRef = useRef(null)
@@ -395,6 +396,7 @@ function DocumentActionMenu({ row, actionBusy, onVerify, onReject, onSendBack })
   const [menuStyle, setMenuStyle] = useState(null)
   const status = normalizeVendorDocumentStatus(row.status)
   const disabled =
+    workflowLocked ||
     (row.id && actionBusy.includes(`:${row.id}:`)) ||
     actionBusy.includes(`:${row.document_type}:`)
 
@@ -516,7 +518,7 @@ function DocumentActionMenu({ row, actionBusy, onVerify, onReject, onSendBack })
               <button
                 type="button"
                 onClick={() => runAction(() => onSendBack(row))}
-                disabled={disabled}
+                disabled={disabled || revisionRequestDisabled}
                 className="block w-full rounded-xl border border-transparent px-3 py-2.5 text-left text-sm font-medium text-amber-700 transition hover:border-amber-200 hover:bg-amber-50 disabled:cursor-not-allowed disabled:opacity-60 dark:text-amber-100 dark:hover:border-amber-300/70 dark:hover:bg-amber-400/10"
               >
                 {t("vendor.review.send_back", "Send Back")}
@@ -525,10 +527,10 @@ function DocumentActionMenu({ row, actionBusy, onVerify, onReject, onSendBack })
               <button
                 type="button"
                 onClick={() => runAction(() => onReject(row))}
-                disabled={disabled || !row.isUploaded}
+                disabled={disabled || revisionRequestDisabled || !row.isUploaded}
                 title={!row.isUploaded ? t("vendor.review.no_file_to_reject", "No uploaded file to reject.") : t("vendor.review.reject_document", "Reject document")}
                 className={`block w-full rounded-xl border px-3 py-2.5 text-left text-sm font-medium transition ${
-                  disabled || !row.isUploaded
+                  disabled || revisionRequestDisabled || !row.isUploaded
                     ? "cursor-not-allowed border-transparent text-slate-300 dark:text-slate-600"
                     : "border-transparent text-rose-700 hover:border-rose-200 hover:bg-rose-50 dark:text-rose-100 dark:hover:border-rose-300/70 dark:hover:bg-rose-400/10"
                 }`}
@@ -550,6 +552,8 @@ export default function VendorReviewPanel({
   onVerifyDocument,
   onRejectDocument,
   onRequestDocumentResubmission,
+  workflowLocked = false,
+  revisionRequestDisabled = false,
 }) {
   const { language, t } = usePreferences()
   const { uploadedRequiredCount } = getVendorDocumentSummary(vendor)
@@ -565,6 +569,16 @@ export default function VendorReviewPanel({
     Boolean(commentState) &&
     (actionBusy.includes(`${vendor.id}:${commentState.documentType}:request-upload`) ||
       actionBusy.includes(`${vendor.id}:${commentState.documentId}:reject`))
+  const reviewHistory = vendor.review_history || []
+
+  function auditDocumentLabel(log) {
+    if (log.entity_type !== "document") return ""
+    const matchingDocument = (vendor.documents || []).find(
+      (document) => String(document.id) === String(log.entity_id)
+    )
+    const documentType = matchingDocument?.document_type || String(log.entity_id).split(":").pop()
+    return getVendorDocumentLabel(documentType, t)
+  }
 
 function openSendBackModal(row) {
     const isUploaded = Boolean(row.isUploaded)
@@ -573,10 +587,10 @@ function openSendBackModal(row) {
       mode: "send_back",
       documentType: row.document_type,
       title: isUploaded
-        ? t("vendor.review.hold_document_title", "Hold {document} for revision", { document: documentLabel })
+        ? t("vendor.review.send_back_document_title", "Send back {document} for revision", { document: documentLabel })
         : t("vendor.review.request_document_title", "Request {document} upload", { document: documentLabel }),
       description: isUploaded
-        ? t("vendor.review.hold_document_desc", "Write a clear revision note for this file before holding the vendor submission.")
+        ? t("vendor.review.send_back_document_desc", "Write a clear revision note before returning this submission to the vendor.")
         : t("vendor.review.request_document_desc", "Explain what needs to be uploaded so the vendor can complete the missing requirement."),
       submitLabel: isUploaded ? t("vendor.review.send_back_to_vendor", "Send back to vendor") : t("vendor.review.request_upload", "Request upload"),
       defaultReason: isUploaded
@@ -846,6 +860,8 @@ function openSendBackModal(row) {
                         <DocumentActionMenu
                           row={row}
                           actionBusy={actionBusy}
+                          workflowLocked={workflowLocked}
+                          revisionRequestDisabled={revisionRequestDisabled}
                           onVerify={(document) => onVerifyDocument(vendor.id, document.id)}
                           onReject={openRejectModal}
                           onSendBack={openSendBackModal}
@@ -870,6 +886,64 @@ function openSendBackModal(row) {
             <div className="mt-4">
               <RequirementChecklist vendor={vendor} uploadedRequiredCount={uploadedRequiredCount} />
             </div>
+          </div>
+
+          <div className="rounded-lg border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:shadow-none">
+            <div className="flex items-center gap-3">
+              <DashboardIcon name="clock" className="h-5 w-5 text-teal-700 dark:text-teal-200" />
+              <h3 className="text-lg font-semibold text-slate-950 dark:text-white">
+                {t("vendor.review.audit_trail", "Audit trail")}
+              </h3>
+            </div>
+            <p className="mt-2 text-xs leading-5 text-slate-500 dark:text-slate-400">
+              {t("vendor.review.audit_trail_desc", "Immutable history of submissions, document reviews, and procurement decisions.")}
+            </p>
+
+            {reviewHistory.length ? (
+              <ol className="mt-4 max-h-[420px] space-y-4 overflow-y-auto pr-1">
+                {reviewHistory.map((log) => {
+                  const documentLabel = auditDocumentLabel(log)
+                  return (
+                    <li key={log.review_id} className="border-l-2 border-teal-200 pl-3 dark:border-teal-700">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-sm font-semibold capitalize text-slate-900 dark:text-white">
+                          {String(log.action || "event").replaceAll("_", " ")}
+                        </p>
+                        <time className="text-xs text-slate-400 dark:text-slate-500">
+                          {log.created_at
+                            ? new Date(log.created_at).toLocaleString(language === "id" ? "id-ID" : "en-US", {
+                                day: "2-digit",
+                                month: "short",
+                                year: "numeric",
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })
+                            : "-"}
+                        </time>
+                      </div>
+                      <p className="mt-1 text-xs capitalize text-slate-500 dark:text-slate-400">
+                        {log.actor_role || t("vendor.review.system_actor", "system")}
+                        {documentLabel ? ` · ${documentLabel}` : ""}
+                      </p>
+                      {log.from_status || log.to_status ? (
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          <VendorStatusBadge status={log.from_status || "missing"} />
+                          <span className="text-xs text-slate-400">→</span>
+                          <VendorStatusBadge status={log.to_status || "missing"} />
+                        </div>
+                      ) : null}
+                      {log.review_note ? (
+                        <p className="mt-2 text-xs leading-5 text-slate-600 dark:text-slate-300">{log.review_note}</p>
+                      ) : null}
+                    </li>
+                  )
+                })}
+              </ol>
+            ) : (
+              <p className="mt-4 text-sm text-slate-400 dark:text-slate-500">
+                {t("vendor.review.no_audit_history", "No review events recorded yet.")}
+              </p>
+            )}
           </div>
         </aside>
       </div>

@@ -438,25 +438,38 @@ function MobileWaitingApprovalDashboard({ user, progress, onContinue, onLogout }
 
 function MobileVendorWaitingDashboard({ user, progress, onContinue, onLogout }) {
   const { t } = usePreferences()
-  const isSubmitted = user?.status === APPROVAL_STATUS.SUBMITTED
-  const isRevision =
-    user?.status === APPROVAL_STATUS.SEND_BACK ||
-    user?.status === APPROVAL_STATUS.REJECTED
+  const currentStatus = progress.status || user?.status
+  const isSubmitted = currentStatus === APPROVAL_STATUS.SUBMITTED
+  const isRevision = currentStatus === APPROVAL_STATUS.SEND_BACK
+  const isOnHold = currentStatus === APPROVAL_STATUS.ON_HOLD
+  const isRejected = currentStatus === APPROVAL_STATUS.REJECTED
   const isReadyForReview = progress.profileComplete && progress.documentsComplete
   const title = isSubmitted
     ? t("vendor.pending.title_submitted", "Vendor review in progress")
     : isRevision
       ? t("vendor.pending.title_revision", "Revision needed")
+      : isOnHold
+        ? t("waiting.hold_title", "Your account is currently on hold")
+        : isRejected
+          ? t("waiting.rejected_title", "Your account request was rejected")
       : t("vendor.pending.title_default", "Complete vendor access")
   const description = isSubmitted
     ? t("vendor.pending.desc_submitted", "The admin team is reviewing your company data, documents, and operational readiness.")
     : isRevision
       ? t("vendor.pending.desc_revision", "Open your vendor profile, fix the admin notes, then resubmit for review.")
+      : isOnHold
+        ? t("waiting.hold_desc", "Admin has paused the review. Your data remains read-only until procurement resumes it.")
+        : isRejected
+          ? t("waiting.rejected_desc", "This decision is final unless procurement explicitly reopens the vendor for revision.")
       : t("vendor.pending.desc_default", "Complete your company profile and documents so the vendor workspace can be verified.")
   const buttonLabel = isSubmitted
     ? t("vendor.pending.btn_submitted", "Under review")
     : isRevision
       ? t("vendor.pending.btn_revision", "Fix profile")
+      : isOnHold
+        ? t("vendor.pending.btn_hold", "Review paused")
+        : isRejected
+          ? t("vendor.pending.btn_rejected", "Disqualified")
       : isReadyForReview
         ? t("vendor.pending.btn_check", "Review vendor profile")
         : t("vendor.pending.btn_complete", "Complete profile")
@@ -482,8 +495,8 @@ function MobileVendorWaitingDashboard({ user, progress, onContinue, onLogout }) 
     {
       title: t("vendor.pending.item_review_title", "Admin review"),
       subtitle: t("vendor.pending.item_review_sub", "Workspace access opens once approved."),
-      state: isSubmitted ? "active" : "locked",
-      icon: isSubmitted ? "clock" : "lock",
+      state: isSubmitted || isOnHold ? "active" : "locked",
+      icon: isSubmitted || isOnHold ? "clock" : "lock",
     },
   ]
 
@@ -508,9 +521,9 @@ function MobileVendorWaitingDashboard({ user, progress, onContinue, onLogout }) 
         <p>{t("vendor.pending.section", "VENDOR WORKSPACE")}</p>
         <h1>{title}</h1>
         <span>{description}</span>
-        <button type="button" onClick={onContinue} disabled={isSubmitted}>
+        <button type="button" onClick={onContinue} disabled={isSubmitted || isOnHold || isRejected}>
           {buttonLabel}
-          {!isSubmitted ? <DashboardIcon name="arrowRight" className="h-5 w-5" /> : null}
+          {!isSubmitted && !isOnHold && !isRejected ? <DashboardIcon name="arrowRight" className="h-5 w-5" /> : null}
         </button>
       </section>
 
@@ -564,8 +577,21 @@ export default function WaitingApproval() {
   const siteLabel = formatSiteLabel(user?.site)
   const timeline = useMemo(() => buildTimeline(progress, t), [progress, t])
   const isApproved = user?.status === APPROVAL_STATUS.APPROVED
+  const effectiveReviewStatus =
+    progress.status === "revision_requested"
+      ? APPROVAL_STATUS.SEND_BACK
+      : progress.status || user?.status
+  const hasReviewOutcome = [
+    APPROVAL_STATUS.SEND_BACK,
+    APPROVAL_STATUS.ON_HOLD,
+    APPROVAL_STATUS.REJECTED,
+  ].includes(effectiveReviewStatus)
   const showVerificationAnnouncement =
-    user?.status === APPROVAL_STATUS.SUBMITTED || Boolean(location.state?.showVerificationNotice)
+    !hasReviewOutcome &&
+    (
+      effectiveReviewStatus === APPROVAL_STATUS.SUBMITTED ||
+      Boolean(location.state?.showVerificationNotice)
+    )
   const verificationDialogKey = `${Boolean(location.state?.showVerificationNotice)}:${user?.status || ""}`
   const verificationDialogOpen =
     verificationDialogKey !== dismissedVerificationKey && showVerificationAnnouncement
@@ -578,8 +604,12 @@ export default function WaitingApproval() {
     [timeline]
   )
   const reviewNotice = useMemo(
-    () => buildReviewNotice(user?.status, user?.review_note, t),
-    [t, user?.review_note, user?.status]
+    () => buildReviewNotice(
+      effectiveReviewStatus,
+      progress.reviewNote || user?.review_note,
+      t
+    ),
+    [effectiveReviewStatus, progress.reviewNote, t, user?.review_note]
   )
   const effectiveRole = getEffectiveRole(user)
   const isDriverWaitingWorkspace = progress.role === "driver" || effectiveRole === "driver"
@@ -672,7 +702,10 @@ export default function WaitingApproval() {
 
         setVendorPendingProgress({
           role: "vendor",
-          status: vendor?.status || user?.status || APPROVAL_STATUS.DRAFT,
+          status:
+            vendor?.status === "revision_requested"
+              ? APPROVAL_STATUS.SEND_BACK
+              : vendor?.status || user?.status || APPROVAL_STATUS.DRAFT,
           siteBlocked: false,
           profileComplete: Boolean(vendor?.profile_complete),
           documentsComplete: Boolean(vendor?.required_documents_uploaded),

@@ -11,7 +11,7 @@ import {
 import AccountManagementLayout from "../../../components/layout/AccountManagementLayout"
 import {
   getVendorDetail,
-  rejectVendorDocument,
+  requestVendorDocumentRevision,
   reviewVendor,
   verifyVendorDocument,
 } from "../../../lib/vendorsApi"
@@ -45,6 +45,10 @@ export default function VendorAccountDetail() {
   const [error, setError] = useState("")
   const [actionBusy, setActionBusy] = useState("")
   const approvalReadiness = vendor ? getVendorApprovalReadiness(vendor) : null
+  const waitingForVendorResubmission = vendor?.status === "revision_requested"
+  const revisionLimitReached = Number(vendor?.revision_count || 0) >= 3
+  const isComplianceReview = vendor?.qualification_status === "compliance_review"
+  const missingActiveSubmission = vendor?.status === "pending" && !vendor?.submitted_for_review_at
 
   async function loadVendor(targetVendorId = vendorId) {
     if (!targetVendorId) return
@@ -115,13 +119,10 @@ export default function VendorAccountDetail() {
     setError("")
 
     try {
-      await rejectVendorDocument(targetVendorId, documentId)
-      if (reason) {
-        await reviewVendor(targetVendorId, {
-          action: "hold",
-          reason: `${getVendorDocumentLabel(documentType) || "Document"}: ${reason}`,
-        })
-      }
+      await requestVendorDocumentRevision(targetVendorId, documentType, {
+        action: "reject",
+        reason: `${getVendorDocumentLabel(documentType) || "Document"}: ${reason}`,
+      })
       await loadVendor()
     } catch (nextError) {
       setError(nextError.message)
@@ -152,8 +153,8 @@ export default function VendorAccountDetail() {
     setError("")
 
     try {
-      await reviewVendor(targetVendorId, {
-        action: "hold",
+      await requestVendorDocumentRevision(targetVendorId, documentType, {
+        action: "send_back",
         reason:
           reason || `Required document ${getVendorDocumentLabel(documentType)} must be uploaded or revised before admin approval.`,
       })
@@ -222,9 +223,20 @@ export default function VendorAccountDetail() {
 
         <section className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
           <ApprovalDecisionBar
-            disabled={!vendor || actionBusy.startsWith(`${vendorId}:`)}
+            disabled={!vendor || missingActiveSubmission || waitingForVendorResubmission || isComplianceReview || actionBusy.startsWith(`${vendorId}:`)}
+            status={vendor?.status}
+            sendBackDisabled={revisionLimitReached}
+            holdDisabled={revisionLimitReached}
             acceptDisabled={!approvalReadiness?.isReadyForApproval}
-            acceptHelper={t("account.approve_requirements", "Approve becomes available after the qualification profile is complete and all required documents are uploaded and verified.")}
+            acceptHelper={
+              missingActiveSubmission
+                ? t("account.vendor_not_submitted", "Decision actions stay locked until the vendor explicitly submits a complete package.")
+                : isComplianceReview
+                ? t("account.compliance_review_locked", "Qualification and selection are locked until every changed required document is verified.")
+                : waitingForVendorResubmission
+                ? t("account.waiting_vendor_resubmission", "Decision actions are locked until the vendor submits the requested revision.")
+                : t("account.approve_requirements", "Approve becomes available after the qualification profile is complete and all required documents are uploaded and verified.")
+            }
             labels={actionLabels}
             onAction={handleReviewVendor}
           />
@@ -244,6 +256,8 @@ export default function VendorAccountDetail() {
           <VendorReviewPanel
             vendor={vendor}
             actionBusy={actionBusy}
+            workflowLocked={missingActiveSubmission || waitingForVendorResubmission || vendor.status === "on_hold" || vendor.status === "rejected"}
+            revisionRequestDisabled={revisionLimitReached}
             onVerifyDocument={handleVerifyDocument}
             onRejectDocument={handleRejectDocument}
             onRequestDocumentResubmission={handleRequestDocumentResubmission}

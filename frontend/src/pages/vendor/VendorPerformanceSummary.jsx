@@ -557,6 +557,7 @@ export function PerformanceCategoryBadge({ category }) {
 export default function VendorPerformanceSummary({ result, history = [], loading = false }) {
   const { language, t } = usePreferences()
   const perfUi = PERFORMANCE_UI_BY_LANG[language] || PERFORMANCE_UI_BY_LANG.id
+  const uiReportLanguage = language === "en" ? "en" : "id"
   const safeResult = result || EMPTY_RESULT
   const normalizedHistory = useMemo(() => {
     const items = Array.isArray(history) ? [...history] : []
@@ -580,7 +581,8 @@ export default function VendorPerformanceSummary({ result, history = [], loading
 
   const defaultSelectedPeriod = safeResult.evaluation_period || normalizedHistory[0]?.evaluation_period || ""
   const [selectedPeriod, setSelectedPeriod] = useState(defaultSelectedPeriod)
-  const [pdfLang, setPdfLang] = useState("id")
+  const [selectedPdfLang, setSelectedPdfLang] = useState("")
+  const pdfLang = selectedPdfLang || uiReportLanguage
   const effectiveSelectedPeriod = selectedPeriod || defaultSelectedPeriod
 
   const selectedIndex = normalizedHistory.findIndex((item) => item.evaluation_period === effectiveSelectedPeriod)
@@ -607,7 +609,7 @@ export default function VendorPerformanceSummary({ result, history = [], loading
   const visibleAssessmentType = selectedHistoryEntry?.assessment_type || safeResult.assessment_type
   const visiblePeriod = effectiveSelectedPeriod || safeResult.evaluation_period
   const availableMonths = normalizedHistory.length
-  const reportPeriodLabel = formatEvaluationPeriod(visiblePeriod)
+  const reportPeriodLabel = formatEvaluationPeriod(visiblePeriod, pdfLang)
 
   function handleDownload() {
     if (!hasPublishedReport) return
@@ -683,11 +685,11 @@ export default function VendorPerformanceSummary({ result, history = [], loading
               {availableMonths ? (
                 normalizedHistory.map((item) => (
                   <option key={item.evaluation_period} value={item.evaluation_period}>
-                    {formatEvaluationPeriod(item.evaluation_period)}
+                    {formatEvaluationPeriod(item.evaluation_period, pdfLang)}
                   </option>
                 ))
               ) : (
-                <option value="">{formatEvaluationPeriod(safeResult.evaluation_period)}</option>
+                <option value="">{formatEvaluationPeriod(safeResult.evaluation_period, pdfLang)}</option>
               )}
             </select>
           </label>
@@ -708,7 +710,7 @@ export default function VendorPerformanceSummary({ result, history = [], loading
                     <button
                       key={opt.value}
                       type="button"
-                      onClick={() => setPdfLang(opt.value)}
+                      onClick={() => setSelectedPdfLang(opt.value)}
                       aria-pressed={active}
                       className={`min-w-[2.5rem] rounded-lg px-3 py-1.5 transition ${
                         active

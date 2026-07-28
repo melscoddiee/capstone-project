@@ -22,6 +22,10 @@ const ACTION_CONFIG = {
   },
 }
 
+// Keep the hold action available in the frontend configuration for future use,
+// but do not expose it in the current driver-registration review workflow.
+const VISIBLE_DRIVER_ACTIONS = ["accept", "send_back", "reject"]
+
 export default function DriverApprovalActionBar({
   role,
   disabled = false,
@@ -75,27 +79,31 @@ export default function DriverApprovalActionBar({
             </p> */}
           </div>
 
-          <div className="grid flex-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
-            {Object.entries(ACTION_CONFIG).map(([action, config]) => (
-              <button
-                key={action}
-                type="button"
-                disabled={disabled || loading}
-                onClick={() => {
-                  if (action === "accept") {
-                    void submitAction("accept", null)
-                    return
-                  }
+          <div className="grid flex-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {VISIBLE_DRIVER_ACTIONS.map((action) => {
+              const config = ACTION_CONFIG[action]
 
-                  setDialogMode(action)
-                  setReason("")
-                  setError("")
-                }}
-                className={`inline-flex min-h-12 items-center justify-center rounded-2xl border px-4 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 dark:disabled:border-slate-800 dark:disabled:bg-slate-900 dark:disabled:text-slate-600 ${config.className}`}
-              >
-                {t(`approval.action_${action}`, config.label)}
-              </button>
-            ))}
+              return (
+                <button
+                  key={action}
+                  type="button"
+                  disabled={disabled || loading}
+                  onClick={() => {
+                    if (action === "accept") {
+                      void submitAction("accept", null)
+                      return
+                    }
+
+                    setDialogMode(action)
+                    setReason("")
+                    setError("")
+                  }}
+                  className={`inline-flex min-h-12 items-center justify-center rounded-2xl border px-4 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 dark:disabled:border-slate-800 dark:disabled:bg-slate-900 dark:disabled:text-slate-600 ${config.className}`}
+                >
+                  {t(`approval.action_${action}`, config.label)}
+                </button>
+              )
+            })}
           </div>
         </div>
       </div>

@@ -54,7 +54,7 @@ class VendorLoginResponse(BaseModel):
 
 
 VendorStatus = Literal["pending", "approved", "rejected", "on_hold", "revision_requested"]
-VendorQualificationStatus = Literal["not_qualified", "qualified_with_note", "qualified"]
+VendorQualificationStatus = Literal["not_qualified", "compliance_review", "qualified_with_note", "qualified"]
 VendorSelectionStatus = Literal["not_recommended", "consider_with_caution", "preferred"]
 VendorDocumentType = Literal[
     "NIB_OSS",
@@ -124,6 +124,11 @@ class VendorDocumentCreate(BaseModel):
     file_url: str = Field(..., min_length=10)
 
 
+class VendorDocumentReviewRequest(BaseModel):
+    reason: str = Field(..., min_length=2, max_length=2000)
+    action: Literal["send_back", "reject"] = "send_back"
+
+
 class VendorDocumentResponse(BaseModel):
     id: UUID
     document_type: VendorDocumentType
@@ -172,6 +177,7 @@ class VendorReviewLogResponse(BaseModel):
     from_status: str | None = None
     to_status: str | None = None
     reviewer_id: str | None = None
+    actor_role: str | None = None
     review_note: str | None = None
     reject_reason: str | None = None
     evidence_status: str | None = None
@@ -234,6 +240,8 @@ class VendorProfileResponse(BaseModel):
     last_send_back_reason: str | None = None
     last_send_back_at: datetime | None = None
     submitted_for_review_at: datetime | None = None
+    revision_updated_at: datetime | None = None
+    workflow_version: int = 1
 
     class Config:
         from_attributes = True
@@ -289,6 +297,7 @@ class VendorProfileSummaryResponse(BaseModel):
     uploaded_required_count: int = 0
     verified_required_count: int = 0
     required_document_count: int = 0
+    workflow_version: int = 1
 
     class Config:
         from_attributes = True
@@ -319,7 +328,7 @@ class VendorProfileDecisionResponse(BaseModel):
 
 
 class VendorProfileDecisionRequest(BaseModel):
-    action: Literal["accept", "accept_with_note", "hold", "reject", "send_back"]
+    action: Literal["accept", "accept_with_note", "hold", "reject", "send_back", "resume", "reopen"]
     reason: str | None = Field(default=None, max_length=2000)
 
 

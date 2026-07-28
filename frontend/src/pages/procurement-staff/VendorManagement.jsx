@@ -139,7 +139,8 @@ export default function VendorManagement() {
       total: hasGlobalFilter ? filteredVendors.length : pageData?.total ?? queueSummaryVendors.length,
       approved: summarySource.filter((vendor) => vendor.ready_for_selection || ["qualified", "qualified_with_note"].includes(vendor.qualification_status)).length,
       pending: summarySource.filter((vendor) => vendor.status === "pending").length,
-      onHold: summarySource.filter((vendor) => ["on_hold", "revision_requested"].includes(vendor.status)).length,
+      sentBack: summarySource.filter((vendor) => vendor.status === "revision_requested").length,
+      onHold: summarySource.filter((vendor) => vendor.status === "on_hold").length,
       rejected: summarySource.filter((vendor) => vendor.status === "rejected").length,
       verified: summarySource.filter((vendor) => vendor.documents_approved).length,
     }
@@ -158,7 +159,8 @@ export default function VendorManagement() {
     : filteredVendors
   const reviewBlockers = [
     summary.pending ? t("vendor.management.blocker_pending", "{count} vendor(s) waiting for a qualification decision", { count: summary.pending }) : "",
-    summary.onHold ? t("vendor.management.blocker_on_hold", "{count} vendor(s) sent back or on hold", { count: summary.onHold }) : "",
+    summary.sentBack ? t("vendor.management.blocker_sent_back", "{count} vendor(s) waiting to resubmit revisions", { count: summary.sentBack }) : "",
+    summary.onHold ? t("vendor.management.blocker_on_hold", "{count} vendor review(s) paused internally", { count: summary.onHold }) : "",
     summary.total && summary.verified < summary.total ? t("vendor.management.blocker_documents", "Some vendors still need required document verification") : "",
   ].filter(Boolean)
 
@@ -179,6 +181,7 @@ export default function VendorManagement() {
     summaryCards: [
       { label: t("vendor.management.total_vendors", "Total Vendors"), value: summary.total },
       { label: t("vendor.management.pending", "Pending"), value: summary.pending },
+      { label: t("status.send_back", "Sent Back"), value: summary.sentBack },
       { label: t("vendor.management.docs_verified", "Docs Verified"), value: summary.verified },
       { label: t("vendor.management.qualified_pool", "Qualified Pool"), value: summary.approved },
       { label: t("vendor.management.rejected", "Rejected"), value: summary.rejected },
@@ -210,10 +213,11 @@ export default function VendorManagement() {
           }
         />
 
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-7">
           <ApprovalMetricCard label={t("vendor.management.total_vendors", "Total Vendors")} value={summary.total} helper={t("vendor.management.all_vendor_profiles", "All vendor profiles")} icon="building" tone="teal" />
           <ApprovalMetricCard label={t("vendor.management.pending", "Pending")} value={summary.pending} helper={t("vendor.management.pending_help", "Waiting for qualification decision")} icon="clock" tone="amber" />
-          <ApprovalMetricCard label={t("vendor.management.on_hold", "On Hold")} value={summary.onHold} helper={t("vendor.management.on_hold_help", "Need follow-up or revision")} icon="shield" tone="violet" />
+          <ApprovalMetricCard label={t("status.send_back", "Sent Back")} value={summary.sentBack} helper={t("vendor.management.sent_back_help", "Waiting for vendor correction and resubmission")} icon="file" tone="amber" />
+          <ApprovalMetricCard label={t("vendor.management.on_hold", "On Hold")} value={summary.onHold} helper={t("vendor.management.on_hold_help", "Review paused by procurement")} icon="shield" tone="violet" />
           <ApprovalMetricCard label={t("vendor.management.docs_verified", "Docs Verified")} value={summary.verified} helper={t("vendor.management.docs_verified_help", "Required documents verified")} icon="shield" tone="emerald" />
           <ApprovalMetricCard label={t("vendor.management.qualified_pool", "Qualified Pool")} value={summary.approved} helper={t("vendor.management.qualified_pool_help", "Can proceed to ranking and recommendation")} icon="check" tone="emerald" />
           <ApprovalMetricCard label={t("vendor.management.rejected", "Rejected")} value={summary.rejected} helper={t("vendor.management.rejected_help", "Rejected vendor submissions")} icon="x" tone="rose" />
