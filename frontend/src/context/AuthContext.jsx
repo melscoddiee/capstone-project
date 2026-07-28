@@ -126,6 +126,9 @@ export function AuthProvider({ children }) {
       try {
         profile = await loadBackendProfile()
       } catch (error) {
+        if (Number(error?.status || 0) === 401) {
+          throw error
+        }
         if (!isRecoverableSessionError(error)) {
           console.warn("BACKEND PROFILE LOOKUP FALLBACK:", error)
         }
@@ -239,6 +242,12 @@ export function AuthProvider({ children }) {
             console.error("AUTH STATE CHANGE ERROR:", err)
           }
           if (mountedRef.current) {
+            if (Number(err?.status || 0) === 401) {
+              fetchInFlightRef.current = null
+              setApiAccessToken(null)
+              userRef.current = null
+              setUser(null)
+            }
             setLoading(false)
             setAuthIssue(null)
           }

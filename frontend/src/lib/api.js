@@ -1,4 +1,5 @@
 import axios from "axios"
+import { supabase } from "./supabase"
 import {
   DEFAULT_LANGUAGE,
   LANGUAGE_STORAGE_KEY,
@@ -27,6 +28,9 @@ function resolveApiBaseUrl() {
 const API_BASE_URL = resolveApiBaseUrl()
 const RETRYABLE_METHODS = new Set(["get"])
 const MAX_RETRY_ATTEMPTS = 2
+let activeAccessToken = null
+let sessionLookupPromise = null
+let sessionRefreshPromise = null
 
 function delay(ms) {
   return new Promise((resolve) => window.setTimeout(resolve, ms))
@@ -71,7 +75,60 @@ export const api = axios.create({
   },
 })
 
+function applyAuthorization(config, token) {
+  if (!token) return config
+
+  config.headers = config.headers || {}
+  config.headers.Authorization = `Bearer ${token}`
+  config.__accessToken = token
+  return config
+}
+
+async function getSessionAccessToken() {
+  if (activeAccessToken) return activeAccessToken
+  if (sessionLookupPromise) return sessionLookupPromise
+
+  sessionLookupPromise = (async () => {
+    const { data, error } = await supabase.auth.getSession()
+    if (error) throw error
+
+    activeAccessToken = data.session?.access_token || null
+    return activeAccessToken
+  })()
+
+  try {
+    return await sessionLookupPromise
+  } finally {
+    sessionLookupPromise = null
+  }
+}
+
+async function refreshSessionAccessToken() {
+  if (sessionRefreshPromise) return sessionRefreshPromise
+
+  sessionRefreshPromise = (async () => {
+    const { data, error } = await supabase.auth.refreshSession()
+    if (error) throw error
+
+    activeAccessToken = data.session?.access_token || null
+    if (activeAccessToken) {
+      api.defaults.headers.common.Authorization = `Bearer ${activeAccessToken}`
+    } else {
+      delete api.defaults.headers.common.Authorization
+    }
+    return activeAccessToken
+  })()
+
+  try {
+    return await sessionRefreshPromise
+  } finally {
+    sessionRefreshPromise = null
+  }
+}
+
 export function setApiAccessToken(token) {
+  activeAccessToken = token || null
+
   if (token) {
     api.defaults.headers.common.Authorization = `Bearer ${token}`
     return
@@ -80,12 +137,40 @@ export function setApiAccessToken(token) {
   delete api.defaults.headers.common.Authorization
 }
 
+api.interceptors.request.use(async (config) => {
+  try {
+    const token = activeAccessToken || await getSessionAccessToken()
+    return applyAuthorization(config, token)
+  } catch {
+    return config
+  }
+})
+
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const config = error.config || {}
     const method = (config.method || "").toLowerCase()
     const status = error.response?.status
+
+    if (status === 401 && !config.__authRetry) {
+      config.__authRetry = true
+
+      try {
+        if (activeAccessToken && config.__accessToken && activeAccessToken !== config.__accessToken) {
+          return api.request(applyAuthorization(config, activeAccessToken))
+        }
+
+        const refreshedToken = await refreshSessionAccessToken()
+        if (refreshedToken) {
+          return api.request(applyAuthorization(config, refreshedToken))
+        }
+      } catch {
+        // The localized 401 below remains the final user-facing error when
+        // Supabase cannot refresh the session.
+      }
+    }
+
     const shouldRetry =
       RETRYABLE_METHODS.has(method) &&
       (
