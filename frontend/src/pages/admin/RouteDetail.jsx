@@ -42,6 +42,37 @@ function unfinishedPreviousRouteHint(driver, t) {
   )
 }
 
+function scoreCriterionLabel(item, t) {
+  const count = Number(item?.count || 0)
+  const labels = {
+    already_assigned: t("route_detail.score_already_assigned", "Already assigned to this route"),
+    available: t("route_detail.score_available", "Available for assignment"),
+    busy: t("route_detail.score_busy", "Currently executing another route"),
+    unavailable: t("route_detail.score_unavailable", "On leave for this service date"),
+    unfinished_previous_route: t(
+      "route_detail.score_unfinished_previous_route",
+      "Unfinished previous route ({count})"
+    ).replace("{count}", count),
+  }
+
+  if (item?.criterion === "same_date_route_load") {
+    if (count === 0) {
+      return t("route_detail.score_no_same_date_route", "No other route on this service date")
+    }
+    return t(
+      "route_detail.score_same_date_route_load",
+      "Other routes on this service date: {count}"
+    ).replace("{count}", count)
+  }
+
+  return labels[item?.criterion] || String(item?.criterion || "-").replaceAll("_", " ")
+}
+
+function formatScorePoints(points) {
+  const numericPoints = Number(points || 0)
+  return numericPoints > 0 ? `+${numericPoints}` : String(numericPoints)
+}
+
 function minutesToText(value, language) {
   if (!value && value !== 0) return "-"
   const hours = Math.floor(value / 60)
@@ -106,21 +137,21 @@ function formatEvidenceMethod(value) {
   return labels[value] || String(value || "-").replaceAll("_", " ")
 }
 
-function formatEvidenceSource(value) {
+function formatEvidenceSource(value, t) {
   const labels = {
     osrm_table: "OSRM Table",
     osrm_route: "OSRM Route",
     osrm: "OSRM Route",
     haversine: "Haversine",
-    mock_straight_line: "Straight-line fallback",
+    mock_straight_line: t("route_evidence.source_straight_line_fallback"),
   }
   return labels[value] || String(value || "-").replaceAll("_", " ")
 }
 
-function formatObjective(value) {
+function formatObjective(value, t) {
   const labels = {
-    distance_km: "Distance",
-    duration_min: "Duration",
+    distance_km: t("route_evidence.objective_distance"),
+    duration_min: t("route_evidence.objective_duration"),
   }
   return labels[value] || String(value || "-").replaceAll("_", " ")
 }
@@ -302,12 +333,12 @@ export default function RouteDetailPage() {
 
     return {
       method: formatEvidenceMethod(optimizationEvidence.selected_method),
-      source: formatEvidenceSource(optimizationEvidence.travel_matrix_source),
-      objective: formatObjective(optimizationEvidence.objective_metric),
+      source: formatEvidenceSource(optimizationEvidence.travel_matrix_source, t),
+      objective: formatObjective(optimizationEvidence.objective_metric, t),
       improvement: formatPercent(optimizationEvidence.distance_improvement_pct),
       available: true,
     }
-  }, [optimizationEvidence])
+  }, [optimizationEvidence, t])
 
   const currentRouteIndex = useMemo(() => {
     if (!routeDetail?.route_id || !runRoutes.length) return -1
@@ -411,8 +442,7 @@ export default function RouteDetailPage() {
   const selectedRanked = selectedDriverId ? rankedByDriverId.get(selectedDriverId) : null
   const selectedHardBlocked = Boolean(
     selectedRanked &&
-      (selectedRanked.availability === "unavailable" ||
-        (selectedRanked.availability === "busy" && selectedRanked.active_route_code))
+      ["unavailable", "busy"].includes(selectedRanked.availability)
   )
   const isRiskySelection = Boolean(
     selectedRanked &&
@@ -438,8 +468,8 @@ export default function RouteDetailPage() {
     if (selectedHardBlocked) {
       setError(
         selectedRanked?.availability === "unavailable"
-          ? t("route_detail.assignment_driver_on_leave", "This driver is on leave for the route service date.")
-          : t("route_detail.assignment_driver_in_route", "This driver is currently executing another route.")
+          ? t("route_detail.assignment_driver_on_leave")
+          : t("route_detail.assignment_driver_in_route")
       )
       return
     }
@@ -469,24 +499,8 @@ export default function RouteDetailPage() {
     }
   }
 
-  function renderRecommendationReason(reason) {
-    return t(`route_detail.recommend_reason_${reason}`, reason.replaceAll("_", " "))
-  }
-
   function renderRecommendationHighlight(highlight) {
     return t(`route_detail.recommend_highlight_${highlight}`, highlight.replaceAll("_", " "))
-  }
-
-  function summarizeRecommendation(driver) {
-    const summaryReasons = driver.reasons
-      .filter((reason) => ["no_active_route", "default_vehicle_match", "no_same_date_route", "light_same_date_load"].includes(reason))
-      .slice(0, 2)
-
-    if (!summaryReasons.length) {
-      return t("route_detail.recommendation_summary_fallback", "Available for route assignment.")
-    }
-
-    return summaryReasons.map((reason) => renderRecommendationReason(reason)).join(" • ")
   }
 
   return (
@@ -555,13 +569,13 @@ export default function RouteDetailPage() {
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div>
               <p className="text-sm font-semibold uppercase tracking-[0.16em] text-teal-700 dark:text-teal-300">
-                Optimization Evidence
+                {t("route_evidence.eyebrow")}
               </p>
               <h2 className="mt-2 text-xl font-semibold text-slate-900 dark:text-white">
-                Route efficiency proof
+                {t("route_evidence.summary_title")}
               </h2>
               <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600 dark:text-slate-400">
-                Review how the selected route compares against the nearest-neighbor baseline using the same travel matrix.
+                {t("route_evidence.summary_desc")}
               </p>
             </div>
             <div className="w-full sm:w-auto">
@@ -570,19 +584,19 @@ export default function RouteDetailPage() {
                 disabled={!routeDetail?.route_id}
                 className="w-full px-5 text-sm font-semibold sm:w-auto"
               >
-                View Optimization Evidence
+                {t("route_evidence.view")}
               </Button>
             </div>
           </div>
           <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard compact label="Selected Method" value={evidenceSummary.method} />
-            <StatCard compact label="Matrix Source" value={evidenceSummary.source} />
-            <StatCard compact label="Objective" value={evidenceSummary.objective} />
+            <StatCard compact label={t("route_evidence.selected_method")} value={evidenceSummary.method} />
+            <StatCard compact label={t("route_evidence.travel_matrix_source")} value={evidenceSummary.source} />
+            <StatCard compact label={t("route_evidence.objective")} value={evidenceSummary.objective} />
             <StatCard
               compact
-              label="Distance Improvement"
+              label={t("route_evidence.distance_improvement")}
               value={evidenceSummary.improvement}
-              helper={evidenceSummary.available ? "Compared with NN + 2-Opt baseline" : "Available after the route is generated with evidence metadata"}
+              helper={evidenceSummary.available ? t("route_evidence.improvement_help") : t("route_evidence.improvement_unavailable")}
             />
           </div>
         </div>
@@ -777,8 +791,10 @@ export default function RouteDetailPage() {
                     {visibleRankedDrivers.map((driver) => {
                       const isSelected = selectedDriverId === driver.driver_id
                       const locked = driver.availability !== "available"
+                      const isBusy = driver.availability === "busy"
                       const hasUnfinished = Boolean(driver.unfinished_previous_route_count)
                       const isBest = (driver.highlights || []).includes("best_match")
+                      const scoreBreakdown = driver.score_breakdown || []
                       const unfinishedHint = unfinishedPreviousRouteHint(driver, t)
                       const warnBadge = hasUnfinished ? (
                         <span
@@ -794,15 +810,34 @@ export default function RouteDetailPage() {
                         return (
                           <div
                             key={driver.driver_id}
-                            className="flex flex-col gap-2 rounded-2xl border border-slate-200 px-4 py-3 opacity-60 sm:flex-row sm:items-center sm:justify-between dark:border-slate-700/70"
+                            className={`flex flex-col gap-2 rounded-2xl border px-4 py-3 sm:flex-row sm:items-center sm:justify-between ${
+                              isBusy
+                                ? "border-rose-300 bg-rose-50/70 dark:border-rose-500/50 dark:bg-rose-500/10"
+                                : "border-slate-200 bg-slate-50/70 dark:border-slate-700/70 dark:bg-slate-900/40"
+                            }`}
                           >
-                            <span className="truncate text-sm font-medium text-slate-600 dark:text-slate-300">
-                              {driver.driver_code} · {driver.full_name}
+                            <span className="flex min-w-0 items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-200">
+                              <span
+                                className={`h-2.5 w-2.5 shrink-0 rounded-full ${isBusy ? "bg-rose-500" : "bg-slate-400"}`}
+                                aria-hidden="true"
+                              />
+                              <span className="break-words">{driver.driver_code} · {driver.full_name}</span>
                             </span>
-                            <span className="shrink-0 rounded-full bg-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 dark:bg-slate-700 dark:text-slate-200">
-                              {driver.availability === "unavailable"
-                                ? t("route_detail.dropdown_on_leave", "on leave (locked)")
-                                : t("route_detail.dropdown_in_route", "in route now (locked)")}
+                            <span className="flex shrink-0 flex-wrap items-center gap-2">
+                              <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                                isBusy
+                                  ? "bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-200"
+                                  : "bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-200"
+                              }`}>
+                                {isBusy
+                                  ? t("route_detail.driver_busy", "Busy")
+                                  : t("route_detail.dropdown_on_leave", "on leave (locked)")}
+                              </span>
+                              {isBusy && driver.active_route_code ? (
+                                <span className="text-xs font-medium text-rose-700 dark:text-rose-300">
+                                  {t("route_detail.active_route", "Active route")}: {driver.active_route_code}
+                                </span>
+                              ) : null}
                             </span>
                           </div>
                         )
@@ -828,6 +863,11 @@ export default function RouteDetailPage() {
                               <span className="min-w-0 break-words text-sm font-medium text-slate-800 dark:text-slate-100">
                                 {driver.driver_code} · {driver.full_name}
                               </span>
+                              {hasUnfinished ? (
+                                <span className="shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700 dark:bg-red-500/15 dark:text-red-300">
+                                  {t("route_detail.unfinished_previous_route_badge", "Previous route unfinished")}
+                                </span>
+                              ) : null}
                               {isBest ? (
                                 <span className="shrink-0 rounded-full bg-teal-600 px-2 py-0.5 text-xs font-semibold text-white dark:bg-teal-500">
                                   {renderRecommendationHighlight("best_match")}
@@ -853,17 +893,30 @@ export default function RouteDetailPage() {
                         >
                           <div className="flex flex-col gap-3">
                             <div className="min-w-0">
-                              <p className="flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-white">
-                                <span className="break-words">{driver.driver_code} · {driver.full_name}</span>
-                                {warnBadge}
-                              </p>
+                              <div className="flex flex-wrap items-start justify-between gap-2">
+                                <p className="flex min-w-0 flex-wrap items-center gap-2 text-base font-semibold text-slate-900 dark:text-white">
+                                  <span className="break-words">{driver.driver_code} · {driver.full_name}</span>
+                                  {warnBadge}
+                                  {hasUnfinished ? (
+                                    <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700 dark:bg-red-500/15 dark:text-red-300">
+                                      {t("route_detail.unfinished_previous_route_badge", "Previous route unfinished")}
+                                    </span>
+                                  ) : null}
+                                </p>
+                                <span className="flex shrink-0 flex-wrap items-center gap-2">
+                                  {isBest ? (
+                                    <span className="inline-flex rounded-full bg-teal-600 px-3 py-1 text-xs font-semibold text-white dark:bg-teal-500">
+                                      {renderRecommendationHighlight("best_match")}
+                                    </span>
+                                  ) : null}
+                                  <span className="inline-flex rounded-full bg-teal-100 px-3 py-1 text-xs font-semibold text-teal-700 dark:bg-teal-400/15 dark:text-teal-200">
+                                    {t("route_detail.recommendation_selected", "Selected")}
+                                  </span>
+                                </span>
+                              </div>
                               <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                                {t("route_detail.default_vehicle", "Default Vehicle")}: {driver.default_vehicle_code || "-"} · {t("route_detail.dropdown_score", "score")} {driver.score}
+                                {t("route_detail.default_vehicle", "Default Vehicle")}: {driver.default_vehicle_code || "-"}
                               </p>
-                              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                                {t("route_detail.same_date_load", "Routes on this service date")}: {driver.same_date_assignment_count}
-                              </p>
-                              <p className="mt-2 text-sm text-slate-600 dark:text-slate-300 break-words">{summarizeRecommendation(driver)}</p>
                               {hasUnfinished ? (
                                 <p className="mt-2 text-sm font-medium text-red-600 dark:text-red-400 break-words">
                                   {t("route_detail.unfinished_previous_route_detail", "Unfinished route")}: {driver.unfinished_previous_route_code || "-"}
@@ -872,23 +925,38 @@ export default function RouteDetailPage() {
                                   {driver.unfinished_previous_route_completed_stops || 0}/{driver.unfinished_previous_route_total_stops || 0} {t("route_detail.stops_word", "stops")}
                                 </p>
                               ) : null}
+
+                              <div className="mt-4 border-t border-teal-200 pt-3 dark:border-teal-400/25">
+                                <div className="flex items-center justify-between gap-3">
+                                  <span className="text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">
+                                    {t("route_detail.score_criteria", "Score criteria")}
+                                  </span>
+                                  <span className="text-sm font-semibold text-slate-900 dark:text-white">
+                                    {t("route_detail.total_score", "Total score")}: {driver.score}
+                                  </span>
+                                </div>
+                                <div className="mt-2 divide-y divide-teal-100 dark:divide-teal-400/15">
+                                  {scoreBreakdown.map((item, index) => (
+                                    <div
+                                      key={`${driver.driver_id}-${item.criterion}-${index}`}
+                                      className="flex items-center justify-between gap-4 py-2 text-sm"
+                                    >
+                                      <span className="text-slate-600 dark:text-slate-300">
+                                        {scoreCriterionLabel(item, t)}
+                                      </span>
+                                      <span className={`shrink-0 font-semibold ${
+                                        Number(item.points) < 0
+                                          ? "text-red-600 dark:text-red-300"
+                                          : "text-emerald-700 dark:text-emerald-300"
+                                      }`}>
+                                        {formatScorePoints(item.points)}
+                                      </span>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
                             </div>
-                            <span className="inline-flex w-fit shrink-0 items-center rounded-full bg-teal-100 px-3 py-1 text-xs font-semibold text-teal-700 dark:bg-teal-400/15 dark:text-teal-200">
-                              {t("route_detail.recommendation_selected", "Selected")}
-                            </span>
                           </div>
-                          {(driver.highlights || []).length > 0 ? (
-                            <div className="mt-3 flex flex-wrap gap-2">
-                              {driver.highlights.map((highlight) => (
-                                <span
-                                  key={`${driver.driver_id}-${highlight}`}
-                                  className="inline-flex rounded-full bg-teal-100 px-3 py-1 text-xs font-semibold text-teal-700 dark:bg-teal-400/15 dark:text-teal-200"
-                                >
-                                  {renderRecommendationHighlight(highlight)}
-                                </span>
-                              ))}
-                            </div>
-                          ) : null}
                         </button>
                       )
                     })}
@@ -934,8 +1002,8 @@ export default function RouteDetailPage() {
                 {selectedHardBlocked ? (
                   <p className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700 dark:border-rose-400/50 dark:bg-rose-500/10 dark:text-rose-200">
                     {selectedRanked?.availability === "unavailable"
-                      ? t("route_detail.assignment_driver_on_leave", "This driver is on leave for the route service date.")
-                      : t("route_detail.assignment_driver_in_route", "This driver is currently executing another route.")}
+                      ? t("route_detail.assignment_driver_on_leave")
+                      : t("route_detail.assignment_driver_in_route")}
                   </p>
                 ) : null}
 

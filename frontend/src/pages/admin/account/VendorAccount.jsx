@@ -22,6 +22,7 @@ import {
 } from "../../../components/admin/vendorReviewUtils"
 import AccountManagementLayout from "../../../components/layout/AccountManagementLayout"
 import { listVendorsPage, reviewVendor } from "../../../lib/vendorsApi"
+import { usePreferences } from "../../../hooks/usePreferences"
 
 const VENDOR_ACTION_LABELS = {
   accept: "Approve",
@@ -35,6 +36,16 @@ const VENDOR_ACTION_LABELS = {
 
 export default function VendorAccount() {
   const navigate = useNavigate()
+  const { t } = usePreferences()
+  const actionLabels = {
+    accept: t("common.approve", VENDOR_ACTION_LABELS.accept),
+    hold: t("common.hold", VENDOR_ACTION_LABELS.hold),
+    reject: t("common.reject", VENDOR_ACTION_LABELS.reject),
+    holdReason: t("account.reason_hold", VENDOR_ACTION_LABELS.holdReason),
+    rejectReason: t("account.reason_reject", VENDOR_ACTION_LABELS.rejectReason),
+    reasonPlaceholder: t("account.vendor_action_reason", VENDOR_ACTION_LABELS.reasonPlaceholder),
+    save: t("account.save_action", VENDOR_ACTION_LABELS.save),
+  }
   const [vendors, setVendors] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
@@ -132,27 +143,27 @@ export default function VendorAccount() {
     <AccountManagementLayout>
       <div className="mx-auto max-w-[1440px] space-y-6">
         <ApprovalPageHeader
-          eyebrow="Vendor Qualification Oversight"
-          title="Vendor qualification requests"
-          description="Review submitted qualification packages, inspect document completeness, and approve only when business readiness requirements are satisfied."
+          eyebrow={t("account.vendor_oversight", "Vendor Qualification Oversight")}
+          title={t("account.vendor_requests", "Vendor qualification requests")}
+          description={t("account.vendor_requests_desc", "Review submitted qualification packages, inspect document completeness, and approve only when business readiness requirements are satisfied.")}
           action={
             <button
               type="button"
               onClick={() => void loadVendors(page)}
               className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700 dark:border-slate-700 dark:text-slate-200 dark:hover:border-teal-300 dark:hover:bg-teal-300/10 dark:hover:text-teal-100"
             >
-              Refresh Data
+              {t("account.refresh_data", "Refresh Data")}
             </button>
           }
         />
 
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
-          <ApprovalMetricCard label="Total Vendors" value={summary.total} helper="All vendor profiles" icon="building" tone="teal" />
-          <ApprovalMetricCard label="Pending" value={summary.pending} helper="Waiting for approval decision" icon="clock" tone="amber" />
-          <ApprovalMetricCard label="On Hold" value={summary.onHold} helper="Need follow-up or revision" icon="shield" tone="violet" />
-          <ApprovalMetricCard label="Docs Verified" value={summary.verified} helper="Required documents verified" icon="shield" tone="emerald" />
-          <ApprovalMetricCard label="Approved" value={summary.approved} helper="Can proceed to vendor selection" icon="check" tone="emerald" />
-          <ApprovalMetricCard label="Rejected" value={summary.rejected} helper="Rejected vendor submissions" icon="x" tone="rose" />
+          <ApprovalMetricCard label={t("account.total_vendors", "Total Vendors")} value={summary.total} helper={t("account.all_vendor_profiles", "All vendor profiles")} icon="building" tone="teal" />
+          <ApprovalMetricCard label={t("status.pending", "Pending")} value={summary.pending} helper={t("account.waiting_decision", "Waiting for approval decision")} icon="clock" tone="amber" />
+          <ApprovalMetricCard label={t("status.on_hold", "On Hold")} value={summary.onHold} helper={t("account.need_follow_up", "Need follow-up or revision")} icon="shield" tone="violet" />
+          <ApprovalMetricCard label={t("account.docs_verified", "Docs Verified")} value={summary.verified} helper={t("account.docs_verified_desc", "Required documents verified")} icon="shield" tone="emerald" />
+          <ApprovalMetricCard label={t("status.approved", "Approved")} value={summary.approved} helper={t("account.vendor_selection_ready", "Can proceed to vendor selection")} icon="check" tone="emerald" />
+          <ApprovalMetricCard label={t("status.rejected", "Rejected")} value={summary.rejected} helper={t("account.rejected_vendor_desc", "Rejected vendor submissions")} icon="x" tone="rose" />
         </div>
 
         <ApprovalFiltersCard>
@@ -160,7 +171,7 @@ export default function VendorAccount() {
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search"
+              placeholder={t("common.search", "Search")}
               className="h-11 rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm text-slate-700 outline-none placeholder:text-slate-400 focus:border-teal-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-teal-300"
             />
 
@@ -169,11 +180,11 @@ export default function VendorAccount() {
               onChange={(event) => setStatusFilter(event.target.value)}
               className="h-11 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 outline-none focus:border-teal-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-teal-300"
             >
-              <option value="all">All qualification status</option>
-              <option value="pending">Pending vendors</option>
-              <option value="on_hold">On hold vendors</option>
-              <option value="approved">Approved vendors</option>
-              <option value="rejected">Rejected vendors</option>
+              <option value="all">{t("account.all_qualification", "All qualification status")}</option>
+              <option value="pending">{t("account.pending_vendors", "Pending vendors")}</option>
+              <option value="on_hold">{t("account.on_hold_vendors", "On hold vendors")}</option>
+              <option value="approved">{t("account.approved_vendors", "Approved vendors")}</option>
+              <option value="rejected">{t("account.rejected_vendors", "Rejected vendors")}</option>
             </select>
 
             <select
@@ -181,11 +192,11 @@ export default function VendorAccount() {
               onChange={(event) => setDocumentFilter(event.target.value)}
               className="h-11 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 outline-none focus:border-teal-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-teal-300"
             >
-              <option value="all">All document states</option>
-              <option value="missing">Missing</option>
-              <option value="pending">Pending</option>
-              <option value="verified">Verified</option>
-              <option value="rejected">Rejected</option>
+              <option value="all">{t("account.all_document_states", "All document states")}</option>
+              <option value="missing">{t("status.missing", "Missing")}</option>
+              <option value="pending">{t("status.pending", "Pending")}</option>
+              <option value="verified">{t("status.verified", "Verified")}</option>
+              <option value="rejected">{t("status.rejected", "Rejected")}</option>
             </select>
           </div>
         </ApprovalFiltersCard>
@@ -209,16 +220,16 @@ export default function VendorAccount() {
               <table className="min-w-[1360px] w-full text-left">
                 <thead className="sticky top-0 z-30 bg-slate-50 text-sm text-slate-500 shadow-[inset_0_-1px_0_0_rgb(226,232,240)] dark:bg-slate-900 dark:text-slate-400 dark:shadow-[inset_0_-1px_0_0_rgb(30,41,59)]">
                   <tr>
-                    <th className="px-5 py-4 font-semibold">Vendor</th>
-                    <th className="px-5 py-4 font-semibold">Contact</th>
-                    <th className="px-5 py-4 font-semibold">Capability</th>
-                    <th className="px-5 py-4 font-semibold">Selection</th>
-                    <th className="px-5 py-4 font-semibold">Required Docs</th>
-                    <th className="px-5 py-4 font-semibold">Document State</th>
-                    <th className="px-5 py-4 font-semibold">Qualification</th>
-                    <th className="px-5 py-4 font-semibold">Created At</th>
+                    <th className="px-5 py-4 font-semibold">{t("common.vendor", "Vendor")}</th>
+                    <th className="px-5 py-4 font-semibold">{t("common.contact", "Contact")}</th>
+                    <th className="px-5 py-4 font-semibold">{t("common.capability", "Capability")}</th>
+                    <th className="px-5 py-4 font-semibold">{t("account.selection", "Selection")}</th>
+                    <th className="px-5 py-4 font-semibold">{t("account.required_docs", "Required Docs")}</th>
+                    <th className="px-5 py-4 font-semibold">{t("account.document_state", "Document State")}</th>
+                    <th className="px-5 py-4 font-semibold">{t("account.qualification", "Qualification")}</th>
+                    <th className="px-5 py-4 font-semibold">{t("common.created_at", "Created At")}</th>
                     <th className="sticky right-0 top-0 z-40 border-l border-slate-200 bg-slate-50 px-5 py-4 font-semibold shadow-[-8px_0_16px_-12px_rgba(15,23,42,0.2)] dark:border-slate-800 dark:bg-slate-900">
-                      Action
+                      {t("common.action", "Action")}
                     </th>
                   </tr>
                 </thead>
@@ -230,19 +241,19 @@ export default function VendorAccount() {
                       <tr key={vendor.id} className="bg-white dark:bg-slate-950">
                         <td className="px-5 py-4">
                           <p className="font-semibold text-slate-950 dark:text-slate-50">{getVendorName(vendor)}</p>
-                          <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">{vendor.business_type || "Business type not set"}</p>
+                          <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">{vendor.business_type || t("account.business_type_not_set", "Business type not set")}</p>
                         </td>
                         <td className="px-5 py-4">
                           <p>{vendor.contact_person || "-"}</p>
                           <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">{vendor.email || "-"}</p>
                         </td>
                         <td className="px-5 py-4">
-                          {vendor.capability?.vehicle_type || "Not set"}
-                          <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">{vendor.capability?.service_type || "Not set"}</p>
+                          {vendor.capability?.vehicle_type || t("common.not_set", "Not set")}
+                          <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">{vendor.capability?.service_type || t("common.not_set", "Not set")}</p>
                         </td>
                         <td className="px-5 py-4">
-                          <p className="font-semibold text-slate-900 dark:text-slate-50">{vendor.selection_recommendation || "Pending"}</p>
-                          <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">Score {vendor.selection_score ?? "-"}</p>
+                          <p className="font-semibold text-slate-900 dark:text-slate-50">{t(`vendor.selection_recommendation.${vendor.selection_recommendation || "pending"}`, vendor.selection_recommendation || "Pending")}</p>
+                          <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">{t("procurement.profile.score", "Score")} {vendor.selection_score ?? "-"}</p>
                         </td>
                         <td className="px-5 py-4">
                           <div className="flex items-center gap-3">
@@ -266,11 +277,11 @@ export default function VendorAccount() {
                               onClick={() => navigate(`/admin/account/vendor/review/${vendor.id}`)}
                               className="rounded-lg border border-teal-200 px-3 py-2 text-sm font-medium text-teal-700 hover:bg-teal-50 dark:border-teal-300/70 dark:text-teal-100 dark:hover:bg-teal-300/10"
                             >
-                              Lihat Detail
+                              {t("common.view_detail", "View Detail")}
                             </button>
                             <AccountActionMenu
                               disabled={actionBusy.startsWith(`${vendor.id}:`)}
-                              labels={VENDOR_ACTION_LABELS}
+                              labels={actionLabels}
                               buildPayload={(action, reason) => ({ action, reason })}
                               onAction={(payload) => handleReviewVendor(vendor.id, payload)}
                             />
@@ -294,7 +305,7 @@ export default function VendorAccount() {
             </>
           ) : (
             <div className="px-4 py-12 text-center text-sm text-slate-500 dark:text-slate-400">
-              No vendors match the selected review filters.
+              {t("account.no_vendor_match", "No vendors match the selected review filters.")}
             </div>
           )}
         </ApprovalTableCard>

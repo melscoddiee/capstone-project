@@ -43,21 +43,21 @@ function formatMethod(value) {
   return labels[value] || String(value || "-").replaceAll("_", " ")
 }
 
-function formatSource(value) {
+function formatSource(value, t) {
   const labels = {
     osrm_table: "OSRM Table",
     osrm_route: "OSRM Route",
     osrm: "OSRM Route",
     haversine: "Haversine",
-    mock_straight_line: "Straight-line fallback",
+    mock_straight_line: t("route_evidence.source_straight_line_fallback"),
   }
   return labels[value] || String(value || "-").replaceAll("_", " ")
 }
 
-function formatObjective(value) {
+function formatObjective(value, t) {
   const labels = {
-    distance_km: "Distance",
-    duration_min: "Duration",
+    distance_km: t("route_evidence.objective_distance"),
+    duration_min: t("route_evidence.objective_duration"),
   }
   return labels[value] || String(value || "-").replaceAll("_", " ")
 }
@@ -79,7 +79,7 @@ function EvidenceStat({ label, value, helper, tone = "slate" }) {
 }
 
 export default function RouteEvidencePage() {
-  const { language } = usePreferences()
+  const { language, t } = usePreferences()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { routeId } = useParams()
@@ -97,8 +97,8 @@ export default function RouteEvidencePage() {
       try {
         const result = await getRouteDetail(routeId)
         if (active) setRouteDetail(result)
-      } catch (err) {
-        if (active) setError(err.message || "Failed to load route evidence")
+      } catch {
+        if (active) setError(t("route_evidence.load_error"))
       } finally {
         if (active) setLoading(false)
       }
@@ -111,7 +111,7 @@ export default function RouteEvidencePage() {
     return () => {
       active = false
     }
-  }, [routeId])
+  }, [routeId, t])
 
   const evidence = routeDetail?.optimization_evidence || null
   const stopCount = routeDetail?.stops?.length || 0
@@ -128,55 +128,59 @@ export default function RouteEvidencePage() {
       distance: evidence?.nn_distance_km,
       duration: evidence?.nn_duration_min,
       objectiveCost: evidence?.nn_objective_cost,
-      status: selectedMethod === "nearest_neighbor_2opt_fallback" ? "Selected route" : "Baseline",
+      status: selectedMethod === "nearest_neighbor_2opt_fallback" ? "selected" : "baseline",
     }
     const gaCandidate = {
       label: "GA + 2-Opt",
       distance: evidence?.ga_distance_km ?? (selectedMethod === "ga_plus_2opt" ? evidence?.optimized_distance_km : null),
       duration: evidence?.ga_duration_min ?? (selectedMethod === "ga_plus_2opt" ? evidence?.optimized_duration_min : null),
       objectiveCost: evidence?.ga_objective_cost,
-      status: selectedMethod === "ga_plus_2opt" ? "Selected route" : "Compared candidate",
+      status: selectedMethod === "ga_plus_2opt" ? "selected" : "compared",
     }
     const hybridCandidate = {
       label: formatMethod(selectedMethod),
       distance: evidence?.optimized_distance_km,
       duration: evidence?.optimized_duration_min,
       objectiveCost: evidence?.selected_objective_cost,
-      status: "Selected route",
+      status: "selected",
     }
     return isHybrid ? [baseline, gaCandidate, hybridCandidate] : [baseline, gaCandidate]
   }, [evidence, routeDetail])
 
   const interpretation = useMemo(() => {
     if (!evidence) {
-      return "Evidence metadata is not available for this route yet. Regenerate route optimization to store route comparison metrics."
+      return t("route_evidence.interpretation_missing")
     }
     if (stopCount <= 1) {
-      return "Comparison is limited because this route contains only one stop."
+      return t("route_evidence.interpretation_single_stop")
     }
     if (["nearest_neighbor_2opt_fallback", "nearest_neighbor_plus_hybrid_local_search"].includes(evidence.selected_method)) {
-      return "The nearest-neighbor-based route was selected because it produced the lowest available route cost for this cluster."
+      return t("route_evidence.interpretation_nn_selected")
     }
     if (evidence.objective_metric === "duration_min" && Number.isFinite(Number(evidence.duration_improvement_pct))) {
-      return `The selected route is ${formatPercent(evidence.duration_improvement_pct)} faster than the nearest-neighbor baseline using the same travel matrix.`
+      return t("route_evidence.interpretation_faster", undefined, {
+        percent: formatPercent(evidence.duration_improvement_pct),
+      })
     }
     if (Number.isFinite(Number(evidence.distance_improvement_pct))) {
-      return `The selected route is ${formatPercent(evidence.distance_improvement_pct)} shorter than the nearest-neighbor baseline using the same travel matrix.`
+      return t("route_evidence.interpretation_shorter", undefined, {
+        percent: formatPercent(evidence.distance_improvement_pct),
+      })
     }
-    return "The selected route is evaluated against the nearest-neighbor baseline using the same travel matrix."
-  }, [evidence, stopCount])
+    return t("route_evidence.interpretation_default")
+  }, [evidence, stopCount, t])
 
   return (
     <AdminLayout>
       <div className="space-y-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
-            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-teal-700">Route Optimization Evidence</p>
+            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-teal-700">{t("route_evidence.eyebrow")}</p>
             <h1 className="mt-2 text-3xl font-semibold text-slate-900 dark:text-white">
-              {routeDetail?.route_code || "Route Evidence"}
+              {routeDetail?.route_code || t("route_evidence.title")}
             </h1>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500 dark:text-slate-400">
-              Review the selected route sequence against the nearest-neighbor baseline and the travel matrix used by the optimization engine.
+              {t("route_evidence.subtitle")}
             </p>
           </div>
           <div className="flex gap-3">
@@ -184,7 +188,7 @@ export default function RouteEvidencePage() {
               onClick={() => navigate(`/admin/route/${routeId}${backSearch ? `?${backSearch}` : ""}`)}
               className="bg-slate-700 px-5 text-sm font-semibold hover:bg-slate-800"
             >
-              Back to Route Detail
+              {t("route_evidence.back_to_detail")}
             </Button>
           </div>
         </div>
@@ -197,50 +201,50 @@ export default function RouteEvidencePage() {
 
         <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-700/70 dark:bg-slate-950">
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-            <EvidenceStat label="Route Code" value={routeDetail?.route_code || "-"} />
-            <EvidenceStat label="Cluster" value={routeDetail?.cluster_code || "-"} />
-            <EvidenceStat label="Vehicle" value={routeDetail?.vehicle_code || "-"} />
-            <EvidenceStat label="Total Stops" value={loading ? "-" : stopCount} />
-            <EvidenceStat label="Estimated Fuel" value={routeDetail ? `${formatNumber(routeDetail.estimated_fuel_l)} L` : "-"} />
+            <EvidenceStat label={t("route_evidence.route_code")} value={routeDetail?.route_code || "-"} />
+            <EvidenceStat label={t("route_evidence.cluster")} value={routeDetail?.cluster_code || "-"} />
+            <EvidenceStat label={t("route_evidence.vehicle")} value={routeDetail?.vehicle_code || "-"} />
+            <EvidenceStat label={t("route_evidence.total_stops")} value={loading ? "-" : stopCount} />
+            <EvidenceStat label={t("route_evidence.estimated_fuel")} value={routeDetail ? `${formatNumber(routeDetail.estimated_fuel_l)} L` : "-"} />
           </div>
         </div>
 
         <div className="rounded-3xl border border-teal-200/80 bg-teal-50/70 p-5 shadow-sm dark:border-teal-400/40 dark:bg-slate-950">
           <div className="flex flex-col gap-2">
-            <p className="text-sm font-semibold uppercase tracking-[0.16em] text-teal-700 dark:text-teal-300">Optimization Method</p>
-            <h2 className="text-xl font-semibold text-slate-900 dark:text-white">How the route was selected</h2>
+            <p className="text-sm font-semibold uppercase tracking-[0.16em] text-teal-700 dark:text-teal-300">{t("route_evidence.optimization_method")}</p>
+            <h2 className="text-xl font-semibold text-slate-900 dark:text-white">{t("route_evidence.selection_title")}</h2>
           </div>
           <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <EvidenceStat
-              label="Selected Method"
+              label={t("route_evidence.selected_method")}
               value={formatMethod(evidence?.selected_method || routeDetail?.routing_method)}
-              helper="Final method used by the route result"
+              helper={t("route_evidence.selected_method_help")}
               tone="teal"
             />
             <EvidenceStat
-              label="Travel Matrix Source"
-              value={formatSource(evidence?.travel_matrix_source)}
-              helper="Source for distance or duration comparison"
+              label={t("route_evidence.travel_matrix_source")}
+              value={formatSource(evidence?.travel_matrix_source, t)}
+              helper={t("route_evidence.travel_matrix_source_help")}
             />
             <EvidenceStat
-              label="Objective"
-              value={formatObjective(evidence?.objective_metric)}
-              helper="Primary route cost optimized by the system"
+              label={t("route_evidence.objective")}
+              value={formatObjective(evidence?.objective_metric, t)}
+              helper={t("route_evidence.objective_help")}
             />
             <EvidenceStat
-              label="Geometry Source"
-              value={formatSource(evidence?.route_geometry_source || routeDetail?.route_geometry_source)}
-              helper="Source used to draw or estimate the route path"
+              label={t("route_evidence.geometry_source")}
+              value={formatSource(evidence?.route_geometry_source || routeDetail?.route_geometry_source, t)}
+              helper={t("route_evidence.geometry_source_help")}
             />
           </div>
         </div>
 
         <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-700/70 dark:bg-slate-950">
           <div className="flex flex-col gap-2">
-            <p className="text-sm font-semibold uppercase tracking-[0.16em] text-slate-500">Candidate Comparison</p>
-            <h2 className="text-xl font-semibold text-slate-900 dark:text-white">Candidate route comparison</h2>
+            <p className="text-sm font-semibold uppercase tracking-[0.16em] text-slate-500">{t("route_evidence.comparison_label")}</p>
+            <h2 className="text-xl font-semibold text-slate-900 dark:text-white">{t("route_evidence.comparison_title")}</h2>
             <p className="max-w-3xl text-sm leading-6 text-slate-500 dark:text-slate-400">
-              The comparison uses the same travel matrix so the nearest-neighbor candidate and GA candidate can be evaluated using the configured objective.
+              {t("route_evidence.comparison_desc")}
             </p>
           </div>
 
@@ -248,16 +252,16 @@ export default function RouteEvidencePage() {
             <table className="w-full min-w-[720px] text-left text-sm">
               <thead className="bg-slate-50 text-slate-500 dark:bg-slate-900/60 dark:text-slate-400">
                 <tr>
-                  <th className="px-4 py-3 font-semibold">Candidate</th>
-                  <th className="px-4 py-3 font-semibold">Distance</th>
-                  <th className="px-4 py-3 font-semibold">Duration</th>
-                  <th className="px-4 py-3 font-semibold">Objective Cost</th>
-                  <th className="px-4 py-3 font-semibold">Status</th>
+                  <th className="px-4 py-3 font-semibold">{t("route_evidence.candidate")}</th>
+                  <th className="px-4 py-3 font-semibold">{t("route_evidence.distance")}</th>
+                  <th className="px-4 py-3 font-semibold">{t("route_evidence.duration")}</th>
+                  <th className="px-4 py-3 font-semibold">{t("route_evidence.objective_cost")}</th>
+                  <th className="px-4 py-3 font-semibold">{t("route_evidence.status")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-700/70 dark:text-slate-300">
                 {loading ? (
-                  <ApprovalTableLoadingRow colSpan={5} message="Loading route evidence..." />
+                  <ApprovalTableLoadingRow colSpan={5} message={t("route_evidence.loading")} />
                 ) : null}
                 {!loading && comparisonRows.map((row) => (
                   <tr key={`${row.label}-${row.status}`}>
@@ -267,9 +271,9 @@ export default function RouteEvidencePage() {
                     <td className="px-4 py-3">{formatNumber(row.objectiveCost)}</td>
                     <td className="px-4 py-3">
                       <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${
-                        row.status.includes("Selected") ? "bg-teal-100 text-teal-700" : "bg-slate-100 text-slate-700"
+                        row.status === "selected" ? "bg-teal-100 text-teal-700" : "bg-slate-100 text-slate-700"
                       }`}>
-                        {row.status}
+                        {t(`route_evidence.status_${row.status}`)}
                       </span>
                     </td>
                   </tr>
@@ -280,21 +284,21 @@ export default function RouteEvidencePage() {
 
           <div className="mt-5 grid gap-3 sm:grid-cols-3">
             <EvidenceStat
-              label="Optimized Distance"
+              label={t("route_evidence.optimized_distance")}
               value={formatDistance(evidence?.optimized_distance_km ?? routeDetail?.total_distance_km)}
-              helper="Matrix-based selected route cost"
+              helper={t("route_evidence.optimized_distance_help")}
               tone="teal"
             />
             <EvidenceStat
-              label="Distance Improvement"
+              label={t("route_evidence.distance_improvement")}
               value={formatPercent(evidence?.distance_improvement_pct)}
-              helper="Compared with NN + 2-Opt using the same matrix"
+              helper={t("route_evidence.improvement_help")}
               tone="teal"
             />
             <EvidenceStat
-              label="Duration Improvement"
+              label={t("route_evidence.duration_improvement")}
               value={formatPercent(evidence?.duration_improvement_pct)}
-              helper="Compared with NN + 2-Opt using the same matrix"
+              helper={t("route_evidence.improvement_help")}
               tone="teal"
             />
           </div>
@@ -306,15 +310,15 @@ export default function RouteEvidencePage() {
           }`}>
             {interpretation}
             {evidence?.travel_matrix_source === "haversine"
-              ? " This route uses a haversine-based matrix, so the comparison estimates coordinate-based travel cost rather than full road-network travel."
+              ? ` ${t("route_evidence.haversine_notice")}`
               : null}
           </div>
         </div>
 
         <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-700/70 dark:bg-slate-950">
           <div className="flex flex-col gap-2">
-            <p className="text-sm font-semibold uppercase tracking-[0.16em] text-slate-500">Planned Sequence</p>
-            <h2 className="text-xl font-semibold text-slate-900 dark:text-white">Stop order generated by the system</h2>
+            <p className="text-sm font-semibold uppercase tracking-[0.16em] text-slate-500">{t("route_evidence.planned_sequence")}</p>
+            <h2 className="text-xl font-semibold text-slate-900 dark:text-white">{t("route_evidence.planned_sequence_title")}</h2>
           </div>
           <div className="mt-5 grid gap-3">
             {(routeDetail?.stops || []).map((stop) => (
@@ -331,7 +335,7 @@ export default function RouteEvidencePage() {
             ))}
             {!loading && !(routeDetail?.stops || []).length ? (
               <div className="rounded-2xl border border-slate-100 bg-slate-50 p-8 text-center text-sm text-slate-400 dark:border-slate-700/70 dark:bg-slate-950">
-                No planned stops are available for this route.
+                {t("route_evidence.empty_stops")}
               </div>
             ) : null}
           </div>

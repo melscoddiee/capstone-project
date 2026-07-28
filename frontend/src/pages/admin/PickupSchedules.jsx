@@ -48,6 +48,21 @@ export default function PickupSchedulesPage() {
         "Schedules are linked directly to pickup nodes. Changes here will affect how daily pickup jobs are generated."
       )}
       searchLabel={t("resource.schedule_search", "Search node, customer, application, pickup day, payment status, or area")}
+      filters={[
+        {
+          name: "pickup_day",
+          label: t("resource.pickup_day"),
+          options: pickupDayOptions,
+        },
+        {
+          name: "active",
+          label: t("status.active", "Active"),
+          options: [
+            { value: "true", label: t("status.active", "Active") },
+            { value: "false", label: t("status.inactive", "Inactive") },
+          ],
+        },
+      ]}
       stats={[
         { label: t("pickup.total_jobs", "Total Jobs"), getValue: (rows) => rows.length },
         { label: t("status.active", "Active"), getValue: (rows) => rows.filter((item) => item.active).length },
@@ -67,12 +82,12 @@ export default function PickupSchedulesPage() {
         { label: "Customer", accessor: "customer_name" },
         { label: "Node Code", accessor: "node_code" },
         { label: "Node Name", accessor: "node_name" },
-        { label: "Area", accessor: "service_area" },
+        { label: t("common.area"), accessor: "service_area" },
         { label: "Package", accessor: "package_summary" },
         { label: "Payment", accessor: (row) => row.payment_status?.replaceAll("_", " ") || "-" },
         { label: "Subscription", accessor: (row) => row.subscription_status?.replaceAll("_", " ") || "-" },
         { label: "Source", accessor: "source_channel" },
-        { label: "Pickup Day", accessor: (row) => t(`day.${row.pickup_day}`, row.pickup_day) },
+        { label: t("resource.pickup_day"), accessor: (row) => t(`day.${row.pickup_day}`, row.pickup_day) },
         { label: "Freq / Week", accessor: "frequency_per_week" },
         { label: "Effective Start", accessor: "effective_start_date" },
         { label: "Effective End", accessor: (row) => row.effective_end_date || "-" },
@@ -88,7 +103,7 @@ export default function PickupSchedulesPage() {
       ]}
       formFields={[
         { name: "pickup_node_id", label: "Pickup Node", type: "select", required: true, optionsKey: "pickupNodeOptions" },
-        { name: "pickup_day", label: "Pickup Day", type: "select", required: true, options: pickupDayOptions },
+        { name: "pickup_day", label: t("resource.pickup_day"), type: "select", required: true, options: pickupDayOptions },
         { name: "frequency_per_week", label: "Frequency / Week", type: "number", required: true, defaultValue: 1 },
         { name: "effective_start_date", label: "Effective Start Date", type: "date" },
         { name: "effective_end_date", label: "Effective End Date", type: "date" },

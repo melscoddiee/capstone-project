@@ -5,6 +5,7 @@ import AccountManagementLayout from "../../../components/layout/AccountManagemen
 import { useAuth } from "../../../context/AuthContext"
 import { getAccountsByRole } from "../../../lib/adminApi"
 import { getEffectiveRole } from "../../../utils/authFlow"
+import { usePreferences } from "../../../hooks/usePreferences"
 
 const ACCOUNT_GROUPS = [
   {
@@ -45,6 +46,7 @@ function SummaryCard({ label, value, helper }) {
 }
 
 function RoleCountCard({ title, value, onClick }) {
+  const { t } = usePreferences()
   return (
     <button
       type="button"
@@ -54,7 +56,7 @@ function RoleCountCard({ title, value, onClick }) {
       <p className="text-sm uppercase tracking-[0.18em] text-slate-400">{title}</p>
       <p className="mt-3 text-3xl font-semibold text-slate-950">{value}</p>
       <span className="mt-4 inline-flex rounded-xl bg-teal-50 px-3 py-2 text-sm font-medium text-teal-700">
-        Open
+        {t("common.open", "Open")}
       </span>
     </button>
   )
@@ -64,6 +66,7 @@ export default function AccountManagementDashboard() {
   const navigate = useNavigate()
   const { user } = useAuth()
   const role = getEffectiveRole(user)
+  const { t } = usePreferences()
   const [counts, setCounts] = useState({})
   const [loading, setLoading] = useState(true)
   const visibleGroups = useMemo(() => {
@@ -126,17 +129,17 @@ export default function AccountManagementDashboard() {
     <AccountManagementLayout>
       <div className="space-y-6">
         <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          <SummaryCard label="Total Accounts" value={loading ? "..." : summary.total} helper="" />
-          <SummaryCard label="Pending Approval" value={loading ? "..." : summary.pending} helper="" />
-          <SummaryCard label="Approved" value={loading ? "..." : summary.approved} helper="" />
-          <SummaryCard label="Role Groups" value={summary.roleGroups} helper="" />
+          <SummaryCard label={t("account.total_accounts", "Total Accounts")} value={loading ? "..." : summary.total} helper="" />
+          <SummaryCard label={t("account.pending_approval", "Pending Approval")} value={loading ? "..." : summary.pending} helper="" />
+          <SummaryCard label={t("status.approved", "Approved")} value={loading ? "..." : summary.approved} helper="" />
+          <SummaryCard label={t("account.role_groups", "Role Groups")} value={summary.roleGroups} helper="" />
         </section>
 
         <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
           {visibleGroups.map((group) => (
             <RoleCountCard
               key={group.key}
-              title={group.title}
+              title={t(`role.${group.key}`, group.title)}
               value={loading ? "..." : (counts[group.key] || []).length}
               onClick={() => navigate(group.path)}
             />

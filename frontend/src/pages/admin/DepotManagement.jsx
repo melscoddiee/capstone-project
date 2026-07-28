@@ -20,9 +20,17 @@ export default function DepotManagementPage() {
       )}
       fetcher={getDepots}
       canCreate={false}
-      showSearch={false}
-      showRowCount={false}
       updateAction={updateDepot}
+      filters={[
+        {
+          name: "active",
+          label: t("status.active", "Active"),
+          options: [
+            { value: "true", label: t("status.active", "Active") },
+            { value: "false", label: t("status.inactive", "Inactive") },
+          ],
+        },
+      ]}
       formDescription={t(
         "resource.depot_form_desc",
         "Use this page to keep depot master data clean and consistent. Updating the active status is safer than hard deleting a record."

@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
+import { ColumnVisibilityMenu } from "../../components/admin/ReportTableTools"
 import AdminLayout from "../../components/layout/AdminLayout"
+import DataLoadingShowcase from "../../components/admin/DataLoadingShowcase"
 import Button from "../../components/ui/Button"
+import DatePicker from "../../components/ui/DatePicker"
 import Input from "../../components/ui/Input"
+import Select from "../../components/ui/Select"
 import DashboardIcon from "../../components/layout/DashboardIcon"
 import { usePreferences } from "../../hooks/usePreferences"
 import { getRouteIssueEvidenceUrl, getRouteIssues } from "../../lib/routeApi"
 import { createSignedDocumentUrl } from "../../lib/storage"
+import { downloadReportCsv } from "../../utils/reportCsv"
 
 const EVIDENCE_URL_TIMEOUT_MS = 12000
 const UNRESOLVED_EVIDENCE_PREFIX = "storage-ref:"
@@ -49,6 +54,21 @@ function formatDateTime(value, language) {
   })
 }
 
+function routeStatusLabel(value, t) {
+  if (!value) return "-"
+  return t(`status.${value}`, value.replaceAll("_", " "))
+}
+
+function severityLabel(value, t) {
+  if (!value) return "-"
+  return t(`issue.severity_${value}`, value.replaceAll("_", " "))
+}
+
+function issueStatusLabel(value, t) {
+  if (!value) return "-"
+  return t(`issue.status_${value}`, value.replaceAll("_", " "))
+}
+
 function todayIsoDate() {
   return new Date().toISOString().slice(0, 10)
 }
@@ -80,7 +100,7 @@ function SeverityBadge({ value, t }) {
 
   return (
     <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${tone}`}>
-      {t(`issue.severity_${value}`, value || "-")}
+      {severityLabel(value, t)}
     </span>
   )
 }
@@ -190,7 +210,7 @@ function StatusBadge({ value, t }) {
 
   return (
     <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold capitalize ${tones[value] || "bg-slate-100 text-slate-700"}`}>
-      {t(`status.${value}`, value ? value.replaceAll("_", " ") : "-")}
+      {routeStatusLabel(value, t)}
     </span>
   )
 }
@@ -207,7 +227,7 @@ function IssueStatusBadge({ value, t }) {
 
   return (
     <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${tones[value] || tones.open}`}>
-      {t(`issue.status_${value}`, value ? value.replaceAll("_", " ") : "-")}
+      {issueStatusLabel(value, t)}
     </span>
   )
 }
@@ -277,7 +297,7 @@ function EvidencePreviewModal({ imageUrl, loading, error, onClose, t }) {
             type="button"
             onClick={onClose}
             className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-500 transition hover:bg-slate-200 hover:text-slate-900"
-            aria-label={t("common.close", "Close")}
+            aria-label={t("common.close")}
           >
             <DashboardIcon name="x" className="h-4 w-4" />
           </button>
@@ -308,6 +328,22 @@ export default function IssueSummaryPage() {
   const [error, setError] = useState("")
   const [selectedServiceDate, setSelectedServiceDate] = useState(searchParams.get("date") || todayIsoDate())
   const [searchText, setSearchText] = useState("")
+  const [severityFilter, setSeverityFilter] = useState("")
+  const [issueStatusFilter, setIssueStatusFilter] = useState("")
+  const [issueServiceDates, setIssueServiceDates] = useState([])
+  const [visibleIssueColumns, setVisibleIssueColumns] = useState([
+    "route_code",
+    "service_date",
+    "route_status",
+    "current_driver",
+    "vehicle_code",
+    "issue_type",
+    "severity",
+    "issue_status",
+    "note",
+    "reported_at",
+    "actions",
+  ])
   const [previewImage, setPreviewImage] = useState({ open: false, loading: false, url: "", error: "" })
 
   const openEvidencePreview = useCallback(async (reference) => {
@@ -349,6 +385,31 @@ export default function IssueSummaryPage() {
   }, [loadIssues])
 
   useEffect(() => {
+    let active = true
+
+    async function loadIssueServiceDates() {
+      try {
+        const result = await getRouteIssues()
+        if (!active) return
+        setIssueServiceDates(
+          [...new Set(
+            (result?.issues || [])
+              .map((issue) => issue?.service_date)
+              .filter((date) => /^\d{4}-\d{2}-\d{2}$/.test(String(date || "")))
+          )].sort().reverse()
+        )
+      } catch {
+        // The main report request still handles and displays fetch errors.
+      }
+    }
+
+    void loadIssueServiceDates()
+    return () => {
+      active = false
+    }
+  }, [])
+
+  useEffect(() => {
     const nextParams = new URLSearchParams(searchParams)
     if (selectedServiceDate) {
       nextParams.set("date", selectedServiceDate)
@@ -373,16 +434,13 @@ export default function IssueSummaryPage() {
     }),
     [issues]
   )
-  const serviceDateOptions = useMemo(() => {
-    const dates = payload?.available_service_dates || []
-    return [...new Set([selectedServiceDate, ...dates].filter(Boolean))]
-  }, [payload?.available_service_dates, selectedServiceDate])
   const filteredIssues = useMemo(() => {
     const query = searchText.trim().toLowerCase()
-    if (!query) return issues
-
-    return issues.filter((issue) =>
-      [
+    return issues.filter((issue) => {
+      if (severityFilter && issue.severity !== severityFilter) return false
+      if (issueStatusFilter && issue.issue_status !== issueStatusFilter) return false
+      if (!query) return true
+      return [
         issue.route_code,
         issue.driver_code,
         issue.driver_name,
@@ -403,8 +461,108 @@ export default function IssueSummaryPage() {
       ]
         .filter(Boolean)
         .some((value) => String(value).toLowerCase().includes(query))
-    )
-  }, [issues, searchText])
+    })
+  }, [issueStatusFilter, issues, searchText, severityFilter])
+
+  const issueColumns = [
+    {
+      key: "route_code",
+      label: t("monitoring.col_route", "Route"),
+      csvValue: (issue) => issue.route_code || "-",
+      render: (issue) => <span className="font-semibold text-slate-900">{issue.route_code}</span>,
+    },
+    {
+      key: "service_date",
+      label: t("monitoring.service_date", "Service Date"),
+      csvValue: (issue) => issue.service_date || "-",
+    },
+    {
+      key: "route_status",
+      label: t("issue.route_status", "Route Status"),
+      csvValue: (issue) => routeStatusLabel(issue.route_status, t),
+      render: (issue) => <StatusBadge value={issue.route_status} t={t} />,
+    },
+    {
+      key: "current_driver",
+      label: t("issue.current_driver", "Current Driver"),
+      csvValue: (issue) => formatDriverIdentity(issue.current_driver_name, issue.current_driver_code),
+    },
+    {
+      key: "reported_driver",
+      label: t("issue.reported_by", "Reported by"),
+      csvValue: (issue) => formatDriverIdentity(issue.reported_by_driver_name, issue.reported_by_driver_code),
+    },
+    {
+      key: "replacement_driver",
+      label: t("issue.replacement_driver", "Replacement Driver"),
+      csvValue: (issue) => formatDriverIdentity(issue.replacement_driver_name, issue.replacement_driver_code),
+    },
+    {
+      key: "vehicle_code",
+      label: t("monitoring.col_vehicle", "Vehicle"),
+      csvValue: (issue) => issue.vehicle_code || "-",
+    },
+    {
+      key: "issue_type",
+      label: t("issue.issue", "Issue"),
+      csvValue: (issue) => issueTypeLabel(issue, t),
+    },
+    {
+      key: "severity",
+      label: t("issue.severity", "Severity"),
+      csvValue: (issue) => severityLabel(issue.severity, t),
+      render: (issue) => <SeverityBadge value={issue.severity} t={t} />,
+    },
+    {
+      key: "issue_status",
+      label: t("issue.issue_status", "Issue Status"),
+      csvValue: (issue) => issueStatusLabel(issue.issue_status, t),
+      render: (issue) => <IssueStatusBadge value={issue.issue_status} t={t} />,
+    },
+    {
+      key: "note",
+      label: t("issue.note", "Note"),
+      csvValue: (issue) => issue.note || "-",
+      render: (issue) => (
+        <div className="min-w-[260px] max-w-md">
+          <p className="line-clamp-3 leading-6 text-slate-600">{issue.note || "-"}</p>
+          <EvidenceInlineGallery images={issue.evidence_photo_urls || []} t={t} onOpenImage={openEvidencePreview} />
+        </div>
+      ),
+    },
+    {
+      key: "reported_at",
+      label: t("issue.reported_at", "Reported At"),
+      csvValue: (issue) => formatDateTime(issue.reported_at, language),
+    },
+    {
+      key: "actions",
+      label: t("common.actions", "Actions"),
+      csvValue: (issue) => needsReplacementDriver(issue)
+        ? t("monitoring.assign_replacement_driver")
+        : t("monitoring.view_detail", "View Detail"),
+      render: (issue) => (
+        <button
+          type="button"
+          onClick={() => navigate(
+            needsReplacementDriver(issue)
+              ? `/admin/route/${issue.route_id}?run=${issue.run_code}&focus=assignment`
+              : `/admin/route/${issue.route_id}?run=${issue.run_code}&focus=map`
+          )}
+          className={`whitespace-nowrap rounded-xl px-3 py-2 text-xs font-semibold text-white transition ${
+            needsReplacementDriver(issue) ? "bg-rose-600 hover:bg-rose-700" : "bg-teal-600 hover:bg-teal-700"
+          }`}
+        >
+          {needsReplacementDriver(issue)
+            ? t("monitoring.assign_replacement_driver")
+            : t("monitoring.view_detail", "View Detail")}
+        </button>
+      ),
+    },
+  ]
+  const selectedIssueColumns = issueColumns.filter((column) => visibleIssueColumns.includes(column.key))
+  const severityOptions = [...new Set(issues.map((issue) => issue.severity).filter(Boolean))].sort()
+  const issueStatusOptions = [...new Set(issues.map((issue) => issue.issue_status).filter(Boolean))].sort()
 
   return (
     <AdminLayout>
@@ -427,18 +585,17 @@ export default function IssueSummaryPage() {
                 <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
                   {t("monitoring.service_date", "Service Date")}
                 </label>
-                <select
+                <DatePicker
                   value={selectedServiceDate}
                   onChange={(event) => setSelectedServiceDate(event.target.value)}
-                  className="h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
-                >
-                  <option value="">{t("monitoring.all_dates", "All Available Dates")}</option>
-                  {serviceDateOptions.map((serviceDate) => (
-                    <option key={serviceDate} value={serviceDate}>
-                      {serviceDate}
-                    </option>
-                  ))}
-                </select>
+                  className="h-12 rounded-2xl px-4 text-sm"
+                  placeholder={t("monitoring.all_dates", "All Available Dates")}
+                  clearLabel={t("monitoring.all_dates", "All Available Dates")}
+                  markedDates={issueServiceDates}
+                  markerTone="rose"
+                  markerLabel={t("issue.date_has_issue", "Has issue")}
+                  defaultViewDate={issueServiceDates[0] || selectedServiceDate}
+                />
               </div>
               <div className="flex items-end">
                 <Button onClick={() => loadIssues({ silent: true })} loading={refreshing}>
@@ -456,12 +613,14 @@ export default function IssueSummaryPage() {
         ) : null}
 
         {loading ? (
-          <div className="rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-700">
-            {t("issue.loading", "Loading issue summary...")}
-          </div>
+          <DataLoadingShowcase
+            title={t("issue.title", "Issue Summary")}
+            columnsLength={6}
+            message={t("issue.loading", "Loading issue summary...")}
+          />
         ) : null}
 
-        <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <section className={`${loading ? "hidden" : "grid"} gap-4 md:grid-cols-2 xl:grid-cols-4`}>
           <SummaryCard
             label={t("issue.total_issues", "Total Issues")}
             value={issueSummary.total_issues}
@@ -487,7 +646,7 @@ export default function IssueSummaryPage() {
           />
         </section>
 
-        <section className="rounded-[28px] bg-white p-6 shadow-[0_18px_50px_rgba(15,23,42,0.06)] ring-1 ring-slate-200/80">
+        <section className={`${loading ? "hidden" : "block"} rounded-[28px] bg-white p-6 shadow-[0_18px_50px_rgba(15,23,42,0.06)] ring-1 ring-slate-200/80`}>
           <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
             <div>
               <h2 className="text-xl font-semibold text-slate-900">
@@ -497,7 +656,8 @@ export default function IssueSummaryPage() {
                 {t("issue.board_desc", "Active unresolved issues that still need admin follow-up or replacement confirmation.")}
               </p>
             </div>
-            <div className="w-full xl:max-w-sm">
+            <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-end xl:w-auto">
+              <div className="min-w-[220px]">
               <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
                 {t("common.search", "Search")}
               </label>
@@ -507,6 +667,34 @@ export default function IssueSummaryPage() {
                 placeholder={t("issue.search_placeholder", "Search route, driver, vehicle, issue type, or note")}
                 className="rounded-2xl border-slate-200 text-sm"
               />
+              </div>
+              <div className="min-w-[150px]">
+                <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">{t("issue.severity", "Severity")}</label>
+                <Select value={severityFilter} onChange={(event) => setSeverityFilter(event.target.value)} className="h-11 rounded-xl text-sm">
+                  <option value="">{t("report.all_severities", "All severities")}</option>
+                  {severityOptions.map((severity) => <option key={severity} value={severity}>{t(`issue.severity_${severity}`, severity)}</option>)}
+                </Select>
+              </div>
+              <div className="min-w-[170px]">
+                <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">{t("issue.issue_status", "Issue Status")}</label>
+                <Select value={issueStatusFilter} onChange={(event) => setIssueStatusFilter(event.target.value)} className="h-11 rounded-xl text-sm">
+                  <option value="">{t("report.all_statuses", "All statuses")}</option>
+                  {issueStatusOptions.map((status) => <option key={status} value={status}>{t(`issue.status_${status}`, status.replaceAll("_", " "))}</option>)}
+                </Select>
+              </div>
+              <ColumnVisibilityMenu columns={issueColumns} visibleKeys={visibleIssueColumns} onChange={setVisibleIssueColumns} t={t} />
+              <button
+                type="button"
+                disabled={filteredIssues.length === 0}
+                onClick={() => downloadReportCsv({
+                  filename: `issue_summary_${selectedServiceDate || "all_dates"}.csv`,
+                  columns: selectedIssueColumns,
+                  rows: filteredIssues,
+                })}
+                className="h-11 whitespace-nowrap rounded-xl bg-teal-600 px-4 text-sm font-semibold text-white transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {t("report.download_csv", "Download CSV")}
+              </button>
             </div>
           </div>
 
@@ -515,106 +703,26 @@ export default function IssueSummaryPage() {
               <table className="min-w-full text-left text-sm">
                 <thead className="bg-slate-50 text-slate-500">
                   <tr>
-                    <th className="px-4 py-3 font-medium">{t("monitoring.col_route", "Route")}</th>
-                    <th className="px-4 py-3 font-medium">{t("monitoring.col_driver", "Driver")}</th>
-                    <th className="px-4 py-3 font-medium">{t("issue.issue", "Issue")}</th>
-                    <th className="px-4 py-3 font-medium">{t("issue.note", "Note")}</th>
-                    <th className="px-4 py-3 font-medium">{t("issue.reported_at", "Reported At")}</th>
-                    <th className="px-4 py-3 font-medium">{t("common.actions", "Actions")}</th>
+                    {selectedIssueColumns.map((column) => (
+                      <th key={column.key} className="whitespace-nowrap px-4 py-3 font-medium">{column.label}</th>
+                    ))}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200">
                   {filteredIssues.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="px-4 py-10 text-center text-sm text-slate-500">
+                      <td colSpan={selectedIssueColumns.length} className="px-4 py-10 text-center text-sm text-slate-500">
                         {t("issue.empty", "No active route issues require action.")}
                       </td>
                     </tr>
                   ) : (
                     filteredIssues.map((issue) => (
                       <tr key={issue.issue_id} className="bg-white transition hover:bg-slate-50">
-                        <td className="px-4 py-3">
-                          <p className="font-semibold text-slate-900">{issue.route_code}</p>
-                          <div className="mt-2">
-                            <StatusBadge value={issue.route_status} t={t} />
-                          </div>
-                          <p className="text-xs text-slate-500">{issue.service_date} · {issue.cluster_code} · {issue.area_label}</p>
-                        </td>
-                        <td className="px-4 py-3">
-                          <p className="font-medium text-slate-900">
-                            {formatDriverIdentity(issue.current_driver_name, issue.current_driver_code, t("route_detail.not_assigned", "Not assigned"))}
-                          </p>
-                          {/*
-                            <p>
-                              <span className="font-semibold text-slate-700">{t("issue.reported_by", "Reported by")}:</span>{" "}
-                              {formatDriverIdentity(issue.reported_by_driver_name, issue.reported_by_driver_code)}
-                            </p>
-                            <p>
-                              <span className="font-semibold text-slate-700">{t("issue.current_driver", "Current driver")}:</span>{" "}
-                              {formatDriverIdentity(issue.current_driver_name, issue.current_driver_code, t("route_detail.not_assigned", "Not assigned"))}
-                            </p>
-                            {hasDisplayValue(issue.replacement_driver_code) ? (
-                              <p className="rounded-lg bg-sky-50 px-2 py-1 font-semibold text-sky-700">
-                                {t("issue.replacement_driver", "Replacement driver")}:{" "}
-                                {formatDriverIdentity(issue.replacement_driver_name, issue.replacement_driver_code)}
-                              </p>
-                            ) : null}
-                          */}
-                          <p className="text-xs text-slate-500">{issue.driver_code} · {issue.vehicle_code}</p>
-                        </td>
-                        <td className="px-4 py-3">
-                          <p className="font-medium text-slate-900">{issueTypeLabel(issue, t)}</p>
-                          <div className="mt-2 flex flex-wrap gap-2">
-                            <SeverityBadge value={issue.severity} t={t} />
-                            <IssueStatusBadge value={issue.issue_status} t={t} />
-                          </div>
-                        </td>
-                        <td className="max-w-md px-4 py-3 text-slate-600">
-                          <p className="line-clamp-3 leading-6">{issue.note}</p>
-                          <p className="mt-1 text-xs text-slate-400">
-                            {t("issue.reported_by", "Reported by")}:{" "}
-                            {formatDriverIdentity(issue.reported_by_driver_name, issue.reported_by_driver_code)}
-                          </p>
-                          {needsReplacementDriver(issue) ? (
-                            <p className="mt-2 rounded-xl border border-rose-100 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
-                              {t("issue.replacement_hint", "Needs reassignment")}
-                            </p>
-                          ) : null}
-                          {issue.issue_status === "accepted_by_replacement" ? (
-                            <p className="mt-2 rounded-xl border border-sky-100 bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-700">
-                              {t("issue.replacement_accepted_hint", "Replacement accepted")}
-                            </p>
-                          ) : issue.issue_status === "reassigned" ? (
-                            <p className="mt-2 rounded-xl border border-amber-100 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700">
-                              {t("issue.waiting_replacement_acceptance", "Waiting confirmation")}
-                            </p>
-                          ) : null}
-                          <EvidenceInlineGallery images={issue.evidence_photo_urls || []} t={t} onOpenImage={openEvidencePreview} />
-                        </td>
-                        <td className="px-4 py-3 text-slate-600">
-                          {formatDateTime(issue.reported_at, language)}
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="flex flex-col gap-2">
-                            {needsReplacementDriver(issue) ? (
-                              <button
-                                type="button"
-                                onClick={() => navigate(`/admin/route/${issue.route_id}?run=${issue.run_code}&focus=assignment`)}
-                                className="rounded-xl bg-rose-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-rose-700"
-                              >
-                                {t("monitoring.assign_replacement_driver", "Assign Replacement Driver")}
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => navigate(`/admin/route/${issue.route_id}?run=${issue.run_code}&focus=map`)}
-                                className="rounded-xl bg-teal-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-teal-700"
-                              >
-                                {t("monitoring.view_detail", "View Detail")}
-                              </button>
-                            )}
-                          </div>
-                        </td>
+                        {selectedIssueColumns.map((column) => (
+                          <td key={column.key} className="px-4 py-3 text-slate-600">
+                            {column.render ? column.render(issue) : column.csvValue(issue)}
+                          </td>
+                        ))}
                       </tr>
                     ))
                   )}

@@ -15,6 +15,7 @@ import {
   reviewVendor,
   verifyVendorDocument,
 } from "../../../lib/vendorsApi"
+import { usePreferences } from "../../../hooks/usePreferences"
 
 const VENDOR_ACTION_LABELS = {
   accept: "Approve",
@@ -28,6 +29,16 @@ const VENDOR_ACTION_LABELS = {
 
 export default function VendorAccountDetail() {
   const navigate = useNavigate()
+  const { t } = usePreferences()
+  const actionLabels = {
+    accept: t("common.approve", VENDOR_ACTION_LABELS.accept),
+    send_back: t("status.send_back", VENDOR_ACTION_LABELS.send_back),
+    reject: t("common.reject", VENDOR_ACTION_LABELS.reject),
+    sendBackReason: t("approval.reason_send_back", VENDOR_ACTION_LABELS.sendBackReason),
+    rejectReason: t("approval.reason_reject", VENDOR_ACTION_LABELS.rejectReason),
+    reasonPlaceholder: t("approval.vendor_message_placeholder", VENDOR_ACTION_LABELS.reasonPlaceholder),
+    save: t("approval.save_message", VENDOR_ACTION_LABELS.save),
+  }
   const { vendorId } = useParams()
   const [vendor, setVendor] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -161,13 +172,13 @@ export default function VendorAccountDetail() {
           <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
             <div>
               <p className="text-sm font-semibold uppercase tracking-wide text-teal-600">
-                Vendor Qualification Oversight
+                {t("account.vendor_oversight", "Vendor Qualification Oversight")}
               </p>
               <h1 className="mt-3 text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
-                {vendor ? getVendorName(vendor) : "Vendor detail"}
+                {vendor ? getVendorName(vendor) : t("account.vendor_detail", "Vendor detail")}
               </h1>
               <p className="mt-4 max-w-3xl text-base leading-7 text-slate-500">
-                Review vendor qualification completeness in a dedicated page without collapsing the table row, while keeping the same verification layout.
+                {t("account.vendor_detail_desc", "Review vendor qualification completeness in a dedicated page while keeping the same verification layout.")}
               </p>
               {vendor ? (
                 <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -187,15 +198,15 @@ export default function VendorAccountDetail() {
                 }`}
               >
                 {approvalReadiness?.isReadyForApproval
-                  ? "Ready to qualify"
-                  : "Waiting for complete qualification package"}
+                  ? t("account.ready_qualify", "Ready to qualify")
+                  : t("account.waiting_qualification_package", "Waiting for complete qualification package")}
               </div>
               <button
                 type="button"
                 onClick={() => navigate("/admin/account/vendor")}
                 className="inline-flex items-center justify-center rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"
               >
-                Back to List
+                {t("common.back_to_list", "Back to List")}
               </button>
               <button
                 type="button"
@@ -203,7 +214,7 @@ export default function VendorAccountDetail() {
                 disabled={loading}
                 className="inline-flex items-center justify-center rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Refresh Detail
+                {t("account.refresh_detail", "Refresh Detail")}
               </button>
             </div>
           </div>
@@ -213,8 +224,8 @@ export default function VendorAccountDetail() {
           <ApprovalDecisionBar
             disabled={!vendor || actionBusy.startsWith(`${vendorId}:`)}
             acceptDisabled={!approvalReadiness?.isReadyForApproval}
-            acceptHelper="Approve becomes available after the qualification profile is complete and all required documents are uploaded and verified."
-            labels={VENDOR_ACTION_LABELS}
+            acceptHelper={t("account.approve_requirements", "Approve becomes available after the qualification profile is complete and all required documents are uploaded and verified.")}
+            labels={actionLabels}
             onAction={handleReviewVendor}
           />
         </section>
@@ -227,7 +238,7 @@ export default function VendorAccountDetail() {
 
         {loading ? (
           <div className="rounded-2xl border border-slate-100 bg-white px-6 py-16 text-center text-sm text-slate-400 shadow-sm">
-            Loading vendor review detail...
+            {t("account.loading_vendor_detail", "Loading vendor review detail...")}
           </div>
         ) : vendor ? (
           <VendorReviewPanel
@@ -239,7 +250,7 @@ export default function VendorAccountDetail() {
           />
         ) : (
           <div className="rounded-2xl border border-slate-100 bg-white px-6 py-16 text-center text-sm text-slate-400 shadow-sm">
-            Vendor detail not found.
+            {t("account.vendor_detail_not_found", "Vendor detail not found.")}
           </div>
         )}
       </div>

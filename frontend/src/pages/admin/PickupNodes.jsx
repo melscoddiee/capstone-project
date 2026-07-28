@@ -13,15 +13,15 @@ const containerSizeOptions = [
   { value: "L", label: "L" },
 ]
 
-const serviceTypeOptions = [
-  { value: "anorganic", label: "anorganic" },
-  { value: "organic", label: "organic" },
-  { value: "mixed", label: "mixed" },
-]
+const serviceTypes = ["anorganic", "organic", "mixed"]
 
 export default function PickupNodesPage() {
   const { t, language } = usePreferences()
   const locale = language === "id" ? "id-ID" : "en-US"
+  const serviceTypeOptions = serviceTypes.map((value) => ({
+    value,
+    label: t(`resource.service_type_${value}`),
+  }))
 
   return (
     <ResourceDataPage
@@ -44,6 +44,26 @@ export default function PickupNodesPage() {
         "Loading pickup nodes from the backend. Please wait while we prepare the latest master data."
       )}
       searchLabel={t("resource.node_search", "Search node code, node name, address, area, latitude, longitude, or service type")}
+      filters={[
+        {
+          name: "service_type",
+          label: t("resource.service_type"),
+          options: serviceTypeOptions,
+        },
+        {
+          name: "container_size_type",
+          label: t("resource.container_size"),
+          options: containerSizeOptions,
+        },
+        {
+          name: "active",
+          label: t("status.active", "Active"),
+          options: [
+            { value: "true", label: t("status.active", "Active") },
+            { value: "false", label: t("status.inactive", "Inactive") },
+          ],
+        },
+      ]}
       stats={[
         { label: t("pickup.total_jobs", "Total Jobs"), getValue: (rows) => rows.length },
         { label: "Active Nodes", getValue: (rows) => rows.filter((item) => item.active).length },
@@ -74,9 +94,9 @@ export default function PickupNodesPage() {
         { label: "Latitude", accessor: "latitude" },
         { label: "Longitude", accessor: "longitude" },
         { label: "Container Count", accessor: (row) => row.container_count ?? "-" },
-        { label: "Container Size", accessor: "container_size_type" },
+        { label: t("resource.container_size"), accessor: "container_size_type" },
         { label: "Capacity Eq. M", accessor: (row) => row.capacity_equivalent_m ?? "-" },
-        { label: "Service Type", accessor: "service_type" },
+        { label: t("resource.service_type"), accessor: "service_type" },
         { label: t("status.active", "Active"), accessor: "active", type: "status" },
         {
           label: t("pickup.column_created", "Created"),
@@ -108,7 +128,7 @@ export default function PickupNodesPage() {
         { name: "container_count", label: "Container Count", type: "number", placeholder: "1" },
         { name: "container_size_type", label: "Container Size Type", type: "select", options: containerSizeOptions },
         { name: "capacity_equivalent_m", label: "Capacity Equivalent M", type: "number", placeholder: "2" },
-        { name: "service_type", label: "Service Type", type: "select", options: serviceTypeOptions },
+        { name: "service_type", label: t("resource.service_type"), type: "select", options: serviceTypeOptions },
         { name: "active", label: t("status.active", "Active"), type: "checkbox", defaultValue: true, checkboxLabel: t("status.active", "Active") },
       ]}
     />

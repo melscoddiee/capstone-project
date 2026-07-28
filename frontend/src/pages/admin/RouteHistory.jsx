@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import AdminLayout from "../../components/layout/AdminLayout"
+import DataLoadingShowcase from "../../components/admin/DataLoadingShowcase"
 import Button from "../../components/ui/Button"
+import DatePicker from "../../components/ui/DatePicker"
 import ErrorAlert from "../../components/ui/ErrorAlert"
 import Input from "../../components/ui/Input"
 import Select from "../../components/ui/Select"
 import { usePreferences } from "../../hooks/usePreferences"
 import { getRouteHistory } from "../../lib/routeApi"
+import { downloadReportCsv } from "../../utils/reportCsv"
 
 function formatDateTime(value, language) {
   if (!value) return "-"
@@ -17,6 +20,16 @@ function formatDateTime(value, language) {
     hour: "2-digit",
     minute: "2-digit",
   })
+}
+
+function statusLabel(value, t) {
+  if (!value) return "-"
+  return t(`status.${value}`, value.replaceAll("_", " "))
+}
+
+function triggerTypeLabel(value, t) {
+  if (!value) return "-"
+  return t(`history.trigger_${value}`, value.replaceAll("_", " "))
 }
 
 function StatusBadge({ value, t }) {
@@ -38,7 +51,7 @@ function StatusBadge({ value, t }) {
 
   return (
     <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold capitalize ${tones[value] || "bg-slate-100 text-slate-700"}`}>
-      {t(`status.${value}`, value ? value.replaceAll("_", " ") : "-")}
+      {statusLabel(value, t)}
     </span>
   )
 }
@@ -123,6 +136,9 @@ export default function RouteHistoryPage() {
   const [activeTab, setActiveTab] = useState("runs")
   const [selectedServiceDate, setSelectedServiceDate] = useState(searchParams.get("date") || "")
   const [searchText, setSearchText] = useState("")
+  const [runStatusFilter, setRunStatusFilter] = useState("")
+  const [triggerTypeFilter, setTriggerTypeFilter] = useState("")
+  const [routeStatusFilter, setRouteStatusFilter] = useState("")
   const [runsPage, setRunsPage] = useState(1)
   const [routesPage, setRoutesPage] = useState(1)
 
@@ -177,6 +193,8 @@ export default function RouteHistoryPage() {
 
   const filteredRuns = useMemo(() => {
     return runHistory.filter((run) => {
+      if (runStatusFilter && run.run_status !== runStatusFilter) return false
+      if (triggerTypeFilter && run.trigger_type !== triggerTypeFilter) return false
       if (!query) return true
       return [
         run.run_code,
@@ -187,10 +205,11 @@ export default function RouteHistoryPage() {
         .filter(Boolean)
         .some((value) => String(value).toLowerCase().includes(query))
     })
-  }, [query, runHistory])
+  }, [query, runHistory, runStatusFilter, triggerTypeFilter])
 
   const filteredExecution = useMemo(() => {
     return executionHistory.filter((route) => {
+      if (routeStatusFilter && route.route_status !== routeStatusFilter) return false
       if (!query) return true
       return [
         route.route_code,
@@ -206,7 +225,68 @@ export default function RouteHistoryPage() {
         .filter(Boolean)
         .some((value) => String(value).toLowerCase().includes(query))
     })
-  }, [executionHistory, query])
+  }, [executionHistory, query, routeStatusFilter])
+
+  const runStatusOptions = useMemo(
+    () => [...new Set(runHistory.map((run) => run.run_status).filter(Boolean))].sort(),
+    [runHistory]
+  )
+  const triggerTypeOptions = useMemo(
+    () => [...new Set(runHistory.map((run) => run.trigger_type).filter(Boolean))].sort(),
+    [runHistory]
+  )
+  const routeStatusOptions = useMemo(
+    () => [...new Set(executionHistory.map((route) => route.route_status).filter(Boolean))].sort(),
+    [executionHistory]
+  )
+
+  const runCsvColumns = useMemo(() => [
+    { key: "run_code", label: t("history.col_run_code", "Run") },
+    { key: "service_date", label: t("history.service_date", "Service Date") },
+    {
+      key: "run_status",
+      label: t("history.col_run_status", "Run Status"),
+      csvValue: (run) => statusLabel(run.run_status, t),
+    },
+    {
+      key: "trigger_type",
+      label: t("history.trigger_type", "Trigger Type"),
+      csvValue: (run) => triggerTypeLabel(run.trigger_type, t),
+    },
+    { key: "total_jobs", label: t("history.total_jobs", "Total Jobs") },
+    { key: "total_clusters", label: t("history.total_clusters", "Total Clusters") },
+    { key: "total_routes", label: t("history.total_routes", "Total Routes") },
+    { key: "completed_routes", label: t("history.completed_routes", "Completed Routes") },
+    { key: "in_progress_routes", label: t("history.in_progress_routes", "In-progress Routes") },
+    { key: "pending_execution_routes", label: t("history.pending_routes", "Pending Routes") },
+    {
+      key: "updated_at",
+      label: t("history.col_updated", "Updated"),
+      csvValue: (run) => formatDateTime(run.updated_at || run.finished_at || run.started_at, language),
+    },
+  ], [language, t])
+  const routeCsvColumns = useMemo(() => [
+    { key: "route_code", label: t("history.col_route_code", "Route") },
+    { key: "service_date", label: t("history.service_date", "Service Date") },
+    { key: "run_code", label: t("history.col_run_code", "Run") },
+    { key: "cluster_code", label: t("common.cluster") },
+    { key: "area_label", label: t("common.area") },
+    { key: "driver_name", label: t("history.driver_name", "Driver Name") },
+    { key: "driver_code", label: t("history.driver_code", "Driver Code") },
+    { key: "vehicle_code", label: t("history.vehicle_code", "Vehicle") },
+    {
+      key: "route_status",
+      label: t("history.col_route_status", "Route Status"),
+      csvValue: (route) => statusLabel(route.route_status, t),
+    },
+    { key: "completed_stops", label: t("history.completed_stops", "Completed Stops") },
+    { key: "total_stops", label: t("history.total_stops", "Total Stops") },
+    {
+      key: "finished_at",
+      label: t("history.finished_at", "Finished/Updated At"),
+      csvValue: (route) => formatDateTime(route.finished_at || route.updated_at || route.started_at, language),
+    },
+  ], [language, t])
 
   const runsTotalPages = Math.max(1, Math.ceil(filteredRuns.length / HISTORY_PAGE_SIZE))
   const routesTotalPages = Math.max(1, Math.ceil(filteredExecution.length / HISTORY_PAGE_SIZE))
@@ -228,7 +308,7 @@ export default function RouteHistoryPage() {
   useEffect(() => {
     setRunsPage(1)
     setRoutesPage(1)
-  }, [query, selectedServiceDate])
+  }, [query, routeStatusFilter, runStatusFilter, selectedServiceDate, triggerTypeFilter])
 
   useEffect(() => {
     if (runsPage > runsTotalPages) {
@@ -252,7 +332,7 @@ export default function RouteHistoryPage() {
                 {t("history.title", "Route History")}
               </h1>
               <p className="mt-1 text-sm text-slate-500">
-                {t("history.subtitle_short", "Review past runs and route outcomes.")}
+                {t("history.subtitle_short")}
               </p>
             </div>
             <div className="grid gap-3 sm:grid-cols-[220px_150px]">
@@ -260,18 +340,17 @@ export default function RouteHistoryPage() {
                 <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">
                   {t("history.service_date", "Service Date")}
                 </label>
-                <Select
+                <DatePicker
                   value={selectedServiceDate}
                   onChange={(event) => setSelectedServiceDate(event.target.value)}
-                  className="h-11 w-full rounded-xl px-4 text-sm"
-                >
-                  <option value="">{t("history.all_dates", "All Available Dates")}</option>
-                  {availableServiceDates.map((serviceDate) => (
-                    <option key={serviceDate} value={serviceDate}>
-                      {serviceDate}
-                    </option>
-                  ))}
-                </Select>
+                  className="h-11 rounded-xl px-4 text-sm"
+                  placeholder={t("history.all_dates", "All Available Dates")}
+                  clearLabel={t("history.all_dates", "All Available Dates")}
+                  markedDates={availableServiceDates}
+                  markerTone="emerald"
+                  markerLabel={t("history.date_has_history", "Has route history")}
+                  defaultViewDate={availableServiceDates[0] || selectedServiceDate}
+                />
               </div>
               <div className="flex items-end">
                 <Button onClick={() => loadHistory({ silent: true })} loading={refreshing} className="h-11 py-0 text-sm font-semibold">
@@ -289,12 +368,14 @@ export default function RouteHistoryPage() {
         />
 
         {loading ? (
-          <div className="rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-700">
-            {t("history.loading", "Loading route history data...")}
-          </div>
+          <DataLoadingShowcase
+            title={t("history.title", "Route Summary")}
+            columnsLength={6}
+            message={t("history.loading", "Loading route summary...")}
+          />
         ) : null}
 
-        <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+        <section className={`${loading ? "hidden" : "grid"} gap-3 md:grid-cols-2 xl:grid-cols-5`}>
           <SummaryCard
             label={t("history.total_runs", "Runs")}
             value={payload?.summary?.total_runs ?? 0}
@@ -321,7 +402,7 @@ export default function RouteHistoryPage() {
           />
         </section>
 
-        <section className="rounded-[24px] bg-white p-5 shadow-sm ring-1 ring-slate-200/80">
+        <section className={`${loading ? "hidden" : "block"} rounded-[24px] bg-white p-5 shadow-sm ring-1 ring-slate-200/80`}>
           <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
             <div>
               <div className="flex flex-wrap gap-2">
@@ -339,7 +420,8 @@ export default function RouteHistoryPage() {
                 />
               </div>
             </div>
-            <div className="w-full max-w-md">
+            <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-end xl:w-auto">
+              <div className="min-w-[240px]">
               <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">
                 {t("common.search", "Search")}
               </label>
@@ -353,6 +435,45 @@ export default function RouteHistoryPage() {
                 }
                 className="h-11 rounded-xl border-slate-200 text-sm"
               />
+              </div>
+              {activeTab === "runs" ? (
+                <>
+                  <div className="min-w-[170px]">
+                    <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">{t("history.col_run_status", "Run Status")}</label>
+                    <Select value={runStatusFilter} onChange={(event) => setRunStatusFilter(event.target.value)} className="h-11 rounded-xl text-sm">
+                      <option value="">{t("report.all_statuses", "All statuses")}</option>
+                      {runStatusOptions.map((status) => <option key={status} value={status}>{t(`status.${status}`, status.replaceAll("_", " "))}</option>)}
+                    </Select>
+                  </div>
+                  <div className="min-w-[160px]">
+                    <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">{t("history.trigger_type", "Trigger Type")}</label>
+                    <Select value={triggerTypeFilter} onChange={(event) => setTriggerTypeFilter(event.target.value)} className="h-11 rounded-xl text-sm">
+                      <option value="">{t("history.all_triggers", "All triggers")}</option>
+                      {triggerTypeOptions.map((trigger) => <option key={trigger} value={trigger}>{triggerTypeLabel(trigger, t)}</option>)}
+                    </Select>
+                  </div>
+                </>
+              ) : (
+                <div className="min-w-[180px]">
+                  <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">{t("history.col_route_status", "Route Status")}</label>
+                  <Select value={routeStatusFilter} onChange={(event) => setRouteStatusFilter(event.target.value)} className="h-11 rounded-xl text-sm">
+                    <option value="">{t("report.all_statuses", "All statuses")}</option>
+                    {routeStatusOptions.map((status) => <option key={status} value={status}>{t(`status.${status}`, status.replaceAll("_", " "))}</option>)}
+                  </Select>
+                </div>
+              )}
+              <button
+                type="button"
+                disabled={(activeTab === "runs" ? filteredRuns : filteredExecution).length === 0}
+                onClick={() => downloadReportCsv({
+                  filename: `route_history_${activeTab}_${selectedServiceDate || "all_dates"}.csv`,
+                  columns: activeTab === "runs" ? runCsvColumns : routeCsvColumns,
+                  rows: activeTab === "runs" ? filteredRuns : filteredExecution,
+                })}
+                className="h-11 whitespace-nowrap rounded-xl bg-teal-600 px-4 text-sm font-semibold text-white transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {t("report.download_csv", "Download CSV")}
+              </button>
             </div>
           </div>
 
@@ -365,7 +486,7 @@ export default function RouteHistoryPage() {
                     <tr>
                       <th className="px-4 py-3 font-medium">{t("history.col_run_code", "Run")}</th>
                       <th className="px-4 py-3 font-medium">{t("history.col_run_status", "Run Status")}</th>
-                      <th className="px-4 py-3 font-medium">{t("history.col_scope", "Scope")}</th>
+                      <th className="px-4 py-3 font-medium">{t("history.col_scope")}</th>
                       <th className="px-4 py-3 font-medium">{t("history.col_execution_snapshot", "Execution")}</th>
                       <th className="px-4 py-3 font-medium">{t("history.col_updated", "Updated")}</th>
                       <th className="px-4 py-3 font-medium">{t("common.actions", "Actions")}</th>
@@ -389,9 +510,9 @@ export default function RouteHistoryPage() {
                             <StatusBadge value={run.run_status} t={t} />
                           </td>
                           <td className="px-4 py-3 text-slate-700">
-                            <p>{run.total_jobs} {t("history.jobs_label", "jobs")}</p>
+                            <p>{run.total_jobs} {t("history.jobs_label")}</p>
                             <p className="text-xs text-slate-500">
-                              {run.total_clusters} {t("history.clusters_label", "clusters")} · {run.total_routes} {t("history.routes_label", "routes")}
+                              {run.total_clusters} {t("history.clusters_label")} · {run.total_routes} {t("history.routes_label")}
                             </p>
                           </td>
                           <td className="px-4 py-3 text-slate-700">
@@ -437,10 +558,10 @@ export default function RouteHistoryPage() {
                   <thead className="sticky top-0 z-10 bg-slate-50 text-slate-500 shadow-[0_1px_0_rgba(148,163,184,0.28)]">
                     <tr>
                       <th className="px-4 py-3 font-medium">{t("history.col_route_code", "Route")}</th>
-                      <th className="px-4 py-3 font-medium">{t("history.col_context", "Context")}</th>
-                      <th className="px-4 py-3 font-medium">{t("history.col_assignment", "Assignment")}</th>
+                      <th className="px-4 py-3 font-medium">{t("history.col_context")}</th>
+                      <th className="px-4 py-3 font-medium">{t("history.col_assignment")}</th>
                       <th className="px-4 py-3 font-medium">{t("history.col_route_status", "Route Status")}</th>
-                      <th className="px-4 py-3 font-medium">{t("history.col_result", "Result")}</th>
+                      <th className="px-4 py-3 font-medium">{t("history.col_result")}</th>
                       <th className="px-4 py-3 font-medium">{t("common.actions", "Actions")}</th>
                     </tr>
                   </thead>
@@ -470,7 +591,7 @@ export default function RouteHistoryPage() {
                             <StatusBadge value={route.route_status} t={t} />
                           </td>
                           <td className="px-4 py-3 text-slate-700">
-                            <p>{route.completed_stops}/{route.total_stops} {t("history.stops_label", "stops")}</p>
+                            <p>{route.completed_stops}/{route.total_stops} {t("history.stops_label")}</p>
                             <p className="text-xs text-slate-500">{formatDateTime(route.finished_at || route.updated_at || route.started_at, language)}</p>
                           </td>
                           <td className="px-4 py-3">

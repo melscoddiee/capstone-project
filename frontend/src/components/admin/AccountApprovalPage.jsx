@@ -17,6 +17,7 @@ import AccountActionMenu from "./AccountActionMenu"
 import DashboardIcon from "../layout/DashboardIcon"
 import { applyAccountAction, getAccountsByRole } from "../../lib/adminApi"
 import { getEffectiveRole } from "../../utils/authFlow"
+import { usePreferences } from "../../hooks/usePreferences"
 
 const STATUS_FILTERS = [
   { value: "all", label: "All Statuses" },
@@ -29,6 +30,7 @@ const STATUS_FILTERS = [
 ]
 
 function StatusBadge({ status }) {
+  const { t } = usePreferences()
   const styles = {
     draft: "bg-amber-100 text-amber-700",
     submitted: "bg-sky-100 text-sky-700",
@@ -44,15 +46,15 @@ function StatusBadge({ status }) {
         styles[status] || "bg-gray-100 text-gray-600"
       }`}
     >
-      {status ? String(status).replace(/_/g, " ") : "-"}
+      {status ? t(`status.${status}`, String(status).replace(/_/g, " ")) : "-"}
     </span>
   )
 }
 
-function getDriverDisplayId(user) {
+function getDriverDisplayId(user, t) {
   if (user?.driver_code) return user.driver_code
-  if (user?.status === "approved") return "Pending setup"
-  return "Pending approval"
+  if (user?.status === "approved") return t("account.pending_setup", "Pending setup")
+  return t("account.pending_approval", "Pending approval")
 }
 
 export default function AccountApprovalPage({
@@ -66,6 +68,7 @@ export default function AccountApprovalPage({
   const WrapperLayout = LayoutComponent
   const navigate = useNavigate()
   const { user } = useAuth()
+  const { t, language } = usePreferences()
   const currentRole = getEffectiveRole(user)
   const canCreateAccounts = currentRole === "super_admin"
   const [users, setUsers] = useState([])
@@ -153,7 +156,7 @@ export default function AccountApprovalPage({
   const filteredUsers = useMemo(() => {
     return users.filter((user) => {
       const createdDate = (user.created_at || "").slice(0, 10)
-      const visibleId = requestedRole === "driver" ? getDriverDisplayId(user) : user.id
+      const visibleId = requestedRole === "driver" ? getDriverDisplayId(user, t) : user.id
       const roleText = user.role || user.requested_role || ""
       const searchableText = [
         visibleId,
@@ -177,7 +180,7 @@ export default function AccountApprovalPage({
         (!filters.created_at || createdDate === filters.created_at)
       )
     })
-  }, [filters, requestedRole, users])
+  }, [filters, requestedRole, t, users])
 
   const summary = useMemo(() => {
     return users.reduce(
@@ -268,12 +271,12 @@ export default function AccountApprovalPage({
     <WrapperLayout>
       <div className="mx-auto max-w-[1440px] space-y-6">
         <ApprovalPageHeader
-          eyebrow={`${roleLabel} Approval`}
+          eyebrow={t("account.approval_eyebrow", "{role} Approval", { role: roleLabel })}
           title={title}
           description={
             mode === "admin"
-              ? "Manage internal admin-side accounts and review complete account details before updating status."
-              : "Review submitted accounts, manage approval status, and inspect details before making a decision."
+              ? t("account.admin_mode_desc", "Manage internal admin-side accounts and review complete account details before updating status.")
+              : t("account.approval_mode_desc", "Review submitted accounts, manage approval status, and inspect details before making a decision.")
           }
           action={
             <div className="flex flex-wrap gap-3">
@@ -282,22 +285,22 @@ export default function AccountApprovalPage({
                 onClick={fetchUsers}
                 className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700 dark:border-slate-700 dark:text-slate-200 dark:hover:border-teal-300 dark:hover:bg-teal-300/10 dark:hover:text-teal-100"
               >
-                Refresh Data
+                {t("account.refresh_data", "Refresh Data")}
               </button>
             </div>
           }
         />
 
         <div className={`grid gap-4 md:grid-cols-2 ${requestedRole === "driver" ? "xl:grid-cols-6" : "xl:grid-cols-4"}`}>
-          <ApprovalMetricCard label="Total Requests" value={summary.total} helper="All approval records for this role" icon="users" tone="teal" />
-          <ApprovalMetricCard label="Draft" value={summary.draft} helper="Still incomplete or not submitted" icon="file" tone="slate" />
-          <ApprovalMetricCard label="Submitted" value={summary.submitted} helper="Waiting for review decision" icon="clock" tone="amber" />
+          <ApprovalMetricCard label={t("account.total_requests", "Total Requests")} value={summary.total} helper={t("account.total_requests_desc", "All approval records for this role")} icon="users" tone="teal" />
+          <ApprovalMetricCard label={t("status.draft", "Draft")} value={summary.draft} helper={t("account.draft_desc", "Still incomplete or not submitted")} icon="file" tone="slate" />
+          <ApprovalMetricCard label={t("status.submitted", "Submitted")} value={summary.submitted} helper={t("account.submitted_desc", "Waiting for review decision")} icon="clock" tone="amber" />
           {requestedRole === "driver" ? (
-            <ApprovalMetricCard label="Send Back" value={summary.sendBack} helper="Returned for driver revision" icon="shield" tone="amber" />
+            <ApprovalMetricCard label={t("status.send_back", "Send Back")} value={summary.sendBack} helper={t("account.send_back_desc", "Returned for driver revision")} icon="shield" tone="amber" />
           ) : null}
-          <ApprovalMetricCard label="Approved" value={summary.approved} helper="Already approved accounts" icon="check" tone="emerald" />
+          <ApprovalMetricCard label={t("status.approved", "Approved")} value={summary.approved} helper={t("account.approved_desc", "Already approved accounts")} icon="check" tone="emerald" />
           {requestedRole === "driver" ? (
-            <ApprovalMetricCard label="On Hold" value={summary.onHold} helper="Paused for admin follow-up" icon="shield" tone="violet" />
+            <ApprovalMetricCard label={t("status.on_hold", "On Hold")} value={summary.onHold} helper={t("account.on_hold_desc", "Paused for admin follow-up")} icon="shield" tone="violet" />
           ) : null}
         </div>
 
@@ -307,7 +310,7 @@ export default function AccountApprovalPage({
               <label className="relative flex-1">
                 <Input
                   type="search"
-                  placeholder="Search"
+                  placeholder={t("common.search", "Search")}
                   value={filters.search}
                   onChange={(e) => handleFilterChange("search", e.target.value)}
                   className="w-full rounded-[28px] border-slate-200 bg-slate-50 py-4 pl-6 pr-16 text-base text-slate-700 placeholder:text-slate-400 focus:border-teal-500 focus:ring-4 focus:ring-teal-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-teal-300 dark:focus:ring-teal-300/10"
@@ -321,7 +324,7 @@ export default function AccountApprovalPage({
                 type="button"
                 onClick={openFilterPanel}
                 aria-expanded={isFilterOpen}
-                aria-label="Filters"
+                aria-label={t("common.filters", "Filters")}
                 className="relative inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-teal-500 text-white shadow-sm transition hover:bg-teal-400"
               >
                 <DashboardIcon name="filter" className="h-5 w-5" />
@@ -341,13 +344,12 @@ export default function AccountApprovalPage({
                   className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-teal-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-700"
                 >
                   <DashboardIcon name="plus" className="h-4 w-4" />
-                  Add {roleLabel}
+                  {t("account.add_role", "Add {role}", { role: roleLabel })}
                 </button>
               ) : null}
 
               <div className="text-sm text-slate-500 dark:text-slate-400 sm:text-right">
-                Showing <span className="font-semibold text-slate-700 dark:text-slate-200">{filteredUsers.length}</span> of{" "}
-                <span className="font-semibold text-slate-700 dark:text-slate-200">{users.length}</span> rows
+                {t("account.showing_rows", "Showing {shown} of {total} rows", { shown: filteredUsers.length, total: users.length })}
               </div>
             </div>
           </div>
@@ -360,17 +362,17 @@ export default function AccountApprovalPage({
             <table className="min-w-[1140px] w-full text-left">
               <thead className="sticky top-0 z-30 bg-slate-50 text-sm text-slate-500 shadow-[inset_0_-1px_0_0_rgb(226,232,240)] dark:bg-slate-950 dark:text-slate-400 dark:shadow-[inset_0_-1px_0_0_rgba(148,163,184,0.22)]">
                 <tr>
-                  <th className="px-5 py-4 font-semibold">Name</th>
-                  <th className="px-5 py-4 font-semibold">{requestedRole === "driver" ? "Driver ID" : "ID"}</th>
-                  <th className="px-5 py-4 font-semibold">Username</th>
-                  <th className="px-5 py-4 font-semibold">Email</th>
-                  <th className="px-5 py-4 font-semibold">Phone</th>
-                  <th className="px-5 py-4 font-semibold">Site</th>
-                  <th className="px-5 py-4 font-semibold">Role</th>
-                  <th className="px-5 py-4 font-semibold">Created At</th>
-                  <th className="px-5 py-4 font-semibold">Status</th>
+                  <th className="px-5 py-4 font-semibold">{t("common.name", "Name")}</th>
+                  <th className="px-5 py-4 font-semibold">{requestedRole === "driver" ? t("account.driver_id", "Driver ID") : "ID"}</th>
+                  <th className="px-5 py-4 font-semibold">{t("common.username", "Username")}</th>
+                  <th className="px-5 py-4 font-semibold">{t("common.email", "Email")}</th>
+                  <th className="px-5 py-4 font-semibold">{t("common.phone", "Phone")}</th>
+                  <th className="px-5 py-4 font-semibold">{t("common.site", "Site")}</th>
+                  <th className="px-5 py-4 font-semibold">{t("common.role", "Role")}</th>
+                  <th className="px-5 py-4 font-semibold">{t("common.created_at", "Created At")}</th>
+                  <th className="px-5 py-4 font-semibold">{t("common.status", "Status")}</th>
                   <th className="sticky right-0 top-0 z-40 border-l border-slate-200 bg-slate-50 px-5 py-4 font-semibold shadow-[-8px_0_16px_-12px_rgba(15,23,42,0.2)] dark:border-slate-800 dark:bg-slate-950 dark:shadow-[-8px_0_16px_-12px_rgba(0,0,0,0.6)]">
-                    Action
+                    {t("common.action", "Action")}
                   </th>
                 </tr>
               </thead>
@@ -379,7 +381,7 @@ export default function AccountApprovalPage({
                 {loading && (
                   <tr>
                     <td colSpan="10" className="px-5 py-12 text-center text-slate-500 dark:text-slate-500">
-                      Loading account requests...
+                      {t("account.loading_requests", "Loading account requests...")}
                     </td>
                   </tr>
                 )}
@@ -387,7 +389,7 @@ export default function AccountApprovalPage({
                 {!loading && filteredUsers.length === 0 && (
                   <tr>
                     <td colSpan="10" className="px-5 py-12 text-center text-slate-500 dark:text-slate-500">
-                      No account data found for this filter.
+                      {t("account.no_data", "No account data found for this filter.")}
                     </td>
                   </tr>
                 )}
@@ -399,7 +401,7 @@ export default function AccountApprovalPage({
                         {user.full_name || "-"}
                       </td>
                       <td className={requestedRole === "driver" ? "px-5 py-4 font-semibold text-slate-950 dark:text-slate-50" : "px-5 py-4 text-xs text-slate-500"}>
-                        {requestedRole === "driver" ? getDriverDisplayId(user) : user.id || "-"}
+                        {requestedRole === "driver" ? getDriverDisplayId(user, t) : user.id || "-"}
                       </td>
                       <td className="px-5 py-4">{user.username || "-"}</td>
                       <td className="px-5 py-4">{user.email || "-"}</td>
@@ -408,7 +410,7 @@ export default function AccountApprovalPage({
                       <td className="px-5 py-4 capitalize">{user.role || user.requested_role || "-"}</td>
                       <td className="px-5 py-4">
                         {user.created_at
-                          ? new Date(user.created_at).toLocaleDateString("id-ID")
+                          ? new Date(user.created_at).toLocaleDateString(language === "id" ? "id-ID" : "en-GB")
                           : "-"}
                       </td>
                       <td className="px-5 py-4">
@@ -421,7 +423,7 @@ export default function AccountApprovalPage({
                             onClick={() => handleOpenDetail(user.id)}
                             className="rounded-lg border border-teal-200 px-3 py-2 text-sm font-medium text-teal-700 transition hover:bg-teal-50 dark:border-teal-300/70 dark:text-teal-100 dark:hover:bg-teal-300/10"
                           >
-                            View Detail
+                            {t("common.view_detail", "View Detail")}
                           </button>
                           {requestedRole !== "driver" ? (
                             <AccountActionMenu
@@ -461,16 +463,16 @@ export default function AccountApprovalPage({
               <div className="sticky top-0 z-10 border-b border-slate-200 bg-white px-6 py-5 dark:border-slate-800 dark:bg-slate-950">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h2 className="text-2xl font-semibold text-slate-900 dark:text-slate-50">Filters</h2>
+                    <h2 className="text-2xl font-semibold text-slate-900 dark:text-slate-50">{t("common.filters", "Filters")}</h2>
                     <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                      Narrow the approval list by date and status.
+                      {t("account.filters_desc", "Narrow the approval list by date and status.")}
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setIsFilterOpen(false)}
                     className="inline-flex h-12 w-11 items-center justify-center rounded-2xl border border-slate-200 text-teal-600 transition hover:border-teal-300 hover:bg-teal-50 dark:border-slate-700 dark:text-teal-200 dark:hover:border-teal-300 dark:hover:bg-teal-300/10"
-                    aria-label="Close filters"
+                    aria-label={t("account.close_filters", "Close filters")}
                   >
                     <DashboardIcon name="x" className="h-5 w-5" />
                   </button>
@@ -480,7 +482,7 @@ export default function AccountApprovalPage({
               <div className="flex-1 space-y-6 overflow-y-auto px-6 py-6">
                 <div className="space-y-2">
                   <label className="text-sm font-semibold text-slate-700 dark:text-slate-200">
-                    Created Date
+                    {t("account.created_date", "Created Date")}
                   </label>
                   <DatePicker
                     value={draftFilters.created_at}
@@ -496,7 +498,7 @@ export default function AccountApprovalPage({
 
                 <div className="space-y-2">
                   <label className="text-sm font-semibold text-slate-700 dark:text-slate-200">
-                    Status
+                    {t("common.status", "Status")}
                   </label>
                   <Select
                     value={draftFilters.status}
@@ -510,7 +512,7 @@ export default function AccountApprovalPage({
                   >
                     {STATUS_FILTERS.map((item) => (
                       <option key={item.value} value={item.value}>
-                        {item.label}
+                        {item.value === "all" ? t("status.all", item.label) : t(`status.${item.value}`, item.label)}
                       </option>
                     ))}
                   </Select>
@@ -523,14 +525,14 @@ export default function AccountApprovalPage({
                   onClick={resetFilters}
                   className="rounded-[20px] border border-slate-200 px-5 py-4 text-base font-semibold text-slate-700 transition hover:border-slate-400 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:border-slate-500 dark:hover:bg-slate-900"
                 >
-                  Reset
+                  {t("common.reset", "Reset")}
                 </button>
                 <button
                   type="button"
                   onClick={applyFilters}
                   className="rounded-[20px] bg-teal-600 px-5 py-4 text-base font-semibold text-white transition hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400"
                 >
-                  Apply
+                  {t("common.apply", "Apply")}
                 </button>
               </div>
             </div>

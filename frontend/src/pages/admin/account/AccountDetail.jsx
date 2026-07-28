@@ -15,6 +15,7 @@ import {
 } from "../../../lib/adminApi"
 import { getEffectiveRole } from "../../../utils/authFlow"
 import { getPendingDocumentDefinitions } from "../../../utils/pendingAccess"
+import { usePreferences } from "../../../hooks/usePreferences"
 
 const DRIVER_VEHICLE_PROFILE_FIELDS = [
   "plate",
@@ -25,6 +26,7 @@ const DRIVER_VEHICLE_PROFILE_FIELDS = [
 ]
 
 function StatusBadge({ status }) {
+  const { t } = usePreferences()
   const styles = {
     draft: "bg-amber-100 text-amber-700",
     submitted: "bg-sky-100 text-sky-700",
@@ -40,7 +42,7 @@ function StatusBadge({ status }) {
         styles[status] || "bg-gray-100 text-gray-600"
       }`}
     >
-      {status ? String(status).replace(/_/g, " ") : "-"}
+      {status ? t(`status.${status}`, String(status).replace(/_/g, " ")) : "-"}
     </span>
   )
 }
@@ -83,6 +85,8 @@ export default function AccountDetail({
   backPathBase = "/admin/account",
 }) {
   const { user } = useAuth()
+  const { t, language } = usePreferences()
+  const locale = language === "id" ? "id-ID" : "en-GB"
   const currentRole = getEffectiveRole(user)
   const navigate = useNavigate()
   const { role, id } = useParams()
@@ -100,16 +104,16 @@ export default function AccountDetail({
     }
     if (role === "vendor") {
       return [
-        { label: "Business License", column: "license_url", folder: "vendor" },
-        { label: "Environmental Permit", column: "env_url", folder: "vendor" },
-        { label: "Safety Certification", column: "safety_url", folder: "vendor" },
+        { label: t("account.business_license", "Business License"), column: "license_url", folder: "vendor" },
+        { label: t("account.environmental_permit", "Environmental Permit"), column: "env_url", folder: "vendor" },
+        { label: t("account.safety_certification", "Safety Certification"), column: "safety_url", folder: "vendor" },
       ]
     }
     if (role === "procurement_staff") {
-      return [{ label: "Employee ID", column: "employee_card_url", folder: "procurement" }]
+      return [{ label: t("account.employee_id", "Employee ID"), column: "employee_card_url", folder: "procurement" }]
     }
     return []
-  }, [role])
+  }, [role, t])
 
   const fetchProfile = useCallback(async () => {
     setLoading(true)
@@ -188,7 +192,7 @@ export default function AccountDetail({
       await fetchProfile()
       setFeedback({
         tone: "success",
-        message: "Driver profile detail has been updated successfully.",
+        message: t("account.profile_updated", "Account profile detail has been updated successfully."),
       })
     } catch (err) {
       setError(err.message)
@@ -208,15 +212,15 @@ export default function AccountDetail({
       await fetchProfile()
 
       const actionMessages = {
-        accept: "Driver account approved successfully.",
-        send_back: "Driver account has been sent back with a revision note.",
-        reject: "Driver account has been rejected and the message has been saved.",
-        hold: "Driver account has been placed on hold and the message has been saved.",
+        accept: t("account.driver_approved", "Driver account approved successfully."),
+        send_back: t("account.driver_sent_back", "Driver account has been sent back with a revision note."),
+        reject: t("account.driver_rejected", "Driver account has been rejected and the message has been saved."),
+        hold: t("account.driver_on_hold", "Driver account has been placed on hold and the message has been saved."),
       }
 
       setFeedback({
         tone: payload.action === "accept" ? "success" : "info",
-        message: actionMessages[payload.action] || "Driver review action applied successfully.",
+        message: actionMessages[payload.action] || t("account.action_success", "Driver review action applied successfully."),
       })
     } catch (err) {
       setError(err.message)
@@ -243,25 +247,25 @@ export default function AccountDetail({
 
     setFeedback({
       tone: "error",
-      message: "Failed to open document.",
+      message: t("account.open_document_failed", "Failed to open document."),
     })
   }
 
   const commonFields = [
-    { key: "id", label: "User ID", readOnly: true },
-    { key: "username", label: "Username" },
-    { key: "full_name", label: "Full Name" },
-    { key: "email", label: "Email" },
-    { key: "phone", label: "Phone Number" },
-    { key: "site", label: "Site" },
-    { key: "date_of_birth", label: "Date of Birth" },
-    { key: "address", label: "Address" },
-    { key: "address_province", label: "Province" },
-    { key: "address_city_regency", label: "City / Regency" },
-    { key: "address_district", label: "District" },
-    { key: "address_detail", label: "Address Detail" },
-    { key: "emergency_contact_name", label: "Emergency Contact Name" },
-    { key: "emergency_contact_phone", label: "Emergency Contact Phone" },
+    { key: "id", label: t("account.user_id", "User ID"), readOnly: true },
+    { key: "username", label: t("common.username", "Username") },
+    { key: "full_name", label: t("common.full_name", "Full Name") },
+    { key: "email", label: t("common.email", "Email") },
+    { key: "phone", label: t("common.phone_number", "Phone Number") },
+    { key: "site", label: t("common.site", "Site") },
+    { key: "date_of_birth", label: t("account.date_of_birth", "Date of Birth") },
+    { key: "address", label: t("common.address", "Address") },
+    { key: "address_province", label: t("account.province", "Province") },
+    { key: "address_city_regency", label: t("account.city_regency", "City / Regency") },
+    { key: "address_district", label: t("account.district", "District") },
+    { key: "address_detail", label: t("account.address_detail", "Address Detail") },
+    { key: "emergency_contact_name", label: t("account.emergency_name", "Emergency Contact Name") },
+    { key: "emergency_contact_phone", label: t("account.emergency_phone", "Emergency Contact Phone") },
   ]
 
   const extraFields =
@@ -269,10 +273,10 @@ export default function AccountDetail({
       ? []
       : role === "vendor"
       ? [
-          { key: "company_name", label: "Company Name" },
+          { key: "company_name", label: t("vendor.profile.company_name", "Company Name") },
           { key: "nib", label: "NIB" },
-          { key: "fleet_size", label: "Fleet Size" },
-          { key: "capacity", label: "Capacity" },
+          { key: "fleet_size", label: t("account.fleet_size", "Fleet Size") },
+          { key: "capacity", label: t("common.capacity", "Capacity") },
         ]
       : []
 
@@ -289,49 +293,49 @@ export default function AccountDetail({
 
     const items = [
       {
-        title: "Account created",
+        title: t("account.created", "Account created"),
         time: profile.created_at,
-        description: "Akun berhasil dibuat dan masuk ke proses onboarding.",
+        description: t("account.created_desc", "The account was created and entered the onboarding process."),
       },
     ]
 
     if (documents.some((document) => profile?.[document.column])) {
       items.push({
-        title: "Documents uploaded",
+        title: t("account.documents_uploaded", "Documents uploaded"),
         time: profile.reviewed_at || profile.created_at,
-        description: "Dokumen akun telah tersedia untuk diverifikasi oleh admin.",
+        description: t("account.documents_uploaded_desc", "Account documents are available for admin verification."),
       })
     }
 
     if (profile.reviewed_at) {
       const reviewerName = getReviewerDisplayName(profile)
       items.push({
-        title: `Review status: ${String(profile.status || "-").replace("_", " ")}`,
+        title: t("account.review_status", "Review status: {status}", { status: t(`status.${profile.status}`, String(profile.status || "-").replace("_", " ")) }),
         time: profile.reviewed_at,
-        description: profile.review_note || `${reviewerName} made the latest decision for this account.`,
+        description: profile.review_note || t("account.latest_decision_by", "{reviewer} made the latest decision for this account.", { reviewer: reviewerName }),
       })
     }
 
     return items
-  }, [documents, profile])
+  }, [documents, profile, t])
 
   const infoCards = [
     {
-      label: "Requested Role",
+      label: t("account.requested_role", "Requested Role"),
       value: profile?.requested_role || profile?.role || "-",
     },
     {
-      label: "Current Status",
+      label: t("account.current_status", "Current Status"),
       value: profile?.status || "-",
       badge: true,
     },
     {
-      label: "Site",
+      label: t("common.site", "Site"),
       value: profile?.site || "-",
     },
     {
-      label: "Documents",
-      value: `${documentStats.uploaded}/${documentStats.total} uploaded`,
+      label: t("common.documents", "Documents"),
+      value: t("account.uploaded_count", "{uploaded}/{total} uploaded", { uploaded: documentStats.uploaded, total: documentStats.total }),
     },
   ]
 
@@ -343,7 +347,7 @@ export default function AccountDetail({
       <div>
         {loading ? (
           <div className="mt-8 rounded-2xl bg-white p-10 text-center text-gray-400 shadow-sm ring-1 ring-gray-100">
-            Loading account detail...
+            {t("account.loading_detail", "Loading account detail...")}
           </div>
         ) : role === "driver" ? (
           <div className="space-y-6">
@@ -378,20 +382,20 @@ export default function AccountDetail({
                   onClick={() => navigate(`${backPathBase}/${role}`)}
                   className="text-sm text-teal-600 hover:underline"
                 >
-                  ← Back to {role} accounts
+                  ← {t("account.back_to_accounts", "Back to {role} accounts", { role: t(`role.${role}`, role) })}
                 </button>
                 <h1 className="mt-3 text-3xl font-semibold text-gray-900">
-                  Account Detail
+                  {t("account.detail", "Account Detail")}
                 </h1>
                 <p className="mt-1 text-sm text-gray-500">
-                  Review documents, inspect profile data, and update the account when needed.
+                  {t("account.detail_desc", "Review documents, inspect profile data, and update the account when needed.")}
                 </p>
               </div>
 
               <div className="flex items-center gap-3">
                 <div className="w-36">
                   <Button onClick={handleSave} loading={saving}>
-                    Save Changes
+                    {t("common.save_changes", "Save Changes")}
                   </Button>
                 </div>
                 <AccountActionMenu
@@ -431,11 +435,11 @@ export default function AccountDetail({
             <div className="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
               <div className="space-y-6">
                 <div className="rounded-3xl bg-gradient-to-r from-teal-700 to-[#2A7C88] p-6 text-white shadow-sm">
-                  <p className="text-sm text-white/70">Profile Summary</p>
+                  <p className="text-sm text-white/70">{t("account.profile_summary", "Profile Summary")}</p>
                   <div className="mt-4 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
                     <div>
                       <h2 className="text-2xl font-semibold">
-                        {profile?.full_name || profile?.username || "Unnamed User"}
+                        {profile?.full_name || profile?.username || t("account.unnamed_user", "Unnamed User")}
                       </h2>
                       <p className="mt-1 text-sm text-white/80">
                         @{profile?.username || "-"} - {(profile?.requested_role || profile?.role || "-").replace("_", " ")}
@@ -443,17 +447,17 @@ export default function AccountDetail({
                     </div>
 
                     <div className="grid gap-3 text-sm text-white/85 md:grid-cols-2">
-                      <p>Email: {profile?.email || "-"}</p>
-                      <p>Phone: {profile?.phone || "-"}</p>
-                      <p>Site: {profile?.site || "-"}</p>
-                      <p>User ID: {profile?.id || "-"}</p>
+                      <p>{t("common.email", "Email")}: {profile?.email || "-"}</p>
+                      <p>{t("common.phone", "Phone")}: {profile?.phone || "-"}</p>
+                      <p>{t("common.site", "Site")}: {profile?.site || "-"}</p>
+                      <p>{t("account.user_id", "User ID")}: {profile?.id || "-"}</p>
                     </div>
                   </div>
                 </div>
 
                 <div className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-gray-100">
                   <h2 className="text-xl font-semibold text-gray-900">
-                    Account Information
+                    {t("account.information", "Account Information")}
                   </h2>
 
                   <div className="mt-6 grid gap-4 md:grid-cols-2">
@@ -478,42 +482,42 @@ export default function AccountDetail({
                 <div className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-gray-100">
                   <div className="flex items-center justify-between gap-4">
                     <h2 className="text-xl font-semibold text-gray-900">
-                      Review Summary
+                      {t("account.review_summary", "Review Summary")}
                     </h2>
                     <StatusBadge status={profile?.status} />
                   </div>
 
                   <div className="mt-4 grid gap-4 sm:grid-cols-2">
                     <div>
-                      <p className="text-sm text-gray-500">Current Role</p>
+                      <p className="text-sm text-gray-500">{t("account.current_role", "Current Role")}</p>
                       <p className="mt-1 font-semibold capitalize text-gray-900">
                         {profile?.role || profile?.requested_role || "-"}
                       </p>
                     </div>
                     <div>
-                      <p className="text-sm text-gray-500">Reviewed By</p>
+                      <p className="text-sm text-gray-500">{t("account.reviewed_by", "Reviewed By")}</p>
                       <p className="mt-1 text-sm text-gray-700">
                         {getReviewerDisplayName(profile)}
                       </p>
                     </div>
                     <div>
-                      <p className="text-sm text-gray-500">Created At</p>
+                      <p className="text-sm text-gray-500">{t("common.created_at", "Created At")}</p>
                       <p className="mt-1 text-sm text-gray-700">
                         {profile?.created_at
-                          ? new Date(profile.created_at).toLocaleString("id-ID")
+                          ? new Date(profile.created_at).toLocaleString(locale)
                           : "-"}
                       </p>
                     </div>
                     <div>
-                      <p className="text-sm text-gray-500">Reviewed At</p>
+                      <p className="text-sm text-gray-500">{t("account.reviewed_at", "Reviewed At")}</p>
                       <p className="mt-1 text-sm text-gray-700">
                         {profile?.reviewed_at
-                          ? new Date(profile.reviewed_at).toLocaleString("id-ID")
+                          ? new Date(profile.reviewed_at).toLocaleString(locale)
                           : "-"}
                       </p>
                     </div>
                     <div className="sm:col-span-2">
-                      <p className="text-sm text-gray-500">Review Note</p>
+                      <p className="text-sm text-gray-500">{t("account.review_note", "Review Note")}</p>
                       <p className="mt-1 text-sm text-gray-700">
                         {profile?.review_note || "-"}
                       </p>
@@ -524,17 +528,17 @@ export default function AccountDetail({
                 <div className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-gray-100">
                   <div className="flex items-center justify-between gap-4">
                     <h2 className="text-xl font-semibold text-gray-900">
-                      Documents
+                      {t("common.documents", "Documents")}
                     </h2>
                     <span className="rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-700">
-                      {documentStats.uploaded}/{documentStats.total} ready
+                      {t("account.ready_count", "{uploaded}/{total} ready", { uploaded: documentStats.uploaded, total: documentStats.total })}
                     </span>
                   </div>
 
                   <div className="mt-4 grid gap-4">
                     {documents.length === 0 && (
                       <p className="text-sm text-gray-400">
-                        No document is configured for this account type.
+                        {t("account.no_documents_configured", "No document is configured for this account type.")}
                       </p>
                     )}
 
@@ -550,10 +554,10 @@ export default function AccountDetail({
                             <div>
                               <p className="font-medium text-gray-800">{document.label}</p>
                               <p className="text-xs text-gray-400">
-                                {value || "Document not uploaded"}
+                                {value || t("account.document_not_uploaded", "Document not uploaded")}
                               </p>
                               <p className="mt-2 inline-flex rounded-full bg-white px-2.5 py-1 text-xs font-medium text-gray-600 ring-1 ring-gray-100">
-                                {value ? "Uploaded" : "Pending"}
+                                {value ? t("status.uploaded", "Uploaded") : t("status.pending", "Pending")}
                               </p>
                             </div>
 
@@ -567,12 +571,12 @@ export default function AccountDetail({
                                   : "bg-gray-200 text-gray-400 cursor-not-allowed"
                               }`}
                             >
-                              View Document
+                              {t("common.view_document", "View Document")}
                             </button>
                           </div>
 
                           <div className="mt-4 rounded-xl bg-white p-3 text-sm text-gray-600 ring-1 ring-gray-100">
-                            Check if the document is clear, complete, and matches the account role requirements before taking action.
+                            {t("account.document_check_desc", "Check if the document is clear, complete, and matches the account role requirements before taking action.")}
                           </div>
                         </div>
                       )
@@ -582,7 +586,7 @@ export default function AccountDetail({
 
                 <div className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-gray-100">
                   <h2 className="text-xl font-semibold text-gray-900">
-                    Review Timeline
+                    {t("account.review_timeline", "Review Timeline")}
                   </h2>
 
                   <div className="mt-5 space-y-4">
@@ -598,7 +602,7 @@ export default function AccountDetail({
                         <div className="pb-3">
                           <p className="font-medium text-gray-900">{item.title}</p>
                           <p className="mt-1 text-xs text-gray-400">
-                            {item.time ? new Date(item.time).toLocaleString("id-ID") : "-"}
+                            {item.time ? new Date(item.time).toLocaleString(locale) : "-"}
                           </p>
                           <p className="mt-2 text-sm text-gray-600">{item.description}</p>
                         </div>
@@ -609,37 +613,37 @@ export default function AccountDetail({
 
                 <div className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-gray-100">
                   <h2 className="text-xl font-semibold text-gray-900">
-                    Admin Activity
+                    {t("account.admin_activity", "Admin Activity")}
                   </h2>
 
                   <div className="mt-4 space-y-3">
                     <div className="rounded-2xl border border-gray-100 bg-gray-50 p-4">
                       <p className="text-sm font-medium text-gray-900">
-                        Latest decision
+                        {t("account.latest_decision", "Latest decision")}
                       </p>
                       <p className="mt-1 text-sm text-gray-600">
-                        Status akun saat ini adalah <span className="font-medium capitalize">{String(profile?.status || "-").replace("_", " ")}</span>.
+                        {t("account.current_status_sentence", "The current account status is {status}.", { status: t(`status.${profile?.status}`, String(profile?.status || "-").replace("_", " ")) })}
                       </p>
                     </div>
 
                     <div className="rounded-2xl border border-gray-100 bg-gray-50 p-4">
                       <p className="text-sm font-medium text-gray-900">
-                        Admin note
+                        {t("account.admin_note", "Admin note")}
                       </p>
                       <p className="mt-1 text-sm text-gray-600">
-                        {profile?.review_note || "Belum ada catatan review dari admin."}
+                        {profile?.review_note || t("account.no_admin_note", "No admin review note yet.")}
                       </p>
                     </div>
 
                     <div className="rounded-2xl border border-gray-100 bg-gray-50 p-4">
                       <p className="text-sm font-medium text-gray-900">
-                        Last updated by admin
+                        {t("account.last_updated_admin", "Last updated by admin")}
                       </p>
                       <p className="mt-1 text-sm text-gray-600">
                         {getReviewerDisplayName(profile)} -{" "}
                         {profile?.reviewed_at
-                          ? new Date(profile.reviewed_at).toLocaleString("id-ID")
-                          : "Belum direview"}
+                          ? new Date(profile.reviewed_at).toLocaleString(locale)
+                          : t("account.not_reviewed", "Not reviewed yet")}
                       </p>
                     </div>
                   </div>

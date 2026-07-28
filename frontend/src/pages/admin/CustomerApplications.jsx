@@ -27,9 +27,9 @@ const PACKAGE_LABELS = {
   bucket_5: "Organic 100L",
 }
 
-function formatMoney(value) {
+function formatMoney(value, locale) {
   const numeric = Number(value || 0)
-  return `Rp ${new Intl.NumberFormat("id-ID").format(numeric)}`
+  return `Rp ${new Intl.NumberFormat(locale).format(numeric)}`
 }
 
 function formatDateTime(value, locale) {
@@ -45,9 +45,9 @@ function formatDateTime(value, locale) {
   })
 }
 
-function formatStatus(value) {
+function formatStatus(value, t) {
   if (!value) return "-"
-  return String(value).replaceAll("_", " ")
+  return t(`status.${value}`, String(value).replaceAll("_", " "))
 }
 
 function statusTone(value) {
@@ -58,6 +58,7 @@ function statusTone(value) {
 }
 
 function StatusBadge({ value }) {
+  const { t } = usePreferences()
   const tone = statusTone(value)
   const toneClass = {
     emerald: "bg-emerald-100 text-emerald-700 dark:bg-emerald-400/14 dark:text-emerald-200",
@@ -68,7 +69,7 @@ function StatusBadge({ value }) {
 
   return (
     <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold capitalize ${toneClass[tone]}`}>
-      {formatStatus(value)}
+      {formatStatus(value, t)}
     </span>
   )
 }
@@ -142,11 +143,11 @@ export default function CustomerApplications() {
       setRows(data)
       setSelectedId((current) => current || data[0]?.id || null)
     } catch (err) {
-      setError(err?.response?.data?.detail || err.message || "Failed to load customer applications.")
+      setError(err.message || t("customer_applications.load_failed", "Failed to load customer applications."))
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [t])
 
   useEffect(() => {
     loadRows()
@@ -243,7 +244,7 @@ export default function CustomerApplications() {
       setActionMessage(successMessage)
       await loadRows()
     } catch (err) {
-      setError(err?.response?.data?.detail || err.message || "Failed to run admin action.")
+      setError(err.message || t("customer_applications.action_failed", "Failed to run admin action."))
     } finally {
       setActionLoading("")
     }
@@ -256,18 +257,18 @@ export default function CustomerApplications() {
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div>
               <p className="text-sm font-semibold uppercase tracking-[0.24em] text-teal-600 dark:text-teal-200">
-                Customer Intake
+                {t("customer_applications.eyebrow", "Customer Intake")}
               </p>
               <h1 className="mt-2 text-3xl font-semibold text-slate-900 dark:text-white">
-                Customer Applications
+                {t("customer_applications.title", "Customer Applications")}
               </h1>
               <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500 dark:text-slate-400">
-                Review paid customers, pickup node creation, and schedule readiness before the data flows into Pickup Data.
+                {t("customer_applications.subtitle", "Review paid customers, pickup node creation, and schedule readiness before the data flows into Pickup Data.")}
               </p>
             </div>
             <div className="w-36">
               <Button onClick={loadRows} loading={loading}>
-                Refresh
+                {t("common.refresh", "Refresh")}
               </Button>
             </div>
           </div>
@@ -276,10 +277,10 @@ export default function CustomerApplications() {
         <ErrorAlert message={error} onRefresh={loadRows} />
 
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          <StatCard label="Paid Customers" value={stats.paid} hint="Ready for active pickup schedule generation." />
-          <StatCard label="Pending Payment" value={stats.pending} hint="Waiting invoice payment or manual review." />
-          <StatCard label="Active Plans" value={stats.active} hint="Subscription has been activated." />
-          <StatCard label="Needs Review" value={stats.needsReview} hint="Operational team must check before pickup master data is created." />
+          <StatCard label={t("customer_applications.paid_customers", "Paid Customers")} value={stats.paid} hint={t("customer_applications.paid_customers_hint", "Ready for active pickup schedule generation.")} />
+          <StatCard label={t("customer_applications.pending_payment", "Pending Payment")} value={stats.pending} hint={t("customer_applications.pending_payment_hint", "Waiting invoice payment or manual review.")} />
+          <StatCard label={t("customer_applications.active_plans", "Active Plans")} value={stats.active} hint={t("customer_applications.active_plans_hint", "Subscription has been activated.")} />
+          <StatCard label={t("customer_applications.needs_review", "Needs Review")} value={stats.needsReview} hint={t("customer_applications.needs_review_hint", "Operational team must check before pickup master data is created.")} />
         </div>
 
         <div className="rounded-[26px] bg-white p-5 shadow-sm ring-1 ring-slate-200/80 dark:bg-slate-950 dark:ring-white/10">
@@ -287,7 +288,7 @@ export default function CustomerApplications() {
             <Input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search customer, email, application code, pickup node, or area"
+              placeholder={t("customer_applications.search_placeholder", "Search customer, email, application code, pickup node, or area")}
               className="rounded-2xl border-slate-200 text-sm"
             />
             <Select
@@ -295,20 +296,20 @@ export default function CustomerApplications() {
               onChange={(event) => setPaymentFilter(event.target.value)}
               className="rounded-2xl border-slate-200 text-sm"
             >
-              <option value="all">All payments</option>
-              <option value="paid">Paid</option>
-              <option value="unpaid">Unpaid</option>
-              <option value="pending_confirmation">Pending confirmation</option>
+              <option value="all">{t("customer_applications.all_payments", "All payments")}</option>
+              <option value="paid">{t("status.paid", "Paid")}</option>
+              <option value="unpaid">{t("status.unpaid", "Unpaid")}</option>
+              <option value="pending_confirmation">{t("status.pending_confirmation", "Pending confirmation")}</option>
             </Select>
             <Select
               value={subscriptionFilter}
               onChange={(event) => setSubscriptionFilter(event.target.value)}
               className="rounded-2xl border-slate-200 text-sm"
             >
-              <option value="all">All subscriptions</option>
-              <option value="active">Active</option>
-              <option value="pending_payment">Pending payment</option>
-              <option value="pending_application">Pending application</option>
+              <option value="all">{t("customer_applications.all_subscriptions", "All subscriptions")}</option>
+              <option value="active">{t("status.active", "Active")}</option>
+              <option value="pending_payment">{t("status.pending_payment", "Pending payment")}</option>
+              <option value="pending_application">{t("status.pending_application", "Pending application")}</option>
             </Select>
           </div>
         </div>
@@ -316,9 +317,9 @@ export default function CustomerApplications() {
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(360px,0.7fr)]">
           <div className="rounded-[26px] bg-white shadow-sm ring-1 ring-slate-200/80 dark:bg-slate-950 dark:ring-white/10">
             <div className="border-b border-slate-100 px-5 py-4 dark:border-white/10">
-              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Application Queue</h2>
+              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">{t("customer_applications.queue", "Application Queue")}</h2>
               <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                {filteredRows.length} of {rows.length} records shown.
+                {t("customer_applications.records_shown", "{shown} of {total} records shown.", { shown: filteredRows.length, total: rows.length })}
               </p>
             </div>
 
@@ -330,11 +331,11 @@ export default function CustomerApplications() {
                   <table className="min-w-full text-left text-sm">
                     <thead className="text-xs uppercase tracking-[0.16em] text-slate-400">
                       <tr>
-                        <th className="px-3 py-3 font-semibold">Customer</th>
-                        <th className="px-3 py-3 font-semibold">Plan</th>
-                        <th className="px-3 py-3 font-semibold">Payment</th>
-                        <th className="px-3 py-3 font-semibold">Schedule</th>
-                        <th className="px-3 py-3 font-semibold">Amount</th>
+                        <th className="px-3 py-3 font-semibold">{t("common.customer", "Customer")}</th>
+                        <th className="px-3 py-3 font-semibold">{t("customer_applications.plan", "Plan")}</th>
+                        <th className="px-3 py-3 font-semibold">{t("customer_applications.payment", "Payment")}</th>
+                        <th className="px-3 py-3 font-semibold">{t("customer_applications.schedule", "Schedule")}</th>
+                        <th className="px-3 py-3 font-semibold">{t("common.amount", "Amount")}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-white/10">
@@ -354,7 +355,7 @@ export default function CustomerApplications() {
                           <td className="px-3 py-4 align-top">
                             <p className="font-semibold text-slate-800 dark:text-slate-100">{packageSummary(row)}</p>
                             <p className="mt-1 text-xs capitalize text-slate-500 dark:text-slate-400">
-                              {formatStatus(row.customer_type)} | {row.service_area || "-"}
+                              {formatStatus(row.customer_type, t)} | {row.service_area || "-"}
                             </p>
                           </td>
                           <td className="px-3 py-4 align-top">
@@ -370,7 +371,7 @@ export default function CustomerApplications() {
                             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{pickupDays(row, t)}</p>
                           </td>
                           <td className="px-3 py-4 align-top font-semibold text-slate-900 dark:text-white">
-                            {formatMoney(row.payment_amount_idr)}
+                            {formatMoney(row.payment_amount_idr, locale)}
                           </td>
                         </tr>
                       ))}
@@ -379,7 +380,7 @@ export default function CustomerApplications() {
                 </div>
               ) : (
                 <div className="rounded-2xl border border-dashed border-slate-200 px-5 py-10 text-center text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
-                  No customer applications match the current filter.
+                  {t("customer_applications.no_match", "No customer applications match the current filter.")}
                 </div>
               )}
             </div>
@@ -392,7 +393,7 @@ export default function CustomerApplications() {
               <div className="space-y-5">
                 <div>
                   <p className="text-sm font-semibold uppercase tracking-[0.18em] text-teal-600 dark:text-teal-200">
-                    Selected Application
+                    {t("customer_applications.selected", "Selected Application")}
                   </p>
                   <h2 className="mt-2 text-2xl font-semibold text-slate-900 dark:text-white">
                     {selectedRow.customer_name || "-"}
@@ -408,7 +409,7 @@ export default function CustomerApplications() {
 
                 <div className="rounded-2xl border border-slate-100 p-4 dark:border-white/10">
                   <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-                    {hasAdminActions ? "Admin Actions" : "Application Status"}
+                    {hasAdminActions ? t("customer_applications.admin_actions", "Admin Actions") : t("customer_applications.application_status", "Application Status")}
                   </h3>
                   {actionMessage ? (
                     <p className="mt-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-200">
@@ -421,32 +422,32 @@ export default function CustomerApplications() {
                         value={actionNote}
                         onChange={(event) => setActionNote(event.target.value)}
                         rows={3}
-                        placeholder="Audit note for approval, rejection, or manual payment"
+                        placeholder={t("customer_applications.audit_note_placeholder", "Audit note for approval, rejection, or manual payment")}
                         className="mt-3 w-full resize-none rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-teal-500 focus:ring-2 focus:ring-teal-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-teal-400/20"
                       />
                       <div className="mt-3 grid gap-2 sm:grid-cols-2">
                         {canApprove ? (
                           <Button
                             onClick={() =>
-                              runAdminAction("approve", approveAdminServiceApplication, "Application approved and prepared for payment.")
+                              runAdminAction("approve", approveAdminServiceApplication, t("customer_applications.approved_message", "Application approved and prepared for payment."))
                             }
                             loading={actionLoading === "approve"}
                             disabled={Boolean(actionLoading)}
                             className="rounded-2xl py-2.5 text-sm"
                           >
-                            Approve
+                            {t("common.approve", "Approve")}
                           </Button>
                         ) : null}
                         {canReject ? (
                           <Button
                             onClick={() =>
-                              runAdminAction("reject", rejectAdminServiceApplication, "Application rejected.")
+                              runAdminAction("reject", rejectAdminServiceApplication, t("customer_applications.rejected_message", "Application rejected."))
                             }
                             loading={actionLoading === "reject"}
                             disabled={Boolean(actionLoading)}
                             className="rounded-2xl bg-rose-600 py-2.5 text-sm hover:bg-rose-700"
                           >
-                            Reject
+                            {t("common.reject", "Reject")}
                           </Button>
                         ) : null}
                         {canConfirmManualPayment ? (
@@ -455,14 +456,14 @@ export default function CustomerApplications() {
                               runAdminAction(
                                 "manual-payment",
                                 confirmAdminServiceApplicationManualPayment,
-                                "Manual payment confirmed and pickup schedule activated."
+                                t("customer_applications.manual_payment_message", "Manual payment confirmed and pickup schedule activated.")
                               )
                             }
                             loading={actionLoading === "manual-payment"}
                             disabled={Boolean(actionLoading)}
                             className="rounded-2xl bg-emerald-600 py-2.5 text-sm hover:bg-emerald-700"
                           >
-                            Confirm Manual Payment
+                            {t("customer_applications.confirm_manual_payment", "Confirm Manual Payment")}
                           </Button>
                         ) : null}
                         {canRetryInvoice ? (
@@ -471,14 +472,14 @@ export default function CustomerApplications() {
                               runAdminAction(
                                 "retry-invoice",
                                 (applicationId) => retryAdminServiceApplicationMayarInvoice(applicationId),
-                                "Mayar invoice recreated."
+                                t("customer_applications.invoice_recreated", "Mayar invoice recreated.")
                               )
                             }
                             loading={actionLoading === "retry-invoice"}
                             disabled={Boolean(actionLoading)}
                             className="rounded-2xl bg-slate-800 py-2.5 text-sm hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600"
                           >
-                            Retry Mayar Invoice
+                            {t("customer_applications.retry_invoice", "Retry Mayar Invoice")}
                           </Button>
                         ) : null}
                       </div>
@@ -486,21 +487,21 @@ export default function CustomerApplications() {
                   ) : (
                     <div className="mt-3 rounded-2xl bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-600 dark:bg-white/6 dark:text-slate-300">
                       {isActivePaidApplication
-                        ? "This application is already paid and active. No admin action is required; continue to pickup schedules or pickup data for operational follow-up."
-                        : "No manual admin action is available for the current application status."}
+                        ? t("customer_applications.active_no_action", "This application is already paid and active. No admin action is required; continue to pickup schedules or pickup data for operational follow-up.")
+                        : t("customer_applications.no_action", "No manual admin action is available for the current application status.")}
                     </div>
                   )}
                 </div>
 
                 <dl className="rounded-2xl border border-slate-100 px-4 dark:border-white/10">
-                  <InfoRow label="Plan" value={packageSummary(selectedRow)} />
-                  <InfoRow label="Duration" value={`${selectedRow.subscription_months || 6} months`} />
-                  <InfoRow label="Amount" value={formatMoney(selectedRow.payment_amount_idr)} />
-                  <InfoRow label="Submitted" value={formatDateTime(selectedRow.submitted_at, locale)} />
-                  <InfoRow label="Paid at" value={formatDateTime(selectedRow.paid_at, locale)} />
-                  <InfoRow label="Pickup node" value={selectedRow.pickup_node?.node_code || "-"} />
-                  <InfoRow label="Pickup days" value={pickupDays(selectedRow, t)} />
-                  <InfoRow label="Active schedules" value={String(selectedRow.pickup_schedule_active_count ?? 0)} />
+                  <InfoRow label={t("customer_applications.plan", "Plan")} value={packageSummary(selectedRow)} />
+                  <InfoRow label={t("customer_applications.duration", "Duration")} value={t("customer_applications.months", "{count} months", { count: selectedRow.subscription_months || 6 })} />
+                  <InfoRow label={t("common.amount", "Amount")} value={formatMoney(selectedRow.payment_amount_idr, locale)} />
+                  <InfoRow label={t("common.submitted", "Submitted")} value={formatDateTime(selectedRow.submitted_at, locale)} />
+                  <InfoRow label={t("customer_applications.paid_at", "Paid at")} value={formatDateTime(selectedRow.paid_at, locale)} />
+                  <InfoRow label={t("customer_applications.pickup_node", "Pickup node")} value={selectedRow.pickup_node?.node_code || "-"} />
+                  <InfoRow label={t("customer_applications.pickup_days", "Pickup days")} value={pickupDays(selectedRow, t)} />
+                  <InfoRow label={t("customer_applications.active_schedules", "Active schedules")} value={String(selectedRow.pickup_schedule_active_count ?? 0)} />
                 </dl>
 
                 <div className="grid gap-3">
@@ -508,19 +509,19 @@ export default function CustomerApplications() {
                     to="/admin/pickup-schedules"
                     className="inline-flex items-center justify-center rounded-2xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/8"
                   >
-                    View Pickup Schedules
+                    {t("customer_applications.view_schedules", "View Pickup Schedules")}
                   </Link>
                   <Link
                     to="/admin/pickup"
                     className="inline-flex items-center justify-center rounded-2xl bg-teal-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-teal-700"
                   >
-                    Continue to Pickup Data
+                    {t("customer_applications.continue_pickup", "Continue to Pickup Data")}
                   </Link>
                 </div>
 
                 {selectedRow.payment_events?.length ? (
                   <div>
-                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Payment Events</h3>
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white">{t("customer_applications.payment_events", "Payment Events")}</h3>
                     <div className="mt-3 space-y-2">
                       {selectedRow.payment_events.slice(0, 4).map((event) => (
                         <div
@@ -529,7 +530,7 @@ export default function CustomerApplications() {
                         >
                           <div className="flex items-center justify-between gap-3">
                             <span className="font-semibold text-slate-900 dark:text-white">
-                              {formatStatus(event.event_type)}
+                              {formatStatus(event.event_type, t)}
                             </span>
                             <StatusBadge value={event.processing_status} />
                           </div>
@@ -544,7 +545,7 @@ export default function CustomerApplications() {
               </div>
             ) : (
               <div className="rounded-2xl border border-dashed border-slate-200 px-5 py-10 text-center text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
-                Select an application to inspect operational readiness.
+                {t("customer_applications.select_prompt", "Select an application to inspect operational readiness.")}
               </div>
             )}
           </aside>

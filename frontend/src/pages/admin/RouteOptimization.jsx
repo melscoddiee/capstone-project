@@ -32,7 +32,35 @@ import {
 
 const ROUTE_OPTIMIZATION_CACHE_TTL_MS = 60_000
 const ROUTE_OPTIMIZATION_CACHE_INVALIDATION_KEY = "route_optimization_cache_invalidated_dates"
+const ROUTE_OPTIMIZATION_LAST_DATE_KEY = "route_optimization_last_service_date"
+const SHOW_OPTIMIZATION_SCHEDULER =
+  import.meta.env.VITE_SHOW_OPTIMIZATION_SCHEDULER === "true"
 const routeOptimizationRunCache = new Map()
+let routeOptimizationPageCache = null
+
+function getStoredOptimizationServiceDate() {
+  try {
+    return window.sessionStorage.getItem(ROUTE_OPTIMIZATION_LAST_DATE_KEY) || ""
+  } catch {
+    return ""
+  }
+}
+
+function storeOptimizationServiceDate(serviceDate) {
+  if (!serviceDate) return
+  try {
+    window.sessionStorage.setItem(ROUTE_OPTIMIZATION_LAST_DATE_KEY, serviceDate)
+  } catch {
+    // URL state still preserves the selection when session storage is unavailable.
+  }
+}
+
+function getCachedOptimizationPage(serviceDate, runId) {
+  if (!routeOptimizationPageCache) return null
+  if (serviceDate && routeOptimizationPageCache.selectedServiceDate !== serviceDate) return null
+  if (runId && routeOptimizationPageCache.currentRun?.run_id !== runId) return null
+  return routeOptimizationPageCache
+}
 
 function getRouteOptimizationCacheKey(serviceDate) {
   return serviceDate || "__no_service_date__"
@@ -751,18 +779,30 @@ export default function RouteOptimizationPage() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const { t, language } = usePreferences()
-  const [optimizationStatus, setOptimizationStatus] = useState(null)
-  const [pickupJobs, setPickupJobs] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [hasLoadedOnce, setHasLoadedOnce] = useState(false)
+  const requestedServiceDate =
+    searchParams.get("date") || getStoredOptimizationServiceDate() || getTodayInJakartaDate()
+  const requestedRunId = searchParams.get("run") || ""
+  const [cachedInitialPage] = useState(() =>
+    getCachedOptimizationPage(requestedServiceDate, requestedRunId)
+  )
+  const [optimizationStatus, setOptimizationStatus] = useState(
+    cachedInitialPage?.optimizationStatus || null
+  )
+  const [pickupJobs, setPickupJobs] = useState(cachedInitialPage?.pickupJobs || [])
+  const [loading, setLoading] = useState(!cachedInitialPage)
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(Boolean(cachedInitialPage))
   const [error, setError] = useState("")
   const [success, setSuccess] = useState("")
-  const [availableVehicles, setAvailableVehicles] = useState([])
-  const [selectedServiceDate, setSelectedServiceDate] = useState(
-    searchParams.get("date") || getTodayInJakartaDate()
+  const [availableVehicles, setAvailableVehicles] = useState(
+    cachedInitialPage?.availableVehicles || []
   )
-  const [currentRun, setCurrentRun] = useState(null)
-  const [selectedRunId, setSelectedRunId] = useState(searchParams.get("run") || "")
+  const [selectedServiceDate, setSelectedServiceDate] = useState(
+    cachedInitialPage?.selectedServiceDate || requestedServiceDate
+  )
+  const [currentRun, setCurrentRun] = useState(cachedInitialPage?.currentRun || null)
+  const [selectedRunId, setSelectedRunId] = useState(
+    requestedRunId || cachedInitialPage?.selectedRunId || ""
+  )
   const [actionLoading, setActionLoading] = useState("")
   const [adjustingCluster, setAdjustingCluster] = useState(null)
   const [confirmAction, setConfirmAction] = useState("")
@@ -775,6 +815,7 @@ export default function RouteOptimizationPage() {
   const routeResultRef = useRef(null)
   const lastAutoFocusKeyRef = useRef("")
   const suppressAutoFocusRef = useRef(false)
+  const shouldRefreshCachedPageRef = useRef(Boolean(cachedInitialPage))
   // Tracks the last run status we reacted to, so the heavy run detail is
   // re-hydrated only on an actual status transition (not on every poll tick).
   const lastPolledStatusRef = useRef(null)
@@ -789,8 +830,8 @@ export default function RouteOptimizationPage() {
     consumeRouteOptimizationInvalidations().forEach(clearOptimizationCache)
   }, [])
 
-  const loadPageData = useCallback(async () => {
-    setLoading(true)
+  const loadPageData = useCallback(async ({ background = false, refreshCachedRun = false } = {}) => {
+    if (!background) setLoading(true)
     setError("")
 
     try {
@@ -834,9 +875,11 @@ export default function RouteOptimizationPage() {
         setSelectedServiceDate(firstDate || "")
       }
 
-      if (persistedRunId && !hasHydratedPersistedRunRef.current) {
+      const runIdToHydrate = persistedRunId || (refreshCachedRun ? currentRun?.run_id : "")
+
+      if (runIdToHydrate && (!hasHydratedPersistedRunRef.current || refreshCachedRun)) {
         try {
-          const persistedRun = await getOptimizationRun(persistedRunId)
+          const persistedRun = await getOptimizationRun(runIdToHydrate)
           setCurrentRun(persistedRun)
           setSelectedRunId(persistedRun.run_id)
           if (persistedRun?.service_date) {
@@ -881,15 +924,46 @@ export default function RouteOptimizationPage() {
         )
       }
     } finally {
-      setLoading(false)
+      if (!background) setLoading(false)
     }
-  }, [hasLoadedOnce, optimizationStatus, persistedRunId, pickupJobs, selectedServiceDate, t])
+  }, [currentRun?.run_id, hasLoadedOnce, optimizationStatus, persistedRunId, pickupJobs, selectedServiceDate, t])
 
   useEffect(() => {
     if (!hasLoadedOnce) {
       void loadPageData()
+      return
+    }
+
+    if (shouldRefreshCachedPageRef.current) {
+      shouldRefreshCachedPageRef.current = false
+      void loadPageData({ background: true, refreshCachedRun: true })
     }
   }, [hasLoadedOnce, loadPageData])
+
+  useEffect(() => {
+    if (!hasLoadedOnce) return
+
+    routeOptimizationPageCache = {
+      optimizationStatus,
+      pickupJobs,
+      availableVehicles,
+      selectedServiceDate,
+      currentRun,
+      selectedRunId,
+    }
+  }, [
+    availableVehicles,
+    currentRun,
+    hasLoadedOnce,
+    optimizationStatus,
+    pickupJobs,
+    selectedRunId,
+    selectedServiceDate,
+  ])
+
+  useEffect(() => {
+    storeOptimizationServiceDate(selectedServiceDate)
+  }, [selectedServiceDate])
 
   useEffect(() => {
     if (!hasLoadedOnce || !selectedServiceDate) return undefined
@@ -947,10 +1021,7 @@ export default function RouteOptimizationPage() {
         if (cancelled) return
         setError(
           err.message ||
-            t(
-              "route_opt.load_run_for_date_error",
-              "Failed to load the saved optimization run for the selected service date."
-            )
+            t("route_opt.load_run_for_date_error")
         )
       } finally {
         if (!cancelled) {
@@ -1110,6 +1181,11 @@ export default function RouteOptimizationPage() {
     [batchJobs]
   )
   const showValidateStep = draftJobs.length > 0
+  const isBatchReady =
+    Boolean(selectedServiceDate) &&
+    draftJobs.length === 0 &&
+    waitingJobs.length > 0 &&
+    !isActiveRun
   const validateStepLabel = t("route_opt.step_validate", "Step 2")
   const generateStepLabel = showValidateStep
     ? t("route_opt.step_generate_with_validate", "Step 3")
@@ -1625,18 +1701,20 @@ export default function RouteOptimizationPage() {
                   <StatusBadge value={currentRun?.status || "idle"} />
                 </div>
               </div>
-              <div className="rounded-[18px] border border-slate-200 bg-white px-4 py-3">
-                <p className="text-xs font-medium uppercase tracking-[0.12em] text-slate-400">{t("route_opt.scheduler", "Scheduler")}</p>
-                <p className="mt-2 text-base font-semibold text-slate-900">{formatDateTime(optimizationStatus?.next_run_at, language)}</p>
-                <p className="mt-2 text-sm text-slate-500">
-                  Every {optimizationStatus?.batch_window_minutes || 0} minutes
-                </p>
-              </div>
-              {!showValidateStep && (
+              {SHOW_OPTIMIZATION_SCHEDULER && (
+                <div className="rounded-[18px] border border-slate-200 bg-white px-4 py-3">
+                  <p className="text-xs font-medium uppercase tracking-[0.12em] text-slate-400">{t("route_opt.scheduler", "Scheduler")}</p>
+                  <p className="mt-2 text-base font-semibold text-slate-900">{formatDateTime(optimizationStatus?.next_run_at, language)}</p>
+                  <p className="mt-2 text-sm text-slate-500">
+                    Every {optimizationStatus?.batch_window_minutes || 0} minutes
+                  </p>
+                </div>
+              )}
+              {isBatchReady && (
                 <div className="rounded-[18px] border border-emerald-200 bg-emerald-50 px-2 py-2 text-sm text-emerald-700">
                   {t(
                     "route_opt.batch_ready",
-                    "This batch is operationally ready."
+                    "Batch ready for clustering."
                   )}
                 </div>
               )}
@@ -1992,6 +2070,7 @@ export default function RouteOptimizationPage() {
                   navigate(
                     `/admin/route/${firstRoute.route_id}?${new URLSearchParams({
                       ...Object.fromEntries(searchParams.entries()),
+                      date: selectedServiceDate || searchParams.get("date") || "",
                       focus: "map",
                       run: currentRun?.run_id || searchParams.get("run") || "",
                     }).toString()}`
@@ -2056,6 +2135,7 @@ export default function RouteOptimizationPage() {
                             navigate(
                               `/admin/route/${route.route_id}?${new URLSearchParams({
                                 ...Object.fromEntries(searchParams.entries()),
+                                date: selectedServiceDate || searchParams.get("date") || "",
                                 focus: "map",
                                 run: currentRun?.run_id || searchParams.get("run") || "",
                               }).toString()}`

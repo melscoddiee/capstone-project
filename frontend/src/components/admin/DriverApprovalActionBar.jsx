@@ -1,6 +1,7 @@
 import { useState } from "react"
 
 import AccountActionDialog from "./AccountActionDialog"
+import { usePreferences } from "../../hooks/usePreferences"
 
 const ACTION_CONFIG = {
   accept: {
@@ -26,6 +27,7 @@ export default function DriverApprovalActionBar({
   disabled = false,
   onAction,
 }) {
+  const { t } = usePreferences()
   const [dialogMode, setDialogMode] = useState("")
   const [reason, setReason] = useState("")
   const [loading, setLoading] = useState(false)
@@ -91,7 +93,7 @@ export default function DriverApprovalActionBar({
                 }}
                 className={`inline-flex min-h-12 items-center justify-center rounded-2xl border px-4 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 dark:disabled:border-slate-800 dark:disabled:bg-slate-900 dark:disabled:text-slate-600 ${config.className}`}
               >
-                {config.label}
+                {t(`approval.action_${action}`, config.label)}
               </button>
             ))}
           </div>
@@ -107,9 +109,9 @@ export default function DriverApprovalActionBar({
         onSubmit={() => submitAction(dialogMode, reason)}
         loading={loading}
         error={error}
-        placeholder="Write the message that will be shared with the driver"
+        placeholder={t("approval.driver_message_placeholder", "Write the message that will be shared with the driver")}
         labels={{
-          fieldLabel: "Driver message",
+          fieldLabel: t("approval.driver_message", "Driver message"),
         }}
       />
     </>

@@ -22,10 +22,10 @@ export default function VehicleManagementPage() {
   ]
 
   const vehicleTypeOptions = [
-    { value: "pickup", label: "pickup" },
-    { value: "motor", label: "motor" },
-    { value: "truck", label: "truck" },
-    { value: "van", label: "van" },
+    { value: "pickup", label: t("resource.vehicle_type_pickup") },
+    { value: "motor", label: t("resource.vehicle_type_motor") },
+    { value: "truck", label: t("resource.vehicle_type_truck") },
+    { value: "van", label: t("resource.vehicle_type_van") },
   ]
 
   const loadContext = useCallback(async () => ({
@@ -51,6 +51,26 @@ export default function VehicleManagementPage() {
         "Vehicles are stored as operational fleet master data. If a vehicle is no longer used, setting it inactive is safer than deleting it."
       )}
       searchLabel={t("resource.vehicle_search", "Search vehicle code, plate number, depot, type, or status")}
+      filters={[
+        {
+          name: "vehicle_type",
+          label: t("resource.vehicle_type"),
+          options: vehicleTypeOptions,
+        },
+        {
+          name: "status",
+          label: t("route_opt.status", "Status"),
+          options: vehicleStatusOptions,
+        },
+        {
+          name: "active",
+          label: t("status.active", "Active"),
+          options: [
+            { value: "true", label: t("status.active", "Active") },
+            { value: "false", label: t("status.inactive", "Inactive") },
+          ],
+        },
+      ]}
       stats={[
         { label: t("pickup.total_jobs", "Total Jobs"), getValue: (rows) => rows.length },
         { label: t("status.available", "Available"), getValue: (rows) => rows.filter((item) => item.status === "available").length },
@@ -89,7 +109,7 @@ export default function VehicleManagementPage() {
       formFields={[
         { name: "vehicle_code", label: "Vehicle Code", required: true, placeholder: "TRK-01" },
         { name: "legacy_vehicle_id", label: "Legacy Vehicle ID", placeholder: "1" },
-        { name: "vehicle_type", label: "Vehicle Type", type: "select", required: true, options: vehicleTypeOptions },
+        { name: "vehicle_type", label: t("resource.vehicle_type"), type: "select", required: true, options: vehicleTypeOptions },
         { name: "capacity_bag", label: "Capacity Bag", type: "number", required: true, placeholder: "190" },
         { name: "plate_number", label: "Plate Number", placeholder: "B-1000" },
         { name: "depot_id", label: "Depot", type: "select", required: true, optionsKey: "depotOptions" },

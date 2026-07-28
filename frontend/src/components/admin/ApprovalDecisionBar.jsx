@@ -21,23 +21,27 @@ export default function ApprovalDecisionBar({
   onAction,
 }) {
   const { t } = usePreferences()
+  const resolvedTitle = title === "Review Actions" ? t("approval.review_actions", title) : title
+  const resolvedDescription = description === "Choose the decision for this submission."
+    ? t("approval.review_actions_desc", description)
+    : description
   const [dialogMode, setDialogMode] = useState("")
   const [reason, setReason] = useState("")
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
 
   const copy = {
-    accept: labels.accept || "Approve",
+    accept: labels.accept || t("common.approve", "Approve"),
     acceptWithNote: labels.acceptWithNote || "",
-    send_back: labels.send_back || "Send Back",
-    reject: labels.reject || "Reject",
-    acceptWithNoteReason: labels.acceptWithNoteReason || "Qualification note",
-    sendBackReason: labels.sendBackReason || "Reason for send back",
-    rejectReason: labels.rejectReason || "Reason for reject",
+    send_back: labels.send_back || t("status.send_back", "Send Back"),
+    reject: labels.reject || t("common.reject", "Reject"),
+    acceptWithNoteReason: labels.acceptWithNoteReason || t("approval.qualification_note", "Qualification note"),
+    sendBackReason: labels.sendBackReason || t("approval.reason_send_back", "Reason for send back"),
+    rejectReason: labels.rejectReason || t("approval.reason_reject", "Reason for reject"),
     reasonPlaceholder:
-      labels.reasonPlaceholder || "Write the message that will be shared with the user.",
-    save: labels.save || "Save Message",
-    fieldLabel: labels.fieldLabel || "Message",
+      labels.reasonPlaceholder || t("approval.user_message_placeholder", "Write the message that will be shared with the user."),
+    save: labels.save || t("approval.save_message", "Save Message"),
+    fieldLabel: labels.fieldLabel || t("approval.message", "Message"),
   }
 
   function closeDialog() {
@@ -74,9 +78,9 @@ export default function ApprovalDecisionBar({
         <div className={`flex flex-col gap-4 ${layout === "inline" ? "xl:flex-row xl:items-center" : ""}`}>
           <div className={layout === "inline" ? "pr-2" : ""}>
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
-              {title}
+              {resolvedTitle}
             </p>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{description}</p>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{resolvedDescription}</p>
             {acceptDisabled && acceptHelper ? (
               <p className="mt-2 text-xs leading-5 text-amber-700 dark:text-amber-200">{acceptHelper}</p>
             ) : null}
@@ -164,7 +168,7 @@ export default function ApprovalDecisionBar({
           accept_with_note: {
             eyebrow: labels.acceptWithNoteEyebrow || t("approval.qualified_with_note", "Qualified with note"),
             title: copy.acceptWithNoteReason,
-            description: labels.acceptWithNoteDescription || "Add the condition or risk note before moving this vendor into selection ranking.",
+            description: labels.acceptWithNoteDescription || t("approval.accept_note_desc", "Add the condition or risk note before moving this vendor into selection ranking."),
             accentClassName: "text-teal-600",
             buttonClassName: "border border-teal-300 bg-teal-50 text-teal-700 ring-1 ring-teal-200 hover:!bg-teal-100 dark:bg-transparent dark:text-teal-100 dark:ring-teal-300/70 dark:hover:!bg-teal-400/10",
             submitLabel: copy.save,

@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from "react"
 import ResourceDataPage from "../../components/admin/ResourceDataPage"
 import { usePreferences } from "../../hooks/usePreferences"
+import { sanitizePhoneNumber, validatePhoneNumber } from "../../utils/authValidation"
 import {
   getDrivers,
   getVehicleOptions,
@@ -105,6 +106,23 @@ export default function DriverManagementPage() {
         "Operational driver details can be updated here, but account creation is still safer through the approval flow."
       )}
       searchLabel={t("resource.driver_search", "Search driver ID, name, phone, or vehicle")}
+      filters={[
+        {
+          name: "status",
+          label: t("route_opt.status", "Status"),
+          options: driverStatusOptions,
+        },
+        {
+          name: "availability",
+          label: t("resource.availability", "Availability"),
+          options: [
+            { value: "available", label: t("resource.availability_available", "Available") },
+            { value: "busy", label: t("resource.availability_busy", "On duty") },
+            { value: "full", label: t("resource.availability_full", "Full") },
+            { value: "unavailable", label: t("resource.availability_unavailable", "Unavailable") },
+          ],
+        },
+      ]}
       stats={[
         { label: t("resource.total_active", "Total aktif"), getValue: (rows) => rows.filter((item) => item.status === "active").length },
         { label: t("resource.available_selected_date", "Available on selected date"), getValue: (rows) => rows.filter((item) => item.status === "active" && item.availability === "available").length },
@@ -127,7 +145,13 @@ export default function DriverManagementPage() {
         { name: "id", label: "Internal Driver Record ID", readOnly: true },
         { name: "profile_id", label: "Internal Account / Profile ID", readOnly: true },
         { name: "full_name", label: t("common.full_name", "Full Name"), required: true, placeholder: "Driver Wayan" },
-        { name: "phone", label: t("common.phone_number", "Phone Number"), placeholder: "08123456789" },
+        {
+          name: "phone",
+          label: t("common.phone_number", "Phone Number"),
+          placeholder: "08123456789",
+          sanitize: sanitizePhoneNumber,
+          validate: (value) => validatePhoneNumber(value, t, { required: false }),
+        },
         { name: "default_vehicle_id", label: "Default Vehicle", type: "select", optionsKey: "vehicleOptions" },
         { name: "status", label: t("route_opt.status", "Status"), type: "select", required: true, options: driverStatusOptions, defaultValue: "active" },
       ]}

@@ -568,7 +568,7 @@ export default function RouteMonitoringPage() {
                   onClick={() => setSelectedServiceDate("")}
                   className="h-11 whitespace-nowrap bg-slate-700 px-4 py-0 text-sm font-semibold hover:bg-slate-800"
                 >
-                  All Dates
+                  {t("monitoring.all_dates", "All Dates")}
                 </Button>
               </div>
               <div className="flex items-end">
@@ -658,12 +658,12 @@ export default function RouteMonitoringPage() {
               </div>
 
               <div className="grid gap-2 md:grid-cols-3 xl:grid-cols-6">
-                <BoardTab active={boardView === "attention"} label="Attention" count={routeStats.attention} onClick={() => setBoardView("attention")} />
-                <BoardTab active={boardView === "unassigned"} label="Unassigned" count={routeStats.unassigned} onClick={() => setBoardView("unassigned")} />
-                <BoardTab active={boardView === "dispatch"} label="Dispatch" count={routeStats.dispatch} onClick={() => setBoardView("dispatch")} />
-                <BoardTab active={boardView === "live"} label="Live" count={routeStats.live} onClick={() => setBoardView("live")} />
-                <BoardTab active={boardView === "issues"} label="Issues" count={routeStats.issues} onClick={() => setBoardView("issues")} />
-                <BoardTab active={boardView === "all"} label="All" count={routeStats.all} onClick={() => setBoardView("all")} />
+                <BoardTab active={boardView === "attention"} label={t("monitoring.needs_attention", "Attention")} count={routeStats.attention} onClick={() => setBoardView("attention")} />
+                <BoardTab active={boardView === "unassigned"} label={t("monitoring.unassigned", "Unassigned")} count={routeStats.unassigned} onClick={() => setBoardView("unassigned")} />
+                <BoardTab active={boardView === "dispatch"} label={t("monitoring.dispatch", "Dispatch")} count={routeStats.dispatch} onClick={() => setBoardView("dispatch")} />
+                <BoardTab active={boardView === "live"} label={t("monitoring.live", "Live")} count={routeStats.live} onClick={() => setBoardView("live")} />
+                <BoardTab active={boardView === "issues"} label={t("monitoring.issues", "Issues")} count={routeStats.issues} onClick={() => setBoardView("issues")} />
+                <BoardTab active={boardView === "all"} label={t("common.all", "All")} count={routeStats.all} onClick={() => setBoardView("all")} />
               </div>
 
               <div className="grid gap-3 md:grid-cols-[220px_minmax(0,1fr)]">

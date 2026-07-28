@@ -5,6 +5,7 @@ import ErrorAlert from "../ui/ErrorAlert"
 import Input from "../ui/Input"
 import Select from "../ui/Select"
 import { usePreferences } from "../../hooks/usePreferences"
+import DataLoadingShowcase from "./DataLoadingShowcase"
 
 function SearchIcon() {
   return (
@@ -69,43 +70,10 @@ function buildInitialFormState(fields, row = null) {
       return acc
     }
 
-    acc[field.name] = rawValue ?? field.defaultValue ?? ""
+    const value = rawValue ?? field.defaultValue ?? ""
+    acc[field.name] = field.sanitize ? field.sanitize(value) : value
     return acc
   }, {})
-}
-
-function LoadingShowcase({ title, columnsLength, message }) {
-  const { t } = usePreferences()
-  return (
-    <div className="space-y-6">
-      <div className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-100">
-        <div className="border-b border-slate-100 px-5 py-4">
-          <div className="flex items-center gap-3">
-            <div className="h-3 w-3 animate-pulse rounded-full bg-teal-500" />
-            <p className="text-sm font-medium text-slate-600">
-              {message || t("admin.loading_title", "Loading {title}...", { title })}
-            </p>
-          </div>
-        </div>
-
-        <div className="p-5">
-          <div className="grid gap-3">
-            {Array.from({ length: 8 }).map((_, index) => (
-              <div
-                key={index}
-                className="grid animate-pulse gap-3 rounded-2xl border border-slate-100 px-4 py-4"
-                style={{ gridTemplateColumns: `repeat(${Math.max(columnsLength, 6)}, minmax(120px, 1fr))` }}
-              >
-                {Array.from({ length: Math.max(columnsLength, 6) }).map((__, cellIndex) => (
-                  <div key={cellIndex} className="h-4 rounded bg-slate-100" />
-                ))}
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
-  )
 }
 
 function FormModal({
@@ -321,6 +289,7 @@ export default function ResourceDataPage({
   activeResolver,
   loadingMessage,
   toolbarExtra,
+  filters = [],
 }) {
   const { t } = usePreferences()
   const [rows, setRows] = useState([])
@@ -339,6 +308,12 @@ export default function ResourceDataPage({
     open: false,
     row: null,
   })
+  const [filterValues, setFilterValues] = useState(() =>
+    filters.reduce((values, filter) => {
+      values[filter.name] = filter.defaultValue ?? ""
+      return values
+    }, {})
+  )
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -365,11 +340,9 @@ export default function ResourceDataPage({
   }, [loadData])
 
   const filteredRows = useMemo(() => {
-    if (!search.trim()) return rows
-
     const keyword = search.toLowerCase()
-    return rows.filter((row) =>
-      columns.some((column) => {
+    return rows.filter((row) => {
+      const matchesSearch = !search.trim() || columns.some((column) => {
         const rawValue =
           typeof column.accessor === "function"
             ? column.accessor(row)
@@ -379,8 +352,26 @@ export default function ResourceDataPage({
           .toLowerCase()
           .includes(keyword)
       })
-    )
-  }, [columns, rows, search])
+
+      if (!matchesSearch) return false
+
+      return filters.every((filter) => {
+        const selectedValue = filterValues[filter.name]
+        if (selectedValue === "" || selectedValue === undefined) return true
+
+        if (filter.predicate) {
+          return filter.predicate(row, selectedValue)
+        }
+
+        const rawValue =
+          typeof filter.accessor === "function"
+            ? filter.accessor(row)
+            : row[filter.accessor || filter.name]
+
+        return String(rawValue ?? "") === String(selectedValue)
+      })
+    })
+  }, [columns, filterValues, filters, rows, search])
 
   const statValues = useMemo(
     () =>
@@ -417,9 +408,11 @@ export default function ResourceDataPage({
   }
 
   function handleFieldChange(fieldName, value) {
+    const field = formFields.find((item) => item.name === fieldName)
+    const nextValue = field?.sanitize ? field.sanitize(value) : value
     setForm((previous) => ({
       ...previous,
-      [fieldName]: value,
+      [fieldName]: nextValue,
     }))
   }
 
@@ -453,6 +446,11 @@ export default function ResourceDataPage({
 
         if (field.required && (value === null || value === "")) {
           throw new Error(t("admin.field_required", "{field} is required", { field: field.label }))
+        }
+
+        if (field.validate) {
+          const validationError = field.validate(value)
+          if (validationError) throw new Error(validationError)
         }
 
         acc[field.name] = value
@@ -551,7 +549,7 @@ export default function ResourceDataPage({
           </div>
         )}
 
-        {(showSearch || toolbarExtra || showRowCount) && (
+        {(showSearch || filters.length > 0 || toolbarExtra || showRowCount) && (
           <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-100">
             <div
               className={
@@ -575,6 +573,33 @@ export default function ResourceDataPage({
                 />
               ) : null}
               <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-end">
+                {filters.map((filter) => (
+                  <label
+                    key={filter.name}
+                    className="flex min-w-[150px] flex-col gap-1 text-xs font-semibold text-slate-500"
+                  >
+                    {filter.label}
+                    <Select
+                      value={filterValues[filter.name] ?? ""}
+                      onChange={(event) =>
+                        setFilterValues((previous) => ({
+                          ...previous,
+                          [filter.name]: event.target.value,
+                        }))
+                      }
+                      className="rounded-xl border-gray-200 text-sm font-normal"
+                    >
+                      <option value="">
+                        {filter.allLabel || t("resource.filter_all")}
+                      </option>
+                      {filter.options.map((option) => (
+                        <option key={String(option.value)} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </Select>
+                  </label>
+                ))}
                 {toolbarExtra}
                 {showRowCount && (
                   <div className="text-sm text-slate-500 md:text-right">
@@ -596,7 +621,7 @@ export default function ResourceDataPage({
         />
 
         {loading ? (
-          <LoadingShowcase
+          <DataLoadingShowcase
             title={title}
             columnsLength={columns.length + (canEdit || toggleActiveAction ? 1 : 0)}
             message={loadingMessage}
@@ -609,7 +634,7 @@ export default function ResourceDataPage({
                 className="w-full min-w-[1100px] text-left"
                 style={{ minWidth: tableWidth }}
               >
-                <thead className="sticky top-0 bg-slate-50 text-sm text-slate-500">
+                <thead className="sticky top-0 z-20 bg-slate-50 text-sm text-slate-500 shadow-[0_1px_0_rgba(148,163,184,0.2)]">
                   <tr>
                     {columns.map((column) => (
                       <th key={column.label} className="px-5 py-4 font-semibold">
@@ -617,7 +642,7 @@ export default function ResourceDataPage({
                       </th>
                     ))}
                     {(canEdit || toggleActiveAction) && (
-                      <th className="sticky right-0 z-10 border-l border-slate-100 bg-slate-50 px-5 py-4 font-semibold">
+                      <th className="min-w-[210px] border-l border-slate-100 bg-slate-50 px-5 py-4 font-semibold">
                         {t("admin.actions", "Actions")}
                       </th>
                     )}
@@ -656,8 +681,8 @@ export default function ResourceDataPage({
                       })}
 
                       {(canEdit || toggleActiveAction) && (
-                        <td className="sticky right-0 border-l border-slate-100 bg-white px-5 py-4">
-                          <div className="flex flex-wrap gap-2">
+                        <td className="min-w-[210px] border-l border-slate-100 bg-white px-5 py-4">
+                          <div className="flex flex-wrap items-center gap-2">
                             {canEdit && updateAction && (
                               <button
                                 type="button"

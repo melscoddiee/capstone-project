@@ -1,4 +1,5 @@
 import DashboardIcon from "../layout/DashboardIcon"
+import { usePreferences } from "../../hooks/usePreferences"
 
 export function ApprovalPageHeader({ eyebrow, title, description, action = null }) {
   return (
@@ -80,6 +81,7 @@ export function ApprovalPagination({
   onPrevious,
   onNext,
 }) {
+  const { t } = usePreferences()
   if (!totalPages) {
     return null
   }
@@ -90,13 +92,11 @@ export function ApprovalPagination({
   return (
     <div className="flex flex-col gap-3 border-t border-slate-200 px-5 py-4 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
       <p className="text-sm text-slate-600 dark:text-slate-400">
-        Showing <span className="font-semibold text-slate-900 dark:text-slate-200">{start}</span>-
-        <span className="font-semibold text-slate-900 dark:text-slate-200">{end}</span> of{" "}
-        <span className="font-semibold text-slate-900 dark:text-slate-200">{total}</span> vendors
+        {t("approval.showing_range", "Showing {start}-{end} of {total} records", { start, end, total })}
       </p>
       <div className="flex items-center gap-3">
         <span className="text-sm font-medium text-slate-600 dark:text-slate-400">
-          Page {page} / {totalPages}
+          {t("approval.page_count", "Page {page} / {total}", { page, total: totalPages })}
         </span>
         <button
           type="button"
@@ -104,7 +104,7 @@ export function ApprovalPagination({
           disabled={loading || page <= 1}
           className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-slate-400 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:border-slate-500 dark:hover:bg-slate-900"
         >
-          Previous
+          {t("common.previous", "Previous")}
         </button>
         <button
           type="button"
@@ -112,7 +112,7 @@ export function ApprovalPagination({
           disabled={loading || page >= totalPages}
           className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-teal-500 hover:bg-teal-50 hover:text-teal-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:border-teal-300 dark:hover:bg-teal-300/10 dark:hover:text-teal-100"
         >
-          Next
+          {t("common.next", "Next")}
         </button>
       </div>
     </div>
@@ -132,22 +132,26 @@ export function ApprovalErrorBanner({ message }) {
 }
 
 export function ApprovalLoadingState({ message = "Loading...", detail = null }) {
+  const { t } = usePreferences()
+  const resolvedMessage = message === "Loading..." ? t("common.loading", message) : message
   return (
     <div className="flex flex-col items-center justify-center gap-3 px-6 py-12 text-center">
       <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-300 border-t-teal-600 dark:border-slate-700 dark:border-t-teal-300" />
-      <p className="text-sm font-medium text-slate-700 dark:text-slate-200">{message}</p>
+      <p className="text-sm font-medium text-slate-700 dark:text-slate-200">{resolvedMessage}</p>
       {detail ? <p className="max-w-md text-xs text-slate-500 dark:text-slate-400">{detail}</p> : null}
     </div>
   )
 }
 
 export function ApprovalTableLoadingRow({ colSpan = 1, message = "Loading..." }) {
+  const { t } = usePreferences()
+  const resolvedMessage = message === "Loading..." ? t("common.loading", message) : message
   return (
     <tr>
       <td colSpan={colSpan} className="px-4 py-10">
         <div className="flex items-center justify-center gap-3 text-center">
           <div className="h-5 w-5 animate-spin rounded-full border-2 border-slate-300 border-t-teal-600 dark:border-slate-700 dark:border-t-teal-300" />
-          <span className="text-sm font-medium text-slate-600 dark:text-slate-300">{message}</span>
+          <span className="text-sm font-medium text-slate-600 dark:text-slate-300">{resolvedMessage}</span>
         </div>
       </td>
     </tr>
