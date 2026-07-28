@@ -84,6 +84,7 @@ class VendorEvaluationResponse(BaseModel):
 
 
 class VendorPublicEvaluationItemResponse(BaseModel):
+    criteria_code: str | None = None
     criteria_name: str
     criteria_domain: str | None = None
     score_category: ScoreCategory | None = None

@@ -18,7 +18,11 @@ from app.models.procurement import (
     VendorReviewLog,
 )
 from app.models.vendor import Vendor
-from app.services.vendor_service import is_ready_for_evaluation
+from app.services.vendor_service import (
+    EVALUATION_STAGE_QUALIFICATION_STATUSES,
+    EVALUATION_STAGE_SELECTION_STATUSES,
+    is_vendor_in_evaluation_stage,
+)
 
 
 CURRENT_CRITERIA_VERSION = "2026-Q1"
@@ -596,6 +600,13 @@ def _build_vendor_recommendation(category: str | None) -> str:
     return recommendations.get(category, "Awaiting logistics vendor evaluation.")
 
 
+def _build_vendor_public_note() -> str:
+    return (
+        "This report contains vendor-facing operational feedback. "
+        "Internal scoring and prediction details remain confidential to procurement."
+    )
+
+
 def _serialize_vendor_public_item(item: VPEAssessmentItem) -> dict:
     score_category = item.score_category or _infer_score_category(float(item.poin))
     status_labels = {
@@ -610,6 +621,7 @@ def _serialize_vendor_public_item(item: VPEAssessmentItem) -> dict:
     }
 
     return {
+        "criteria_code": item.criteria.criteria_code if item.criteria else None,
         "criteria_name": item.criteria.criteria_name if item.criteria else "Evaluation area",
         "criteria_domain": item.criteria.criteria_domain if item.criteria else None,
         "score_category": score_category,
@@ -657,8 +669,6 @@ def _serialize_vendor_public_result(
     # narrative only when procurement has not filled the corresponding field.
     real_feedback = (performance.feedback or "").strip()
     real_recommendation = (performance.recommendation or "").strip()
-    real_decision_note = (performance.decision_note or "").strip()
-
     return {
         "vendor_name": vendor_name,
         "evaluation_status": "Evaluated",
@@ -666,10 +676,7 @@ def _serialize_vendor_public_result(
         "ml_prediction_category": ml_prediction,
         "insight": real_feedback or _build_vendor_insight(performance_category),
         "recommendation": real_recommendation or _build_vendor_recommendation(performance_category),
-        "decision_note": real_decision_note or (
-            "Operations and procurement remain the final evaluators. This summary is provided as performance feedback "
-            "and does not include internal scoring details."
-        ),
+        "decision_note": _build_vendor_public_note(),
         "evaluation_period": performance.evaluation_period,
         "assessment_type": performance.assessment_type,
         "scoring_version": performance.scoring_version or CURRENT_SCORING_VERSION,
@@ -915,10 +922,10 @@ def _predict_ml_result(ml_payload: dict[str, float]) -> dict[str, str | float | 
 
 def create_vendor_evaluation(db: Session, vendor_id: str, evaluator_user_id: str, payload: dict) -> dict:
     vendor = _get_vendor_or_404(db, vendor_id)
-    if not is_ready_for_evaluation(vendor):
+    if not is_vendor_in_evaluation_stage(vendor):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Vendor is not ready for evaluation.",
+            detail="Vendor has not reached the evaluation stage.",
         )
 
     assessment_type = _normalize_assessment_type(payload.get("assessment_type"))
@@ -1134,8 +1141,13 @@ def get_vendor_evaluation_rankings(db: Session) -> list[dict]:
     vendors = {
         str(vendor.id): vendor
         for vendor in db.query(Vendor)
-        .filter(Vendor.status == "approved")
+        .filter(
+            Vendor.status == "approved",
+            Vendor.qualification_status.in_(EVALUATION_STAGE_QUALIFICATION_STATUSES),
+            Vendor.selection_status.in_(EVALUATION_STAGE_SELECTION_STATUSES),
+        )
         .all()
+        if is_vendor_in_evaluation_stage(vendor)
     }
     if not vendors:
         return []

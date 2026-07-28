@@ -43,22 +43,22 @@ const PDF_LABELS = {
     docTitle: "Laporan Evaluasi Kinerja Vendor",
     fallbackVendor: "Vendor",
     periodLabel: "PERIODE EVALUASI",
-    reviewLabel: "JENIS REVIEW",
+    reviewLabel: "JENIS EVALUASI",
     releaseLabel: "TANGGAL RILIS",
     summaryHeader: "RINGKASAN UNTUK VENDOR",
-    accountStatus: "Status akun",
-    performanceCategory: "Kategori performa",
-    overviewHeader: "Gambaran Operasional",
-    guidanceHeader: "Arahan Procurement",
-    noteHeader: "Catatan Ringkas",
+    accountStatus: "Status kualifikasi",
+    performanceCategory: "Kategori kinerja",
+    overviewHeader: "Gambaran Kinerja",
+    guidanceHeader: "Arahan Tim Pengadaan",
+    priorityHeader: "Prioritas Tindak Lanjut",
     detailsHeader: "RINCIAN AREA OPERASIONAL",
-    detailsIntro: "Rincian berikut berasal dari review procurement dan ditulis sebagai arahan operasional untuk vendor.",
+    detailsIntro: "Setiap area menampilkan hasil penilaian dan tindakan yang perlu diperhatikan vendor.",
     detailsEmpty: "Rincian per area tidak tersedia untuk periode ini.",
     focusWith: (titles) => `Fokus tindak lanjut periode ini: ${titles}.`,
     focusNone: "Tidak ada area kritis yang perlu ditindaklanjuti segera pada periode ini.",
-    footer: "Dokumen ini dihasilkan otomatis dari hasil review procurement.",
+    footer: "Dokumen ini dihasilkan otomatis dari hasil evaluasi tim pengadaan.",
     pageLabel: "Halaman 1",
-    assessmentMonthly: "Review bulanan",
+    assessmentMonthly: "Evaluasi bulanan",
     statusSafe: "Aman",
     statusMonitored: "Dipantau",
     statusNeedsMonitor: "Perlu Dipantau",
@@ -72,13 +72,13 @@ const PDF_LABELS = {
     reviewLabel: "REVIEW TYPE",
     releaseLabel: "RELEASE DATE",
     summaryHeader: "VENDOR SUMMARY",
-    accountStatus: "Account status",
+    accountStatus: "Qualification status",
     performanceCategory: "Performance category",
     overviewHeader: "Operational Overview",
     guidanceHeader: "Procurement Guidance",
-    noteHeader: "Brief Note",
+    priorityHeader: "Follow-up Priority",
     detailsHeader: "OPERATIONAL AREA DETAILS",
-    detailsIntro: "The following details come from the procurement review and are written as operational guidance for the vendor.",
+    detailsIntro: "Each area shows the review result and action the vendor should pay attention to.",
     detailsEmpty: "Per-area details are not available for this period.",
     focusWith: (titles) => `Follow-up focus for this period: ${titles}.`,
     focusNone: "No critical areas require immediate follow-up in this period.",
@@ -96,6 +96,82 @@ const PDF_LABELS = {
 const CATEGORY_LABEL_BY_LANG = {
   id: { Good: "Kuat", Average: "Stabil", Poor: "Perlu Tindakan", default: "Dalam Review" },
   en: { Good: "Strong", Average: "Stable", Poor: "Needs Action", default: "Under Review" },
+}
+
+const CRITERIA_LABEL_BY_LANG = {
+  id: {
+    KPI01: "Ketepatan Waktu",
+    KPI02: "Keandalan Operasional",
+    KPI03: "Kualitas Pelaksanaan Layanan",
+    KPI04: "Kepatuhan dan Akurasi Dokumen",
+    KPI05: "Pengendalian Insiden dan Keluhan",
+    "On-Time Performance": "Ketepatan Waktu",
+    "Operational Reliability": "Keandalan Operasional",
+    "Service Execution Quality": "Kualitas Pelaksanaan Layanan",
+    "Compliance & Documentation Accuracy": "Kepatuhan dan Akurasi Dokumen",
+    "Incident & Complaint Control": "Pengendalian Insiden dan Keluhan",
+  },
+  en: {
+    KPI01: "On-Time Performance",
+    KPI02: "Operational Reliability",
+    KPI03: "Service Execution Quality",
+    KPI04: "Compliance & Documentation Accuracy",
+    KPI05: "Incident & Complaint Control",
+  },
+}
+
+const ITEM_DETAIL_BY_LANG = {
+  id: {
+    strong: "Memenuhi standar layanan pada periode evaluasi ini.",
+    acceptable: "Memenuhi batas minimum, tetapi tetap perlu dipantau pada periode berikutnya.",
+    follow_up: "Memerlukan tindakan perbaikan sebelum evaluasi periode berikutnya.",
+    default: "Area ini telah ditinjau oleh procurement.",
+  },
+  en: {
+    strong: "Met the service standard for this evaluation period.",
+    acceptable: "Met the minimum standard but should remain monitored in the next period.",
+    follow_up: "Requires corrective action before the next evaluation period.",
+    default: "This area was reviewed by procurement.",
+  },
+}
+
+const REPORT_NARRATIVE_BY_LANG = {
+  id: {
+    Good: {
+      overview: "Kinerja operasional vendor stabil dan memenuhi standar pada periode evaluasi ini.",
+      guidance: "Pertahankan konsistensi layanan dan lanjutkan pemantauan rutin pada setiap area operasional.",
+    },
+    Average: {
+      overview: "Kinerja operasional memenuhi batas minimum, dengan beberapa area yang masih perlu dipantau.",
+      guidance: "Tindak lanjuti area yang berstatus Dipantau agar performa meningkat pada periode berikutnya.",
+    },
+    Poor: {
+      overview: "Kinerja operasional menunjukkan area penting yang memerlukan tindakan perbaikan.",
+      guidance: "Selesaikan tindakan korektif pada area prioritas sebelum penugasan operasional berikutnya.",
+    },
+    default: {
+      overview: "Procurement belum menerbitkan ringkasan performa untuk periode ini.",
+      guidance: "Pastikan profil, dokumen, dan kesiapan operasional tetap diperbarui selama proses review.",
+    },
+  },
+  en: {
+    Good: {
+      overview: "The vendor's operational performance was stable and met the standard for this evaluation period.",
+      guidance: "Maintain service consistency and continue routine monitoring across all operational areas.",
+    },
+    Average: {
+      overview: "Operational performance met the minimum standard, with several areas still requiring monitoring.",
+      guidance: "Address monitored areas to improve performance in the next evaluation period.",
+    },
+    Poor: {
+      overview: "Operational performance showed important areas that require corrective action.",
+      guidance: "Complete corrective actions in priority areas before the next operational assignment.",
+    },
+    default: {
+      overview: "Procurement has not published a performance summary for this period.",
+      guidance: "Keep the profile, documents, and operational readiness updated while the review is in progress.",
+    },
+  },
 }
 
 const QUALIFICATION_TITLE_BY_LANG = {
@@ -185,28 +261,22 @@ function getCategoryLabel(category, lang = "id") {
   return map[category] || map.default
 }
 
-function getCategoryNarrative(category) {
-  if (category === "Good") {
-    return "Eksekusi rute dan reliabilitas layanan Anda dinilai kuat pada periode review ini."
-  }
-  if (category === "Poor") {
-    return "Ada beberapa area operasional yang perlu ditindaklanjuti sebelum performa dianggap stabil."
-  }
-  if (category === "Average") {
-    return "Kinerja operasional berada di level aman, tetapi procurement masih memantau beberapa area penting."
-  }
-  return "Procurement belum menerbitkan ringkasan performa resmi untuk periode ini."
+function getReportNarrative(category, lang = "id") {
+  const narratives = REPORT_NARRATIVE_BY_LANG[lang] || REPORT_NARRATIVE_BY_LANG.id
+  return narratives[category] || narratives.default
 }
 
 // PDF helpers
 
-function sanitizePdfText(value, fallback = "Procurement telah merangkum area ini menjadi arahan operasional yang dapat ditindaklanjuti.") {
+function sanitizePdfText(value, fallback = "", lang = "id") {
+  const operationalIndicator = lang === "en" ? "operational indicator" : "indikator operasional"
+  const evaluationResult = lang === "en" ? "evaluation result" : "hasil evaluasi"
   const cleaned = String(value || "")
     .replace(/(?:AHP|ML|machine learning|prediction|predicts?|probability)[^.?!]*(?:[.?!]|$)/gi, " ")
     .replace(/\b(?:raw score|skor mentah|nilai skor|model|probabilitas)\b[^.?!]*(?:[.?!]|$)/gi, " ")
     .replace(/\b[A-Za-z]+_[A-Za-z_]+\b/g, " ")
-    .replace(/\bKPIs?\b/gi, "indikator operasional")
-    .replace(/\bscore\b/gi, "hasil evaluasi")
+    .replace(/\bKPIs?\b/gi, operationalIndicator)
+    .replace(/\bscore\b/gi, evaluationResult)
     .replace(/\b\d+(?:[.,]\d+)?\s*%/g, "")
     .replace(/\b\d+\.\d+\b/g, "")
     .replace(/\s+([,.])/g, "$1")
@@ -216,8 +286,8 @@ function sanitizePdfText(value, fallback = "Procurement telah merangkum area ini
   return cleaned || fallback
 }
 
-function sanitizePdfTitle(value, fallback = "Area evaluasi") {
-  const cleaned = sanitizePdfText(value, "")
+function sanitizePdfTitle(value, fallback = "Area evaluasi", lang = "id") {
+  const cleaned = sanitizePdfText(value, "", lang)
   return cleaned || fallback
 }
 
@@ -317,16 +387,15 @@ function loadLogo() {
   })
 }
 
-async function downloadPdf({ vendorName, periodLabel, assessmentType, statusLabel, updatedAt, qualificationTitle, insight, recommendation, decisionNote, items, lang = "id" }) {
+async function downloadPdf({ vendorName, periodLabel, assessmentType, statusLabel, updatedAt, qualificationTitle, insight, recommendation, items, lang = "id" }) {
   const TXT = PDF_LABELS[lang] || PDF_LABELS.id
-  const safeInsight = sanitizePdfText(insight)
-  const safeRec = sanitizePdfText(recommendation)
-  const safeNote = sanitizePdfText(decisionNote)
+  const safeInsight = sanitizePdfText(insight, TXT.detailsEmpty, lang)
+  const safeRec = sanitizePdfText(recommendation, TXT.focusNone, lang)
   const safeItems = items.map((it) => ({
     ...it,
-    title: sanitizePdfTitle(it.title),
-    subtitle: sanitizePdfText(it.subtitle, ""),
-    detail: sanitizePdfText(it.detail),
+    title: sanitizePdfTitle(it.title, lang === "en" ? "Evaluation area" : "Area evaluasi", lang),
+    subtitle: sanitizePdfText(it.subtitle, "", lang),
+    detail: sanitizePdfText(it.detail, lang === "en" ? "This area was reviewed by procurement." : "Area ini telah ditinjau oleh procurement.", lang),
   }))
 
   const logo = await loadLogo()
@@ -334,7 +403,7 @@ async function downloadPdf({ vendorName, periodLabel, assessmentType, statusLabe
   const L = 50
   const R = 545
   const W = R - L
-  const reportVendorName = sanitizePdfText(vendorName, "") || TXT.fallbackVendor
+  const reportVendorName = sanitizePdfText(vendorName, "", lang) || TXT.fallbackVendor
   const priorityStatuses = [TXT.statusNeedsAction, TXT.statusNeedsMonitor]
   const priorityItems = safeItems.filter((item) => priorityStatuses.includes(item.status)).slice(0, 3)
   const focusSummary = priorityItems.length
@@ -372,18 +441,14 @@ async function downloadPdf({ vendorName, periodLabel, assessmentType, statusLabe
 
     cmd(TXT.guidanceHeader, L, 514, 9, "F2", "0.05 0.09 0.18"),
     ...wrappedCmds(safeRec, L, 499, { size: 9, lh: 13, maxLen: 84, rgb: "0.39 0.46 0.58" }),
-    ...wrappedCmds(focusSummary, L, 459, { size: 8.7, lh: 12, maxLen: 88, rgb: "0.04 0.55 0.50", font: "F2" }),
+    cmd(TXT.priorityHeader, L, 466, 9, "F2", "0.05 0.09 0.18"),
+    ...wrappedCmds(focusSummary, L, 451, { size: 8.7, lh: 12, maxLen: 88, rgb: "0.04 0.55 0.50", font: "F2" }),
 
-    ...(safeNote && safeNote !== safeRec ? [
-      cmd(TXT.noteHeader, L, 432, 9, "F2", "0.05 0.09 0.18"),
-      ...wrappedCmds(safeNote, L, 417, { size: 8.7, lh: 12, maxLen: 88, rgb: "0.39 0.46 0.58" }),
-    ] : []),
-
-    "0.88 0.92 0.92 rg 50 386 495 1 re f",
-    cmd(TXT.detailsHeader, L, 374, 8.5, "F2", "0.39 0.46 0.58"),
+    "0.88 0.92 0.92 rg 50 414 495 1 re f",
+    cmd(TXT.detailsHeader, L, 402, 8.5, "F2", "0.39 0.46 0.58"),
     cmd(
       safeItems.length ? TXT.detailsIntro : TXT.detailsEmpty,
-      L, 362, 9, "F1", "0.39 0.46 0.58",
+      L, 390, 9, "F1", "0.39 0.46 0.58",
     ),
   ].filter(Boolean)
 
@@ -400,7 +465,7 @@ async function downloadPdf({ vendorName, periodLabel, assessmentType, statusLabe
     strong: TXT.statusSafe,
   }
 
-  let itemY = 346
+  let itemY = 374
   safeItems.slice(0, 5).forEach((item, i) => {
     const rawStatus = item.status || statusFromCategory[item.score_category] || TXT.statusReviewed
     const statusRgb = statusColor[rawStatus] || "0.39 0.46 0.58"
@@ -454,17 +519,19 @@ async function downloadPdf({ vendorName, periodLabel, assessmentType, statusLabe
 // Tidak ada area yang dikarang: kalau procurement belum menilai, kembalikan [].
 function buildEvaluationItemsFromResult(result, lang = "id") {
   if (!result?.items?.length) return []
+  const criteriaLabels = CRITERIA_LABEL_BY_LANG[lang] || CRITERIA_LABEL_BY_LANG.id
+  const detailLabels = ITEM_DETAIL_BY_LANG[lang] || ITEM_DETAIL_BY_LANG.id
   const fallbackTitle = lang === "en" ? "Evaluation area" : "Area evaluasi"
-  const fallbackDetail = lang === "en"
-    ? "This area was reviewed by procurement."
-    : "Area ini ditinjau oleh procurement."
-  return result.items.map((item) => ({
-    title: item.criteria_domain || item.criteria_name || fallbackTitle,
-    subtitle: item.criteria_domain ? item.criteria_name : "",
-    status: formatItemStatus(item, lang),
-    detail: item.follow_up_note || item.feedback_note || fallbackDetail,
-    score_category: item.score_category,
-  }))
+  return result.items.map((item) => {
+    const title = criteriaLabels[item.criteria_code] || criteriaLabels[item.criteria_name] || item.criteria_name || fallbackTitle
+    return {
+      title,
+      subtitle: "",
+      status: formatItemStatus(item, lang),
+      detail: item.follow_up_note || detailLabels[item.score_category] || detailLabels.default,
+      score_category: item.score_category,
+    }
+  })
 }
 
 export function PerformanceCategoryBadge({ category }) {
@@ -536,9 +603,6 @@ export default function VendorPerformanceSummary({ result, history = [], loading
   // Procurement dianggap sudah menerbitkan rapor jika ada kategori untuk periode terpilih.
   const hasPublishedReport = Boolean(selectedCategory)
 
-  const visibleInsight = showingLatestDetails ? safeResult.insight : getCategoryNarrative(selectedCategory)
-  const visibleRecommendation = selectedHistoryEntry?.recommendation || safeResult.recommendation
-  const visibleDecisionNote = selectedHistoryEntry?.decision_note || safeResult.decision_note
   const visibleUpdatedAt = selectedHistoryEntry?.created_at || safeResult.updated_at
   const visibleAssessmentType = selectedHistoryEntry?.assessment_type || safeResult.assessment_type
   const visiblePeriod = effectiveSelectedPeriod || safeResult.evaluation_period
@@ -547,6 +611,7 @@ export default function VendorPerformanceSummary({ result, history = [], loading
 
   function handleDownload() {
     if (!hasPublishedReport) return
+    const reportNarrative = getReportNarrative(selectedCategory, pdfLang)
     const qualificationTitleByLang = QUALIFICATION_TITLE_BY_LANG[pdfLang] || QUALIFICATION_TITLE_BY_LANG.id
     const qualificationTitleForPdf =
       selectedCategory === "Poor"
@@ -565,9 +630,8 @@ export default function VendorPerformanceSummary({ result, history = [], loading
       statusLabel: getCategoryLabel(selectedCategory, pdfLang),
       updatedAt: formatUpdatedAt(visibleUpdatedAt, pdfLang),
       qualificationTitle: qualificationTitleForPdf,
-      insight: visibleInsight,
-      recommendation: visibleRecommendation,
-      decisionNote: visibleDecisionNote,
+      insight: reportNarrative.overview,
+      recommendation: reportNarrative.guidance,
       items: evaluationItems,
       lang: pdfLang,
     })

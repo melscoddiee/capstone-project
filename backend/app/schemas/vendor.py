@@ -221,6 +221,7 @@ class VendorProfileResponse(BaseModel):
     documents_approved: bool = False
     is_vendor_valid: bool = False
     ready_for_evaluation: bool = False
+    in_evaluation_stage: bool = False
     ready_for_selection: bool = False
     document_status: str = "missing"
     validation_issues: list[str] = Field(default_factory=list)
@@ -279,6 +280,7 @@ class VendorProfileSummaryResponse(BaseModel):
     documents_approved: bool = False
     is_vendor_valid: bool = False
     ready_for_evaluation: bool = False
+    in_evaluation_stage: bool = False
     ready_for_selection: bool = False
     document_status: str = "missing"
     validation_issues: list[str] = Field(default_factory=list)
@@ -310,6 +312,7 @@ class VendorProfileDecisionResponse(BaseModel):
     status: VendorStatus
     created_at: datetime
     ready_for_evaluation: bool = False
+    in_evaluation_stage: bool = False
     document_status: str = "missing"
     profile_complete: bool = False
     documents_approved: bool = False

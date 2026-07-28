@@ -9,6 +9,7 @@ import {
   getVendorDocumentLabel,
   getVendorApprovalReadiness,
   getVendorName,
+  formatVendorSelectionRecommendation,
 } from "../../components/admin/vendorReviewUtils"
 import ProcurementLayout from "../../components/layout/ProcurementLayout"
 import { usePreferences } from "../../hooks/usePreferences"
@@ -47,7 +48,8 @@ function StageTransferPanel({ vendor, onOpenRanking }) {
         <span className="font-semibold">
           {t("procurement.vendor_detail.current_recommendation", "Current recommendation")}:
         </span>{" "}
-        {vendor.selection_recommendation || t("vendor.selection_recommendation.pending", "Pending")}
+        {formatVendorSelectionRecommendation(vendor.selection_recommendation, t)
+          || t("vendor.selection_recommendation.pending", "Pending")}
       </div>
       <button
         type="button"
@@ -67,6 +69,7 @@ export default function ProcurementVendorDetail() {
   const [vendor, setVendor] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
+  const [loadErrorStatus, setLoadErrorStatus] = useState(null)
   const [actionBusy, setActionBusy] = useState("")
   const approvalReadiness = vendor ? getVendorApprovalReadiness(vendor) : null
   const readyForSelectionStage = isReadyForSelectionStage(vendor)
@@ -78,12 +81,14 @@ export default function ProcurementVendorDetail() {
 
     setLoading(true)
     setError("")
+    setLoadErrorStatus(null)
 
     try {
       const data = await getVendorDetail(targetVendorId)
       setVendor(data)
     } catch (nextError) {
       setError(nextError.message)
+      setLoadErrorStatus(nextError.status || null)
       setVendor(null)
     } finally {
       setLoading(false)
@@ -194,14 +199,21 @@ export default function ProcurementVendorDetail() {
                     <VendorStatusBadge status={vendor.selection_status || "missing"} />
                     {vendor.revision_count > 0 ? (
                       <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800 dark:border-amber-300/60 dark:bg-amber-400/10 dark:text-amber-100">
-                        Revision {vendor.revision_count} / 3
+                        {t(
+                          "procurement.vendor_detail.revision",
+                          "Revision {count} / {max}",
+                          { count: vendor.revision_count, max: 3 }
+                        )}
                       </span>
                     ) : null}
                   </div>
                 ) : null}
                 {vendor?.last_send_back_reason && vendor.status === "revision_requested" ? (
                   <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-300/60 dark:bg-amber-400/10 dark:text-amber-100">
-                    <span className="font-semibold">Pending revision:</span> {vendor.last_send_back_reason}
+                    <span className="font-semibold">
+                      {t("procurement.vendor_detail.pending_revision", "Pending revision:")}
+                    </span>{" "}
+                    {vendor.last_send_back_reason}
                   </div>
                 ) : null}
               </div>
@@ -302,11 +314,11 @@ export default function ProcurementVendorDetail() {
             onRejectDocument={handleRejectDocument}
             onRequestDocumentResubmission={handleRequestDocumentResubmission}
           />
-        ) : (
+        ) : loadErrorStatus === 404 ? (
           <div className="rounded-2xl border border-slate-200/80 bg-white px-6 py-16 text-center text-sm text-slate-400 shadow-sm dark:border-slate-700/70 dark:bg-slate-950 dark:text-slate-500 dark:shadow-none">
             {t("procurement.vendor_detail.not_found", "Vendor detail not found.")}
           </div>
-        )}
+        ) : null}
       </div>
     </ProcurementLayout>
   )

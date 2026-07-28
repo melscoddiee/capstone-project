@@ -157,9 +157,9 @@ export default function VendorManagement() {
     ? filteredVendors.slice(filteredStartIndex, filteredStartIndex + VENDOR_PAGE_SIZE)
     : filteredVendors
   const reviewBlockers = [
-    summary.pending ? `${summary.pending} vendor(s) waiting qualification decision` : "",
-    summary.onHold ? `${summary.onHold} vendor(s) sent back/on hold` : "",
-    summary.total && summary.verified < summary.total ? "some vendors still need required document verification" : "",
+    summary.pending ? t("vendor.management.blocker_pending", "{count} vendor(s) waiting for a qualification decision", { count: summary.pending }) : "",
+    summary.onHold ? t("vendor.management.blocker_on_hold", "{count} vendor(s) sent back or on hold", { count: summary.onHold }) : "",
+    summary.total && summary.verified < summary.total ? t("vendor.management.blocker_documents", "Some vendors still need required document verification") : "",
   ].filter(Boolean)
 
   useRegisterPageSnapshot({
@@ -167,28 +167,28 @@ export default function VendorManagement() {
       status: loading ? "loading" : error ? "error" : reviewBlockers[0] || "ready",
     },
     visibleActions: [
-      "Refresh Data",
-      "Search vendor",
-      "Open vendor filter panel",
-      "Filter qualification status",
-      "Filter document state",
-      "Filter created date range",
-      "Open vendor detail",
-      "Open Ranking & Recommendation for qualified vendors",
+      t("vendor.management.refresh_data", "Refresh Data"),
+      t("vendor.management.action_search", "Search vendors"),
+      t("vendor.management.action_open_filters", "Open vendor filter panel"),
+      t("vendor.management.action_filter_qualification", "Filter qualification status"),
+      t("vendor.management.action_filter_documents", "Filter document state"),
+      t("vendor.management.action_filter_dates", "Filter created date range"),
+      t("vendor.management.action_open_detail", "Open vendor detail"),
+      t("vendor.management.action_open_ranking", "Open Ranking & Recommendation for qualified vendors"),
     ],
     summaryCards: [
-      { label: "Total Vendors", value: summary.total },
-      { label: "Pending", value: summary.pending },
-      { label: "Docs Verified", value: summary.verified },
-      { label: "Qualified Pool", value: summary.approved },
-      { label: "Rejected", value: summary.rejected },
+      { label: t("vendor.management.total_vendors", "Total Vendors"), value: summary.total },
+      { label: t("vendor.management.pending", "Pending"), value: summary.pending },
+      { label: t("vendor.management.docs_verified", "Docs Verified"), value: summary.verified },
+      { label: t("vendor.management.qualified_pool", "Qualified Pool"), value: summary.approved },
+      { label: t("vendor.management.rejected", "Rejected"), value: summary.rejected },
     ],
     pageData: {
       readyForEvaluation: summary.verified,
       readinessBlockers: reviewBlockers,
-      defaultQueue: "excludes vendors already approved as qualified or qualified with note",
+      defaultQueue: t("vendor.management.default_queue", "Excludes vendors already approved as qualified or qualified with note"),
       filters: { search: search.trim(), qualificationFilter, documentFilter, startDateFilter, endDateFilter },
-      nextRecommendedStep: reviewBlockers[0] || "Open vendor detail before publishing qualification decision",
+      nextRecommendedStep: reviewBlockers[0] || t("vendor.management.next_review_detail", "Open vendor detail before publishing a qualification decision"),
     },
   })
 
@@ -196,27 +196,27 @@ export default function VendorManagement() {
     <ProcurementLayout>
       <div className="w-full space-y-6">
         <ApprovalPageHeader
-          eyebrow="Vendor Review"
-          title="Vendor review queue"
-          description="Validate vendor profiles and documents, then move qualified vendors into Ranking & Recommendation."
+          eyebrow={t("vendor.management.review_eyebrow", "Vendor Review")}
+          title={t("vendor.management.review_queue_title", "Vendor review queue")}
+          description={t("vendor.management.review_queue_desc", "Validate vendor profiles and documents, then move qualified vendors into Ranking & Recommendation.")}
           action={
             <button
               type="button"
               onClick={() => void loadVendors(page)}
               className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700 dark:border-slate-700 dark:text-slate-200 dark:hover:border-teal-300 dark:hover:bg-teal-300/10 dark:hover:text-teal-100"
             >
-              Refresh Data
+              {t("vendor.management.refresh_data", "Refresh Data")}
             </button>
           }
         />
 
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
-          <ApprovalMetricCard label="Total Vendors" value={summary.total} helper="All vendor profiles" icon="building" tone="teal" />
-          <ApprovalMetricCard label="Pending" value={summary.pending} helper="Waiting for qualification decision" icon="clock" tone="amber" />
-          <ApprovalMetricCard label="On Hold" value={summary.onHold} helper="Need follow-up or revision" icon="shield" tone="violet" />
-          <ApprovalMetricCard label="Docs Verified" value={summary.verified} helper="Required documents verified" icon="shield" tone="emerald" />
-          <ApprovalMetricCard label="Qualified Pool" value={summary.approved} helper="Can proceed to ranking and recommendation" icon="check" tone="emerald" />
-          <ApprovalMetricCard label="Rejected" value={summary.rejected} helper="Rejected vendor submissions" icon="x" tone="rose" />
+          <ApprovalMetricCard label={t("vendor.management.total_vendors", "Total Vendors")} value={summary.total} helper={t("vendor.management.all_vendor_profiles", "All vendor profiles")} icon="building" tone="teal" />
+          <ApprovalMetricCard label={t("vendor.management.pending", "Pending")} value={summary.pending} helper={t("vendor.management.pending_help", "Waiting for qualification decision")} icon="clock" tone="amber" />
+          <ApprovalMetricCard label={t("vendor.management.on_hold", "On Hold")} value={summary.onHold} helper={t("vendor.management.on_hold_help", "Need follow-up or revision")} icon="shield" tone="violet" />
+          <ApprovalMetricCard label={t("vendor.management.docs_verified", "Docs Verified")} value={summary.verified} helper={t("vendor.management.docs_verified_help", "Required documents verified")} icon="shield" tone="emerald" />
+          <ApprovalMetricCard label={t("vendor.management.qualified_pool", "Qualified Pool")} value={summary.approved} helper={t("vendor.management.qualified_pool_help", "Can proceed to ranking and recommendation")} icon="check" tone="emerald" />
+          <ApprovalMetricCard label={t("vendor.management.rejected", "Rejected")} value={summary.rejected} helper={t("vendor.management.rejected_help", "Rejected vendor submissions")} icon="x" tone="rose" />
         </div>
 
         <ApprovalFiltersCard>
@@ -224,7 +224,7 @@ export default function VendorManagement() {
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search vendor, contact, or email"
+              placeholder={t("vendor.management.search_placeholder", "Search vendor, contact, or email")}
               className="h-11 rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm text-slate-700 outline-none placeholder:text-slate-400 focus:border-teal-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-teal-300"
             />
 
@@ -235,7 +235,7 @@ export default function VendorManagement() {
                 className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-teal-300 dark:hover:bg-teal-300/10 lg:w-auto"
               >
                 <DashboardIcon name="filter" className="h-4 w-4" />
-                Filter
+                {t("vendor.management.filter", "Filter")}
                 {activeFilterCount ? (
                   <span className="rounded-full bg-teal-600 px-2 py-0.5 text-xs font-semibold text-white dark:bg-teal-300 dark:text-slate-950">
                     {activeFilterCount}
@@ -246,12 +246,12 @@ export default function VendorManagement() {
               {filtersOpen ? (
                 <div className="absolute right-0 z-50 mt-3 w-full rounded-2xl border border-slate-200 bg-white p-4 shadow-xl dark:border-slate-700 dark:bg-slate-950 sm:w-[420px]">
                   <div className="mb-3 flex items-center justify-between gap-3">
-                    <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Filter vendors</p>
+                    <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{t("vendor.management.filter_vendors", "Filter vendors")}</p>
                     <button
                       type="button"
                       onClick={() => setFiltersOpen(false)}
                       className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-900 dark:hover:text-slate-200"
-                      aria-label="Close filter panel"
+                      aria-label={t("vendor.management.close_filter_panel", "Close filter panel")}
                     >
                       <DashboardIcon name="x" className="h-4 w-4" />
                     </button>
@@ -259,40 +259,40 @@ export default function VendorManagement() {
                   <div className="grid gap-3 sm:grid-cols-2">
                     <label className="block">
                       <span className="text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
-                        Qualification
+                        {t("vendor.management.qualification", "Qualification")}
                       </span>
                       <select
                         value={qualificationFilter}
                         onChange={(event) => setQualificationFilter(event.target.value)}
                         className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-semibold text-slate-700 outline-none focus:border-teal-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-teal-300"
                       >
-                        <option value="all">All qualifications</option>
-                        <option value="qualified">Qualified</option>
-                        <option value="qualified_with_note">Qualified with note</option>
-                        <option value="not_qualified">Not qualified</option>
+                        <option value="all">{t("vendor.management.all_qualifications", "All qualifications")}</option>
+                        <option value="qualified">{t("vendor.management.qualified", "Qualified")}</option>
+                        <option value="qualified_with_note">{t("vendor.management.qualified_with_note", "Qualified with note")}</option>
+                        <option value="not_qualified">{t("vendor.management.not_qualified", "Not qualified")}</option>
                       </select>
                     </label>
 
                     <label className="block">
                       <span className="text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
-                        Document state
+                        {t("vendor.management.document_state", "Document state")}
                       </span>
                       <select
                         value={documentFilter}
                         onChange={(event) => setDocumentFilter(event.target.value)}
                         className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-semibold text-slate-700 outline-none focus:border-teal-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-teal-300"
                       >
-                        <option value="all">All documents</option>
-                        <option value="missing">Missing</option>
-                        <option value="pending">Pending</option>
-                        <option value="verified">Verified</option>
-                        <option value="rejected">Rejected</option>
+                        <option value="all">{t("vendor.management.all_documents", "All documents")}</option>
+                        <option value="missing">{t("vendor.management.missing", "Missing")}</option>
+                        <option value="pending">{t("vendor.management.pending", "Pending")}</option>
+                        <option value="verified">{t("vendor.management.verified", "Verified")}</option>
+                        <option value="rejected">{t("vendor.management.rejected", "Rejected")}</option>
                       </select>
                     </label>
 
                     <label className="block">
                       <span className="text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
-                        Start date
+                        {t("vendor.management.start_date", "Start date")}
                       </span>
                       <input
                         type="date"
@@ -304,7 +304,7 @@ export default function VendorManagement() {
 
                     <label className="block">
                       <span className="text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
-                        End date
+                        {t("vendor.management.end_date", "End date")}
                       </span>
                       <input
                         type="date"
@@ -326,14 +326,14 @@ export default function VendorManagement() {
                       }}
                       className="rounded-xl px-3 py-2 text-sm font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-900 dark:hover:text-slate-200"
                     >
-                      Reset
+                      {t("common.reset", "Reset")}
                     </button>
                     <button
                       type="button"
                       onClick={() => setFiltersOpen(false)}
                       className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-teal-700 dark:bg-teal-300 dark:text-slate-950 dark:hover:bg-teal-200"
                     >
-                      Apply Filter
+                      {t("vendor.management.apply_filter", "Apply Filter")}
                     </button>
                   </div>
                 </div>
@@ -347,8 +347,10 @@ export default function VendorManagement() {
         <ApprovalTableCard>
           {loading ? (
             <ApprovalLoadingState
-              message="Loading vendor review queue..."
-              detail={hasGlobalFilter ? "Checking matching vendors across the review dataset." : "Preparing vendors that still need a qualification decision."}
+              message={t("vendor.management.loading_queue", "Loading vendor review queue...")}
+              detail={hasGlobalFilter
+                ? t("vendor.management.loading_filtered_detail", "Checking matching vendors across the review dataset.")
+                : t("vendor.management.loading_queue_detail", "Preparing vendors that still need a qualification decision.")}
             />
           ) : displayedVendors.length ? (
             <>

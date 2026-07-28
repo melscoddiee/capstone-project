@@ -22,6 +22,8 @@ const STATUS_STYLES = {
   incomplete: "bg-slate-50 text-slate-600 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700",
   verified: "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-400/10 dark:text-emerald-100 dark:ring-emerald-300/30",
   missing: "bg-slate-50 text-slate-600 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700",
+  review: "bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-400/10 dark:text-amber-100 dark:ring-amber-300/30",
+  selection: "bg-sky-50 text-sky-700 ring-sky-200 dark:bg-sky-400/10 dark:text-sky-100 dark:ring-sky-300/30",
 }
 
 const CATEGORY_CHART_COLORS = {
@@ -66,6 +68,18 @@ function normalizeDocumentStatus(status) {
   return status || "missing"
 }
 
+function getEvaluationStage(vendor) {
+  if (vendor.in_evaluation_stage) {
+    return "ready"
+  }
+
+  if (vendor.status !== "approved" || !vendor.ready_for_evaluation) {
+    return "review"
+  }
+
+  return "selection"
+}
+
 function Badge({ value, type = "category" }) {
   const normalized = type === "status" ? String(value || "pending") : normalizeCategory(value)
   const styles = type === "status" ? STATUS_STYLES : CATEGORY_STYLES
@@ -91,6 +105,22 @@ function getDecisionCue(row) {
       tone: "amber",
       label: row.documentStatus === "missing" ? "Upload needed" : "Verify document",
       detail: "Complete document review first",
+    }
+  }
+
+  if (row.evaluationStage === "review") {
+    return {
+      tone: "amber",
+      label: "Vendor review",
+      detail: "Complete Stage 1 approval and readiness checks",
+    }
+  }
+
+  if (row.evaluationStage === "selection") {
+    return {
+      tone: "teal",
+      label: "Selection review",
+      detail: "Complete Stage 2 selection before KPI evaluation",
     }
   }
 
@@ -223,8 +253,16 @@ function DonutChart({ rows, total, selected, onSelect }) {
                 <span className={`h-3 w-3 shrink-0 rounded-full ${row.bg}`} />
                 <span className="truncate text-sm font-semibold text-slate-700 dark:text-slate-200">{row.label}</span>
               </span>
-              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                {row.value} · {percentage}%
+              <span className="flex shrink-0 items-baseline gap-1.5 text-xs">
+                <span className="font-semibold text-slate-600 dark:text-slate-300">
+                  {row.value} {t(
+                    row.value === 1
+                      ? "procurement.dashboard.vendor_singular"
+                      : "procurement.dashboard.vendor_plural",
+                    row.value === 1 ? "vendor" : "vendors",
+                  )}
+                </span>
+                <span className="font-medium text-slate-400 dark:text-slate-500">({percentage}%)</span>
               </span>
             </button>
           )
@@ -471,6 +509,32 @@ function buildWorkQueue(rows) {
       return
     }
 
+    if (row.evaluationStage === "review") {
+      queue.push({
+        id: `${row.id}-vendor-review`,
+        icon: "shield",
+        tone: "amber",
+        badge: "Stage 1",
+        title: `${row.vendorName} is still in vendor review`,
+        detail: "Complete approval and readiness checks before advancing this vendor.",
+        path: "/procurement/vendors",
+      })
+      return
+    }
+
+    if (row.evaluationStage === "selection") {
+      queue.push({
+        id: `${row.id}-selection-review`,
+        icon: "star",
+        tone: "teal",
+        badge: "Stage 2",
+        title: `${row.vendorName} is waiting for a selection decision`,
+        detail: "Complete Ranking & Recommendation before this vendor enters KPI evaluation.",
+        path: "/procurement/recommendations",
+      })
+      return
+    }
+
     const daysSinceLastEvaluation = getDaysSince(row.lastEvaluationDate)
     if (row.readyForEvaluation && row.mlPrediction === "Not Evaluated") {
       queue.push({
@@ -699,7 +763,11 @@ export default function ProcurementDashboard() {
 
   const tableRows = useMemo(() => {
     return vendors.map((vendor) => {
-      const latest = latestByVendorId[vendor.id] || vendor.latest_evaluation
+      const evaluationStage = getEvaluationStage(vendor)
+      const evaluationEligible = evaluationStage === "ready"
+      const latest = evaluationEligible
+        ? latestByVendorId[vendor.id] || vendor.latest_evaluation
+        : null
       const category = normalizeCategory(latest?.ml_prediction || latest?.status)
 
       return {
@@ -709,7 +777,9 @@ export default function ProcurementDashboard() {
         kpiScore: latest?.total_score ?? null,
         mlPrediction: category,
         vendorStatus: vendor.status || "pending",
-        readyForEvaluation: Boolean(vendor.ready_for_evaluation),
+        readyForEvaluation: evaluationEligible,
+        evaluationEligible,
+        evaluationStage,
         documentStatus: normalizeDocumentStatus(vendor.document_status),
         lastEvaluationDate: latest?.created_at || null,
         period: latest?.evaluation_period,
@@ -740,18 +810,20 @@ export default function ProcurementDashboard() {
   const totalVendorCount = vendorSummary.total ?? vendors.length
   const approvedCount = vendorSummary.approved ?? vendors.filter((vendor) => vendor.status === "approved").length
   const pendingCount = vendorSummary.pending ?? vendors.filter((vendor) => vendor.status === "pending").length
-  const readyCount = vendorSummary.ready_for_evaluation ?? vendors.filter((vendor) => vendor.ready_for_evaluation).length
-  const goodCount = evaluationSummary.good ?? tableRows.filter((row) => row.mlPrediction === "Good").length
-  const averageCount = evaluationSummary.average ?? tableRows.filter((row) => row.mlPrediction === "Average").length
-  const poorCount = evaluationSummary.poor ?? tableRows.filter((row) => row.mlPrediction === "Poor").length
-  const notEvaluatedCount = evaluationSummary.not_evaluated ?? tableRows.filter((row) => row.mlPrediction === "Not Evaluated").length
+  const readyCount = vendorSummary.ready_for_evaluation ?? vendors.filter((vendor) => vendor.in_evaluation_stage).length
+  const eligibleVendorCount = evaluationSummary.eligible_count ?? tableRows.filter((row) => row.evaluationEligible).length
+  const eligibleTableRows = tableRows.filter((row) => row.evaluationEligible)
+  const goodCount = evaluationSummary.good ?? eligibleTableRows.filter((row) => row.mlPrediction === "Good").length
+  const averageCount = evaluationSummary.average ?? eligibleTableRows.filter((row) => row.mlPrediction === "Average").length
+  const poorCount = evaluationSummary.poor ?? eligibleTableRows.filter((row) => row.mlPrediction === "Poor").length
+  const notEvaluatedCount = evaluationSummary.not_evaluated ?? eligibleTableRows.filter((row) => row.mlPrediction === "Not Evaluated").length
   const averageScore = evaluationSummary.average_score ?? (
     rankings.length
       ? Number((rankings.reduce((sum, item) => sum + Number(item.total_score || 0), 0) / rankings.length).toFixed(1))
       : 0
   )
-  const hasEvaluationData = tableRows.some((row) => row.kpiScore !== null && Number.isFinite(Number(row.kpiScore)))
-  const fallbackTopVendor = [...tableRows]
+  const hasEvaluationData = Number(evaluationSummary.evaluated_count || 0) > 0 || rankings.length > 0
+  const fallbackTopVendor = [...eligibleTableRows]
     .filter((row) => row.kpiScore !== null)
     .sort((first, second) => Number(second.kpiScore) - Number(first.kpiScore))[0]
   const topVendor = evaluationSummary.top_vendor
@@ -958,7 +1030,7 @@ export default function ProcurementDashboard() {
                 <RecommendationSnapshot topVendor={topVendor} onNavigate={navigate} />
                 <CategoryHealthPanel
                   rows={categoryRows}
-                  total={totalVendorCount}
+                  total={eligibleVendorCount}
                   selected={categoryFilter}
                   onSelect={setCategoryFilter}
                 />
@@ -1091,7 +1163,7 @@ export default function ProcurementDashboard() {
                               <div className="flex flex-wrap gap-1.5">
                                 <Badge value={row.vendorStatus} type="status" />
                                 <Badge value={row.documentStatus} type="status" />
-                                <Badge value={row.readyForEvaluation ? "ready" : "incomplete"} type="status" />
+                                <Badge value={row.evaluationStage} type="status" />
                               </div>
                             </td>
                             {hasEvaluationData ? (

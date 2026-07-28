@@ -39,6 +39,8 @@ CONDITIONAL_DOCUMENT_TYPES = (
 OPTIONAL_DOCUMENT_TYPES = ("PROJECT_REFERENCE", "CERTIFICATION", "SUPPORTING")
 DOCUMENT_TYPE_ORDER = REQUIRED_DOCUMENT_TYPES + CONDITIONAL_DOCUMENT_TYPES + OPTIONAL_DOCUMENT_TYPES
 VERIFIED_DOCUMENT_STATUSES = {"verified", "approved"}
+EVALUATION_STAGE_QUALIFICATION_STATUSES = {"qualified", "qualified_with_note"}
+EVALUATION_STAGE_SELECTION_STATUSES = {"preferred", "consider_with_caution"}
 DOCUMENT_TYPE_LABELS = {
     "NIB_OSS": "Business License (NIB/OSS)",
     "NPWP": "Tax ID (NPWP)",
@@ -716,6 +718,11 @@ def get_vendor_validation_state(vendor: Vendor) -> dict:
         "documents_approved": documents_approved,
     })
     ready_for_selection = vendor.status == "approved" and qualification_status in {"qualified", "qualified_with_note"}
+    in_evaluation_stage = (
+        ready_for_evaluation
+        and vendor.qualification_status in EVALUATION_STAGE_QUALIFICATION_STATUSES
+        and vendor.selection_status in EVALUATION_STAGE_SELECTION_STATUSES
+    )
 
     return {
         "profile_complete": profile_complete,
@@ -723,6 +730,7 @@ def get_vendor_validation_state(vendor: Vendor) -> dict:
         "documents_approved": documents_approved,
         "is_vendor_valid": is_vendor_valid,
         "ready_for_evaluation": ready_for_evaluation,
+        "in_evaluation_stage": in_evaluation_stage,
         "ready_for_selection": ready_for_selection,
         "qualification_status": qualification_status,
         "document_status": document_status,
@@ -736,6 +744,14 @@ def is_vendor_valid(vendor: Vendor) -> bool:
 
 def is_ready_for_evaluation(vendor: Vendor) -> bool:
     return bool(get_vendor_validation_state(vendor)["ready_for_evaluation"])
+
+
+def is_vendor_in_evaluation_stage(
+    vendor: Vendor,
+    validation_state: dict | None = None,
+) -> bool:
+    state = validation_state or get_vendor_validation_state(vendor)
+    return bool(state["in_evaluation_stage"])
 
 
 def _latest_monthly_performances(
@@ -793,7 +809,7 @@ def get_vendor_dashboard_summary(db: Session) -> dict:
         "ready_for_evaluation": 0,
         "needs_verification": 0,
     }
-    approved_vendors_by_id: dict[str, Vendor] = {}
+    evaluation_stage_vendors_by_id: dict[str, Vendor] = {}
     selection_counts = {
         "qualified_candidates": 0,
         "preferred": 0,
@@ -806,9 +822,6 @@ def get_vendor_dashboard_summary(db: Session) -> dict:
         if vendor.status in vendor_counts:
             vendor_counts[vendor.status] += 1
 
-        if vendor.status == "approved":
-            approved_vendors_by_id[str(vendor.id)] = vendor
-
         validation_state = get_vendor_validation_state(vendor)
         if validation_state["profile_complete"]:
             vendor_counts["profile_complete"] += 1
@@ -816,8 +829,9 @@ def get_vendor_dashboard_summary(db: Session) -> dict:
             vendor_counts["required_documents_uploaded"] += 1
         if validation_state["documents_approved"]:
             vendor_counts["documents_approved"] += 1
-        if validation_state["ready_for_evaluation"]:
+        if is_vendor_in_evaluation_stage(vendor, validation_state):
             vendor_counts["ready_for_evaluation"] += 1
+            evaluation_stage_vendors_by_id[str(vendor.id)] = vendor
         if validation_state["document_status"] != "verified" and vendor.status != "rejected":
             vendor_counts["needs_verification"] += 1
 
@@ -856,7 +870,7 @@ def get_vendor_dashboard_summary(db: Session) -> dict:
                     "selection_status": selection_status,
                 }
 
-    latest_performances = _latest_monthly_performances(db, list(approved_vendors_by_id.keys()))
+    latest_performances = _latest_monthly_performances(db, list(evaluation_stage_vendors_by_id.keys()))
     category_counts = {"Good": 0, "Average": 0, "Poor": 0}
     score_total = 0.0
     top_performance: VendorPerformance | None = None
@@ -870,7 +884,7 @@ def get_vendor_dashboard_summary(db: Session) -> dict:
     evaluated_count = len(latest_performances)
     top_vendor = None
     if top_performance is not None:
-        vendor = approved_vendors_by_id.get(top_performance.vendor_id)
+        vendor = evaluation_stage_vendors_by_id.get(top_performance.vendor_id)
         top_vendor = {
             "id": top_performance.vendor_id,
             "name": (vendor.company_name or vendor.name) if vendor else "Unnamed Vendor",
@@ -885,11 +899,12 @@ def get_vendor_dashboard_summary(db: Session) -> dict:
         "vendors": vendor_counts,
         "evaluations": {
             "evaluated_count": evaluated_count,
+            "eligible_count": len(evaluation_stage_vendors_by_id),
             "average_score": round(score_total / evaluated_count, 1) if evaluated_count else 0,
             "good": category_counts["Good"],
             "average": category_counts["Average"],
             "poor": category_counts["Poor"],
-            "not_evaluated": max(vendor_counts["total"] - evaluated_count, 0),
+            "not_evaluated": max(len(evaluation_stage_vendors_by_id) - evaluated_count, 0),
             "top_vendor": top_vendor,
             "dominant_category": {"label": dominant_category[0], "value": dominant_category[1]},
         },
@@ -1672,6 +1687,7 @@ def compute_qualification_score(vendor: Vendor) -> dict:
     has_tax = bool((vendor.tax_number or "").strip())
     compliance_score += 5.0 if has_tax else 0.0
     compliance_items.append({
+        "code": "tax_number_on_file",
         "label": "Tax number on file",
         "earned": 5.0 if has_tax else 0.0,
         "max": 5.0,
@@ -1682,6 +1698,7 @@ def compute_qualification_score(vendor: Vendor) -> dict:
     nib_verified = bool(nib_document and nib_document.status in VERIFIED_DOCUMENT_STATUSES)
     compliance_score += 5.0 if nib_verified else 0.0
     compliance_items.append({
+        "code": "business_license_verified",
         "label": "Business License (NIB/OSS) verified",
         "earned": 5.0 if nib_verified else 0.0,
         "max": 5.0,
@@ -1694,6 +1711,7 @@ def compute_qualification_score(vendor: Vendor) -> dict:
         dlh_verified = bool(dlh_document and dlh_document.status in VERIFIED_DOCUMENT_STATUSES)
         compliance_score += 10.0 if dlh_verified else 0.0
         compliance_items.append({
+            "code": "dlh_permit_verified",
             "label": "DLH waste hauling permit verified (regulated activity)",
             "earned": 10.0 if dlh_verified else 0.0,
             "max": 10.0,
@@ -1705,6 +1723,7 @@ def compute_qualification_score(vendor: Vendor) -> dict:
         track_record_score = 10.0 if years >= 2 else (5.0 if has_cert else 0.0)
         compliance_score += track_record_score
         compliance_items.append({
+            "code": "track_record_or_certification",
             "label": "Operating track record or certification on file",
             "earned": track_record_score,
             "max": 10.0,
@@ -1715,12 +1734,16 @@ def compute_qualification_score(vendor: Vendor) -> dict:
     total = round(document_score + profile_score + compliance_score, 1)
 
     if total >= 85:
+        recommendation_code = "ready_to_qualify"
         recommendation = "Ready to qualify"
     elif total >= 70:
+        recommendation_code = "qualify_with_note"
         recommendation = "Qualify with note"
     elif total >= 50:
+        recommendation_code = "needs_improvement"
         recommendation = "Needs improvement before qualification"
     else:
+        recommendation_code = "significant_gaps"
         recommendation = "Significant gaps — send back or hold"
 
     return {
@@ -1730,12 +1753,20 @@ def compute_qualification_score(vendor: Vendor) -> dict:
                 "score": document_score,
                 "max": 50,
                 "weight": 0.50,
+                "detail_code": "required_documents_verified",
+                "detail_params": {
+                    "verified": verified_required,
+                    "total": total_required,
+                },
                 "detail": f"{verified_required}/{total_required} required documents verified",
             },
             "profile_completeness": {
                 "score": profile_score,
                 "max": 30,
                 "weight": 0.30,
+                "detail_code": "profile_complete"
+                if validation_state["profile_complete"]
+                else "profile_incomplete",
                 "detail": "All essential profile fields complete"
                 if validation_state["profile_complete"]
                 else "Profile is missing essential fields",
@@ -1747,6 +1778,7 @@ def compute_qualification_score(vendor: Vendor) -> dict:
                 "items": compliance_items,
             },
         },
+        "recommendation_code": recommendation_code,
         "recommendation": recommendation,
     }
 
