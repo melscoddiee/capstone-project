@@ -37,7 +37,9 @@ services:
       - APP_AUTO_INIT_TABLES=true
     volumes:
       - ./backend:/app
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    # Limit the development reloader to application sources. Watching the
+    # entire bind mount adds unnecessary file-system pressure in Docker Desktop.
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir /app/app
 
   n8n:
     container_name: n8n

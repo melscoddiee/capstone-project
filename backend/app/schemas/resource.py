@@ -85,7 +85,12 @@ class VehicleUpdate(StrictResourceModel):
 
 class DriverResourceUpdate(StrictResourceModel):
     full_name: str | None = Field(default=None, min_length=1, max_length=255)
-    phone: str | None = Field(default=None, max_length=50)
+    phone: str | None = Field(
+        default=None,
+        min_length=8,
+        max_length=15,
+        pattern=r"^\d{8,15}$",
+    )
     status: DriverStatus | None = None
     default_vehicle_id: UUID | None = None
 

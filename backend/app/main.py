@@ -2,9 +2,12 @@ import os
 import threading
 
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.encoders import jsonable_encoder
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from sqlalchemy import create_engine, text
 
 from app.api.admin import router as admin_router
@@ -19,6 +22,7 @@ from app.api.vendor import init_vendor_tables, router as vendor_router
 from app.api.vendors import router as vendors_router
 from app.services.auth_service import is_legacy_vendor_auth_enabled
 from app.services.pickup_generation_service import run_pickup_generation_scheduler
+from app.core.api_errors import error_payload
 
 APP_ENV = os.getenv("APP_ENV", "development").strip().lower()
 IS_PRODUCTION = APP_ENV in {"production", "prod"}
@@ -27,6 +31,33 @@ if not IS_PRODUCTION:
     load_dotenv(os.path.join(os.path.dirname(__file__), "..", "..", ".env.docker"))
 
 app = FastAPI()
+
+
+@app.exception_handler(StarletteHTTPException)
+async def localized_http_exception_handler(
+    _request: Request,
+    exc: StarletteHTTPException,
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=exc.status_code,
+        content=jsonable_encoder(error_payload(exc.status_code, exc.detail)),
+        headers=exc.headers,
+    )
+
+
+@app.exception_handler(RequestValidationError)
+async def localized_validation_exception_handler(
+    _request: Request,
+    exc: RequestValidationError,
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=422,
+        content={
+            "detail": jsonable_encoder(exc.errors()),
+            "error_code": "api.validation_failed",
+            "error_params": {},
+        },
+    )
 CORS_ALLOW_ORIGINS = [
     origin.strip()
     for origin in os.getenv(

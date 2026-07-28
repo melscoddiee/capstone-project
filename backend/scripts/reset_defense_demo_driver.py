@@ -27,14 +27,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import bindparam, text
+from sqlalchemy import bindparam, create_engine, text
 
 from app.core.supabase_client import supabase_admin
-from app.dependencies.auth import get_engine
 
 
 DEMO_USERNAME = "DEMODRIVER2"
@@ -42,6 +42,19 @@ DEMO_REQUESTED_ROLE = "driver"
 DEFAULT_MAX_ROUTES = 10
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_ARCHIVE_DIR = BACKEND_ROOT / "archives" / "defense_demo_reset"
+
+
+def get_engine():
+    """Build a CLI-safe engine without importing the full API dependency graph."""
+
+    database_url = os.getenv("DATABASE_URL")
+    if not database_url:
+        raise RuntimeError("DATABASE_URL environment variable is required.")
+    return create_engine(
+        database_url,
+        connect_args={"sslmode": "require"} if "postgresql" in database_url else {},
+        pool_pre_ping=True,
+    )
 
 
 def parse_args() -> argparse.Namespace:

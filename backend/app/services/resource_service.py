@@ -237,8 +237,6 @@ def sync_driver_master_records():
                 update_payload["full_name"] = profile.get("full_name")
             if existing_driver.get("phone") != profile.get("phone"):
                 update_payload["phone"] = profile.get("phone")
-            if existing_driver.get("status") != "active":
-                update_payload["status"] = "active"
             if not _driver_code_matches_site(existing_driver.get("driver_code"), profile_site):
                 preferred_number = _extract_driver_code_number(existing_driver.get("driver_code")) or None
                 update_payload["driver_code"] = next_driver_code(profile_site, preferred_number)
@@ -402,7 +400,12 @@ def list_drivers(reference_date: str | None = None):
                 "selected_date_active_route_count": selected_date_active_route_count,
                 "today_route_count": today_route_count,
                 "active_route_code": driver_workload.get("active_route_code"),
-                "availability": derive_availability(selected_date_active_route_count, today_route_count, is_unavailable),
+                "availability": derive_availability(
+                    selected_date_active_route_count,
+                    today_route_count,
+                    is_unavailable,
+                    driver_status=item.get("status"),
+                ),
                 "unavailability_reason_type": unavailability.get("reason_type"),
                 "unavailability_reason_note": unavailability.get("reason_note"),
                 "unavailability_source": unavailability.get("source"),
@@ -412,6 +415,26 @@ def list_drivers(reference_date: str | None = None):
 
 
 def update_driver(row_id: str, payload: dict):
+    profile_payload = {
+        key: payload[key]
+        for key in ("full_name", "phone")
+        if key in payload
+    }
+    if profile_payload:
+        driver = _get_single_row("drivers", row_id)
+        profile_id = driver.get("profile_id")
+        if profile_id:
+            response = _execute_with_retry(
+                supabase_admin.table("profiles")
+                .update(_clean_payload(profile_payload))
+                .eq("id", profile_id),
+                "updating the linked driver profile",
+            )
+            if not response.data:
+                raise HTTPException(
+                    status_code=500,
+                    detail="Failed to update the linked driver profile",
+                )
     return _update_row("drivers", row_id, payload)
 
 
