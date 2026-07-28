@@ -31,9 +31,16 @@ function formatEnum(value, t) {
   return t(`status.${value}`, String(value).replace(/_/g, " "))
 }
 
+const PACKAGE_LABELS = {
+  medium_40l: "Non-organic Set M",
+  large_120l: "Non-organic Set L",
+  extra_large_200l: "Non-organic Set XL",
+  none: "None",
+}
+
 function formatPackage(value, t) {
   if (!value) return "-"
-  return t(`customer.package.${value}`, String(value).replace(/_/g, " "))
+  return t(`customer.package.${value}`, PACKAGE_LABELS[value] || String(value).replace(/_/g, " "))
 }
 
 function formatPickupDays(value, t) {

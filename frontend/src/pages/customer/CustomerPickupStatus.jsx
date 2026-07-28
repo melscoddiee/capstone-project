@@ -13,6 +13,18 @@ function formatLabel(value, t) {
   return t(`status.${value}`, String(value).replace(/_/g, " "))
 }
 
+const PACKAGE_LABELS = {
+  medium_40l: "Non-organic Set M",
+  large_120l: "Non-organic Set L",
+  extra_large_200l: "Non-organic Set XL",
+  none: "None",
+}
+
+function formatPackage(value, t) {
+  if (!value) return "-"
+  return t(`customer.package.${value}`, PACKAGE_LABELS[value] || String(value).replace(/_/g, " "))
+}
+
 function formatPickupDays(value, t) {
   const days = Array.isArray(value) && value.length ? value : []
   return days.length ? days.map((day) => t(`day.${day}`, String(day).replace(/_/g, " "))).join(", ") : "-"
@@ -140,7 +152,7 @@ function CustomerMobilePickupStatus({ application, nextPickup, lastPickup, loadi
   const serviceSummary =
     [application?.non_organic_package, application?.organic_package]
       .filter((item) => item && item !== "none")
-      .map((item) => t(`customer.package.${item}`, String(item).replace(/_/g, " ")))
+      .map((item) => formatPackage(item, t))
       .join(" + ") || "-"
   const statusSummary = [
     {
@@ -525,10 +537,10 @@ export default function CustomerPickupStatus() {
                     <p className="mt-1 font-bold capitalize text-slate-900 dark:text-white">
                       {[application.non_organic_package, application.organic_package]
                         .filter((item) => item && item !== "none")
-                        .map((item) => formatLabel(item, t))
+                        .map((item) => formatPackage(item, t))
                         .join(" + ") || "-"}
                     </p>
-                    <p className="mt-1 text-slate-500">{t("customer.pickup.service_suffix", "{type} service", { type: t(`customer.package.${application.service_type}`, String(application.service_type || "-").replace(/_/g, " ")) })}</p>
+                    <p className="mt-1 text-slate-500">{t("customer.pickup.service_suffix", "{type} service", { type: formatPackage(application.service_type, t) })}</p>
                   </div>
                 </div>
               </section>
