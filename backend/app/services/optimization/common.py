@@ -268,6 +268,62 @@ def _cluster_max_distance_km(jobs: list[dict]) -> float:
     )
 
 
+def _first_raw_value(raw_payload: dict | None, *keys: str):
+    payload = raw_payload if isinstance(raw_payload, dict) else {}
+    for key in keys:
+        value = str(payload.get(key) or "").strip()
+        if value:
+            return value
+    return None
+
+
+def _fetch_customer_details_by_node_ids(node_ids: list[str]):
+    if not node_ids:
+        return {}
+
+    applications = _fetch_rows_by_ids_in_chunks(
+        "service_applications",
+        "id,pickup_node_id,customer_name,business_name,phone,submitted_at",
+        "pickup_node_id",
+        node_ids,
+    )
+    metadata_rows = _fetch_rows_by_ids_in_chunks(
+        "pickup_node_metadata",
+        "pickup_node_id,raw_master_payload_json",
+        "pickup_node_id",
+        node_ids,
+    )
+
+    details = {}
+    for metadata in metadata_rows:
+        raw = metadata.get("raw_master_payload_json")
+        details[metadata.get("pickup_node_id")] = {
+            "customer_name": _first_raw_value(raw, "customer_name", "Nama", "nama", "name", "Name"),
+            "customer_phone": _first_raw_value(
+                raw,
+                "phone",
+                "Phone",
+                "phone_number",
+                "whatsapp",
+                "WhatsApp",
+                "No HP",
+                "No. HP",
+                "Nomor HP",
+            ),
+        }
+
+    # Customer-portal registrations are authoritative when a node is linked to
+    # both imported metadata and a service application.
+    applications.sort(key=lambda row: str(row.get("submitted_at") or ""))
+    for application in applications:
+        details[application.get("pickup_node_id")] = {
+            "customer_name": application.get("business_name") or application.get("customer_name"),
+            "customer_phone": application.get("phone"),
+        }
+
+    return details
+
+
 def _fetch_enriched_jobs_by_ids(job_ids: list[str]):
     jobs = _fetch_rows_by_ids_in_chunks(
         "pickup_jobs",
@@ -281,25 +337,33 @@ def _fetch_enriched_jobs_by_ids(job_ids: list[str]):
     node_ids = list({job["pickup_node_id"] for job in jobs if job.get("pickup_node_id")})
     nodes = _fetch_rows_by_ids_in_chunks(
         "pickup_nodes",
-        "id,node_code,node_name,address,service_area,latitude,longitude",
+        "id,node_code,node_name,address,service_area,latitude,longitude,house_number,customer_phone,address_note,waste_placement_instruction,pickup_point_photo_url",
         "id",
         node_ids,
     )
     node_map = {node["id"]: node for node in nodes}
+    customer_map = _fetch_customer_details_by_node_ids(node_ids)
 
     enriched = {}
     for job in jobs:
         node = node_map.get(job.get("pickup_node_id"), {})
+        customer = customer_map.get(job.get("pickup_node_id"), {})
         latitude = _safe_float(node.get("latitude"))
         longitude = _safe_float(node.get("longitude"))
         enriched[job["id"]] = {
             **job,
             "node_code": node.get("node_code", "-"),
-            "node_name": node.get("node_name", "-"),
+            "node_name": customer.get("customer_name") or node.get("node_name", "-"),
+            "customer_name": customer.get("customer_name") or node.get("node_name", "-"),
             "location": node.get("address", "-"),
             "service_area": node.get("service_area") or "Unassigned Area",
             "latitude": latitude,
             "longitude": longitude,
+            "house_number": node.get("house_number"),
+            "customer_phone": customer.get("customer_phone") or node.get("customer_phone"),
+            "address_note": node.get("address_note"),
+            "waste_placement_instruction": node.get("waste_placement_instruction"),
+            "pickup_point_photo_url": node.get("pickup_point_photo_url"),
             "has_coordinates": _is_valid_coordinate(latitude, longitude),
         }
 
@@ -354,15 +418,17 @@ def _fetch_jobs_for_run(service_date: str, job_codes: list[str]):
     node_ids = list({job["pickup_node_id"] for job in jobs})
     nodes = _fetch_rows_by_ids_in_chunks(
         "pickup_nodes",
-        "id,node_code,node_name,address,service_area,latitude,longitude",
+        "id,node_code,node_name,address,service_area,latitude,longitude,house_number,customer_phone,address_note,waste_placement_instruction,pickup_point_photo_url",
         "id",
         node_ids,
     )
     node_map = {node["id"]: node for node in nodes}
+    customer_map = _fetch_customer_details_by_node_ids(node_ids)
 
     enriched = []
     for job in jobs:
         node = node_map.get(job["pickup_node_id"], {})
+        customer = customer_map.get(job["pickup_node_id"], {})
         latitude = _safe_float(node.get("latitude"))
         longitude = _safe_float(node.get("longitude"))
         has_coordinates = _is_valid_coordinate(latitude, longitude)
@@ -371,11 +437,17 @@ def _fetch_jobs_for_run(service_date: str, job_codes: list[str]):
             {
                 **job,
                 "node_code": node.get("node_code", "-"),
-                "node_name": node.get("node_name", "-"),
+                "node_name": customer.get("customer_name") or node.get("node_name", "-"),
+                "customer_name": customer.get("customer_name") or node.get("node_name", "-"),
                 "location": node.get("address", "-"),
                 "service_area": node.get("service_area") or "Unassigned Area",
                 "latitude": latitude,
                 "longitude": longitude,
+                "house_number": node.get("house_number"),
+                "customer_phone": customer.get("customer_phone") or node.get("customer_phone"),
+                "address_note": node.get("address_note"),
+                "waste_placement_instruction": node.get("waste_placement_instruction"),
+                "pickup_point_photo_url": node.get("pickup_point_photo_url"),
                 "has_coordinates": has_coordinates,
             }
         )

@@ -38,23 +38,6 @@ async function hydrateRouteMonitoringEvidence(payload) {
   return { ...payload, routes }
 }
 
-async function hydrateRouteIssueEvidence(payload) {
-  if (!payload?.issues?.length) {
-    return payload
-  }
-
-  const issues = await Promise.all(
-    payload.issues.map(async (issue) => ({
-      ...issue,
-      evidence_photo_urls: issue.evidence_photo_urls?.length
-        ? await Promise.all(issue.evidence_photo_urls.map(resolveEvidenceUrl))
-        : issue.evidence_photo_urls,
-    }))
-  )
-
-  return { ...payload, issues }
-}
-
 export async function getOptimizationStatus() {
   const response = await api.get("/route/optimization/status")
   return response.data.data || null

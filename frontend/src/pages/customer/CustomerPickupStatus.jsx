@@ -6,24 +6,23 @@ import NoticeBanner from "../../components/ui/NoticeBanner"
 import { usePreferences } from "../../hooks/usePreferences"
 import { useRegisterPageSnapshot } from "../../hooks/usePageSnapshot"
 import { createCustomerServicePayment, getCustomerServiceOverview } from "../../lib/serviceRegistrationApi"
-import { customerMenu } from "./customerNavigation"
+import { getCustomerMenu } from "./customerNavigation"
 
-const CUSTOMER_TEST_SUPPORT_EMAIL = "customer-testing@wastecollection.test"
-
-function formatLabel(value) {
-  return String(value || "-").replace(/_/g, " ")
+function formatLabel(value, t) {
+  if (!value) return "-"
+  return t(`status.${value}`, String(value).replace(/_/g, " "))
 }
 
-function formatPickupDays(value) {
+function formatPickupDays(value, t) {
   const days = Array.isArray(value) && value.length ? value : []
-  return days.length ? days.map(formatLabel).join(", ") : "-"
+  return days.length ? days.map((day) => t(`day.${day}`, String(day).replace(/_/g, " "))).join(", ") : "-"
 }
 
-function formatDate(value) {
+function formatDate(value, language) {
   if (!value) return "-"
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return String(value).slice(0, 10)
-  return date.toLocaleDateString("en-GB", {
+  return date.toLocaleDateString(language === "id" ? "id-ID" : "en-GB", {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -85,7 +84,7 @@ function InfoTile({ label, value, helper }) {
   )
 }
 
-function nextPickupCopy(nextPickup, t) {
+function nextPickupCopy(nextPickup, t, language) {
   if (!nextPickup) {
     return {
       label: t("customer.dashboard.not_scheduled", "Not scheduled"),
@@ -95,16 +94,16 @@ function nextPickupCopy(nextPickup, t) {
 
   if (nextPickup.source === "pickup_schedule") {
     return {
-      label: formatDate(nextPickup.service_date),
+      label: formatDate(nextPickup.service_date, language),
       helper: t("customer.pickup.np_helper_schedule", "Calculated from your active pickup schedule. The operational job has not been generated yet."),
     }
   }
 
   return {
-    label: formatDate(nextPickup.service_date),
+    label: formatDate(nextPickup.service_date, language),
     helper: nextPickup.job_code
-      ? `${nextPickup.job_code} - ${formatLabel(nextPickup.optimization_status)}`
-      : formatLabel(nextPickup.optimization_status || nextPickup.request_status),
+      ? `${nextPickup.job_code} - ${formatLabel(nextPickup.optimization_status, t)}`
+      : formatLabel(nextPickup.optimization_status || nextPickup.request_status, t),
   }
 }
 
@@ -130,24 +129,19 @@ function getScheduleBadge(nextPickup, readiness, t) {
 }
 
 function CustomerMobilePickupStatus({ application, nextPickup, lastPickup, loading, error, readiness, onRegister, onRefresh }) {
-  const { t } = usePreferences()
+  const { t, language } = usePreferences()
   const addressDetail = [application?.village, application?.district, application?.city_regency]
     .filter(Boolean)
     .join(", ")
   const nextDate = nextPickup?.service_date || application?.preferred_start_date
-  const nextLabel = nextDate ? formatDate(nextDate) : t("customer.dashboard.waiting_schedule", "Awaiting Schedule")
-  const pickupDays = formatPickupDays(application?.pickup_day_preferences || [application?.pickup_day].filter(Boolean))
+  const nextLabel = nextDate ? formatDate(nextDate, language) : t("customer.dashboard.waiting_schedule", "Awaiting Schedule")
+  const pickupDays = formatPickupDays(application?.pickup_day_preferences || [application?.pickup_day].filter(Boolean), t)
   const scheduleBadge = getScheduleBadge(nextPickup, readiness, t)
   const serviceSummary =
     [application?.non_organic_package, application?.organic_package]
       .filter((item) => item && item !== "none")
-      .map(formatLabel)
+      .map((item) => t(`customer.package.${item}`, String(item).replace(/_/g, " ")))
       .join(" + ") || "-"
-  const supportSubject = encodeURIComponent(`Perubahan jadwal layanan ${application?.application_code || ""}`.trim())
-  const supportBody = encodeURIComponent(
-    `Hi, saya ingin bertanya atau mengubah detail jadwal pickup.\n\nAplikasi: ${application?.application_code || "-"}\nHari pickup: ${pickupDays}\nPickup berikutnya: ${nextLabel}\n`
-  )
-  const supportUrl = import.meta.env.VITE_CUSTOMER_SUPPORT_URL || `mailto:${CUSTOMER_TEST_SUPPORT_EMAIL}?subject=${supportSubject}&body=${supportBody}`
   const statusSummary = [
     {
       label: t("customer.pickup.summary_pickup_days", "Pickup days"),
@@ -156,13 +150,13 @@ function CustomerMobilePickupStatus({ application, nextPickup, lastPickup, loadi
     },
     {
       label: t("customer.pickup.summary_payment", "Payment"),
-      value: application?.payment_status === "paid" ? t("customer.dashboard.paid", "Paid") : formatLabel(application?.payment_status),
-      helper: application?.payment_status === "paid" ? t("customer.pickup.paid_on", "Paid {date}", { date: formatDate(application?.paid_at) }) : t("customer.pickup.complete_payment_hint", "Complete payment so pickup activates"),
+      value: application?.payment_status === "paid" ? t("customer.dashboard.paid", "Paid") : formatLabel(application?.payment_status, t),
+      helper: application?.payment_status === "paid" ? t("customer.pickup.paid_on", "Paid {date}", { date: formatDate(application?.paid_at, language) }) : t("customer.pickup.complete_payment_hint", "Complete payment so pickup activates"),
     },
     {
       label: t("customer.pickup.summary_subscription", "Subscription"),
-      value: readiness.active ? t("customer.dashboard.status_active", "Active") : formatLabel(application?.subscription_status),
-      helper: application?.activated_at ? t("customer.pickup.active_since", "Active since {date}", { date: formatDate(application?.activated_at) }) : t("customer.pickup.waiting_service_activation", "Waiting for service activation"),
+      value: readiness.active ? t("customer.dashboard.status_active", "Active") : formatLabel(application?.subscription_status, t),
+      helper: application?.activated_at ? t("customer.pickup.active_since", "Active since {date}", { date: formatDate(application?.activated_at, language) }) : t("customer.pickup.waiting_service_activation", "Waiting for service activation"),
     },
   ]
 
@@ -282,7 +276,7 @@ function CustomerMobilePickupStatus({ application, nextPickup, lastPickup, loadi
               <div className="customer-mobile-schedule-detail-grid">
                 <div>
                   <span>{t("customer.pickup.last_pickup", "Last pickup")}</span>
-                  <strong>{lastPickup?.service_date ? formatDate(lastPickup.service_date) : t("customer.pickup.none_yet", "None yet")}</strong>
+                  <strong>{lastPickup?.service_date ? formatDate(lastPickup.service_date, language) : t("customer.pickup.none_yet", "None yet")}</strong>
                 </div>
                 <div>
                   <span>{t("customer.pickup.service_package", "Service package")}</span>
@@ -291,13 +285,6 @@ function CustomerMobilePickupStatus({ application, nextPickup, lastPickup, loadi
               </div>
             </section>
 
-            <a href={supportUrl} className="customer-mobile-schedule-helper-card">
-              <div>
-                <span>{t("customer.pickup.support_prompt", "Need to change your pickup day or details?")}</span>
-                <strong>{t("customer.pickup.support_cta", "Contact our team before your next schedule is processed.")}</strong>
-              </div>
-              <DashboardIcon name="arrowRight" className="h-5 w-5" />
-            </a>
           </>
         )}
       </div>
@@ -307,7 +294,7 @@ function CustomerMobilePickupStatus({ application, nextPickup, lastPickup, loadi
 
 export default function CustomerPickupStatus() {
   const navigate = useNavigate()
-  const { t } = usePreferences()
+  const { t, language } = usePreferences()
   const [overview, setOverview] = useState(null)
   const [loading, setLoading] = useState(true)
   const [paymentLoading, setPaymentLoading] = useState(false)
@@ -341,7 +328,7 @@ export default function CustomerPickupStatus() {
   const application = overview?.application
   const nextPickup = overview?.next_pickup
   const lastPickup = overview?.last_pickup
-  const nextCopy = nextPickupCopy(nextPickup, t)
+  const nextCopy = nextPickupCopy(nextPickup, t, language)
   const canPay =
     application &&
     application.payment_status !== "paid" &&
@@ -376,7 +363,7 @@ export default function CustomerPickupStatus() {
       application ? "Contact support for schedule changes" : "",
     ].filter(Boolean),
     summaryCards: [
-      { label: "Next pickup", value: nextCopy.label },
+      { label: t("customer.pickup.tile_next_pickup", "Next pickup"), value: nextCopy.label },
       { label: "Payment", value: application?.payment_status || "missing" },
       { label: "Subscription", value: application?.subscription_status || "missing" },
       { label: "Schedule visible", value: readiness.scheduled ? "yes" : "no" },
@@ -424,7 +411,7 @@ export default function CustomerPickupStatus() {
     <DriverLayout
       brand={t("customer.profile.brand", "Customer Portal")}
       accountLabel={t("customer.profile.account_label", "Waste Collection Customer")}
-      menu={customerMenu}
+      menu={getCustomerMenu(t)}
       mobileTitle={`${t("customer.profile.greeting", "Hi, {name}!", { name: formatCustomerName(application?.business_name || application?.customer_name || "Customer") })} 👋`}
       mobileSubtitle={t("customer.profile.brand", "Customer Portal")}
       shellClassName="customer-role-mobile-shell"
@@ -492,9 +479,9 @@ export default function CustomerPickupStatus() {
           <>
             <div className="grid gap-4 md:grid-cols-4">
               <InfoTile label={t("customer.pickup.tile_next_pickup", "Next pickup")} value={nextCopy.label} helper={nextCopy.helper} />
-              <InfoTile label={t("customer.pickup.tile_pickup_days", "Pickup day(s)")} value={formatPickupDays(application.pickup_day_preferences || [application.pickup_day])} helper={t("customer.dashboard.per_week", "{count}x per week", { count: application.frequency_per_week || 1 })} />
-              <InfoTile label={t("customer.pickup.tile_payment", "Payment")} value={formatLabel(application.payment_status)} helper={application.payment_status === "paid" ? t("customer.pickup.paid_on", "Paid {date}", { date: formatDate(application.paid_at) }) : t("customer.pickup.payment_hint_pending", "Payment must be completed before pickup starts")} />
-              <InfoTile label={t("customer.pickup.tile_subscription", "Subscription")} value={formatLabel(application.subscription_status)} helper={application.activated_at ? t("customer.pickup.active_since", "Active since {date}", { date: formatDate(application.activated_at) }) : t("customer.dashboard.waiting_activation", "Waiting activation")} />
+              <InfoTile label={t("customer.pickup.tile_pickup_days", "Pickup day(s)")} value={formatPickupDays(application.pickup_day_preferences || [application.pickup_day], t)} helper={t("customer.dashboard.per_week", "{count}x per week", { count: application.frequency_per_week || 1 })} />
+              <InfoTile label={t("customer.pickup.tile_payment", "Payment")} value={formatLabel(application.payment_status, t)} helper={application.payment_status === "paid" ? t("customer.pickup.paid_on", "Paid {date}", { date: formatDate(application.paid_at, language) }) : t("customer.pickup.payment_hint_pending", "Payment must be completed before pickup starts")} />
+              <InfoTile label={t("customer.pickup.tile_subscription", "Subscription")} value={formatLabel(application.subscription_status, t)} helper={application.activated_at ? t("customer.pickup.active_since", "Active since {date}", { date: formatDate(application.activated_at, language) }) : t("customer.dashboard.waiting_activation", "Waiting activation")} />
             </div>
 
             <div className="grid gap-4 lg:grid-cols-[0.95fr_1.05fr]">
@@ -529,16 +516,19 @@ export default function CustomerPickupStatus() {
                     </div>
                     <div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-950/50">
                       <p className="font-semibold text-slate-500">{t("customer.pickup.last_pickup", "Last pickup")}</p>
-                      <p className="mt-1 text-lg font-bold text-slate-900 dark:text-white">{formatDate(lastPickup?.service_date) || "-"}</p>
-                      <p className="mt-1 text-slate-500">{lastPickup?.request_status ? formatLabel(lastPickup.request_status) : t("customer.dashboard.no_completed_pickup", "No completed pickup yet")}</p>
+                      <p className="mt-1 text-lg font-bold text-slate-900 dark:text-white">{formatDate(lastPickup?.service_date, language) || "-"}</p>
+                      <p className="mt-1 text-slate-500">{lastPickup?.request_status ? formatLabel(lastPickup.request_status, t) : t("customer.dashboard.no_completed_pickup", "No completed pickup yet")}</p>
                     </div>
                   </div>
                   <div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-950/50">
                     <p className="font-semibold text-slate-500">{t("customer.pickup.service_package", "Service package")}</p>
                     <p className="mt-1 font-bold capitalize text-slate-900 dark:text-white">
-                      {[application.non_organic_package, application.organic_package].filter((item) => item && item !== "none").map(formatLabel).join(" + ") || "-"}
+                      {[application.non_organic_package, application.organic_package]
+                        .filter((item) => item && item !== "none")
+                        .map((item) => formatLabel(item, t))
+                        .join(" + ") || "-"}
                     </p>
-                    <p className="mt-1 text-slate-500">{t("customer.pickup.service_suffix", "{type} service", { type: formatLabel(application.service_type) })}</p>
+                    <p className="mt-1 text-slate-500">{t("customer.pickup.service_suffix", "{type} service", { type: t(`customer.package.${application.service_type}`, String(application.service_type || "-").replace(/_/g, " ")) })}</p>
                   </div>
                 </div>
               </section>

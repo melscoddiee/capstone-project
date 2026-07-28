@@ -1377,6 +1377,62 @@ function MobileDashboardHome({
   )
 }
 
+function CustomerPickupDetailSheet({ stop, onClose }) {
+  const { t } = usePreferences()
+  if (!stop) return null
+
+  const detailRows = [
+    [t("driver.customer_name", "Customer name"), stop.customer_name || stop.node_name],
+    [t("driver.customer_phone", "WhatsApp / phone"), stop.customer_phone],
+    [t("driver.house_number", "House / building number"), stop.house_number],
+    [t("driver.pickup_address", "Pickup address"), stop.location],
+    [t("driver.house_landmark", "House identification / landmark"), stop.address_note],
+    [t("driver.waste_placement", "Waste placement"), stop.waste_placement_instruction],
+  ]
+
+  return (
+    <div className="fixed inset-0 z-[9999] flex items-end justify-center bg-slate-950/60 sm:items-center sm:px-4" role="presentation" onClick={onClose}>
+      <section className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-[28px] bg-white p-5 pb-[max(env(safe-area-inset-bottom),1.5rem)] shadow-2xl dark:bg-slate-950 sm:rounded-[28px] sm:p-6" role="dialog" aria-modal="true" aria-label={t("driver.pickup_detail_title", "Customer Pickup Details")} onClick={(event) => event.stopPropagation()}>
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-teal-600">{t("driver.current_stop", "Current Stop")}</p>
+            <h2 className="mt-1 text-xl font-bold text-slate-950 dark:text-white">{t("driver.pickup_detail_title", "Customer Pickup Details")}</h2>
+          </div>
+          <button type="button" onClick={onClose} className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-200" aria-label={t("common.close", "Close")}>
+            <DashboardIcon name="x" className="h-4 w-4" />
+          </button>
+        </div>
+
+        {stop.pickup_point_photo_signed_url ? (
+          <img src={stop.pickup_point_photo_signed_url} alt={t("driver.pickup_point_photo", "Customer pickup point")} className="mt-4 max-h-64 w-full rounded-2xl border border-slate-200 object-cover dark:border-slate-700" />
+        ) : (
+          <div className="mt-4 flex min-h-28 items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-4 text-center text-sm font-semibold text-slate-500 dark:border-slate-700 dark:bg-slate-900">
+            {t("driver.pickup_photo_unavailable", "Pickup point photo is not available for this customer.")}
+          </div>
+        )}
+
+        <dl className="mt-4 divide-y divide-slate-100 rounded-2xl border border-slate-200 px-4 dark:divide-slate-800 dark:border-slate-700">
+          {detailRows.map(([label, value]) => (
+            <div key={label} className="py-3">
+              <dt className="text-xs font-semibold text-slate-500 dark:text-slate-400">{label}</dt>
+              <dd className="mt-1 whitespace-pre-line text-sm font-bold leading-5 text-slate-950 dark:text-white">{value || "-"}</dd>
+            </div>
+          ))}
+        </dl>
+
+        <div className="mt-4 grid grid-cols-2 gap-3">
+          <a href={stop.customer_phone ? `tel:${stop.customer_phone}` : undefined} aria-disabled={!stop.customer_phone} className={`inline-flex min-h-12 items-center justify-center rounded-2xl border px-4 text-center text-sm font-bold ${stop.customer_phone ? "border-teal-300 text-teal-700" : "pointer-events-none border-slate-200 text-slate-400"}`}>
+            {t("driver.call_customer", "Call Customer")}
+          </a>
+          <a href={stop.latitude && stop.longitude ? `https://www.google.com/maps/dir/?api=1&destination=${stop.latitude},${stop.longitude}` : undefined} target="_blank" rel="noreferrer" aria-disabled={!stop.latitude || !stop.longitude} className={`inline-flex min-h-12 items-center justify-center rounded-2xl px-4 text-center text-sm font-bold text-white ${stop.latitude && stop.longitude ? "bg-teal-600" : "pointer-events-none bg-slate-300"}`}>
+            {t("driver.open_maps", "Open Maps")}
+          </a>
+        </div>
+      </section>
+    </div>
+  )
+}
+
 function MobileRoutePanel({
   activeRoute,
   displayRouteDetail,
@@ -1401,6 +1457,7 @@ function MobileRoutePanel({
   const locationActive = locationTracking?.status === "active"
   const locationRequesting = locationTracking?.status === "requesting"
   const [mapExpanded, setMapExpanded] = useState(false)
+  const [detailStop, setDetailStop] = useState(null)
   const currentStopCardRef = useRef(null)
   const timelineCardRef = useRef(null)
   const currentStopRef = useRef(null)
@@ -1502,12 +1559,22 @@ function MobileRoutePanel({
         <h2>{nextStop?.node_name || t("driver.no_pending_stop", "No pending stop")}</h2>
         <p>{nextStop?.location || t("driver.route_clear", "Current route is clear")}</p>
 
-        {activeRoute?.vehicle_code ? (
-          <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-            <DashboardIcon name="truck" className="h-3.5 w-3.5" />
-            {[activeRoute.vehicle_code, activeRoute.vehicle_plate].filter(Boolean).join(" • ")}
-          </p>
-        ) : null}
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          {activeRoute?.vehicle_code ? (
+            <p className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+              <DashboardIcon name="truck" className="h-3.5 w-3.5" />
+              {[activeRoute.vehicle_code, activeRoute.vehicle_plate].filter(Boolean).join(" • ")}
+            </p>
+          ) : null}
+          {nextStop ? (
+            <button type="button" onClick={() => setDetailStop(nextStop)} className="inline-flex min-h-7 items-center gap-1.5 rounded-full border border-teal-300 bg-teal-50 px-3 py-1 text-xs font-bold text-teal-700 transition hover:bg-teal-100 dark:border-teal-500/40 dark:bg-teal-500/10 dark:text-teal-200" aria-label={t("driver.view_pickup_detail", "View customer pickup details")}>
+              <DashboardIcon name="info" className="h-3.5 w-3.5" />
+              {t("driver.pickup_detail_button", "Pickup Detail")}
+            </button>
+          ) : null}
+        </div>
+
+        {detailStop ? <CustomerPickupDetailSheet stop={detailStop} onClose={() => setDetailStop(null)} /> : null}
 
         <div className="driver-mobile-route-map-area">
           <div className={`driver-mobile-map-frame relative${mapExpanded ? " expanded" : ""}`}>

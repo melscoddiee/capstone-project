@@ -753,6 +753,16 @@ def _promote_to_pickup_master(application: dict, payload: dict):
         raise HTTPException(status_code=422, detail="A standard non-organic package is required to create pickup master data automatically.")
     estimated_bag_count = _estimated_bag_count(payload)
     start_date = payload.get("preferred_start_date") or _today_iso()
+    pickup_address = "\n".join(
+        part
+        for part in [
+            payload["address"],
+            f"House/building no: {payload['house_number']}",
+            f"House reference: {payload['address_note']}",
+            f"Waste placement: {payload['waste_placement_instruction']}",
+        ]
+        if part
+    )
 
     pickup_node = _insert_row(
         "pickup_nodes",
@@ -760,7 +770,12 @@ def _promote_to_pickup_master(application: dict, payload: dict):
             "node_code": node_code,
             "legacy_node_id": application_code,
             "node_name": node_name,
-            "address": payload["address"],
+            "address": pickup_address,
+            "house_number": payload["house_number"],
+            "customer_phone": payload["phone"],
+            "address_note": payload["address_note"],
+            "waste_placement_instruction": payload["waste_placement_instruction"],
+            "pickup_point_photo_url": payload["pickup_point_photo_url"],
             "village": payload.get("village"),
             "district": payload["district"],
             "city_regency": payload["city_regency"],
@@ -797,6 +812,10 @@ def _promote_to_pickup_master(application: dict, payload: dict):
                 "customer_type": payload["customer_type"],
                 "email": payload["email"],
                 "phone": payload["phone"],
+                "house_number": payload["house_number"],
+                "address_note": payload["address_note"],
+                "waste_placement_instruction": payload["waste_placement_instruction"],
+                "pickup_point_photo_url": payload["pickup_point_photo_url"],
                 "non_organic_package": payload["non_organic_package"],
                 "organic_package": payload["organic_package"],
                 "package_mapping": _package_mapping(payload),
@@ -926,7 +945,9 @@ def get_customer_service_overview(customer_profile_id: str):
             "payment_amount_idr,payment_currency,payment_due_at,paid_at,payment_confirmed_at,"
             "monthly_amount_idr,vat_amount_idr,subscription_months,payment_breakdown_json,"
             "pickup_node_id,pickup_schedule_id,"
-            "customer_name,customer_type,business_name,address,service_area,service_type,"
+            "customer_name,email,phone,customer_type,business_name,address,house_number,address_note,"
+            "waste_placement_instruction,pickup_point_photo_url,village,district,city_regency,"
+            "service_area,service_type,"
             "non_organic_package,organic_package,pickup_day,pickup_day_preferences,frequency_per_week,"
             "preferred_start_date,submitted_at,activated_at,review_note"
         )
@@ -1040,7 +1061,8 @@ def _application_admin_select() -> str:
         "payment_reference,payment_external_status,payment_amount_idr,payment_currency,payment_due_at,"
         "paid_at,payment_confirmed_at,monthly_amount_idr,vat_amount_idr,subscription_months,"
         "payment_breakdown_json,payment_last_error,pickup_node_id,pickup_schedule_id,"
-        "customer_profile_id,customer_name,email,phone,customer_type,business_name,address,village,"
+        "customer_profile_id,customer_name,email,phone,customer_type,business_name,address,house_number,"
+        "address_note,waste_placement_instruction,pickup_point_photo_url,village,"
         "district,city_regency,service_area,service_type,non_organic_package,organic_package,"
         "pickup_day,pickup_day_preferences,frequency_per_week,preferred_start_date,source_channel,"
         "submitted_at,activated_at,review_note,created_at,updated_at"

@@ -6,7 +6,8 @@ import NoticeBanner from "../../components/ui/NoticeBanner"
 import { usePreferences } from "../../hooks/usePreferences"
 import { useRegisterPageSnapshot } from "../../hooks/usePageSnapshot"
 import { createCustomerServicePayment, getCustomerServiceOverview, verifyCustomerServicePayment } from "../../lib/serviceRegistrationApi"
-import { customerMenu } from "./customerNavigation"
+import { buildCustomerSupportUrl } from "../../lib/customerSupport"
+import { getCustomerMenu } from "./customerNavigation"
 
 function StatusCard({ title, value, helper, tone = "slate" }) {
   const toneClass = {
@@ -25,19 +26,25 @@ function StatusCard({ title, value, helper, tone = "slate" }) {
   )
 }
 
-function formatPackage(value) {
-  return String(value || "none").replace(/_/g, " ")
+function formatEnum(value, t) {
+  if (!value) return "-"
+  return t(`status.${value}`, String(value).replace(/_/g, " "))
 }
 
-function formatPickupDays(value) {
+function formatPackage(value, t) {
+  if (!value) return "-"
+  return t(`customer.package.${value}`, String(value).replace(/_/g, " "))
+}
+
+function formatPickupDays(value, t) {
   const days = Array.isArray(value) && value.length ? value : []
-  return days.length ? days.map((day) => String(day).replace(/_/g, " ")).join(", ") : "-"
+  return days.length ? days.map((day) => t(`day.${day}`, String(day).replace(/_/g, " "))).join(", ") : "-"
 }
 
 function nextPickupHelper(nextPickup, t) {
   if (!nextPickup) return t("customer.dashboard.available_after_activation", "Available after activation")
   if (nextPickup.source === "pickup_schedule") return t("customer.dashboard.calc_from_schedule", "Calculated from active pickup schedule")
-  return nextPickup.optimization_status ? String(nextPickup.optimization_status).replace(/_/g, " ") : t("customer.dashboard.scheduled_pickup_job", "Scheduled pickup job")
+  return nextPickup.optimization_status ? formatEnum(nextPickup.optimization_status, t) : t("customer.dashboard.scheduled_pickup_job", "Scheduled pickup job")
 }
 
 function nextPickupDescription(nextPickup, t) {
@@ -47,30 +54,30 @@ function nextPickupDescription(nextPickup, t) {
   return t("customer.dashboard.job_preparing", "Pickup job is being prepared.")
 }
 
-function formatMobileDate(value, fallback = "-") {
+function formatMobileDate(value, language, fallback = "-") {
   if (!value) return fallback
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return String(value).slice(0, 10)
-  return date.toLocaleDateString("id-ID", {
+  return date.toLocaleDateString(language === "id" ? "id-ID" : "en-GB", {
     day: "2-digit",
     month: "short",
     year: "numeric",
   })
 }
 
-function formatMobileDay(value, t) {
+function formatMobileDay(value, t, language) {
   const fallback = t("customer.dashboard.waiting_activation_day", "Schedule awaiting activation")
   if (!value) return fallback
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return fallback
-  return date.toLocaleDateString("id-ID", { weekday: "long" })
+  return date.toLocaleDateString(language === "id" ? "id-ID" : "en-GB", { weekday: "long" })
 }
 
-function formatShortDate(value) {
+function formatShortDate(value, language) {
   if (!value) return ""
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return ""
-  return date.toLocaleDateString("id-ID", { day: "2-digit", month: "short" })
+  return date.toLocaleDateString(language === "id" ? "id-ID" : "en-GB", { day: "2-digit", month: "short" })
 }
 
 function formatCustomerName(value) {
@@ -84,11 +91,11 @@ function formatCustomerName(value) {
   return name
 }
 
-function packageSummary(application) {
+function packageSummary(application, t) {
   const packages = [application?.non_organic_package, application?.organic_package]
     .filter((item) => item && item !== "none")
-    .map(formatPackage)
-  return packages.length ? packages.join(" + ") : application?.service_type ? formatPackage(application.service_type) : "-"
+    .map((item) => formatPackage(item, t))
+  return packages.length ? packages.join(" + ") : application?.service_type ? formatPackage(application.service_type, t) : "-"
 }
 
 function CustomerMobileDashboard({
@@ -100,15 +107,16 @@ function CustomerMobileDashboard({
   paymentLoading,
   onPay,
   onRegister,
+  supportUrl,
   onRefresh,
 }) {
-  const { t } = usePreferences()
+  const { t, language } = usePreferences()
   const nextDate = nextPickup?.service_date || application?.preferred_start_date
-  const paymentDate = formatShortDate(application?.paid_at)
+  const paymentDate = formatShortDate(application?.paid_at, language)
   const paymentLabel = application?.payment_status === "paid"
     ? `${t("customer.dashboard.paid", "Paid")}${paymentDate ? ` (${paymentDate})` : ""}`
     : application?.payment_status
-      ? String(application.payment_status).replace(/_/g, " ")
+      ? formatEnum(application.payment_status, t)
       : t("customer.dashboard.payment_pending", "Pending")
   const isActive = application?.subscription_status === "active"
 
@@ -142,9 +150,9 @@ function CustomerMobileDashboard({
                 <DashboardIcon name="calendar" className="h-7 w-7" />
                 <span>{t("customer.dashboard.next_schedule", "Next Schedule")}</span>
               </div>
-              <h2>{formatMobileDate(nextDate, t("customer.dashboard.waiting_schedule", "Awaiting Schedule"))}</h2>
+              <h2>{formatMobileDate(nextDate, language, t("customer.dashboard.waiting_schedule", "Awaiting Schedule"))}</h2>
               <div className="customer-mobile-pickup-meta">
-                <span>{formatMobileDay(nextDate, t)}, {t("customer.dashboard.per_week", "{count}x per week", { count: application.frequency_per_week || 1 })}</span>
+                <span>{formatMobileDay(nextDate, t, language)}, {t("customer.dashboard.per_week", "{count}x per week", { count: application.frequency_per_week || 1 })}</span>
                 <span className="customer-mobile-waiting-pill">
                   <DashboardIcon name="clock" className="h-5 w-5" />
                   {nextPickup ? t("customer.dashboard.waiting", "Waiting") : t("customer.dashboard.preparing_pill", "Preparing")}
@@ -155,12 +163,12 @@ function CustomerMobileDashboard({
             <section className="customer-mobile-subscription-card customer-mobile-fade-in customer-mobile-fade-in-delay-2">
               <div className="customer-mobile-subscription-head">
                 <span>{t("customer.dashboard.subscription_status", "Subscription Status")}</span>
-                <strong>{isActive ? t("customer.dashboard.status_active", "Active") : formatPackage(application.subscription_status)}</strong>
+                <strong>{isActive ? t("customer.dashboard.status_active", "Active") : formatEnum(application.subscription_status, t)}</strong>
               </div>
               <div className="customer-mobile-subscription-grid">
                 <div>
                   <span>{t("customer.dashboard.service_package", "Service Package")}</span>
-                  <strong>{packageSummary(application)}</strong>
+                  <strong>{packageSummary(application, t)}</strong>
                 </div>
                 <div>
                   <span>{t("customer.dashboard.payment", "Payment")}</span>
@@ -186,20 +194,21 @@ function CustomerMobileDashboard({
                 <DashboardIcon name="chevronRight" className="h-7 w-7" />
               </button>
             ) : (
-              <button
-                type="button"
-                onClick={onRegister}
+              <a
+                href={supportUrl}
+                target="_blank"
+                rel="noreferrer"
                 className="customer-mobile-action-row customer-mobile-fade-in customer-mobile-fade-in-delay-3"
               >
                 <span>
                   <DashboardIcon name="plus" className="h-7 w-7" />
                 </span>
                 <span>
-                  <strong>{t("customer.dashboard.request_extra", "Request Extra Pickup")}</strong>
-                  <small>{t("customer.dashboard.request_extra_desc", "Schedule an extra pickup")}</small>
+                  <strong>{t("customer.dashboard.need_help", "Need Help?")}</strong>
+                  <small>{t("customer.dashboard.need_help_desc", "Chat with our admin on WhatsApp")}</small>
                 </span>
                 <DashboardIcon name="chevronRight" className="h-7 w-7" />
-              </button>
+              </a>
             )}
           </>
         )}
@@ -315,6 +324,8 @@ export default function CustomerDashboard() {
   const application = overview?.application
   const nextPickup = overview?.next_pickup
   const lastPickup = overview?.last_pickup
+  const customerName = formatCustomerName(application?.business_name || application?.customer_name || "Customer")
+  const supportUrl = buildCustomerSupportUrl({ application, customerName })
   const canContinuePayment =
     application &&
     application.payment_status !== "paid" &&
@@ -343,7 +354,7 @@ export default function CustomerDashboard() {
       "Refresh",
       canContinuePayment ? "Pay Now" : "",
       !application ? "Register Service" : "",
-      application && !canContinuePayment ? "Request Extra Pickup" : "",
+      application && !canContinuePayment ? "Contact Admin via WhatsApp" : "",
     ].filter(Boolean),
     summaryCards: [
       { label: "Application Status", value: application?.status || "missing" },
@@ -371,7 +382,7 @@ export default function CustomerDashboard() {
     <DriverLayout
       brand={t("customer.profile.brand", "Customer Portal")}
       accountLabel={t("customer.profile.account_label", "Waste Collection Customer")}
-      menu={customerMenu}
+      menu={getCustomerMenu(t)}
       mobileTitle={`${t("customer.profile.greeting", "Hi, {name}!", { name: formatCustomerName(application?.business_name || application?.customer_name || "Customer") })} 👋`}
       mobileSubtitle={t("customer.profile.brand", "Customer Portal")}
       shellClassName="customer-role-mobile-shell"
@@ -385,6 +396,7 @@ export default function CustomerDashboard() {
         paymentLoading={paymentLoading}
         onPay={continuePayment}
         onRegister={() => navigate("/customer/service-registration")}
+        supportUrl={supportUrl}
         onRefresh={loadOverview}
       />
 
@@ -456,9 +468,9 @@ export default function CustomerDashboard() {
         ) : (
           <>
             <div className="grid gap-4 md:grid-cols-4">
-              <StatusCard title={t("customer.dashboard.card_application_status", "Application Status")} value={application.status} helper={application.application_code} tone="teal" />
-              <StatusCard title={t("customer.dashboard.card_payment_status", "Payment Status")} value={application.payment_status} helper={application.payment_status === "paid" ? t("customer.dashboard.payment_completed", "Payment completed") : t("customer.dashboard.waiting_payment", "Waiting for payment")} tone={application.payment_status === "paid" ? "emerald" : "amber"} />
-              <StatusCard title={t("customer.dashboard.card_subscription", "Subscription")} value={application.subscription_status} helper={application.activated_at ? t("customer.dashboard.activated_on", "Activated {date}", { date: application.activated_at }) : t("customer.dashboard.waiting_activation", "Waiting activation")} tone={application.subscription_status === "active" ? "emerald" : "amber"} />
+              <StatusCard title={t("customer.dashboard.card_application_status", "Application Status")} value={formatEnum(application.status, t)} helper={application.application_code} tone="teal" />
+              <StatusCard title={t("customer.dashboard.card_payment_status", "Payment Status")} value={formatEnum(application.payment_status, t)} helper={application.payment_status === "paid" ? t("customer.dashboard.payment_completed", "Payment completed") : t("customer.dashboard.waiting_payment", "Waiting for payment")} tone={application.payment_status === "paid" ? "emerald" : "amber"} />
+              <StatusCard title={t("customer.dashboard.card_subscription", "Subscription")} value={formatEnum(application.subscription_status, t)} helper={application.activated_at ? t("customer.dashboard.activated_on", "Activated {date}", { date: application.activated_at }) : t("customer.dashboard.waiting_activation", "Waiting activation")} tone={application.subscription_status === "active" ? "emerald" : "amber"} />
               <StatusCard title={t("customer.dashboard.card_next_pickup", "Next Pickup")} value={nextPickup?.service_date || t("customer.dashboard.not_scheduled", "Not scheduled")} helper={nextPickupHelper(nextPickup, t)} />
             </div>
 
@@ -470,9 +482,9 @@ export default function CustomerDashboard() {
                   <p><span className="font-semibold text-slate-500">{t("customer.dashboard.field_type", "Type:")}</span> {application.customer_type}</p>
                   <p><span className="font-semibold text-slate-500">{t("customer.dashboard.field_service", "Service:")}</span> {application.service_type}</p>
                   <p><span className="font-semibold text-slate-500">{t("customer.dashboard.field_area", "Area:")}</span> {application.service_area || "-"}</p>
-                  <p><span className="font-semibold text-slate-500">{t("customer.dashboard.field_non_organic", "Non-organic:")}</span> {formatPackage(application.non_organic_package)}</p>
-                  <p><span className="font-semibold text-slate-500">{t("customer.dashboard.field_organic", "Organic:")}</span> {formatPackage(application.organic_package)}</p>
-                  <p><span className="font-semibold text-slate-500">{t("customer.dashboard.field_preferred_days", "Preferred day(s):")}</span> {formatPickupDays(application.pickup_day_preferences || [application.pickup_day])}</p>
+                  <p><span className="font-semibold text-slate-500">{t("customer.dashboard.field_non_organic", "Non-organic:")}</span> {formatPackage(application.non_organic_package, t)}</p>
+                  <p><span className="font-semibold text-slate-500">{t("customer.dashboard.field_organic", "Organic:")}</span> {formatPackage(application.organic_package, t)}</p>
+                  <p><span className="font-semibold text-slate-500">{t("customer.dashboard.field_preferred_days", "Preferred day(s):")}</span> {formatPickupDays(application.pickup_day_preferences || [application.pickup_day], t)}</p>
                   <p><span className="font-semibold text-slate-500">{t("customer.dashboard.field_frequency", "Frequency:")}</span> {t("customer.dashboard.per_week_slash", "{count}x / week", { count: application.frequency_per_week })}</p>
                   <p className="sm:col-span-2"><span className="font-semibold text-slate-500">{t("customer.dashboard.field_address", "Address:")}</span> {application.address}</p>
                 </div>

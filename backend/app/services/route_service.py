@@ -18,9 +18,15 @@ from app.services.resource_service import sync_driver_master_records
 ACTIVE_ROUTE_STATUSES = {"pending_driver_confirmation", "confirmed", "in_progress", "pickup_completed"}
 ASSIGNMENT_BLOCKING_ROUTE_STATUSES = {"confirmed", "in_progress", "pickup_completed"}
 DRIVER_ASSIGNMENT_HARD_BLOCK_STATUSES = {"in_progress", "pickup_completed"}
-# A driver carrying this many routes on a single service date is treated as fully
-# loaded on the resource view (operational hint only, not a hard block).
 AVAILABILITY_FULL_THRESHOLD = 3
+
+DRIVER_SCORE_ALREADY_ASSIGNED_BONUS = 60
+DRIVER_SCORE_AVAILABLE_BONUS = 40
+DRIVER_SCORE_NO_SAME_DATE_ROUTE_BONUS = 18
+DRIVER_SCORE_ONE_SAME_DATE_ROUTE_BONUS = 8
+DRIVER_SCORE_BUSY_PENALTY = 100
+DRIVER_SCORE_UNAVAILABLE_PENALTY = 1000
+DRIVER_SCORE_UNFINISHED_ROUTE_PENALTY = 20
 OPERATIONAL_TIMEZONE = os.getenv("APP_OPERATIONAL_TIMEZONE", "Asia/Jakarta")
 LOCATION_UPDATE_MIN_INTERVAL_SECONDS = max(1, int(os.getenv("DRIVER_LOCATION_MIN_INTERVAL_SECONDS", "15")))
 INTERNAL_STORAGE_BUCKETS = {"documents", "vendor-docs"}
@@ -131,6 +137,19 @@ def create_route_evidence_signed_url(file_reference: str, expires_in: int = 600)
             last_error = exc
 
     raise HTTPException(status_code=404, detail=f"Evidence photo could not be opened: {last_error or 'file not found'}")
+
+
+def _create_customer_pickup_photo_signed_url(file_reference: str | None, expires_in: int = 900) -> str | None:
+    normalized = _normalize_storage_reference(file_reference)
+    parts = normalized.split("/")
+    if len(parts) < 4 or parts[0] != "profiles" or parts[2] != "customer-pickup-points":
+        return None
+
+    try:
+        data = supabase_admin.storage.from_("documents").create_signed_url(normalized, expires_in)
+        return data.get("signedURL") or data.get("signedUrl") or data.get("signed_url")
+    except Exception:
+        return None
 
 
 def _fetch_single(table_name: str, filters: list[tuple[str, str, object]], select_query: str = "*"):
@@ -348,9 +367,12 @@ def _ensure_driver_has_no_other_active_route(driver_id: str, excluded_route_id: 
         }
         rows = [row for row in rows if row.get("id") in same_date_route_ids]
     if rows:
+        active_route_code = optimization_service._display_code(
+            rows[0].get("route_code")
+        )
         raise HTTPException(
             status_code=409,
-            detail=f"Driver is currently executing another route on this service date ({rows[0].get('route_code')}). Finish or reassign it first.",
+            detail=f"Driver is currently executing another route on this service date ({active_route_code}). Finish or reassign it first.",
         )
 
 
@@ -634,7 +656,9 @@ def compute_driver_workload(reference_date=None, exclude_route_id=None):
         entry = _entry(driver_id)
         entry["active_route_count"] += 1
         if entry["active_route_code"] is None:
-            entry["active_route_code"] = row.get("route_code")
+            entry["active_route_code"] = optimization_service._display_code(
+                row.get("route_code")
+            )
 
     if reference_date:
         date_runs = _fetch_rows(
@@ -647,7 +671,7 @@ def compute_driver_workload(reference_date=None, exclude_route_id=None):
             date_routes = _fetch_rows(
                 "routes",
                 filters=[("in", "optimization_run_id", date_run_ids)],
-                select_query="id,driver_id,route_status",
+                select_query="id,route_code,driver_id,route_status",
             )
             for row in date_routes:
                 driver_id = row.get("driver_id")
@@ -658,7 +682,9 @@ def compute_driver_workload(reference_date=None, exclude_route_id=None):
                 if row.get("route_status") in DRIVER_ASSIGNMENT_HARD_BLOCK_STATUSES:
                     entry["selected_date_active_route_count"] += 1
                     if entry["selected_date_active_route_code"] is None:
-                        entry["selected_date_active_route_code"] = row.get("route_code")
+                        entry["selected_date_active_route_code"] = (
+                            optimization_service._display_code(row.get("route_code"))
+                        )
 
     if reference_date:
         previous_route_rows = _fetch_rows(
@@ -704,7 +730,9 @@ def compute_driver_workload(reference_date=None, exclude_route_id=None):
             summary = stop_summary.get(route_id, {"total": 0, "completed": 0})
             entry["unfinished_previous_route_count"] += 1
             if entry["unfinished_previous_route_code"] is None:
-                entry["unfinished_previous_route_code"] = row.get("route_code")
+                entry["unfinished_previous_route_code"] = (
+                    optimization_service._display_code(row.get("route_code"))
+                )
                 entry["unfinished_previous_route_service_date"] = route_service_date
                 entry["unfinished_previous_route_completed_stops"] = summary["completed"]
                 entry["unfinished_previous_route_total_stops"] = summary["total"]
@@ -712,10 +740,15 @@ def compute_driver_workload(reference_date=None, exclude_route_id=None):
     return workload
 
 
-def derive_availability(active_route_count, date_route_count, is_unavailable=False):
+def derive_availability(
+    active_route_count,
+    date_route_count,
+    is_unavailable=False,
+    driver_status="active",
+):
     """Quick-glance operational state derived from workload numbers.
-    ``is_unavailable`` (leave/cuti on the reference date) wins over everything."""
-    if is_unavailable:
+    An inactive driver or date-scoped leave wins over workload state."""
+    if driver_status != "active" or is_unavailable:
         return "unavailable"
     if date_route_count >= AVAILABILITY_FULL_THRESHOLD:
         return "full"
@@ -970,7 +1003,7 @@ def get_route_driver_recommendations(route_id: str):
         driver_id = driver["id"]
         driver_workload = workload.get(driver_id, {})
         active_route_code = driver_workload.get("selected_date_active_route_code")
-        active_route = active_route_code if driver_workload.get("selected_date_active_route_count", 0) else None
+        has_active_route = driver_workload.get("selected_date_active_route_count", 0) > 0
         same_date_assignment_count = driver_workload.get("date_route_count", 0)
         unfinished_previous_route_count = driver_workload.get("unfinished_previous_route_count", 0)
         is_unavailable = driver_id in unavailable_driver_ids
@@ -982,45 +1015,96 @@ def get_route_driver_recommendations(route_id: str):
         already_assigned = route.get("driver_id") == driver_id
 
         score = 0
+        score_breakdown = []
         reasons = []
         highlights = []
         availability = "available"
 
         if already_assigned:
-            score += 60
+            score += DRIVER_SCORE_ALREADY_ASSIGNED_BONUS
+            score_breakdown.append(
+                {
+                    "criterion": "already_assigned",
+                    "points": DRIVER_SCORE_ALREADY_ASSIGNED_BONUS,
+                }
+            )
             reasons.append("already_assigned")
             highlights.append("already_assigned")
-
         if is_unavailable:
             availability = "unavailable"
-            score -= 1000
+            score -= DRIVER_SCORE_UNAVAILABLE_PENALTY
+            score_breakdown.append(
+                {
+                    "criterion": "unavailable",
+                    "points": -DRIVER_SCORE_UNAVAILABLE_PENALTY,
+                }
+            )
             reasons.append("on_leave")
-        elif active_route:
+        elif has_active_route:
             availability = "busy"
-            score -= 100
+            score -= DRIVER_SCORE_BUSY_PENALTY
+            score_breakdown.append(
+                {
+                    "criterion": "busy",
+                    "points": -DRIVER_SCORE_BUSY_PENALTY,
+                }
+            )
         else:
-            score += 40
+            score += DRIVER_SCORE_AVAILABLE_BONUS
+            score_breakdown.append(
+                {
+                    "criterion": "available",
+                    "points": DRIVER_SCORE_AVAILABLE_BONUS,
+                }
+            )
             reasons.append("no_active_route")
             highlights.append("available_now")
 
-        if default_vehicle_match:
-            score += 30
-            reasons.append("default_vehicle_match")
-            highlights.append("vehicle_match")
-
         if same_date_assignment_count == 0:
-            score += 18
+            score += DRIVER_SCORE_NO_SAME_DATE_ROUTE_BONUS
+            score_breakdown.append(
+                {
+                    "criterion": "same_date_route_load",
+                    "points": DRIVER_SCORE_NO_SAME_DATE_ROUTE_BONUS,
+                    "count": 0,
+                }
+            )
             reasons.append("no_same_date_route")
             highlights.append("light_load")
         elif same_date_assignment_count == 1:
-            score += 8
+            score += DRIVER_SCORE_ONE_SAME_DATE_ROUTE_BONUS
+            score_breakdown.append(
+                {
+                    "criterion": "same_date_route_load",
+                    "points": DRIVER_SCORE_ONE_SAME_DATE_ROUTE_BONUS,
+                    "count": 1,
+                }
+            )
             reasons.append("light_same_date_load")
             highlights.append("light_load")
         else:
+            score_breakdown.append(
+                {
+                    "criterion": "same_date_route_load",
+                    "points": 0,
+                    "count": same_date_assignment_count,
+                }
+            )
             reasons.append("same_date_load")
 
         if unfinished_previous_route_count > 0:
-            score -= 20 * unfinished_previous_route_count
+            unfinished_route_penalty = (
+                DRIVER_SCORE_UNFINISHED_ROUTE_PENALTY
+                * unfinished_previous_route_count
+            )
+            score -= unfinished_route_penalty
+            score_breakdown.append(
+                {
+                    "criterion": "unfinished_previous_route",
+                    "points": -unfinished_route_penalty,
+                    "count": unfinished_previous_route_count,
+                }
+            )
             reasons.append("unfinished_previous_route")
 
         payload = {
@@ -1031,7 +1115,7 @@ def get_route_driver_recommendations(route_id: str):
             "default_vehicle_code": vehicle_code_by_id.get(driver.get("default_vehicle_id")) or "-",
             "default_vehicle_match": default_vehicle_match,
             "same_date_assignment_count": same_date_assignment_count,
-            "active_route_code": active_route,
+            "active_route_code": active_route_code if has_active_route else None,
             "unfinished_previous_route_count": unfinished_previous_route_count,
             "unfinished_previous_route_code": driver_workload.get("unfinished_previous_route_code"),
             "unfinished_previous_route_service_date": driver_workload.get("unfinished_previous_route_service_date"),
@@ -1040,6 +1124,7 @@ def get_route_driver_recommendations(route_id: str):
             "already_assigned": already_assigned,
             "availability": availability,
             "score": score,
+            "score_breakdown": score_breakdown,
             "reasons": reasons,
             "highlights": highlights,
         }
@@ -1058,10 +1143,6 @@ def get_route_driver_recommendations(route_id: str):
     )
     busy_drivers.sort(key=lambda item: (item["driver_code"] or ""))
 
-    # Only flag "best_match" when the top driver is genuinely ahead — a strictly
-    # higher score than the runner-up. On a tie (e.g. every driver is idle with the
-    # same score) there is no single best, so we skip the badge instead of letting
-    # the alphabetical tiebreak masquerade as a real recommendation.
     if recommendations and (
         len(recommendations) == 1
         or recommendations[0]["score"] > recommendations[1]["score"]
@@ -1404,6 +1485,10 @@ def _build_driver_dashboard_payload(driver: dict, service_date: str | None = Non
         }
 
     if active_route:
+        for stop in active_route.get("stops", []):
+            stop["pickup_point_photo_signed_url"] = _create_customer_pickup_photo_signed_url(
+                stop.get("pickup_point_photo_url")
+            )
         active_route_service_date = str(run_map.get(active_route_row.get("optimization_run_id"), {}).get("service_date") or "-")
         is_replacement_route = bool(issue_rows_by_route.get(active_route_row["id"])) or (
             bool(active_route_service_date and active_route_service_date != "-")

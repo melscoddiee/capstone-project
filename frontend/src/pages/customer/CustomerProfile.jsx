@@ -8,9 +8,7 @@ import { usePreferences } from "../../hooks/usePreferences"
 import { getCustomerServiceOverview } from "../../lib/serviceRegistrationApi"
 import { supabase } from "../../lib/supabase"
 import { getRoleLabel } from "../../utils/authFlow"
-import { customerMenu } from "./customerNavigation"
-
-const CUSTOMER_TEST_SUPPORT_EMAIL = "customer-testing@wastecollection.test"
+import { getCustomerMenu } from "./customerNavigation"
 
 const PACKAGE_LABELS = {
   medium_40l: "Non-organic Set M",
@@ -187,7 +185,6 @@ function CustomerMobileProfile({
   displayName,
   initials,
   completeness,
-  supportUrl,
   onLogout,
   activeSection,
   onSectionChange,
@@ -209,7 +206,9 @@ function CustomerMobileProfile({
       { label: t("customer.profile.label.customer_name", "Customer name"), value: application?.customer_name || displayName },
       { label: t("customer.profile.label.service_area", "Service area"), value: application?.service_area || application?.district },
       { label: t("customer.profile.label.main_address", "Main address"), value: addressParts.main },
-      { label: t("customer.profile.label.address_note", "Address note"), value: addressParts.note || "-" },
+      { label: t("customer.profile.label.house_number", "House / building number"), value: application?.house_number || "-" },
+      { label: t("customer.profile.label.address_note", "House identification / landmark"), value: application?.address_note || addressParts.note || "-" },
+      { label: t("customer.profile.label.waste_placement", "Waste placement instruction"), value: application?.waste_placement_instruction || "-" },
       { label: t("customer.profile.label.village", "Village"), value: application?.village },
       { label: t("customer.profile.label.district", "District"), value: application?.district },
       { label: t("customer.profile.label.city_regency", "City / Regency"), value: application?.city_regency },
@@ -255,14 +254,6 @@ function CustomerMobileProfile({
             <span style={{ width: `${completeness}%` }} />
           </div>
         </section>
-
-        <a href={supportUrl} className="customer-mobile-support-link">
-          <span className="customer-mobile-support-copy">
-            <small>{t("customer.profile.support_prompt", "Need to change your subscription details?")}</small>
-            <strong>{t("customer.profile.support_cta", "Contact us to help update the details")}</strong>
-          </span>
-          <DashboardIcon name="arrowRight" className="h-5 w-5" />
-        </a>
 
         <p className="customer-mobile-section-title">{t("customer.profile.section_group", "SERVICE & ACCOUNT")}</p>
         <div className="customer-mobile-profile-list">
@@ -343,11 +334,6 @@ export default function CustomerProfile() {
 
   const application = overview?.application
   const displayName = formatCustomerName(application?.business_name || application?.customer_name || user?.full_name || user?.username || "Customer")
-  const supportSubject = encodeURIComponent(`Perubahan data langganan ${application?.application_code || ""}`.trim())
-  const supportBody = encodeURIComponent(
-    `Hi, saya ingin mengajukan perubahan data langganan.\n\nAplikasi: ${application?.application_code || "-"}\nNama: ${displayName}\nPaket aktif: ${packageSummary(application)}\n`
-  )
-  const supportUrl = import.meta.env.VITE_CUSTOMER_SUPPORT_URL || `mailto:${CUSTOMER_TEST_SUPPORT_EMAIL}?subject=${supportSubject}&body=${supportBody}`
   const initials = displayName
     .split(" ")
     .filter(Boolean)
@@ -384,7 +370,7 @@ export default function CustomerProfile() {
     <DriverLayout
       brand={t("customer.profile.brand", "Customer Portal")}
       accountLabel={t("customer.profile.account_label", "Waste Collection Customer")}
-      menu={customerMenu}
+      menu={getCustomerMenu(t)}
       mobileTitle={`${t("customer.profile.greeting", "Hi, {name}!", { name: displayName })} 👋`}
       mobileSubtitle={t("customer.profile.brand", "Customer Portal")}
       shellClassName="customer-role-mobile-shell"
@@ -395,7 +381,6 @@ export default function CustomerProfile() {
         displayName={displayName}
         initials={initials}
         completeness={completeness}
-        supportUrl={supportUrl}
         onLogout={handleLogout}
         activeSection={activeSection}
         onSectionChange={setActiveSection}

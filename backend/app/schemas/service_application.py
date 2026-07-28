@@ -27,7 +27,10 @@ class ServiceApplicationCreate(BaseModel):
     customer_type: CustomerType
     business_name: str | None = Field(default=None, max_length=255)
     address: str = Field(..., min_length=5, max_length=1000)
-    address_note: str | None = Field(default=None, max_length=1000)
+    house_number: str = Field(..., min_length=1, max_length=120)
+    address_note: str = Field(..., min_length=5, max_length=1000)
+    waste_placement_instruction: str = Field(..., min_length=5, max_length=1000)
+    pickup_point_photo_url: str = Field(..., min_length=10, max_length=2000)
     village: str | None = Field(default=None, max_length=120)
     district: str = Field(..., min_length=2, max_length=120)
     city_regency: str = Field(..., min_length=2, max_length=120)
@@ -80,6 +83,20 @@ class ServiceApplicationCreate(BaseModel):
         values["pickup_day"] = unique_preferences[0]
 
         return values
+
+    @validator("phone")
+    def validate_whatsapp_phone(cls, value):
+        digits = "".join(character for character in value if character.isdigit())
+        if not 9 <= len(digits) <= 15:
+            raise ValueError("WhatsApp phone number must contain 9 to 15 digits")
+        return value
+
+    @validator("pickup_point_photo_url")
+    def validate_pickup_point_photo_reference(cls, value):
+        normalized = str(value or "").lstrip("/")
+        if not normalized.startswith("profiles/") or "/customer-pickup-points/" not in normalized:
+            raise ValueError("pickup_point_photo_url must reference a private customer pickup-point upload")
+        return normalized
 
 
 class ServiceApplicationResponse(BaseModel):

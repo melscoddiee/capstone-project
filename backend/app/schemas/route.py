@@ -130,11 +130,18 @@ class RouteStopDetail(BaseModel):
     job_code: str
     node_code: str
     node_name: str
+    customer_name: Optional[str] = None
     location: str
     arrival_eta: str
     distance_from_prev_km: float
     travel_time_from_prev_min: int
     stop_status: str
+    house_number: Optional[str] = None
+    customer_phone: Optional[str] = None
+    address_note: Optional[str] = None
+    waste_placement_instruction: Optional[str] = None
+    pickup_point_photo_url: Optional[str] = None
+    pickup_point_photo_signed_url: Optional[str] = None
 
 
 class RouteOperationalBreakdown(BaseModel):

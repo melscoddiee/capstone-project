@@ -7,6 +7,7 @@ import {
   hasValidCoordinates,
 } from "./mapUtils"
 import MapAutoFit from "./MapAutoFit"
+import { usePreferences } from "../../hooks/usePreferences"
 
 function buildClusterLayers(run, jobs) {
   const clusters = run?.clusters || []
@@ -121,6 +122,7 @@ export default function ClusterOverviewMap({
   heightClass = "h-[500px] w-full lg:h-[620px]",
   containerClass = "",
 }) {
+  const { t } = usePreferences()
   const { points, centroids, depot } = buildClusterLayers(run, jobs)
   const routeMarkers = buildRouteMarkers(routes)
   const statusCounts = routeMarkers.reduce(
@@ -180,8 +182,8 @@ export default function ClusterOverviewMap({
               <div className="space-y-1">
                 <p className="font-semibold text-slate-900">{point.label}</p>
                 <p className="text-sm text-slate-600">{point.area}</p>
-                {point.clusterCode ? <p className="text-sm text-slate-600">Cluster: {point.clusterCode}</p> : null}
-                <p className="text-sm text-slate-600">Estimated bags: {point.bags || 0}</p>
+                {point.clusterCode ? <p className="text-sm text-slate-600">{t("map.cluster", "Cluster")}: {point.clusterCode}</p> : null}
+                <p className="text-sm text-slate-600">{t("map.estimated_bags", "Estimated bags")}: {point.bags || 0}</p>
               </div>
             </Popup>
           </CircleMarker>
@@ -196,9 +198,9 @@ export default function ClusterOverviewMap({
             <Popup>
               <div className="space-y-1">
                 <p className="font-semibold text-slate-900">{point.area}</p>
-                <p className="text-sm text-slate-600">Cluster: {point.label}</p>
-                <p className="text-sm text-slate-600">Vehicle: {point.vehicleCode}</p>
-                <p className="text-sm text-slate-600">Jobs: {point.totalJobs}</p>
+                <p className="text-sm text-slate-600">{t("map.cluster", "Cluster")}: {point.label}</p>
+                <p className="text-sm text-slate-600">{t("map.vehicle", "Vehicle")}: {point.vehicleCode}</p>
+                <p className="text-sm text-slate-600">{t("map.jobs", "Jobs")}: {point.totalJobs}</p>
               </div>
             </Popup>
           </Marker>
@@ -213,11 +215,11 @@ export default function ClusterOverviewMap({
             <Popup>
               <div className="space-y-1">
                 <p className="font-semibold text-slate-900">{route.routeCode}</p>
-                <p className="text-sm text-slate-600">Vehicle: {route.vehicleCode}</p>
-                <p className="text-sm text-slate-600">Driver: {route.driverName}</p>
-                <p className="text-sm text-slate-600">Status: {route.toneLabel}</p>
+                <p className="text-sm text-slate-600">{t("map.vehicle", "Vehicle")}: {route.vehicleCode}</p>
+                <p className="text-sm text-slate-600">{t("map.driver", "Driver")}: {route.driverName}</p>
+                <p className="text-sm text-slate-600">{t("map.status", "Status")}: {t(`status.${route.status}`, route.toneLabel)}</p>
                 <p className="text-sm text-slate-600">
-                  Stops: {route.completedStops}/{route.totalStops}
+                  {t("map.stops", "Stops")}: {route.completedStops}/{route.totalStops}
                 </p>
               </div>
             </Popup>
@@ -233,7 +235,7 @@ export default function ClusterOverviewMap({
             <Popup>
               <div className="space-y-1">
                 <p className="font-semibold text-slate-900">{depot.code}</p>
-                <p className="text-sm text-slate-600">Primary depot for this optimization run</p>
+                <p className="text-sm text-slate-600">{t("map.primary_depot", "Primary depot for this optimization run")}</p>
               </div>
             </Popup>
           </Marker>
@@ -243,43 +245,43 @@ export default function ClusterOverviewMap({
       <div className="pointer-events-none absolute left-4 top-4 z-[500] max-w-[220px] rounded-2xl bg-white/92 p-3 shadow-[0_12px_28px_rgba(15,23,42,0.12)] backdrop-blur">
         {showingCoverage ? (
           <div className="space-y-2 text-xs text-slate-600">
-            <p className="font-semibold text-slate-900">Coverage View</p>
+            <p className="font-semibold text-slate-900">{t("map.coverage_view", "Coverage View")}</p>
             <div className="flex items-center gap-2">
               <span className="h-2.5 w-2.5 rounded-full bg-teal-600" />
-              <span>Pickup stops</span>
+              <span>{t("map.pickup_stops", "Pickup stops")}</span>
             </div>
             <div className="flex items-center gap-2">
               <span className="h-2.5 w-2.5 rounded-full bg-sky-500" />
-              <span>Cluster centroids</span>
+              <span>{t("map.cluster_centroids", "Cluster centroids")}</span>
             </div>
             <div className="flex items-center gap-2">
               <span className="inline-flex rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-semibold text-white">
                 DEPOT
               </span>
-              <span>Primary depot</span>
+              <span>{t("map.primary_depot_short", "Primary depot")}</span>
             </div>
           </div>
         ) : (
           <div className="space-y-2 text-xs text-slate-600">
-            <p className="font-semibold text-slate-900">Live Route View</p>
+            <p className="font-semibold text-slate-900">{t("map.live_route_view", "Live Route View")}</p>
             <div className="flex items-center justify-between gap-3">
               <span className="flex items-center gap-2">
                 <span className="h-2.5 w-2.5 rounded-full bg-teal-600" />
-                Live
+                {t("monitoring.in_progress", "Live")}
               </span>
               <span className="font-semibold text-slate-900">{statusCounts.live}</span>
             </div>
             <div className="flex items-center justify-between gap-3">
               <span className="flex items-center gap-2">
                 <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
-                Pending
+                {t("status.pending", "Pending")}
               </span>
               <span className="font-semibold text-slate-900">{statusCounts.pending}</span>
             </div>
             <div className="flex items-center justify-between gap-3">
               <span className="flex items-center gap-2">
                 <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
-                Done
+                {t("status.completed", "Done")}
               </span>
               <span className="font-semibold text-slate-900">{statusCounts.done}</span>
             </div>

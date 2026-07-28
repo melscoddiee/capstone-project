@@ -12,9 +12,11 @@ import {
   submitCustomerServiceApplication,
   submitServiceApplication,
 } from "../../lib/serviceRegistrationApi"
-import { customerMenu } from "./customerNavigation"
+import { uploadCustomerPickupPointPhotoToStorage } from "../../lib/storage"
+import { getCustomerMenu } from "./customerNavigation"
 
 const CUSTOMER_TEST_SUPPORT_EMAIL = "customer-testing@wastecollection.test"
+const MAX_PICKUP_POINT_PHOTO_SIZE_BYTES = 10 * 1024 * 1024
 
 const initialForm = {
   customer_name: "",
@@ -24,7 +26,9 @@ const initialForm = {
   business_name: "",
   province: "Bali",
   address: "",
+  house_number: "",
   address_note: "",
+  waste_placement_instruction: "",
   village: "",
   district: "Kuta Utara",
   city_regency: "Badung",
@@ -136,6 +140,7 @@ function Field({ label, children, required = false, full = false }) {
 }
 
 function FloatingNotice({ tone = "error", message, onClose }) {
+  const { t } = usePreferences()
   if (!message) return null
 
   const palette =
@@ -158,7 +163,7 @@ function FloatingNotice({ tone = "error", message, onClose }) {
             type="button"
             onClick={onClose}
             className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl border text-lg leading-none transition ${palette.button}`}
-            aria-label="Close alert"
+            aria-label={t("pickup.close_alert", "Close alert")}
           >
             ×
           </button>
@@ -216,6 +221,11 @@ function isBaliCoordinate(latitude, longitude) {
   return Number.isFinite(lat) && Number.isFinite(lng) && lat >= -8.95 && lat <= -8.05 && lng >= 114.35 && lng <= 115.75
 }
 
+function isValidWhatsappPhone(value) {
+  const digits = String(value || "").replace(/\D/g, "")
+  return digits.length >= 9 && digits.length <= 15
+}
+
 function formatDetectedAddress(address = {}) {
   const road = address.road || address.pedestrian || address.footway || address.neighbourhood || ""
   const place = address.suburb || address.village || address.hamlet || address.town || ""
@@ -234,6 +244,9 @@ export default function ServiceRegistration() {
   const [overviewLoading, setOverviewLoading] = useState(false)
   const [existingApplication, setExistingApplication] = useState(null)
   const [paymentLoading, setPaymentLoading] = useState(false)
+  const [pickupPointPhoto, setPickupPointPhoto] = useState(null)
+  const [pickupPointPhotoPreview, setPickupPointPhotoPreview] = useState("")
+  const [uploadedPickupPointPhoto, setUploadedPickupPointPhoto] = useState("")
   const [error, setError] = useState("")
   const [result, setResult] = useState(null)
   const canUseTestLocation = canUseBaliTestLocation()
@@ -247,6 +260,17 @@ export default function ServiceRegistration() {
       phone: current.phone || user.phone || "",
     }))
   }, [user])
+
+  useEffect(() => {
+    if (!pickupPointPhoto) {
+      setPickupPointPhotoPreview("")
+      return undefined
+    }
+
+    const objectUrl = URL.createObjectURL(pickupPointPhoto)
+    setPickupPointPhotoPreview(objectUrl)
+    return () => URL.revokeObjectURL(objectUrl)
+  }, [pickupPointPhoto])
 
   useEffect(() => {
     if (!user) return
@@ -275,8 +299,12 @@ export default function ServiceRegistration() {
     return (
       form.customer_name.trim() &&
       form.email.trim() &&
-      form.phone.trim() &&
+      isValidWhatsappPhone(form.phone) &&
       form.address.trim() &&
+      form.house_number.trim() &&
+      form.address_note.trim() &&
+      form.waste_placement_instruction.trim() &&
+      (pickupPointPhoto || uploadedPickupPointPhoto) &&
       form.district.trim() &&
       form.city_regency.trim() &&
       form.latitude !== "" &&
@@ -287,7 +315,28 @@ export default function ServiceRegistration() {
       Number(form.subscription_months) <= 36 &&
       form.non_organic_package !== "none"
     )
-  }, [form])
+  }, [form, pickupPointPhoto, uploadedPickupPointPhoto])
+
+  function selectPickupPointPhoto(event) {
+    const file = event.target.files?.[0]
+    if (!file) return
+
+    if (!file.type.startsWith("image/")) {
+      setError(t("customer.service.err_pickup_photo_type", "Pickup-point proof must be an image file."))
+      event.target.value = ""
+      return
+    }
+
+    if (file.size > MAX_PICKUP_POINT_PHOTO_SIZE_BYTES) {
+      setError(t("customer.service.err_pickup_photo_size", "Pickup-point photo must be 10 MB or smaller."))
+      event.target.value = ""
+      return
+    }
+
+    setError("")
+    setPickupPointPhoto(file)
+    setUploadedPickupPointPhoto("")
+  }
 
   function updateField(name, value) {
     setForm((current) => {
@@ -471,6 +520,20 @@ export default function ServiceRegistration() {
     setResult(null)
 
     try {
+      if (!user?.id) {
+        throw new Error(t("customer.service.err_customer_account_required", "Sign in with a customer account before uploading the pickup-point photo."))
+      }
+
+      let pickupPointPhotoReference = uploadedPickupPointPhoto
+      if (!pickupPointPhotoReference) {
+        if (!pickupPointPhoto) {
+          throw new Error(t("customer.service.err_pickup_photo_required", "Upload a front-of-house or pickup-point photo before continuing."))
+        }
+        const uploadedPhoto = await uploadCustomerPickupPointPhotoToStorage(pickupPointPhoto, user.id)
+        pickupPointPhotoReference = uploadedPhoto.storageReference
+        setUploadedPickupPointPhoto(pickupPointPhotoReference)
+      }
+
       const submitForm = { ...form }
       delete submitForm.province
       delete submitForm.subscription_duration_option
@@ -480,7 +543,8 @@ export default function ServiceRegistration() {
         customer_type: "household",
         business_name: null,
         organic_package: "none",
-        address: [form.address, form.address_note ? `Note: ${form.address_note}` : ""].filter(Boolean).join("\n"),
+        address: form.address,
+        pickup_point_photo_url: pickupPointPhotoReference,
         service_area: form.service_area || form.district,
         pickup_day: form.pickup_day_preferences[0] || form.pickup_day,
         pickup_day_preferences: form.pickup_day_preferences,
@@ -504,6 +568,8 @@ export default function ServiceRegistration() {
         return
       }
       setForm(initialForm)
+      setPickupPointPhoto(null)
+      setUploadedPickupPointPhoto("")
     } catch (submitError) {
       setError(submitError.message || t("customer.service.err_submit", "Registration could not be submitted."))
     } finally {
@@ -581,8 +647,12 @@ export default function ServiceRegistration() {
   const formBlockers = [
     !form.customer_name.trim() ? "customer name missing" : "",
     !form.email.trim() ? "email missing" : "",
-    !form.phone.trim() ? "phone missing" : "",
+    !isValidWhatsappPhone(form.phone) ? "valid WhatsApp phone missing" : "",
     !form.address.trim() ? "address missing" : "",
+    !form.house_number.trim() ? "house number missing" : "",
+    !form.address_note.trim() ? "house reference missing" : "",
+    !form.waste_placement_instruction.trim() ? "waste placement instruction missing" : "",
+    !(pickupPointPhoto || uploadedPickupPointPhoto) ? "pickup-point photo missing" : "",
     !locationCaptured ? "valid Bali coordinates missing" : "",
     selectedPickupDays.length !== requiredPickupDays ? "pickup day count does not match frequency" : "",
     customDurationInvalid || subscriptionMonths < 6 || subscriptionMonths > 36 ? "subscription duration must be 6-36 months" : "",
@@ -612,6 +682,12 @@ export default function ServiceRegistration() {
       readiness: {
         formComplete: Boolean(canSubmit),
         locationCaptured,
+        pickupPointIdentityComplete: Boolean(
+          form.house_number.trim()
+          && form.address_note.trim()
+          && form.waste_placement_instruction.trim()
+          && (pickupPointPhoto || uploadedPickupPointPhoto)
+        ),
         packageSelected: selectedPackages.length > 0,
         pickupDaysMatchFrequency: selectedPickupDays.length === requiredPickupDays,
         durationValid: subscriptionMonths >= 6 && subscriptionMonths <= 36 && !customDurationInvalid,
@@ -720,15 +796,15 @@ export default function ServiceRegistration() {
             <div className="mt-6 grid gap-4 md:grid-cols-3">
               <div className="rounded-xl border border-slate-200 p-4 dark:border-white/10">
                 <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">{t("customer.service.card_application", "Application")}</p>
-                <p className="mt-2 text-lg font-bold capitalize text-slate-950 dark:text-white">{String(existingApplication.status || "-").replace(/_/g, " ")}</p>
+                <p className="mt-2 text-lg font-bold capitalize text-slate-950 dark:text-white">{t(`status.${existingApplication.status}`, String(existingApplication.status || "-").replace(/_/g, " "))}</p>
               </div>
               <div className="rounded-xl border border-slate-200 p-4 dark:border-white/10">
                 <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">{t("customer.service.card_payment", "Payment")}</p>
-                <p className="mt-2 text-lg font-bold capitalize text-slate-950 dark:text-white">{String(existingApplication.payment_status || "-").replace(/_/g, " ")}</p>
+                <p className="mt-2 text-lg font-bold capitalize text-slate-950 dark:text-white">{t(`status.${existingApplication.payment_status}`, String(existingApplication.payment_status || "-").replace(/_/g, " "))}</p>
               </div>
               <div className="rounded-xl border border-slate-200 p-4 dark:border-white/10">
                 <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">{t("customer.service.card_subscription", "Subscription")}</p>
-                <p className="mt-2 text-lg font-bold capitalize text-slate-950 dark:text-white">{String(existingApplication.subscription_status || "-").replace(/_/g, " ")}</p>
+                <p className="mt-2 text-lg font-bold capitalize text-slate-950 dark:text-white">{t(`status.${existingApplication.subscription_status}`, String(existingApplication.subscription_status || "-").replace(/_/g, " "))}</p>
               </div>
             </div>
 
@@ -861,7 +937,14 @@ export default function ServiceRegistration() {
                   <input type="email" className={inputClass()} value={form.email} onChange={(event) => updateField("email", event.target.value)} />
                 </Field>
                 <Field label={t("customer.service.phone", "Whatsapp phone number")} required>
-                  <input className={inputClass()} value={form.phone} onChange={(event) => updateField("phone", event.target.value)} />
+                  <input
+                    type="tel"
+                    inputMode="tel"
+                    className={inputClass()}
+                    value={form.phone}
+                    onChange={(event) => updateField("phone", event.target.value)}
+                    placeholder={t("customer.service.phone_placeholder", "e.g. 08123456789")}
+                  />
                 </Field>
                 <Field label={t("customer.service.service_type", "Service type")} required>
                   <Select value={form.customer_type} onChange={(event) => updateField("customer_type", event.target.value)}>
@@ -898,10 +981,48 @@ export default function ServiceRegistration() {
                   <input className={`${inputClass()} customer-service-compact-placeholder`} value={form.village} onChange={(event) => updateField("village", event.target.value)} placeholder={t("customer.service.village_placeholder", "e.g. Canggu")} />
                 </Field>
                 <Field label={t("customer.service.full_address", "Full address")} required full>
-                  <textarea className={`${inputClass()} min-h-28 resize-y`} value={form.address} onChange={(event) => updateField("address", event.target.value)} placeholder={t("customer.service.full_address_placeholder", "Road name, house number, building, landmark")} />
+                  <textarea className={`${inputClass()} min-h-28 resize-y`} value={form.address} onChange={(event) => updateField("address", event.target.value)} placeholder={t("customer.service.full_address_placeholder", "Road name, neighbourhood, village, and nearby landmark")} />
                 </Field>
-                <Field label={t("customer.service.address_note", "Address note")} full>
-                  <input className={`${inputClass()} customer-service-compact-placeholder`} value={form.address_note} onChange={(event) => updateField("address_note", event.target.value)} placeholder={t("customer.service.address_note_placeholder", "e.g. blue gate")} />
+                <Field label={t("customer.service.house_number", "House / building number")} required>
+                  <input className={`${inputClass()} customer-service-compact-placeholder`} value={form.house_number} onChange={(event) => updateField("house_number", event.target.value)} placeholder={t("customer.service.house_number_placeholder", "e.g. No. 17 or Villa A3")} />
+                </Field>
+                <Field label={t("customer.service.address_note", "House identification / landmark")} required>
+                  <input className={`${inputClass()} customer-service-compact-placeholder`} value={form.address_note} onChange={(event) => updateField("address_note", event.target.value)} placeholder={t("customer.service.address_note_placeholder", "e.g. blue gate beside the minimarket")} />
+                </Field>
+                <Field label={t("customer.service.waste_placement", "Waste placement instruction")} required full>
+                  <textarea
+                    className={`${inputClass()} min-h-24 resize-y`}
+                    value={form.waste_placement_instruction}
+                    onChange={(event) => updateField("waste_placement_instruction", event.target.value)}
+                    placeholder={t("customer.service.waste_placement_placeholder", "e.g. place the bins to the left of the front gate")}
+                  />
+                </Field>
+                <Field label={t("customer.service.pickup_point_photo", "Front-of-house / pickup-point photo")} required full>
+                  <div className="grid gap-4 rounded-2xl border border-dashed border-teal-300 bg-teal-50/60 p-4 dark:border-teal-400/40 dark:bg-teal-500/8 sm:grid-cols-[minmax(0,1fr)_180px] sm:items-center">
+                    <div>
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        capture="environment"
+                        onChange={selectPickupPointPhoto}
+                        className="block w-full text-sm font-semibold text-slate-600 file:mr-4 file:rounded-xl file:border-0 file:bg-teal-600 file:px-4 file:py-2.5 file:text-sm file:font-bold file:text-white hover:file:bg-teal-700 dark:text-slate-300"
+                      />
+                      <p className="mt-3 text-xs leading-5 text-slate-500 dark:text-slate-400">
+                        {t("customer.service.pickup_point_photo_help", "Take a clear photo from the street showing the gate or pickup position. JPG, PNG, or WebP; maximum 10 MB.")}
+                      </p>
+                    </div>
+                    {pickupPointPhotoPreview ? (
+                      <img
+                        src={pickupPointPhotoPreview}
+                        alt={t("customer.service.pickup_point_photo_preview", "Pickup-point preview")}
+                        className="h-32 w-full rounded-2xl border border-teal-200 object-cover shadow-sm"
+                      />
+                    ) : (
+                      <div className="grid h-32 place-items-center rounded-2xl border border-teal-200 bg-white text-center text-xs font-semibold text-slate-400 dark:bg-slate-950">
+                        {t("customer.service.pickup_point_photo_empty", "Photo preview")}
+                      </div>
+                    )}
+                  </div>
                 </Field>
                 <div className="md:col-span-2">
                   <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-950/70 lg:flex-row lg:items-center lg:justify-between">
@@ -1143,7 +1264,7 @@ export default function ServiceRegistration() {
       <DriverLayout
         brand={t("customer.profile.brand", "Customer Portal")}
         accountLabel={t("customer.profile.account_label", "Waste Collection Customer")}
-        menu={customerMenu}
+        menu={getCustomerMenu(t)}
         mobileTitle={t("customer.service.mobile_title", "Service Registration")}
         mobileSubtitle={t("customer.profile.account_label", "Waste Collection Customer")}
         shellClassName="customer-role-mobile-shell"

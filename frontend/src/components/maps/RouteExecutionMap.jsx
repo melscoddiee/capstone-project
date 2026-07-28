@@ -292,7 +292,7 @@ function buildRouteSegment(routePath, fromPoint, toPoint) {
 }
 
 export default function RouteExecutionMap({ routeDetail, compact = false, progressMode = "tracking" }) {
-  const { t } = usePreferences()
+  const { t, language } = usePreferences()
   const [showDirectionArrows, setShowDirectionArrows] = useState(true)
   const routePath = (routeDetail?.route_geometry?.points || routeDetail?.route_path || []).filter((point) =>
     hasValidCoordinates(point.latitude, point.longitude)
@@ -450,12 +450,12 @@ export default function RouteExecutionMap({ routeDetail, compact = false, progre
                   {progressMode === "manual" ? (
                     <p className="text-sm text-slate-600">
                       {lastCompletedStop
-                        ? `Last confirmed stop ${lastCompletedStop.stop_order}`
-                        : "Starting point"}
+                        ? t("map.last_confirmed_stop", "Last confirmed stop {stop}", { stop: lastCompletedStop.stop_order })
+                        : t("map.starting_point", "Starting point")}
                     </p>
                   ) : (
                     <p className="text-sm text-slate-600">
-                      Updated at {latestLocation?.recorded_at ? new Date(latestLocation.recorded_at).toLocaleString("id-ID") : "-"}
+                      {t("map.updated_at", "Updated at")} {latestLocation?.recorded_at ? new Date(latestLocation.recorded_at).toLocaleString(language === "id" ? "id-ID" : "en-GB") : "-"}
                     </p>
                   )}
                 </div>
@@ -498,7 +498,7 @@ export default function RouteExecutionMap({ routeDetail, compact = false, progre
                 <p className="font-semibold text-slate-900">{stop.job_code}</p>
                 <p className="text-sm text-slate-600">{stop.node_name}</p>
                 <p className="text-sm text-slate-600">{stop.location}</p>
-                <p className="text-sm text-slate-600">ETA: {stop.arrival_eta ? new Date(stop.arrival_eta).toLocaleString("id-ID") : "-"}</p>
+                <p className="text-sm text-slate-600">ETA: {stop.arrival_eta ? new Date(stop.arrival_eta).toLocaleString(language === "id" ? "id-ID" : "en-GB") : "-"}</p>
               </div>
             </Popup>
           </Marker>

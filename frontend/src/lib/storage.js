@@ -20,6 +20,10 @@ function getConfiguredVendorBucket() {
   ).trim()
 }
 
+function getConfiguredDocumentBucket() {
+  return (import.meta.env.VITE_SUPABASE_DOCUMENT_BUCKET || DEFAULT_DOCUMENT_BUCKET).trim()
+}
+
 function uniqueValues(values) {
   return [...new Set(values.filter(Boolean))]
 }
@@ -131,6 +135,14 @@ export function buildDriverRouteEvidencePath(routeId, category, file, stopId = "
   const uniqueName = `${Date.now()}-${Math.random().toString(36).slice(2)}.${extension}`
 
   return `driver-route-evidence/${safeRouteId}/${safeStopId}/${safeCategory}/${uniqueName}`
+}
+
+export function buildCustomerPickupPointPhotoPath(profileId, file) {
+  const extension = file.name.includes(".") ? file.name.split(".").pop() : "jpg"
+  const safeProfileId = String(profileId || "customer").replace(/[^a-zA-Z0-9-]/g, "")
+  const uniqueName = `${Date.now()}-${Math.random().toString(36).slice(2)}.${extension}`
+
+  return `profiles/${safeProfileId}/customer-pickup-points/${uniqueName}`
 }
 
 function isBucketMissing(error) {
@@ -278,4 +290,32 @@ export async function uploadDriverRouteEvidenceToStorage(file, routeId, category
     bucketError?.message ||
       `Document storage bucket is missing. Create a public "${DEFAULT_DOCUMENT_BUCKET}" bucket in Supabase Storage.`
   )
+}
+
+export async function uploadCustomerPickupPointPhotoToStorage(file, profileId) {
+  if (!profileId) {
+    throw new Error("Customer account is required before uploading a pickup-point photo.")
+  }
+
+  const preparedFile = await prepareFileForUpload(file)
+  const filePath = buildCustomerPickupPointPhotoPath(profileId, preparedFile)
+  const bucketName = getConfiguredDocumentBucket()
+  const { error } = await supabase.storage.from(bucketName).upload(filePath, preparedFile, {
+    cacheControl: "3600",
+    contentType: preparedFile.type || "image/jpeg",
+    upsert: false,
+  })
+
+  if (error) {
+    throw new Error(error.message)
+  }
+
+  const signedUrl = await createSignedDocumentUrl(filePath, { bucketName })
+  return {
+    bucketName,
+    filePath,
+    storageReference: buildDocumentStorageReference(bucketName, filePath),
+    signedUrl,
+    publicUrl: signedUrl,
+  }
 }
