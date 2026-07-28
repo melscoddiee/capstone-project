@@ -85,6 +85,9 @@ function setCachedOptimizationRun(serviceDate, run) {
 }
 
 function clearOptimizationCache(serviceDate) {
+  if (!serviceDate || routeOptimizationPageCache?.selectedServiceDate === serviceDate) {
+    routeOptimizationPageCache = null
+  }
   if (serviceDate) {
     routeOptimizationRunCache.delete(getRouteOptimizationCacheKey(serviceDate))
     return
@@ -132,6 +135,7 @@ const STATUS_LABEL_KEYS = {
   optimizing: "status.optimizing",
   success: "status.success",
   partial_success: "status.partial_success",
+  superseded: "status.superseded",
   optimized: "status.optimized",
   adjusted: "status.adjusted",
   draft: "status.draft",
@@ -151,6 +155,7 @@ function StatusBadge({ value }) {
     optimizing: "bg-amber-100 text-amber-700",
     success: "bg-emerald-100 text-emerald-700",
     partial_success: "bg-sky-100 text-sky-700",
+    superseded: "bg-slate-200 text-slate-700",
     optimized: "bg-emerald-100 text-emerald-700",
     adjusted: "bg-amber-100 text-amber-700",
     draft: "bg-slate-100 text-slate-700",
@@ -806,6 +811,7 @@ export default function RouteOptimizationPage() {
   const [actionLoading, setActionLoading] = useState("")
   const [adjustingCluster, setAdjustingCluster] = useState(null)
   const [confirmAction, setConfirmAction] = useState("")
+  const [resetReason, setResetReason] = useState("")
   const [isDateHydrating, setIsDateHydrating] = useState(false)
   const [highlightedResult, setHighlightedResult] = useState("")
   const persistedRunId = searchParams.get("run")
@@ -830,7 +836,7 @@ export default function RouteOptimizationPage() {
     consumeRouteOptimizationInvalidations().forEach(clearOptimizationCache)
   }, [])
 
-  const loadPageData = useCallback(async ({ background = false, refreshCachedRun = false } = {}) => {
+  const loadPageData = useCallback(async ({ background = false, refreshCachedRun = false, skipRunHydration = false } = {}) => {
     if (!background) setLoading(true)
     setError("")
 
@@ -875,9 +881,11 @@ export default function RouteOptimizationPage() {
         setSelectedServiceDate(firstDate || "")
       }
 
-      const runIdToHydrate = persistedRunId || (refreshCachedRun ? currentRun?.run_id : "")
+      const runIdToHydrate = skipRunHydration
+        ? ""
+        : persistedRunId || (refreshCachedRun ? currentRun?.run_id : "")
 
-      if (runIdToHydrate && (!hasHydratedPersistedRunRef.current || refreshCachedRun)) {
+      if (!skipRunHydration && runIdToHydrate && (!hasHydratedPersistedRunRef.current || refreshCachedRun)) {
         try {
           const persistedRun = await getOptimizationRun(runIdToHydrate)
           setCurrentRun(persistedRun)
@@ -890,7 +898,7 @@ export default function RouteOptimizationPage() {
           setCurrentRun(null)
           hasHydratedPersistedRunRef.current = true
         }
-      } else if (!selectedServiceDate && statusResult?.latest_run) {
+      } else if (!skipRunHydration && !selectedServiceDate && statusResult?.latest_run) {
         const candidateDate = selectedServiceDate || firstDate || ""
 
         if (!candidateDate || statusResult.latest_run.service_date === candidateDate) {
@@ -1199,6 +1207,16 @@ export default function RouteOptimizationPage() {
     currentRun?.status === "clustering"
   const isRouteOptimizationRunning =
     actionLoading === "optimize" || currentRun?.status === "optimizing"
+  const canRunOptimization =
+    Boolean(currentRun?.clusters?.length) &&
+    ["clustered", "partial_success"].includes(currentRun?.status || "") &&
+    !isActiveRun
+  const runOptimizationLabel =
+    currentRun?.status === "partial_success"
+      ? t("route_opt.rerun_optimization", "Optimize Routes Again")
+      : currentRun?.status === "success"
+        ? t("route_opt.optimization_complete", "Optimization Complete")
+        : t("route_opt.run_optimization", "Optimize Routes")
   const clusterProcessingTitle =
     currentRun?.status === "queued"
       ? t("route_opt.cluster_processing_queued_title", "Cluster job is queued")
@@ -1364,6 +1382,20 @@ export default function RouteOptimizationPage() {
       )
       return
     }
+    if (!canRunOptimization) {
+      setError(
+        currentRun.status === "success"
+          ? t(
+              "route_opt.error_adjust_before_rerun",
+              "This run is already complete. Adjust a cluster before optimizing routes again."
+            )
+          : t(
+              "route_opt.error_run_not_ready",
+              "The current run is not ready for route optimization."
+            )
+      )
+      return
+    }
 
     setActionLoading("optimize")
     setError("")
@@ -1436,10 +1468,16 @@ export default function RouteOptimizationPage() {
       return
     }
 
+    setResetReason("")
     setConfirmAction("reset")
   }
 
   async function confirmResetBatch() {
+    const reason = resetReason.trim()
+    if (!reason) {
+      setError(t("route_opt.reset_reason_required", "A reset reason is required."))
+      return
+    }
     setConfirmAction("")
 
     setActionLoading("reset")
@@ -1448,17 +1486,25 @@ export default function RouteOptimizationPage() {
 
     try {
       clearOptimizationCache(selectedServiceDate)
-      const result = await resetPickupBatch(selectedServiceDate)
+      const result = await resetPickupBatch(selectedServiceDate, reason)
       setCurrentRun(null)
       setSelectedRunId("")
+      setHighlightedResult("")
+      setAdjustingCluster(null)
+      hasHydratedPersistedRunRef.current = true
+      suppressAutoFocusRef.current = true
+      lastAutoFocusKeyRef.current = ""
+      const nextParams = new URLSearchParams(searchParams)
+      nextParams.delete("run")
+      setSearchParams(nextParams, { replace: true })
       setSuccess(
         t(
           "route_opt.success_reset_batch",
-          "{count} pickup jobs were reset to waiting for {serviceDate}.",
+          "{count} pickup jobs were reset to waiting for {serviceDate}. Generate clusters to start a new run.",
           { count: result.total_queued, serviceDate: selectedServiceDate }
         )
       )
-      await loadPageData()
+      await loadPageData({ skipRunHydration: true })
     } catch (err) {
       setError(
         err.message ||
@@ -1466,6 +1512,7 @@ export default function RouteOptimizationPage() {
       )
     } finally {
       setActionLoading("")
+      setResetReason("")
     }
   }
 
@@ -1622,7 +1669,7 @@ export default function RouteOptimizationPage() {
             confirmAction === "reset"
               ? t(
                   "route_opt.confirm_reset_batch",
-                  "Reset all pickup jobs for {serviceDate} to waiting so the batch can be optimized again?",
+                  "Reset pickup jobs for {serviceDate} to waiting and close the current optimization run? Previous results remain available in history.",
                   { serviceDate: selectedServiceDate }
                 )
               : t(
@@ -1638,6 +1685,7 @@ export default function RouteOptimizationPage() {
           }
           cancelLabel={t("admin.cancel", "Cancel")}
           loading={actionLoading === "reset" || actionLoading === "validate"}
+          confirmDisabled={confirmAction === "reset" && !resetReason.trim()}
           onConfirm={() => {
             if (confirmAction === "reset") {
               void confirmResetBatch()
@@ -1648,10 +1696,31 @@ export default function RouteOptimizationPage() {
           onClose={() => {
             if (!actionLoading) {
               setConfirmAction("")
+              setResetReason("")
             }
           }}
           tone={confirmAction === "reset" ? "slate" : "teal"}
-        />
+        >
+          {confirmAction === "reset" ? (
+            <div>
+              <label htmlFor="reset-batch-reason" className="text-sm font-medium text-slate-700">
+                {t("route_opt.reset_reason_label", "Reset reason")}
+              </label>
+              <textarea
+                id="reset-batch-reason"
+                rows={3}
+                maxLength={1000}
+                value={resetReason}
+                onChange={(event) => setResetReason(event.target.value)}
+                placeholder={t(
+                  "route_opt.reset_reason_placeholder",
+                  "Explain why this batch must be optimized again"
+                )}
+                className="mt-2 w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-400 focus:ring-2 focus:ring-teal-100"
+              />
+            </div>
+          ) : null}
+        </ConfirmDialog>
 
         {success && (
           <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
@@ -1834,9 +1903,9 @@ export default function RouteOptimizationPage() {
                 <Button
                   onClick={handleRunOptimization}
                   loading={actionLoading === "optimize"}
-                  disabled={!currentRun?.clusters?.length || isActiveRun}
+                  disabled={!canRunOptimization}
                 >
-                  {t("route_opt.run_optimization", "Run Optimization")}
+                  {runOptimizationLabel}
                 </Button>
               </div>
             </ActionTile>
@@ -1975,9 +2044,9 @@ export default function RouteOptimizationPage() {
                   "route_opt.cluster_next_action_desc",
                   "Keep the main action in the workflow panel as the source of truth, but use this shortcut after reviewing the table if you are ready to continue to route optimization."
                 )}
-                buttonLabel={t("route_opt.run_optimization", "Run Optimization")}
+                buttonLabel={runOptimizationLabel}
                 onClick={handleRunOptimization}
-                disabled={!currentRun?.clusters?.length || isActiveRun}
+                disabled={!canRunOptimization}
                 loading={actionLoading === "optimize"}
               />
             ) : null}

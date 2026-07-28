@@ -41,6 +41,7 @@ function StatusBadge({ value, t }) {
     success: "bg-emerald-100 text-emerald-700",
     failed: "bg-rose-100 text-rose-700",
     partial_success: "bg-sky-100 text-sky-700",
+    superseded: "bg-slate-200 text-slate-700",
     optimized: "bg-slate-100 text-slate-700",
     pending_driver_confirmation: "bg-amber-100 text-amber-700",
     confirmed: "bg-emerald-100 text-emerald-700",

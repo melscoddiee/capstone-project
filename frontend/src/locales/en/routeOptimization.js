@@ -42,6 +42,8 @@ const routeOptimizationEn = {
   "route_opt.step_optimize": "Step 3",
   "route_opt.step_optimize_with_validate": "Step 4",
   "route_opt.run_optimization": "Optimize Routes",
+  "route_opt.rerun_optimization": "Optimize Routes Again",
+  "route_opt.optimization_complete": "Optimization Complete",
   "route_opt.optimize_desc":
     "Finalize the route order after the cluster output has been reviewed and confirmed.",
   "route_opt.routes_ready": "Routes Ready",
@@ -165,13 +167,21 @@ const routeOptimizationEn = {
   "route_opt.success_optimization_started":
     "Route optimization has started. This run will keep refreshing until the final result is ready.",
   "route_opt.error_failed_optimization": "Failed to run route optimization.",
+  "route_opt.error_adjust_before_rerun":
+    "This run is already complete. Adjust a cluster before optimizing routes again.",
+  "route_opt.error_run_not_ready":
+    "The current run is not ready for route optimization.",
   "route_opt.error_failed_refresh": "Failed to refresh the current optimization run.",
   "route_opt.error_select_service_date_reset":
     "Select a service date before resetting the batch.",
   "route_opt.confirm_reset_batch":
-    "Reset all pickup jobs for {serviceDate} to waiting so the batch can be optimized again?",
+    "Reset pickup jobs for {serviceDate} to waiting and close the current optimization run? Previous results remain available in history.",
   "route_opt.success_reset_batch":
-    "{count} pickup jobs were reset to waiting for {serviceDate}.",
+    "{count} pickup jobs were reset to waiting for {serviceDate}. Generate clusters to start a new run.",
+  "route_opt.reset_reason_label": "Reset reason",
+  "route_opt.reset_reason_placeholder":
+    "Explain why this batch must be optimized again",
+  "route_opt.reset_reason_required": "A reset reason is required.",
   "route_opt.error_failed_reset": "Failed to reset the pickup batch.",
   "route_opt.error_select_service_date_validate":
     "Select a service date before validating the batch.",

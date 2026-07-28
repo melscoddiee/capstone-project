@@ -42,6 +42,8 @@ const routeOptimizationId = {
   "route_opt.step_optimize": "Step 3",
   "route_opt.step_optimize_with_validate": "Step 4",
   "route_opt.run_optimization": "Optimasi Rute",
+  "route_opt.rerun_optimization": "Optimasi Rute Lagi",
+  "route_opt.optimization_complete": "Optimasi Selesai",
   "route_opt.optimize_desc":
     "Finalisasi urutan rute setelah output cluster ditinjau dan dikonfirmasi.",
   "route_opt.routes_ready": "Rute Siap",
@@ -165,13 +167,21 @@ const routeOptimizationId = {
   "route_opt.success_optimization_started":
     "Route optimization sudah dimulai. Run ini akan terus diperbarui sampai hasil akhir siap.",
   "route_opt.error_failed_optimization": "Gagal menjalankan route optimization.",
+  "route_opt.error_adjust_before_rerun":
+    "Run ini sudah selesai. Sesuaikan cluster sebelum menjalankan optimasi rute lagi.",
+  "route_opt.error_run_not_ready":
+    "Run saat ini belum siap untuk optimasi rute.",
   "route_opt.error_failed_refresh": "Gagal memperbarui run optimasi saat ini.",
   "route_opt.error_select_service_date_reset":
     "Pilih service date sebelum melakukan reset batch.",
   "route_opt.confirm_reset_batch":
-    "Reset semua pickup jobs untuk {serviceDate} ke status waiting agar batch bisa dioptimasi ulang?",
+    "Kembalikan pickup jobs untuk {serviceDate} ke status waiting dan tutup run optimasi saat ini? Hasil sebelumnya tetap tersedia di riwayat.",
   "route_opt.success_reset_batch":
-    "{count} pickup jobs dikembalikan ke status waiting untuk {serviceDate}.",
+    "{count} pickup jobs dikembalikan ke status waiting untuk {serviceDate}. Generate cluster untuk memulai run baru.",
+  "route_opt.reset_reason_label": "Alasan reset",
+  "route_opt.reset_reason_placeholder":
+    "Jelaskan alasan batch ini perlu dioptimasi ulang",
+  "route_opt.reset_reason_required": "Alasan reset wajib diisi.",
   "route_opt.error_failed_reset": "Gagal mereset pickup batch.",
   "route_opt.error_select_service_date_validate":
     "Pilih service date sebelum melakukan validasi batch.",

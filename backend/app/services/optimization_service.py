@@ -160,6 +160,8 @@ def get_optimization_status():
     latest_run_response = (
         supabase_admin.table("optimization_runs")
         .select("id,run_code,service_date,run_status,total_jobs,total_clusters,total_routes,started_at,finished_at")
+        .neq("run_status", "superseded")
+        .neq("run_status", "cancelled")
         .order("started_at", desc=True)
         .limit(1)
         .execute()
@@ -490,6 +492,11 @@ def generate_clusters_for_run(run_id: str):
 
     if run.get("status") in {"clustering", "optimizing"}:
         return deepcopy(run)
+    if run.get("status") in {"clustered", "partial_success", "success", "cancelled", "superseded"}:
+        raise HTTPException(
+            status_code=409,
+            detail="Clusters have already been generated for this run. Reset the batch to create a new optimization run.",
+        )
 
     queued = queue_run_task(run, "clusters", "queued")
     if queued:
@@ -838,6 +845,16 @@ def optimize_run(run_id: str):
 
     if not run.get("clusters"):
         raise HTTPException(status_code=400, detail="Generate clusters before running route optimization")
+    if run.get("status") not in {"clustered", "partial_success"}:
+        if run.get("status") == "success":
+            raise HTTPException(
+                status_code=409,
+                detail="This optimization run is already complete. Adjust a cluster before optimizing routes again.",
+            )
+        raise HTTPException(
+            status_code=409,
+            detail="This optimization run is not available for route optimization.",
+        )
 
     queued = queue_run_task(run, "optimize", "optimizing")
     if queued:
@@ -1254,6 +1271,8 @@ def get_latest_optimization_run_for_service_date(service_date: str):
             supabase_admin.table("optimization_runs")
             .select("id,run_code,service_date,run_status,started_at")
             .eq("service_date", service_date)
+            .neq("run_status", "superseded")
+            .neq("run_status", "cancelled")
             .order("started_at", desc=True)
             .limit(1)
             .execute()

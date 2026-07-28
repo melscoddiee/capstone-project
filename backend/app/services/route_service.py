@@ -18,6 +18,7 @@ from app.services.resource_service import sync_driver_master_records
 ACTIVE_ROUTE_STATUSES = {"pending_driver_confirmation", "confirmed", "in_progress", "pickup_completed"}
 ASSIGNMENT_BLOCKING_ROUTE_STATUSES = {"confirmed", "in_progress", "pickup_completed"}
 DRIVER_ASSIGNMENT_HARD_BLOCK_STATUSES = {"in_progress", "pickup_completed"}
+INACTIVE_OPTIMIZATION_RUN_STATUSES = {"cancelled", "superseded"}
 AVAILABILITY_FULL_THRESHOLD = 3
 
 DRIVER_SCORE_ALREADY_ASSIGNED_BONUS = 60
@@ -1837,12 +1838,16 @@ def get_route_monitoring(service_date: str | None = None):
         _fetch_rows(
             "optimization_runs",
             filters=[("eq", "service_date", selected_service_date)],
-            select_query="id,service_date,run_code",
+            select_query="id,service_date,run_code,run_status",
         )
         if selected_service_date
         else []
     )
-    run_map = {row["id"]: row for row in run_rows}
+    run_map = {
+        row["id"]: row
+        for row in run_rows
+        if str(row.get("run_status") or "").lower() not in INACTIVE_OPTIMIZATION_RUN_STATUSES
+    }
     run_ids = list(run_map.keys())
 
     route_rows = (

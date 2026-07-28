@@ -3,7 +3,7 @@ from typing import Literal, Optional
 from pydantic import BaseModel, Field, root_validator, validator
 
 
-RunStatus = Literal["queued", "clustering", "clustered", "optimizing", "running", "success", "partial_success", "failed", "cancelled"]
+RunStatus = Literal["queued", "clustering", "clustered", "optimizing", "running", "success", "partial_success", "failed", "cancelled", "superseded"]
 ClusterStatus = Literal["draft", "adjusted", "optimized"]
 RouteStatus = Literal[
     "optimized",

@@ -45,7 +45,7 @@ class SendToOptimizationRequest(BaseModel):
 
 class ResetBatchRequest(BaseModel):
     service_date: str
-    reason: Optional[str] = None
+    reason: str = Field(min_length=1, max_length=1000)
 
 
 class ValidateBatchRequest(BaseModel):

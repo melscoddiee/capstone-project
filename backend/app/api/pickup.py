@@ -62,7 +62,13 @@ def reset_batch(
     payload: ResetBatchRequest,
     user=Depends(operations_only),
 ):
-    return {"data": reset_pickup_batch(payload.service_date)}
+    return {
+        "data": reset_pickup_batch(
+            payload.service_date,
+            reason=payload.reason,
+            actor=user["id"],
+        )
+    }
 
 
 @router.post("/jobs/validate-batch")
