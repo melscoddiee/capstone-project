@@ -66,6 +66,11 @@ docs/diagrams/
 output/
 artifacts/
 
+# Local route preprocessing inputs and generated outputs
+notebooks/data/
+notebooks/outputs/
+notebooks/*.executed.ipynb
+
 # Temporary / scratch / local tooling
 tmp/
 tools/
