@@ -51,7 +51,9 @@ import {
   getRoleLabel,
 } from "../../utils/authFlow"
 import {
+  sanitizeFullName,
   sanitizePhoneNumber,
+  validateFullName,
   validatePhoneNumber,
   validateRequired,
 } from "../../utils/authValidation"
@@ -734,9 +736,9 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
       : signedDocumentUrls[user?.photo_url] || ""
 
   const fieldErrors = {
-    full_name: validateRequired(
+    full_name: validateFullName(
       form.full_name,
-      t("validation.full_name_required", "Full name is required.")
+      t
     ),
     username: validateRequired(
       form.username,
@@ -800,9 +802,9 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
     fuel_efficiency_kmpl: "",
   }
   const draftFieldErrors = {
-    full_name: validateRequired(
+    full_name: validateFullName(
       form.full_name,
-      t("validation.full_name_required", "Full name is required.")
+      t
     ),
     username: validateRequired(
       form.username,
@@ -902,6 +904,8 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
     const nextValue =
       field === "phone" || field === "emergency_contact_phone"
         ? sanitizePhoneNumber(value)
+        : field === "full_name"
+          ? sanitizeFullName(value)
         : field === "plate"
           ? normalizePlateNumber(value)
         : value

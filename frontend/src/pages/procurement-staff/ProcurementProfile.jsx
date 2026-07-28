@@ -9,6 +9,7 @@ import { usePreferences } from "../../hooks/usePreferences"
 import { supabase } from "../../lib/supabase"
 import { getVendorDashboardSummary, getVendorEvaluationRanking } from "../../lib/vendorsApi"
 import { getRoleLabel } from "../../utils/authFlow"
+import { sanitizeFullName, validateFullName } from "../../utils/authValidation"
 
 function formatDate(value, language) {
   if (!value) return "-"
@@ -81,7 +82,10 @@ export default function ProcurementProfile() {
   }, [])
 
   function updateProfileField(field, value) {
-    setProfileForm((current) => ({ ...current, [field]: value }))
+    setProfileForm((current) => ({
+      ...current,
+      [field]: field === "full_name" ? sanitizeFullName(value) : value,
+    }))
   }
 
   async function handleSaveProfile(event) {
@@ -94,6 +98,9 @@ export default function ProcurementProfile() {
     setError("")
     setNotice("")
     try {
+      const fullNameError = validateFullName(profileForm.full_name, t)
+      if (fullNameError) throw new Error(fullNameError)
+
       const { error: updateError } = await supabase
         .from("profiles")
         .update({

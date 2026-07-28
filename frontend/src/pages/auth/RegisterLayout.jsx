@@ -9,8 +9,10 @@ import { useRegisterPageSnapshot } from "../../hooks/usePageSnapshot"
 import { usePreferences } from "../../hooks/usePreferences"
 import { APPROVAL_STATUS } from "../../utils/authFlow"
 import {
+  sanitizeFullName,
   sanitizePhoneNumber,
   validateEmail,
+  validateFullName,
   validatePassword,
   validatePasswordConfirmation,
   validatePhoneNumber,
@@ -46,7 +48,12 @@ export default function RegisterLayout({ role }) {
   const [touched, setTouched] = useState({})
 
   const handleChange = (field, value) => {
-    const nextValue = field === "phone" ? sanitizePhoneNumber(value) : value
+    const nextValue =
+      field === "phone"
+        ? sanitizePhoneNumber(value)
+        : field === "fullName"
+          ? sanitizeFullName(value)
+          : value
     setForm((current) => ({ ...current, [field]: nextValue }))
     setTouched((current) => ({ ...current, [field]: true }))
   }
@@ -60,9 +67,15 @@ export default function RegisterLayout({ role }) {
       form.username,
       t("validation.username_required", "Username is required.")
     ),
-    fullName: validateRequired(
+    fullName: validateFullName(
       form.fullName,
-      t("validation.full_name_required", "Full name is required.")
+      t,
+      {
+        requiredMessage: t(
+          "validation.full_name_required",
+          "Full name is required."
+        ),
+      }
     ),
     email: validateEmail(form.email, t),
     phone: validatePhoneNumber(form.phone, t),

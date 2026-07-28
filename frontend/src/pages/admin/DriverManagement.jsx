@@ -1,7 +1,12 @@
 import { useCallback, useMemo, useState } from "react"
 import ResourceDataPage from "../../components/admin/ResourceDataPage"
 import { usePreferences } from "../../hooks/usePreferences"
-import { sanitizePhoneNumber, validatePhoneNumber } from "../../utils/authValidation"
+import {
+  sanitizeFullName,
+  sanitizePhoneNumber,
+  validateFullName,
+  validatePhoneNumber,
+} from "../../utils/authValidation"
 import {
   getDrivers,
   getVehicleOptions,
@@ -144,7 +149,14 @@ export default function DriverManagementPage() {
         { name: "driver_code", label: "Driver ID", readOnly: true, placeholder: "DRV-ECO-001" },
         { name: "id", label: "Internal Driver Record ID", readOnly: true },
         { name: "profile_id", label: "Internal Account / Profile ID", readOnly: true },
-        { name: "full_name", label: t("common.full_name", "Full Name"), required: true, placeholder: "Driver Wayan" },
+        {
+          name: "full_name",
+          label: t("common.full_name", "Full Name"),
+          required: true,
+          placeholder: "Driver Wayan",
+          sanitize: sanitizeFullName,
+          validate: (value) => validateFullName(value, t),
+        },
         {
           name: "phone",
           label: t("common.phone_number", "Phone Number"),

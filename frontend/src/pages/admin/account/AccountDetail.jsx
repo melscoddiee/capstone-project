@@ -14,6 +14,7 @@ import {
   updateAccountDetail as updateAccountDetailApi,
 } from "../../../lib/adminApi"
 import { getEffectiveRole } from "../../../utils/authFlow"
+import { sanitizeFullName, validateFullName } from "../../../utils/authValidation"
 import { getPendingDocumentDefinitions } from "../../../utils/pendingAccess"
 import { usePreferences } from "../../../hooks/usePreferences"
 
@@ -165,7 +166,7 @@ export default function AccountDetail({
   const handleChange = (field, value) => {
     setForm((prev) => ({
       ...prev,
-      [field]: value,
+      [field]: field === "full_name" ? sanitizeFullName(value) : value,
     }))
   }
 
@@ -175,6 +176,11 @@ export default function AccountDetail({
     setFeedback({ tone: "", message: "" })
 
     try {
+      const fullNameError = validateFullName(form.full_name, t)
+      if (fullNameError) {
+        throw new Error(fullNameError)
+      }
+
       const {
         id: _ignoredId,
         driver_code: _ignoredDriverCode,

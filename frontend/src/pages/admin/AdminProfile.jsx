@@ -7,6 +7,7 @@ import { useAuth } from "../../context/AuthContext"
 import { getAccountsByRole } from "../../lib/adminApi"
 import { supabase } from "../../lib/supabase"
 import { getEffectiveRole, getRoleLabel } from "../../utils/authFlow"
+import { sanitizeFullName, validateFullName } from "../../utils/authValidation"
 
 function ProfileField({ label, value }) {
   return (
@@ -112,7 +113,10 @@ export default function AdminProfile() {
   }, [displayName])
 
   function updateField(field, value) {
-    setForm((current) => ({ ...current, [field]: value }))
+    setForm((current) => ({
+      ...current,
+      [field]: field === "full_name" ? sanitizeFullName(value) : value,
+    }))
   }
 
   async function handleSaveProfile(event) {
@@ -128,6 +132,11 @@ export default function AdminProfile() {
     setNotice("")
 
     try {
+      const fullNameError = validateFullName(form.full_name)
+      if (fullNameError) {
+        throw new Error(fullNameError)
+      }
+
       const { error: updateError } = await supabase
         .from("profiles")
         .update({

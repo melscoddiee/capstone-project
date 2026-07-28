@@ -6,8 +6,10 @@ import NoticeBanner from "../../components/ui/NoticeBanner"
 import { usePreferences } from "../../hooks/usePreferences"
 import { supabase } from "../../lib/supabase"
 import {
+  sanitizeFullName,
   sanitizePhoneNumber,
   validateEmail,
+  validateFullName,
   validatePassword,
   validatePasswordConfirmation,
   validatePhoneNumber,
@@ -33,14 +35,21 @@ export default function CustomerRegister() {
   function updateField(field, value) {
     setForm((current) => ({
       ...current,
-      [field]: field === "phone" ? sanitizePhoneNumber(value) : value,
+      [field]:
+        field === "phone"
+          ? sanitizePhoneNumber(value)
+          : field === "fullName"
+            ? sanitizeFullName(value)
+            : value,
     }))
     setTouched((current) => ({ ...current, [field]: true }))
   }
 
   const errors = useMemo(() => ({
     username: validateRequired(form.username, t("customer.register.username_required", "Username is required.")),
-    fullName: validateRequired(form.fullName, t("customer.register.full_name_required", "Full name is required.")),
+    fullName: validateFullName(form.fullName, t, {
+      requiredMessage: t("customer.register.full_name_required", "Full name is required."),
+    }),
     email: validateEmail(form.email, t),
     phone: validatePhoneNumber(form.phone, t),
     password: validatePassword(form.password, t),

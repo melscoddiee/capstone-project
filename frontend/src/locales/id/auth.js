@@ -82,6 +82,7 @@ const authId = {
   "validation.username_required": "Nama pengguna wajib diisi.",
   "validation.username_taken": "Nama pengguna sudah terdaftar.",
   "validation.full_name_required": "Nama lengkap wajib diisi.",
+  "validation.full_name_no_numbers": "Nama lengkap tidak boleh mengandung angka.",
   "validation.email_required": "Email wajib diisi.",
   "validation.email_invalid": "Masukkan alamat email yang valid.",
   "validation.identifier_required": "Nama pengguna atau email wajib diisi.",

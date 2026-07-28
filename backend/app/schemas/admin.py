@@ -1,6 +1,6 @@
 from typing import Literal, Optional
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 
 RoleType = Literal[
@@ -16,6 +16,12 @@ SiteType = Literal["ecobali", "jakarta", "surabaya", "all"]
 AccountActionType = Literal["accept", "send_back", "reject", "hold"]
 
 
+def _validate_full_name_no_numbers(value: str) -> str:
+    if any(character.isdigit() for character in value):
+        raise ValueError("Full name must not contain numbers")
+    return value
+
+
 class AdminCreateUserRequest(BaseModel):
     username: str = Field(min_length=3, max_length=50)
     full_name: str = Field(min_length=3, max_length=100)
@@ -24,6 +30,11 @@ class AdminCreateUserRequest(BaseModel):
     password: str = Field(min_length=8, max_length=128)
     role: RoleType
     site: SiteType
+
+    @field_validator("full_name")
+    @classmethod
+    def validate_full_name(cls, value: str) -> str:
+        return _validate_full_name_no_numbers(value)
 
 
 class AdminApproveUserRequest(BaseModel):
@@ -63,3 +74,10 @@ class AdminUpdateProfileRequest(BaseModel):
     fleet_size: Optional[str] = None
     capacity: Optional[str] = None
     review_note: Optional[str] = None
+
+    @field_validator("full_name")
+    @classmethod
+    def validate_full_name(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return value
+        return _validate_full_name_no_numbers(value)

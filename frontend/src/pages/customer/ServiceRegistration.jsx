@@ -14,6 +14,7 @@ import {
 } from "../../lib/serviceRegistrationApi"
 import { uploadCustomerPickupPointPhotoToStorage } from "../../lib/storage"
 import { getCustomerMenu } from "./customerNavigation"
+import { sanitizeFullName } from "../../utils/authValidation"
 
 const CUSTOMER_TEST_SUPPORT_EMAIL = "customer-testing@wastecollection.test"
 const MAX_PICKUP_POINT_PHOTO_SIZE_BYTES = 10 * 1024 * 1024
@@ -385,7 +386,10 @@ export default function ServiceRegistration() {
         }
       }
 
-      return { ...current, [name]: value }
+      return {
+        ...current,
+        [name]: name === "customer_name" ? sanitizeFullName(value) : value,
+      }
     })
   }
 

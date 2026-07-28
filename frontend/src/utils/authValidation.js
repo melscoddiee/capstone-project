@@ -5,13 +5,41 @@ const PASSWORD_UPPERCASE_PATTERN = /[A-Z]/
 const PASSWORD_LOWERCASE_PATTERN = /[a-z]/
 const PASSWORD_NUMBER_PATTERN = /\d/
 const PHONE_PATTERN = /^\d{8,15}$/
+const FULL_NAME_NUMBER_PATTERN = /\p{N}/u
 
 export function sanitizePhoneNumber(value) {
   return String(value || "").replace(/\D+/g, "")
 }
 
+export function sanitizeFullName(value) {
+  return String(value || "").replace(/\p{N}+/gu, "")
+}
+
 export function validateRequired(value, message) {
   return String(value || "").trim() ? "" : message
+}
+
+export function validateFullName(value, t, options = {}) {
+  const fullName = String(value || "").trim()
+  const { required = true, requiredMessage } = options
+  const translate =
+    typeof t === "function" ? t : (_key, fallback) => fallback
+
+  if (!fullName) {
+    return required
+      ? requiredMessage ||
+          translate("validation.full_name_required", "Full name is required.")
+      : ""
+  }
+
+  if (FULL_NAME_NUMBER_PATTERN.test(fullName)) {
+    return translate(
+      "validation.full_name_no_numbers",
+      "Full name must not contain numbers."
+    )
+  }
+
+  return ""
 }
 
 export function validateEmail(value, t, options = {}) {

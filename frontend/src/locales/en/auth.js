@@ -82,6 +82,7 @@ const authEn = {
   "validation.username_required": "Username is required.",
   "validation.username_taken": "Username is already registered.",
   "validation.full_name_required": "Full name is required.",
+  "validation.full_name_no_numbers": "Full name must not contain numbers.",
   "validation.email_required": "Email is required.",
   "validation.email_invalid": "Enter a valid email address.",
   "validation.identifier_required": "Username or email is required.",

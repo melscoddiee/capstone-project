@@ -5,6 +5,7 @@ import Button from "../ui/Button"
 import NoticeBanner from "../ui/NoticeBanner"
 import { api } from "../../lib/api"
 import { usePreferences } from "../../hooks/usePreferences"
+import { sanitizeFullName, validateFullName } from "../../utils/authValidation"
 
 export default function AddAccountModal({
   open,
@@ -31,7 +32,7 @@ export default function AddAccountModal({
   const handleChange = (field, value) => {
     setForm((prev) => ({
       ...prev,
-      [field]: value,
+      [field]: field === "full_name" ? sanitizeFullName(value) : value,
     }))
   }
 
@@ -83,6 +84,11 @@ export default function AddAccountModal({
 
       if (payload.full_name.length < 3) {
         throw new Error(t("account.validation_full_name", "Full name must be at least 3 characters"))
+      }
+
+      const fullNameError = validateFullName(payload.full_name, t, { required: false })
+      if (fullNameError) {
+        throw new Error(fullNameError)
       }
 
       if (payload.username.length < 3) {
