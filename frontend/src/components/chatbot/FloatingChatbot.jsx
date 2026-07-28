@@ -17,8 +17,10 @@ const HISTORY_LIMIT = 8
 const STORED_MESSAGE_LIMIT = 50
 const SOURCE_DISPLAY_LIMIT = 3
 const SUGGESTED_QUESTION_LIMIT = 4
-const BASE_WELCOME_MESSAGE =
-  "Aku bisa bantu jelaskan alur halaman ini, langkah berikutnya, dan alasan kenapa status tertentu masih tertahan."
+const BASE_WELCOME_MESSAGES = {
+  id: "Aku bisa bantu jelaskan alur halaman ini, langkah berikutnya, dan alasan kenapa status tertentu masih tertahan.",
+  en: "I can explain this page's workflow, the next steps, and why a particular status may still be blocked.",
+}
 const DEFAULT_STARTER_PROMPTS = [
   "Halaman ini digunakan untuk apa?",
   "Bagaimana flow pada halaman ini?",
@@ -29,6 +31,17 @@ const DEFAULT_FOLLOW_UP_PROMPTS = [
   "Jelaskan langkah berikutnya di halaman ini",
   "Apa kemungkinan masalahnya di halaman ini?",
   "Tolong jelaskan lebih singkat untuk halaman ini",
+]
+const DEFAULT_ENGLISH_STARTER_PROMPTS = [
+  "What is this page used for?",
+  "How does the workflow on this page work?",
+  "What should I do next?",
+  "What should I check on this page?",
+]
+const DEFAULT_ENGLISH_FOLLOW_UP_PROMPTS = [
+  "Explain the next step on this page",
+  "What could block progress on this page?",
+  "Summarize this page more briefly",
 ]
 const FOLLOW_UP_RULES_BY_SCOPE = {
   admin_route_optimization: [
@@ -478,18 +491,24 @@ const PROMPT_PRESETS_BY_SCOPE = {
   },
 }
 
-function normalizeChatError(error) {
+function normalizeChatError(error, language = "id") {
   const message = String(error?.message || error || "").trim()
   if (!message) {
-    return "Chatbot sedang tidak tersedia saat ini."
+    return language === "en"
+      ? "The chatbot is currently unavailable."
+      : "Chatbot sedang tidak tersedia saat ini."
   }
 
   if (message.includes("The string did not match the expected pattern")) {
-    return "Chatbot belum bisa memproses permintaan ini. Coba lagi sebentar atau gunakan salah satu pertanyaan panduan di bawah."
+    return language === "en"
+      ? "The chatbot could not process this request. Try again shortly or use one of the suggested questions below."
+      : "Chatbot belum bisa memproses permintaan ini. Coba lagi sebentar atau gunakan salah satu pertanyaan panduan di bawah."
   }
 
   if (message.includes("Failed to fetch")) {
-    return "Chatbot belum dapat terhubung ke server saat ini. Coba lagi sebentar."
+    return language === "en"
+      ? "The chatbot cannot connect to the server right now. Please try again shortly."
+      : "Chatbot belum dapat terhubung ke server saat ini. Coba lagi sebentar."
   }
 
   return message
@@ -656,12 +675,17 @@ function resolveChatWorkspace(pathname, pageScope, userRole) {
   return "public"
 }
 
-function buildWelcomeMessage(pageContext, pageSnapshot) {
-  const pageLabel = pageContext?.pageLabel || "halaman ini"
+function buildWelcomeMessage(pageContext, pageSnapshot, language = "id") {
+  const isEnglish = language === "en"
+  const pageLabel = pageContext?.pageLabel || (isEnglish ? "this page" : "halaman ini")
   const status = String(pageSnapshot?.pageState?.status || "").trim()
-  const statusText = status ? ` Status saat ini: ${status.replace(/_/g, " ")}.` : ""
+  const statusText = status
+    ? isEnglish
+      ? ` Current status: ${status.replace(/_/g, " ")}.`
+      : ` Status saat ini: ${status.replace(/_/g, " ")}.`
+    : ""
 
-  const messageByScope = {
+  const indonesianMessageByScope = {
     auth_login: `Aku bisa bantu jelaskan cara login, kenapa akun belum masuk dashboard utama, dan apa arti pending approval di ${pageLabel}.${statusText}`,
     auth_register_driver: `Aku bisa bantu jelaskan alur daftar driver, field yang wajib diisi, dan langkah onboarding setelah akun dibuat di ${pageLabel}.${statusText}`,
     auth_register_vendor: `Aku bisa bantu jelaskan alur daftar vendor, kesiapan dokumen, dan langkah setelah akun vendor dibuat di ${pageLabel}.${statusText}`,
@@ -672,10 +696,25 @@ function buildWelcomeMessage(pageContext, pageSnapshot) {
     procurement_vendor_detail: `Aku bisa bantu jelaskan apa yang perlu procurement review pada vendor ini, arti status evaluasi, dan batasan recommendation saat ini.${statusText}`,
   }
 
-  return messageByScope[pageContext?.pageScope] || `${BASE_WELCOME_MESSAGE} Fokus saat ini: ${pageLabel}.${statusText}`
+  const englishMessageByScope = {
+    auth_login: `I can explain how to sign in, why an account may not reach the main dashboard, and what pending approval means on ${pageLabel}.${statusText}`,
+    auth_register_driver: `I can explain driver registration, required fields, and the onboarding steps after creating an account on ${pageLabel}.${statusText}`,
+    auth_register_vendor: `I can explain vendor registration, document readiness, and the steps after creating a vendor account on ${pageLabel}.${statusText}`,
+    auth_register_procurement: `I can explain procurement staff registration, account approval, and the steps after creating an account on ${pageLabel}.${statusText}`,
+    pending_onboarding: `I can help identify missing onboarding information, required documents, and when the account is ready for review.${statusText}`,
+    waiting_approval: `I can explain why the account is awaiting review, what its approval status means, and when revisions are needed.${statusText}`,
+    vendor_documents: `I can explain required vendor documents, why verification is not ready, and what happens after the documents are complete.${statusText}`,
+    procurement_vendor_detail: `I can explain what procurement should review, what the evaluation status means, and the current limits of the recommendation.${statusText}`,
+  }
+
+  const messageByScope = isEnglish ? englishMessageByScope : indonesianMessageByScope
+  const fallback = isEnglish
+    ? `${BASE_WELCOME_MESSAGES.en} Current focus: ${pageLabel}.${statusText}`
+    : `${BASE_WELCOME_MESSAGES.id} Fokus saat ini: ${pageLabel}.${statusText}`
+  return messageByScope[pageContext?.pageScope] || fallback
 }
 
-function buildChatScopeKey(user, userRole, chatWorkspace) {
+function buildChatScopeKey(user, userRole, chatWorkspace, language) {
   const userIdentity =
     user?.id ||
     user?.email ||
@@ -684,7 +723,7 @@ function buildChatScopeKey(user, userRole, chatWorkspace) {
     user?.requested_email ||
     "anonymous"
 
-  return `${CHAT_SESSION_STORAGE_KEY_PREFIX}:${chatWorkspace}:${userRole}:${userIdentity}`
+  return `${CHAT_SESSION_STORAGE_KEY_PREFIX}:${chatWorkspace}:${userRole}:${language}:${userIdentity}`
 }
 
 function buildChatMessagesStorageKey(chatScopeKey) {
@@ -822,12 +861,52 @@ function clearLegacyUnscopedChatStorage() {
   }
 }
 
-function buildCurrentPageContext(pathname, pageContext, pageSnapshotSummary) {
+function buildLocalizedPageHint(pageContext, language) {
+  const pageLabel = pageContext?.pageLabel || (language === "en" ? "this page" : "halaman ini")
+  return language === "en"
+    ? `Answer in English. Give guidance for ${pageLabel}, including its current workflow, visible status, blockers, and next actions.`
+    : `Jawab dalam bahasa Indonesia. Berikan panduan untuk ${pageLabel}, termasuk alur, status, hambatan, dan tindakan berikutnya.`
+}
+
+function buildLocalizedSnapshotSummary(pageSnapshot, pageContext, language) {
+  const isEnglish = language === "en"
+  const pageLabel = pageSnapshot?.pageTitle || pageContext?.pageLabel || (isEnglish ? "Unknown" : "Tidak diketahui")
+  const status = String(pageSnapshot?.pageState?.status || (isEnglish ? "unavailable" : "tidak tersedia")).replaceAll("_", " ")
+  const actions = Array.isArray(pageSnapshot?.visibleActions)
+    ? pageSnapshot.visibleActions.filter(Boolean).slice(0, 6)
+    : []
+  const lines = isEnglish
+    ? ["Current UI State:", `- Page: ${pageLabel}`, `- Current status: ${status}`]
+    : ["Kondisi UI Saat Ini:", `- Halaman: ${pageLabel}`, `- Status saat ini: ${status}`]
+  if (actions.length) {
+    lines.push(`${isEnglish ? "- Available actions" : "- Tindakan tersedia"}: ${actions.join(", ")}`)
+  }
+  return lines.join("\n")
+}
+
+function buildChatPageSnapshot(pageSnapshot, pageHint, language) {
+  if (!pageSnapshot) return null
+  if (language !== "en") {
+    return { ...pageSnapshot, pageHint }
+  }
+
+  const snapshot = { ...pageSnapshot }
+  const pageData = { ...(pageSnapshot.pageData || {}) }
+  delete snapshot.nextRecommendedStep
+  delete pageData.nextRecommendedStep
+  return {
+    ...snapshot,
+    pageHint,
+    pageData,
+  }
+}
+
+function buildCurrentPageContext(pathname, pageContext, pageSnapshotSummary, pageHint) {
   return {
     pathname,
     pageScope: pageContext.pageScope,
     pageLabel: pageContext.pageLabel,
-    pageHint: pageContext.pageHint,
+    pageHint,
     pageSnapshotSummary,
   }
 }
@@ -853,7 +932,13 @@ function buildPageTransition(previousContext, currentContext) {
   }
 }
 
-function getPromptPreset(pageScope) {
+function getPromptPreset(pageScope, language) {
+  if (language === "en") {
+    return {
+      starters: DEFAULT_ENGLISH_STARTER_PROMPTS,
+      followUps: DEFAULT_ENGLISH_FOLLOW_UP_PROMPTS,
+    }
+  }
   return PROMPT_PRESETS_BY_SCOPE[pageScope] || {
     starters: DEFAULT_STARTER_PROMPTS,
     followUps: DEFAULT_FOLLOW_UP_PROMPTS,
@@ -864,7 +949,17 @@ function uniquePrompts(prompts) {
   return [...new Set(prompts.filter(Boolean))]
 }
 
-function getDynamicFollowUpPrompts(pageScope, assistantText, fallbackPrompts) {
+function promptMatchesLanguage(prompt, language) {
+  if (language !== "en") return true
+  return !/\b(apa|bagaimana|kenapa|kapan|halaman|langkah|akun|dokumen|belum|sudah|saya|harus|bisa|yang|dan|atau|setelah|sebelum)\b/i.test(
+    String(prompt || "")
+  )
+}
+
+function getDynamicFollowUpPrompts(pageScope, assistantText, fallbackPrompts, language) {
+  if (language === "en") {
+    return fallbackPrompts
+  }
   const normalizedText = String(assistantText || "").trim()
   if (!normalizedText) {
     return fallbackPrompts
@@ -886,7 +981,7 @@ export default function FloatingChatbot() {
   const { user } = useAuth()
   const { language } = usePreferences()
   const location = useLocation()
-  const { pageContext, pageSnapshot, pageSnapshotSummary } = usePageSnapshot()
+  const { pageContext, pageSnapshot } = usePageSnapshot()
   const webhookUrl = resolveWebhookUrl()
   const userRole = resolveViewerRole(user, pageContext.pageScope)
   const chatWorkspace = resolveChatWorkspace(
@@ -895,6 +990,18 @@ export default function FloatingChatbot() {
     userRole
   )
   const isIndonesian = language === "id"
+  const localizedPageHint = useMemo(
+    () => buildLocalizedPageHint(pageContext, language),
+    [language, pageContext]
+  )
+  const localizedPageSnapshotSummary = useMemo(
+    () => buildLocalizedSnapshotSummary(pageSnapshot, pageContext, language),
+    [language, pageContext, pageSnapshot]
+  )
+  const chatbotPageSnapshot = useMemo(
+    () => buildChatPageSnapshot(pageSnapshot, localizedPageHint, language),
+    [language, localizedPageHint, pageSnapshot]
+  )
 
   const chatbotLayoutText = {
     badge: isIndonesian ? "Asisten bantuan" : "Help assistant",
@@ -925,8 +1032,8 @@ export default function FloatingChatbot() {
   }
 
   const welcomeMessage = useMemo(
-    () => buildWelcomeMessage(pageContext, pageSnapshot),
-    [pageContext, pageSnapshot]
+    () => buildWelcomeMessage(pageContext, pageSnapshot, language),
+    [language, pageContext, pageSnapshot]
   )
   const welcomeMessageRef = useRef(welcomeMessage)
   const chatScrollContainerRef = useRef(null)
@@ -936,17 +1043,18 @@ export default function FloatingChatbot() {
       buildCurrentPageContext(
         location.pathname,
         pageContext,
-        pageSnapshotSummary
+        localizedPageSnapshotSummary,
+        localizedPageHint
       ),
-    [location.pathname, pageContext, pageSnapshotSummary]
+    [localizedPageHint, localizedPageSnapshotSummary, location.pathname, pageContext]
   )
   const previousPageContextRef = useRef(currentPageContext)
   const latestPageTransitionRef = useRef(
     buildPageTransition(null, currentPageContext)
   )
   const chatScopeKey = useMemo(
-    () => buildChatScopeKey(user, userRole, chatWorkspace),
-    [chatWorkspace, user, userRole]
+    () => buildChatScopeKey(user, userRole, chatWorkspace, language),
+    [chatWorkspace, language, user, userRole]
   )
   const chatMessagesStorageKey = useMemo(
     () => buildChatMessagesStorageKey(chatScopeKey),
@@ -965,8 +1073,8 @@ export default function FloatingChatbot() {
   const [mobileDocked, setMobileDocked] = useState(false)
   const [messages, setMessages] = useState([createWelcomeChatMessage(welcomeMessage)])
   const promptPreset = useMemo(
-    () => getPromptPreset(pageContext.pageScope),
-    [pageContext.pageScope]
+    () => getPromptPreset(pageContext.pageScope, language),
+    [language, pageContext.pageScope]
   )
   const starterPrompts = promptPreset.starters
   const followUpPrompts = promptPreset.followUps
@@ -980,20 +1088,25 @@ export default function FloatingChatbot() {
       return starterPrompts
     }
 
-    if (latestAssistantMessage?.suggestedQuestions?.length) {
-      return latestAssistantMessage.suggestedQuestions
+    const responseSuggestedQuestions = latestAssistantMessage?.suggestedQuestions?.filter(
+      (prompt) => promptMatchesLanguage(prompt, language)
+    )
+    if (responseSuggestedQuestions?.length) {
+      return responseSuggestedQuestions
     }
 
     return getDynamicFollowUpPrompts(
       pageContext.pageScope,
       latestAssistantMessage?.text,
-      followUpPrompts
+      followUpPrompts,
+      language
     )
   }, [
     followUpPrompts,
     hasConversation,
     latestAssistantMessage?.suggestedQuestions,
     latestAssistantMessage?.text,
+    language,
     pageContext.pageScope,
     starterPrompts,
   ])
@@ -1149,7 +1262,7 @@ export default function FloatingChatbot() {
         setCopiedMessageId((current) => (current === messageId ? "" : current))
       }, 1800)
     } catch {
-      setError("Unable to copy chat message right now.")
+      setError(isIndonesian ? "Pesan chat belum dapat disalin saat ini." : "Unable to copy the chat message right now.")
     }
   }
 
@@ -1174,13 +1287,16 @@ export default function FloatingChatbot() {
     ])
 
     if (!webhookUrl) {
-      setError("Chatbot webhook is not configured.")
+      const configurationError = isIndonesian
+        ? "Webhook chatbot belum dikonfigurasi."
+        : "The chatbot webhook is not configured."
+      setError(configurationError)
       setMessages((current) => [
         ...current,
         {
           id: `assistant-config-${Date.now()}`,
           sender: "assistant",
-          text: "Chatbot webhook is not configured.",
+          text: configurationError,
         },
       ])
       return
@@ -1202,13 +1318,17 @@ export default function FloatingChatbot() {
           pathname: window.location.pathname,
           pageScope: pageContext.pageScope,
           pageLabel: pageContext.pageLabel,
-          pageHint: pageContext.pageHint,
-          pageSnapshot,
-          pageSnapshotSummary,
+          pageHint: localizedPageHint,
+          pageSnapshot: chatbotPageSnapshot,
+          pageSnapshotSummary: localizedPageSnapshotSummary,
           currentPageContext,
           pageTransition,
           currentAssistantReply: latestAssistantMessage?.text || "",
           language,
+          responseLanguage: language === "en" ? "English" : "Indonesian",
+          responseLanguageInstruction: language === "en"
+            ? "Respond only in English, including suggested questions."
+            : "Jawab hanya dalam bahasa Indonesia, termasuk pertanyaan lanjutan.",
         }),
       })
 
@@ -1248,7 +1368,7 @@ export default function FloatingChatbot() {
         return
       }
 
-      const errorMessage = normalizeChatError(err)
+      const errorMessage = normalizeChatError(err, language)
       setError(errorMessage)
       setMessages((current) => [
         ...current,
