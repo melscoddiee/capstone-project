@@ -17,17 +17,16 @@ RNG = random.Random(SEED)
 SELECTION_VENDOR_COUNT = 1000
 
 # ─── Hybrid mode (opt-in) ──────────────────────────────────────────────────────
-# When enabled, vendor identities are sourced from the real cleaned dataset
-# (vendors_real.csv) and capability patterns are sampled from the Tier 1 anchor
-# distribution (tier1_distribution_summary.json) instead of being generated from
-# scratch. Scores and outcomes remain synthetic because real performance data is
-# not yet available. Disable by leaving the env var unset to fall back to the
-# original generator behaviour.
+# When enabled, the current run sources identities from the public DLH enriched
+# dataset and samples capability patterns from the 16-vendor Tier 1 anchor
+# distribution. Scores and outcomes remain synthetic because real performance
+# data is not yet available. Disable by leaving the env var unset to fall back
+# to the original fully synthetic behaviour.
 USE_HYBRID = os.getenv("USE_HYBRID_GENERATOR", "false").strip().lower() in {"1", "true", "yes"}
 # HYBRID_SOURCE picks which real-data file backs the hybrid identities:
-#   "excel" -> anonymized Excel client data (vendors_real.csv, ~1163 rows)
+#   "excel" -> optional legacy path; regenerate vendors_real.csv first
 #   "dlh"   -> DLH Jakarta licensed vendors (dlh_vendor_enriched.csv, 65 rows)
-HYBRID_SOURCE = os.getenv("HYBRID_SOURCE", "excel").strip().lower()
+HYBRID_SOURCE = os.getenv("HYBRID_SOURCE", "dlh").strip().lower()
 REAL_DATA_DIR = ROOT / "fixtures" / "vendor_real"
 REAL_IDENTITIES_PATH = REAL_DATA_DIR / "vendors_real.csv"
 DLH_VENDORS_PATH = REAL_DATA_DIR / "dlh_vendor_enriched.csv"
