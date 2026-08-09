@@ -1,93 +1,317 @@
 # Smart W4C Integrated Logistic System
 
+An integrated web-based logistics information system for managing service registration, pickup operations, route optimization, driver monitoring, vendor evaluation, and user assistance through a contextual chatbot.
 
+This repository is distributed as a **source-code package**. Credentials, operational data, datasets, notebooks, evaluation outputs, trained models, personal documents, virtual environments, and build artifacts are intentionally excluded from Git.
 
-## Getting started
+## Key Features
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+- Authentication and role-based access for customers, drivers, vendors, procurement staff, operational administrators, and super administrators.
+- Customer service registration, pickup-point management, scheduling, status tracking, and completion evidence.
+- Route optimization and monitoring with travel-matrix and OSRM geometry support.
+- Vehicle, driver, depot, container, and operational-resource management.
+- Driving-licence verification, document OCR, competency-test scheduling, and driver-to-vehicle eligibility validation.
+- Vendor registration, qualification, evaluation, recommendation, and performance monitoring.
+- An n8n-based chatbot with retrieval-augmented generation over the application knowledge base.
+- Optional Mayar payment integration configured through environment variables.
+- Responsive interfaces, Indonesian and English localization, and a configurable low-egress mode.
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+## Technology Stack
 
-## Add your files
+| Area | Technology |
+| --- | --- |
+| Frontend | React 19, Vite, Tailwind CSS, Axios, Leaflet, Tesseract.js |
+| Backend | FastAPI, SQLAlchemy, Pydantic, Python 3.11+ |
+| Database and authentication | PostgreSQL and Supabase |
+| Routing | OSRM with mock/Haversine fallback |
+| Chatbot | n8n, Groq, Ollama, and a Markdown knowledge base |
+| Machine learning | scikit-learn, XGBoost, pandas, and joblib |
+| Deployment | Docker, Docker Compose, and Nginx |
 
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+## Architecture Overview
 
+```mermaid
+flowchart LR
+    U[Users] --> F[React frontend]
+    F --> API[FastAPI backend]
+    F --> BOT[n8n chatbot]
+    API --> DB[(Supabase/PostgreSQL)]
+    API --> OSRM[OSRM routing engine]
+    API --> PAY[Mayar payment API]
+    W[Optimization worker] --> DB
+    BOT --> KB[Chatbot knowledge base]
+    BOT --> LLM[Groq and Ollama]
 ```
-cd existing_repo
-git remote add origin https://gitlab.com/sm4ils-group/smart-w4c-integrated-logistic-system.git
-git branch -M main
-git push -uf origin main
+
+## Repository Structure
+
+```text
+logistic-system/
+├── backend/
+│   ├── app/                 # APIs, schemas, services, workers, and ML code
+│   ├── db/migrations/       # Sequential database migrations
+│   ├── scripts/             # Administration and artifact-generation scripts
+│   └── tests/               # Unit and business-rule tests
+├── frontend/
+│   ├── public/              # Static assets
+│   └── src/                 # Components, pages, hooks, API clients, and styles
+├── docs/chatbot-knowledge/  # Chatbot retrieval sources
+├── n8n/workflows/           # Importable chatbot workflows
+├── docker-compose.yml       # Development stack
+└── docker-compose.prod.yml  # Production stack
 ```
 
-## Integrate with your tools
+## Prerequisites
 
-* [Set up project integrations](https://gitlab.com/sm4ils-group/smart-w4c-integrated-logistic-system/-/settings/integrations)
+To run the complete stack, prepare:
 
-## Collaborate with your team
+- Docker Desktop and Docker Compose; or Node.js 20+, Python 3.11+, and `uv` for a manual installation.
+- A Supabase project with PostgreSQL, Auth, and Storage.
+- Environment credentials based on `.env.example`.
+- A prepared OSRM dataset when OSRM routing is enabled.
+- A Groq API key and Ollama when the RAG chatbot is enabled.
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+## Quick Start with Docker
 
-## Test and Deploy
+### 1. Obtain the source code
 
-Use the built-in continuous integration in GitLab.
+```bash
+git clone https://github.com/melscoddiee/capstone-project.git
+cd capstone-project
+```
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+The source can also be downloaded as [GitHub main.zip](https://github.com/melscoddiee/capstone-project/archive/refs/heads/main.zip).
 
-***
+### 2. Configure the backend environment
 
-# Editing this README
+```bash
+cp .env.example .env.docker
+```
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+Replace every placeholder in `.env.docker`, particularly:
 
-## Suggestions for a good README
+```dotenv
+DATABASE_URL=postgresql://...
+SUPABASE_URL=https://your-project-ref.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=...
+SUPABASE_JWT_SECRET=...
+SUPABASE_JWT_ISSUER=https://your-project-ref.supabase.co/auth/v1
+SUPABASE_JWT_AUDIENCE=authenticated
+```
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+Never commit `.env.docker` or real credentials to the repository.
 
-## Name
-Choose a self-explaining name for your project.
+### 3. Configure the frontend environment
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+Create `frontend/.env.local`:
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+```dotenv
+VITE_SUPABASE_URL=https://your-project-ref.supabase.co
+VITE_SUPABASE_ANON_KEY=your-anon-key
+VITE_API_BASE_URL=/api
+VITE_CHATBOT_WEBHOOK_URL=/n8n/webhook/chatbot-help
+VITE_CUSTOMER_SUPPORT_URL=https://wa.me/6280000000000
+VITE_SUPABASE_VENDOR_DOCUMENT_BUCKET=documents
+```
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+Only variables prefixed with `VITE_` should be exposed to the frontend. Never place the Supabase service-role key in a frontend environment file.
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+### 4. Apply database migrations
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+Run the SQL files in `backend/db/migrations/` sequentially, starting with the lowest number, using the Supabase SQL Editor or the migration runner used by the deployment environment.
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+The latest migrations include driving-licence verification and driver competency management:
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+```text
+035_add_driver_competency_verification.sql
+036_clarify_sim_manual_verification.sql
+037_add_competency_contact_phone.sql
+```
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+### 5. Start the core application
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+For local operation without an OSRM dataset, use the following settings in `.env.docker`:
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+```dotenv
+ROUTE_GEOMETRY_MODE=mock
+ROUTE_TRAVEL_MATRIX_MODE=haversine
+```
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+Then start the services:
 
-## License
-For open source projects, say how it is licensed.
+```bash
+docker compose up --build frontend backend optimization-worker
+```
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+The primary services are available at:
+
+- Frontend: <http://localhost:5173>
+- Backend API: <http://localhost:8000>
+- API documentation: <http://localhost:8000/docs>
+- Liveness endpoint: <http://localhost:8000/health/live>
+- Readiness endpoint: <http://localhost:8000/health/ready>
+
+Stop the services with:
+
+```bash
+docker compose down
+```
+
+## Manual Setup
+
+### Backend
+
+Ensure the database and Supabase environment variables are available in the shell, then run:
+
+```bash
+cd backend
+uv sync
+uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+### Frontend
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Vite proxies `/api` requests to the backend and `/n8n` requests to the chatbot service according to `frontend/vite.config.js`.
+
+## OSRM Routing
+
+Map extracts and prepared OSRM files are not stored in the repository. To enable OSRM:
+
+1. Place the map extract at `osrm-data/bali-latest.osm.pbf`.
+2. Run preprocessing:
+
+```bash
+docker compose --profile routing-setup run --rm osrm-extract
+docker compose --profile routing-setup run --rm osrm-contract
+```
+
+3. Update the environment:
+
+```dotenv
+ROUTE_GEOMETRY_MODE=osrm
+ROUTE_TRAVEL_MATRIX_MODE=osrm
+OSRM_BASE_URL=http://osrm:5000
+```
+
+4. Start OSRM with the application stack:
+
+```bash
+docker compose up --build frontend backend optimization-worker osrm
+```
+
+## Chatbot
+
+The repository-safe knowledge base is stored in:
+
+```text
+docs/chatbot-knowledge/
+```
+
+The n8n workflow definitions are stored in:
+
+```text
+n8n/workflows/
+```
+
+To run the chatbot:
+
+1. Configure `GROQ_API_KEY`, `OLLAMA_BASE_URL`, and the chatbot model in `.env.docker`.
+2. Start n8n:
+
+```bash
+docker compose up -d n8n
+```
+
+3. Open <http://localhost:5678>, then import the required ingest and chat workflows.
+4. Run ingestion again whenever the knowledge base changes.
+
+Additional guidance is available in `docs/chatbot-knowledge/10-n8n-rag-setup-guide.md`.
+
+## Machine-Learning Models
+
+The repository contains training and inference code, but it does not contain datasets or trained-model binaries. Vendor features that require a model must use locally generated artifacts in:
+
+```text
+backend/app/ml/model/
+backend/app/ml/selection_model/
+```
+
+Example training commands with your own datasets:
+
+```bash
+cd backend
+uv run python -m app.ml.train_model \
+  --feature-table /path/to/vendor_feature_table.csv \
+  --outcomes /path/to/vendor_outcomes.csv
+
+uv run python -m app.ml.train_selection_model \
+  --dataset /path/to/vendor_selection_assessment.csv
+```
+
+All datasets and generated model artifacts are ignored by Git.
+
+## Testing and Quality Checks
+
+Run the backend tests after configuring the required environment:
+
+```bash
+cd backend
+uv run python -m unittest discover -s tests -p "test_*.py"
+```
+
+When the backend is running through Docker:
+
+```bash
+docker compose exec backend python -m unittest discover -s tests -p "test_*.py"
+```
+
+Run the frontend lint and production build:
+
+```bash
+cd frontend
+npm run lint
+npm run build
+```
+
+## Production Deployment
+
+Create the production environment file from the template:
+
+```bash
+cp .env.production.example .env.production
+```
+
+Replace all placeholders with secure production values, prepare the OSRM dataset, and run:
+
+```bash
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
+In the production configuration, the frontend is published on `127.0.0.1:8080`, while the backend is available only through the frontend's internal reverse proxy.
+
+## Source-Only Policy
+
+| Included | Excluded |
+| --- | --- |
+| Frontend and backend source code | `.venv` and `node_modules` |
+| SQL migrations | Credentials and real `.env` files |
+| Docker configuration | Datasets and operational data |
+| Automated tests | Jupyter notebooks |
+| Chatbot knowledge base | Evaluation outputs and personal reports |
+| n8n workflow definitions | Trained-model binaries and build artifacts |
+
+See `.gitignore` for the complete policy. Ignored files can remain available locally without being included in GitHub or GitLab source archives.
+
+## Security Notes
+
+- Use the Supabase anon key in the frontend and keep the service-role key on the backend only.
+- Never commit database URLs, JWT secrets, API keys, demo passwords, or webhook secrets.
+- Disable `APP_AUTO_INIT_TABLES` in production and apply schema changes through migrations.
+- Run production deployments behind an HTTPS reverse proxy.
+- Rotate credentials immediately if they are uploaded or shared accidentally.
