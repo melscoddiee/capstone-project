@@ -572,6 +572,17 @@ def assign_route_to_driver(route_id: str, driver_id: str, override_reason: str =
     if route.get("route_status") in {"completed", "cancelled"}:
         raise HTTPException(status_code=400, detail="Completed or cancelled routes cannot be reassigned")
 
+    vehicle = None
+    if route.get("vehicle_id"):
+        vehicle = _fetch_single(
+            "vehicles",
+            [("eq", "id", route["vehicle_id"])],
+            select_query="id,vehicle_code,vehicle_type,required_sim_class,active,status",
+        )
+    from app.services.driver_competency_service import assert_driver_route_eligible
+
+    assert_driver_route_eligible(driver, vehicle)
+
     service_date = _route_service_date(route)
     availability_date = _assignment_availability_date(service_date)
     _ensure_driver_has_no_other_active_route(driver["id"], route["id"], availability_date)
@@ -989,8 +1000,13 @@ def get_route_driver_recommendations(route_id: str):
         for driver in sync_driver_master_records()
         if driver.get("status") == "active"
     ]
-    vehicles = _fetch_rows("vehicles", select_query="id,vehicle_code")
+    vehicles = _fetch_rows(
+        "vehicles",
+        select_query="id,vehicle_code,vehicle_type,required_sim_class,active,status",
+    )
     vehicle_code_by_id = {row["id"]: row.get("vehicle_code") for row in vehicles}
+    vehicle_by_id = {row["id"]: row for row in vehicles}
+    route_vehicle = vehicle_by_id.get(route.get("vehicle_id"))
 
     workload = compute_driver_workload(
         reference_date=availability_date,
@@ -1014,6 +1030,9 @@ def get_route_driver_recommendations(route_id: str):
             and driver.get("default_vehicle_id") == route.get("vehicle_id")
         )
         already_assigned = route.get("driver_id") == driver_id
+        from app.services.driver_competency_service import get_route_eligibility
+
+        competency_eligibility = get_route_eligibility(driver, route_vehicle)
 
         score = 0
         score_breakdown = []
@@ -1021,7 +1040,17 @@ def get_route_driver_recommendations(route_id: str):
         highlights = []
         availability = "available"
 
-        if already_assigned:
+        if not competency_eligibility.get("eligible"):
+            availability = "ineligible"
+            score -= 200
+            score_breakdown.append(
+                {
+                    "criterion": "competency_ineligible",
+                    "points": -200,
+                }
+            )
+            reasons.extend(competency_eligibility.get("blockers") or ["competency_ineligible"])
+        elif already_assigned:
             score += DRIVER_SCORE_ALREADY_ASSIGNED_BONUS
             score_breakdown.append(
                 {
@@ -1128,6 +1157,11 @@ def get_route_driver_recommendations(route_id: str):
             "score_breakdown": score_breakdown,
             "reasons": reasons,
             "highlights": highlights,
+            "competency_eligibility": competency_eligibility,
+            "vehicle_type": competency_eligibility.get("vehicle_type"),
+            "required_sim_class": competency_eligibility.get("required_sim_class"),
+            "sim_class": competency_eligibility.get("sim_class"),
+            "competency_status": competency_eligibility.get("competency_status"),
         }
 
         if availability == "available":
@@ -1611,6 +1645,43 @@ def _build_driver_dashboard_payload(driver: dict, service_date: str | None = Non
             }
         )
 
+    competency_summary = None
+    try:
+        from app.services.driver_competency_service import get_driver_competency_summary
+
+        competency_summary = get_driver_competency_summary(str(driver.get("profile_id")))
+        for test in competency_summary.get("latest_tests") or []:
+            effective_status = test.get("effective_status") or test.get("status")
+            if effective_status == "scheduled":
+                notifications.append(
+                    {
+                        "id": f"competency-scheduled-{test.get('id')}",
+                        "type": "competency_test_scheduled",
+                        "tone": "sky",
+                        "vehicle_type": test.get("vehicle_type"),
+                        "scheduled_at": test.get("scheduled_at"),
+                        "test_location": test.get("test_location"),
+                        "assessor_name": test.get("assessor_name"),
+                        "contact_phone": test.get("contact_phone"),
+                        "target_path": "/driver/profile",
+                        "created_at": test.get("created_at"),
+                    }
+                )
+            elif effective_status in {"retest_required", "failed", "expired", "under_review", "suspended"}:
+                notifications.append(
+                    {
+                        "id": f"competency-action-{test.get('id')}-{effective_status}",
+                        "type": "competency_action_required",
+                        "tone": "rose" if effective_status in {"failed", "suspended"} else "amber",
+                        "vehicle_type": test.get("vehicle_type"),
+                        "competency_status": effective_status,
+                        "target_path": "/driver/profile",
+                        "created_at": test.get("updated_at") or test.get("created_at"),
+                    }
+                )
+    except Exception:
+        competency_summary = None
+
     return {
         "driver": {
             "id": driver["id"],
@@ -1642,6 +1713,7 @@ def _build_driver_dashboard_payload(driver: dict, service_date: str | None = Non
         "unfinished_previous_routes": unfinished_previous_routes,
         "tracking_config": get_tracking_runtime_config(),
         "notifications": notifications,
+        "competency": competency_summary,
     }
 
 

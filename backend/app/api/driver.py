@@ -3,7 +3,11 @@ from sqlalchemy import text
 
 from app.api.auth import get_current_user
 from app.dependencies.auth import get_engine
-from app.schemas.driver import DriverProfileUpdateRequest
+from app.schemas.driver import DriverProfileUpdateRequest, DriverSimOcrResultRequest
+from app.services.driver_competency_service import (
+    get_driver_competency_summary,
+    save_driver_sim_ocr,
+)
 from app.schemas.route import (
     CompleteStopRequest,
     DriverLocationUpdateRequest,
@@ -70,6 +74,12 @@ def driver_only(user=Depends(get_current_user)):
     return user
 
 
+def driver_account_only(user=Depends(get_current_user)):
+    if user.get("role") != "driver" and user.get("requested_role") != "driver":
+        raise HTTPException(status_code=403, detail="Forbidden")
+    return user
+
+
 @router.get("/me/dashboard")
 def get_dashboard(service_date: str | None = None, user=Depends(driver_only)):
     return {"data": get_driver_dashboard(user["id"], service_date=service_date)}
@@ -83,6 +93,17 @@ def update_profile(payload: DriverProfileUpdateRequest, user=Depends(driver_only
         cleaned_payload = payload.dict(exclude_none=True)
 
     return {"data": update_driver_profile(user["id"], cleaned_payload)}
+
+
+@router.get("/me/competency")
+def get_my_competency(user=Depends(driver_account_only)):
+    return {"data": get_driver_competency_summary(user["id"])}
+
+
+@router.post("/me/sim-ocr")
+def post_my_sim_ocr(payload: DriverSimOcrResultRequest, user=Depends(driver_account_only)):
+    values = payload.model_dump() if hasattr(payload, "model_dump") else payload.dict()
+    return {"data": save_driver_sim_ocr(user["id"], **values)}
 
 
 @router.post("/me/routes/{route_id}/start")

@@ -27,3 +27,9 @@ class DriverProfileUpdateRequest(BaseModel):
     stnk_url: Optional[str] = None
     vehicle_photo_url: Optional[str] = None
     photo_url: Optional[str] = None
+
+
+class DriverSimOcrResultRequest(BaseModel):
+    raw_text: str = Field(default="", max_length=10000)
+    confidence: Optional[float] = Field(default=None, ge=0, le=100)
+    document_url: Optional[str] = Field(default=None, max_length=2000)

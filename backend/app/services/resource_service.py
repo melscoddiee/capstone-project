@@ -345,6 +345,16 @@ def list_drivers(reference_date: str | None = None):
     )
 
     drivers = sync_driver_master_records()
+    try:
+        from app.services.driver_competency_service import list_competency_monitoring
+
+        competency_by_profile_id = {
+            str(item.get("profile_id")): item
+            for item in list_competency_monitoring()
+            if item.get("profile_id")
+        }
+    except Exception:
+        competency_by_profile_id = {}
     vehicles = _fetch_vehicle_rows_with_provider("id,vehicle_code,vendor_id")
     vehicle_map = {item["id"]: item for item in vehicles}
     driver_vendor_ids = sorted({item.get("vendor_id") for item in vehicles if item.get("vendor_id")})
@@ -381,6 +391,13 @@ def list_drivers(reference_date: str | None = None):
 
     enriched = []
     for item in drivers:
+        competency = competency_by_profile_id.get(str(item.get("profile_id")), {})
+        latest_tests = competency.get("latest_tests") or []
+        current_test = next(
+            (test for test in latest_tests if test.get("effective_status") == "passed"),
+            latest_tests[0] if latest_tests else {},
+        )
+        sim_verification = competency.get("sim_verification") or {}
         default_vehicle = vehicle_map.get(item.get("default_vehicle_id"), {})
         default_vendor = driver_vendor_map.get(default_vehicle.get("vendor_id"))
         default_vendor_name = (default_vendor.get("company_name") or default_vendor.get("name")) if default_vendor else None
@@ -409,6 +426,16 @@ def list_drivers(reference_date: str | None = None):
                 "unavailability_reason_type": unavailability.get("reason_type"),
                 "unavailability_reason_note": unavailability.get("reason_note"),
                 "unavailability_source": unavailability.get("source"),
+                "sim_status": sim_verification.get("validation_status") or "pending",
+                "sim_class": sim_verification.get("sim_class"),
+                "sim_expiry_date": sim_verification.get("expiry_date"),
+                "competency_status": current_test.get("effective_status") or "not_scheduled",
+                "competency_vehicle_type": current_test.get("vehicle_type"),
+                "competency_valid_until": current_test.get("valid_until"),
+                "eligible_vehicle_types": competency.get("eligible_vehicle_types") or [],
+                "competency_ready": bool(competency.get("approval_ready")),
+                "competency_blockers": competency.get("blockers") or [],
+                "performance": competency.get("performance") or {},
             }
         )
     return enriched

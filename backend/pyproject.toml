@@ -12,6 +12,7 @@ dependencies = [
   "pyjwt",
   "supabase",
   "email-validator",
+  "bcrypt",
   "pandas",
   "openpyxl",
   "joblib",

@@ -198,6 +198,11 @@ def approve_user_by_admin(user_id: str, role: str, reviewer_id: str | None = Non
 
     existing_profile = _get_profile_by_id(user_id)
 
+    if normalized_role == "driver":
+        from app.services.driver_competency_service import assert_driver_approval_ready
+
+        assert_driver_approval_ready(user_id)
+
     updated = (
         supabase_admin.table("profiles")
         .update(
@@ -253,6 +258,11 @@ def apply_account_action(user_id: str, role: str, action: str, reason: str | Non
         )
 
     existing_profile = _get_profile_by_id(user_id)
+
+    if normalized_role == "driver" and action == "accept":
+        from app.services.driver_competency_service import assert_driver_approval_ready
+
+        assert_driver_approval_ready(user_id)
 
     update_payload = {
         "reviewed_by": reviewer_id,
@@ -332,6 +342,22 @@ def get_account_detail(user_id: str):
     profile_role = normalize_role(profile.get("requested_role") or profile.get("role"))
     if profile_role == "driver":
         profile = _attach_driver_code(profile)
+
+        try:
+            from app.services.driver_competency_service import get_driver_competency_summary
+
+            profile = {
+                **profile,
+                "competency": get_driver_competency_summary(user_id),
+            }
+        except Exception as error:
+            # Keep account review usable while a deployment is between the API
+            # release and migration 035. Approval itself remains fail-closed.
+            profile = {
+                **profile,
+                "competency": None,
+                "competency_setup_error": str(error),
+            }
 
     return _attach_reviewer_detail(profile)
 

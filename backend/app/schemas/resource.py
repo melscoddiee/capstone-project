@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field, root_validator, validator
 
 VehicleType = Literal["pickup", "motor", "truck", "van"]
 VehicleStatus = Literal["available", "in_use", "maintenance", "inactive"]
+SimClass = Literal["SIM A", "SIM A UMUM", "SIM B1", "SIM B1 UMUM", "SIM B2", "SIM B2 UMUM", "SIM C"]
 DriverStatus = Literal["active", "inactive"]
 ContainerSizeType = Literal["S", "M", "L"]
 PickupServiceType = Literal["anorganic", "organic", "mixed"]
@@ -59,6 +60,7 @@ class VehicleCreate(StrictResourceModel):
     vehicle_code: str = Field(..., min_length=1, max_length=50)
     legacy_vehicle_id: str | None = Field(default=None, max_length=100)
     vehicle_type: VehicleType
+    required_sim_class: SimClass = "SIM A"
     capacity_bag: int = Field(..., ge=0, le=100000)
     plate_number: str | None = Field(default=None, max_length=50)
     depot_id: UUID
@@ -73,6 +75,7 @@ class VehicleUpdate(StrictResourceModel):
     vehicle_code: str | None = Field(default=None, min_length=1, max_length=50)
     legacy_vehicle_id: str | None = Field(default=None, max_length=100)
     vehicle_type: VehicleType | None = None
+    required_sim_class: SimClass | None = None
     capacity_bag: int | None = Field(default=None, ge=0, le=100000)
     plate_number: str | None = Field(default=None, max_length=50)
     depot_id: UUID | None = None
