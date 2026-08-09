@@ -66,14 +66,57 @@ docs/diagrams/
 output/
 artifacts/
 
-# Local route preprocessing inputs and generated outputs
-notebooks/data/
-notebooks/outputs/
-notebooks/*.executed.ipynb
+# Academic/personal documents (keep only chatbot runtime knowledge)
+docs/*
+!docs/chatbot-knowledge-base.md
+!docs/chatbot-knowledge/
+!docs/chatbot-knowledge/**
+backend/ROUTE_DATA_MIGRATION_PLAN.md
+backend/evaluation/README.md
+frontend/route-defense.html
+frontend/public/route-defense.html
+*.doc
+*.docx
+*.pdf
+*.ppt
+*.pptx
+*.drawio
+
+# Datasets, fixtures, generated evaluations, and trained model binaries
+backend/archives/
+backend/fixtures/
+backend/evaluation/results/
+backend/app/ml/model/
+backend/app/ml/selection_model/
+*.csv
+*.tsv
+*.xls
+*.xlsx
+*.parquet
+*.pkl
+*.joblib
+*.onnx
+*.npy
+*.npz
+
+# Notebooks and their generated outputs
+notebooks/
+*.ipynb
 
 # Temporary / scratch / local tooling
 tmp/
 tools/
+work/
+uploads/
+
+# Packaged executables and archives are produced outside source control
+*.exe
+*.dmg
+*.zip
+*.7z
+*.rar
+*.tar
+*.tar.gz
 
 # ML model backups
 backend/app/ml/model.backup-*/

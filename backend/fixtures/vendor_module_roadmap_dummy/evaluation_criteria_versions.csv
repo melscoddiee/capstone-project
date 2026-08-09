@@ -1,3 +1,0 @@
-criteria_version_id,version_code,effective_from,effective_to,is_active,consistency_ratio,status
-CV-2025H2,2025-H2,2025-07-01,2025-12-31,false,0.072,archived
-CV-2026Q1,2026-Q1,2026-01-01,,true,0.058,active

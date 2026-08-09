@@ -1,6 +1,0 @@
-service_date,scenario,seed,routes,duration_min,distance_km,bag_std,bag_max,bag_min,capacity_violations,travel_matrix_source,global_matrix_source,lambda_balance,vehicle_cost,moved_jobs,assignment_seconds
-2026-07-21,baseline,0,5,316.72,239.203,25.84,74,2,0,osrm_table,osrm_table,,,0,0.0
-2026-07-21,lambda_2,1,4,294.0,213.292,1.0,34,32,0,osrm_table,osrm_table,2.0,0.0,10,1.155
-2026-07-21,lambda_2,2,4,290.81,209.407,2.24,36,30,0,osrm_table,osrm_table,2.0,0.0,10,1.02
-2026-07-21,lambda_2_mu_20,1,4,292.99,211.153,3.0,36,30,0,osrm_table,osrm_table,2.0,20.0,11,1.039
-2026-07-21,lambda_2_mu_20,2,4,295.22,216.634,3.0,36,28,0,osrm_table,osrm_table,2.0,20.0,9,1.099
