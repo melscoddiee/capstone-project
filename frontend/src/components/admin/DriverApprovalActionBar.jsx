@@ -29,6 +29,8 @@ const VISIBLE_DRIVER_ACTIONS = ["accept", "send_back", "reject"]
 export default function DriverApprovalActionBar({
   role,
   disabled = false,
+  acceptDisabled = false,
+  acceptDisabledReason = "",
   onAction,
 }) {
   const { t } = usePreferences()
@@ -87,7 +89,8 @@ export default function DriverApprovalActionBar({
                 <button
                   key={action}
                   type="button"
-                  disabled={disabled || loading}
+                  disabled={disabled || loading || (action === "accept" && acceptDisabled)}
+                  title={action === "accept" && acceptDisabled ? acceptDisabledReason : undefined}
                   onClick={() => {
                     if (action === "accept") {
                       void submitAction("accept", null)

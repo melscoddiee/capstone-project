@@ -24,3 +24,33 @@ export async function updateAccountDetail(userId, payload) {
   const response = await api.put(`/admin/accounts/${userId}`, payload)
   return response.data.data || null
 }
+
+export async function getDriverCompetency(userId) {
+  const response = await api.get(`/admin/accounts/${userId}/competency`)
+  return response.data.data || null
+}
+
+export async function saveAdminSimOcr(userId, payload) {
+  const response = await api.post(`/admin/accounts/${userId}/sim-ocr`, payload)
+  return response.data.data || null
+}
+
+export async function reviewDriverSim(userId, payload) {
+  const response = await api.put(`/admin/accounts/${userId}/sim-verification`, payload)
+  return response.data.data || null
+}
+
+export async function scheduleDriverCompetencyTest(userId, payload) {
+  const response = await api.post(`/admin/accounts/${userId}/competency-tests`, payload)
+  return response.data.data || null
+}
+
+export async function saveDriverCompetencyResult(testId, payload) {
+  const response = await api.put(`/admin/competency-tests/${testId}`, payload)
+  return response.data.data || null
+}
+
+export async function getDriverCompetencyMonitoring() {
+  const response = await api.get("/admin/driver-competency/monitoring")
+  return response.data.data || []
+}

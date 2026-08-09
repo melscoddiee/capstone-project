@@ -12,6 +12,7 @@ import {
   getBaliDistrictOptions,
 } from "../../utils/driverOnboardingConfig"
 import DriverApprovalActionBar from "./DriverApprovalActionBar"
+import DriverCompetencyPanel from "./DriverCompetencyPanel"
 import { usePreferences } from "../../hooks/usePreferences"
 
 const ENHANCEMENT_TABS_ENABLED = false
@@ -19,6 +20,7 @@ const ENHANCEMENT_TABS_ENABLED = false
 const CORE_TAB_ITEMS = [
   { key: "personal", label: "Personal Info", icon: "user" },
   { key: "documents", label: "Documents", icon: "file" },
+  { key: "competency", label: "SIM & Competency", icon: "shield" },
   { key: "review", label: "Review Summary", icon: "shield" },
 ]
 
@@ -382,6 +384,7 @@ export default function DriverApprovalDetailWorkspace({
   onChange,
   onOpenDocument,
   onAction,
+  onRefresh,
 }) {
   const { t, language } = usePreferences()
   const locale = language === "id" ? "id-ID" : "en-GB"
@@ -587,6 +590,19 @@ export default function DriverApprovalDetailWorkspace({
     tabContent = reviewTabContent
   }
 
+  if (activeTab === "competency") {
+    tabContent = (
+      <DriverCompetencyPanel
+        profileId={profile?.id}
+        simDocumentUrl={profile?.sim_url}
+        simPreviewUrl={signedDocumentUrls[profile?.sim_url] || ""}
+        initialSummary={profile?.competency}
+        onUpdated={onRefresh}
+        onAccountAction={onAction}
+      />
+    )
+  }
+
   if (activeTab === "notification") {
     tabContent = <NotificationPlaceholder />
   }
@@ -630,7 +646,13 @@ export default function DriverApprovalDetailWorkspace({
           </div>
 
           <div className="flex w-full max-w-[840px] flex-col gap-4">
-            <DriverApprovalActionBar role={role} disabled={actionLoading} onAction={onAction} />
+            <DriverApprovalActionBar
+              role={role}
+              disabled={actionLoading}
+              acceptDisabled={!profile?.competency?.approval_ready}
+              acceptDisabledReason={(profile?.competency?.blockers || []).join("; ") || "Complete SIM verification and competency test first."}
+              onAction={onAction}
+            />
           </div>
         </div>
       </section>

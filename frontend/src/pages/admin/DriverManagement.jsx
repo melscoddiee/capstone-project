@@ -69,6 +69,23 @@ export default function DriverManagementPage() {
     )
   }
 
+  const renderCompetency = (row) => {
+    const ready = row.competency_ready
+    const status = row.competency_status || "not_scheduled"
+    return (
+      <div className="flex min-w-[150px] flex-col gap-1">
+        <span className={`inline-flex w-fit rounded-full px-3 py-1 text-xs font-semibold ${
+          ready ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-800"
+        }`}>
+          {ready ? "Eligible" : status.replaceAll("_", " ")}
+        </span>
+        <span className="text-xs text-slate-500">
+          {(row.eligible_vehicle_types || []).join(", ") || row.competency_vehicle_type || "No vehicle competency"}
+        </span>
+      </div>
+    )
+  }
+
   const loadDrivers = useCallback(() => getDrivers(availabilityDate), [availabilityDate])
   const loadContext = useCallback(async () => ({
     vehicleOptions: await getVehicleOptions(),
@@ -127,12 +144,20 @@ export default function DriverManagementPage() {
             { value: "unavailable", label: t("resource.availability_unavailable", "Unavailable") },
           ],
         },
+        {
+          name: "competency_ready",
+          label: "Competency",
+          options: [
+            { value: "true", label: "Eligible" },
+            { value: "false", label: "Needs action" },
+          ],
+        },
       ]}
       stats={[
         { label: t("resource.total_active", "Total aktif"), getValue: (rows) => rows.filter((item) => item.status === "active").length },
         { label: t("resource.available_selected_date", "Available on selected date"), getValue: (rows) => rows.filter((item) => item.status === "active" && item.availability === "available").length },
         { label: t("resource.on_duty_selected_date", "On duty on selected date"), getValue: (rows) => rows.filter((item) => item.status === "active" && item.selected_date_active_route_count > 0).length },
-        { label: t("resource.emergency_unavailable", "Emergency unavailable"), getValue: (rows) => rows.filter((item) => item.status === "active" && item.availability === "unavailable" && (item.unavailability_source === "route_issue" || ["accident", "medical_emergency", "driver_cannot_continue", "driver_emergency_stop"].includes(item.unavailability_reason_type))).length },
+        { label: "Competency eligible", getValue: (rows) => rows.filter((item) => item.status === "active" && item.competency_ready).length },
       ]}
       columns={[
         { label: "Driver ID", accessor: "driver_code" },
@@ -140,6 +165,11 @@ export default function DriverManagementPage() {
         { label: t("common.phone_number", "Phone Number"), accessor: "phone" },
         { label: t("route_opt.status", "Status"), accessor: "status", type: "status" },
         { label: t("resource.availability", "Ketersediaan"), accessor: renderAvailability },
+        { label: "SIM", accessor: (row) => `${row.sim_class || "-"} · ${row.sim_status || "pending"}` },
+        { label: "SIM Expiry", accessor: (row) => row.sim_expiry_date || "-" },
+        { label: "Competency", accessor: renderCompetency },
+        { label: "Valid Until", accessor: (row) => row.competency_valid_until || "-" },
+        { label: "Completed / Issues", accessor: (row) => `${row.performance?.completed_routes || 0} / ${row.performance?.issue_count || 0}` },
         { label: t("resource.active_routes_now", "Active routes now"), accessor: (row) => row.active_route_count ?? 0 },
         { label: t("resource.routes_selected_date", "Selected date routes"), accessor: (row) => row.today_route_count ?? 0 },
         { label: "Default Vehicle", accessor: "default_vehicle_code" },

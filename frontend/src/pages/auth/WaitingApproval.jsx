@@ -3,15 +3,19 @@ import { useLocation, useNavigate } from "react-router-dom"
 
 import PendingWorkspaceLayout from "../../components/layout/PendingWorkspaceLayout"
 import DashboardIcon from "../../components/layout/DashboardIcon"
+import MobileAdminReviewNote from "../../components/driver/MobileAdminReviewNote"
+import PendingCompetencyScheduleCard from "../../components/driver/PendingCompetencyScheduleCard"
 import ApprovalRedirectScreen from "../../components/ui/ApprovalRedirectScreen"
 import ConfirmDialog from "../../components/ui/ConfirmDialog"
 import NoticeBanner from "../../components/ui/NoticeBanner"
 import { useAuth } from "../../hooks/useAuth"
 import { supabase } from "../../lib/supabase"
 import { useApprovalStatusWatch } from "../../hooks/useApprovalStatusWatch"
+import { useDriverCompetency } from "../../hooks/useDriverCompetency"
 import { useRegisterPageSnapshot } from "../../hooks/usePageSnapshot"
 import { usePreferences } from "../../hooks/usePreferences"
 import { getMyVendorProfile } from "../../lib/vendorsApi"
+import { getPendingCompetencyStage } from "../../lib/driverCompetency"
 import {
   LOW_EGRESS_MODE_ENABLED,
   LOW_EGRESS_NOTICE,
@@ -313,13 +317,14 @@ function TimelineStepCard({ item, isLast, onNavigate }) {
   )
 }
 
-function MobileWaitingApprovalChecklist({ user, progress }) {
+function MobileWaitingApprovalChecklist({ user, progress, competency }) {
   const { t } = usePreferences()
   const hasSubmitted = user?.status === APPROVAL_STATUS.SUBMITTED
   const hasCoreData =
     progress.totalFieldCount > 0 &&
     progress.completedFieldCount >= Math.ceil(progress.totalFieldCount * 0.6)
   const hasDocuments = progress.completedDocumentCount > 0 || progress.documentsComplete
+  const { passedTest, scheduledTest } = getPendingCompetencyStage(competency)
   const items = [
     {
       title: t("driver.onboarding.account_created", "Account Created"),
@@ -343,13 +348,23 @@ function MobileWaitingApprovalChecklist({ user, progress }) {
       icon: hasDocuments || hasSubmitted ? "check" : "",
     },
     {
+      title: t("driver.onboarding.competency_test", "Competency Test"),
+      subtitle: passedTest
+        ? t("driver.onboarding.competency_passed", "Competency test completed successfully.")
+        : scheduledTest
+          ? t("driver.onboarding.competency_scheduled", "Check and attend the scheduled test above.")
+          : t("driver.onboarding.competency_waiting", "Admin will schedule this after SIM verification."),
+      state: passedTest ? "done" : scheduledTest ? "active" : "locked",
+      icon: passedTest ? "check" : scheduledTest ? "calendar" : "lock",
+    },
+    {
       title: t("driver.onboarding.admin_verification", "Admin Verification"),
       subtitle: t(
         "driver.onboarding.admin_verification_desc",
         "Wait for our team to verify your application."
       ),
-      state: hasSubmitted ? "active" : "locked",
-      icon: hasSubmitted ? "clock" : "lock",
+      state: hasSubmitted && passedTest ? "active" : "locked",
+      icon: hasSubmitted && passedTest ? "clock" : "lock",
     },
   ]
 
@@ -373,7 +388,7 @@ function MobileWaitingApprovalChecklist({ user, progress }) {
   )
 }
 
-function MobileWaitingApprovalDashboard({ user, progress, onContinue, onLogout }) {
+function MobileWaitingApprovalDashboard({ user, progress, competency, onContinue, onLogout }) {
   const { t } = usePreferences()
   const isSubmitted = user?.status === APPROVAL_STATUS.SUBMITTED
   const isRevision =
@@ -431,7 +446,14 @@ function MobileWaitingApprovalDashboard({ user, progress, onContinue, onLogout }
         </button>
       </section>
 
-      <MobileWaitingApprovalChecklist user={user} progress={progress} />
+      <MobileAdminReviewNote
+        status={progress.status || user?.status}
+        note={progress.reviewNote || user?.review_note}
+      />
+
+      <PendingCompetencyScheduleCard competency={competency} compact />
+
+      <MobileWaitingApprovalChecklist user={user} progress={progress} competency={competency} />
     </div>
   )
 }
@@ -615,6 +637,9 @@ export default function WaitingApproval() {
   const isDriverWaitingWorkspace = progress.role === "driver" || effectiveRole === "driver"
   const isVendorWaitingWorkspace = progress.role === "vendor" || effectiveRole === "vendor"
   const hasMobileWaitingWorkspace = isDriverWaitingWorkspace || isVendorWaitingWorkspace
+  const { competency } = useDriverCompetency({
+    enabled: Boolean(user?.id) && isDriverWaitingWorkspace && !isApproved,
+  })
   const waitingApprovalSnapshot = useMemo(() => {
     const statusLabel = formatStatusLabel(progress.status, progress.siteBlocked, t)
     const nextRecommendedStep = progress.siteBlocked
@@ -770,6 +795,7 @@ export default function WaitingApproval() {
         <MobileWaitingApprovalDashboard
           user={user}
           progress={progress}
+          competency={competency}
           onContinue={() => navigate("/onboarding")}
           onLogout={handleLogout}
         />
@@ -786,6 +812,10 @@ export default function WaitingApproval() {
       <div className={`space-y-6 ${hasMobileWaitingWorkspace ? "pending-waiting-desktop-content" : ""}`}>
         {LOW_EGRESS_MODE_ENABLED ? (
           <NoticeBanner message={LOW_EGRESS_NOTICE} tone="info" />
+        ) : null}
+
+        {isDriverWaitingWorkspace ? (
+          <PendingCompetencyScheduleCard competency={competency} />
         ) : null}
 
         {showVerificationAnnouncement ? (

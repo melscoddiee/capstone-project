@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom"
 
 import PendingWorkspaceLayout from "../../components/layout/PendingWorkspaceLayout"
 import DashboardIcon from "../../components/layout/DashboardIcon"
+import MobileAdminReviewNote from "../../components/driver/MobileAdminReviewNote"
+import PendingCompetencyScheduleCard from "../../components/driver/PendingCompetencyScheduleCard"
 import DriverUnavailabilitySection from "../../components/driver/DriverUnavailabilitySection"
 import ApprovalRedirectScreen from "../../components/ui/ApprovalRedirectScreen"
 import ConfirmDialog from "../../components/ui/ConfirmDialog"
@@ -13,9 +15,12 @@ import Select from "../../components/ui/Select"
 import UploadBox from "../../components/ui/UploadBox"
 import { useAuth } from "../../hooks/useAuth"
 import { useApprovalStatusWatch } from "../../hooks/useApprovalStatusWatch"
+import { useDriverCompetency } from "../../hooks/useDriverCompetency"
 import { useRegisterPageSnapshot } from "../../hooks/usePageSnapshot"
 import { usePreferences } from "../../hooks/usePreferences"
-import { updateDriverProfile } from "../../lib/driverApi"
+import { saveMySimOcr, updateDriverProfile } from "../../lib/driverApi"
+import { getPendingCompetencyStage } from "../../lib/driverCompetency"
+import { canRunSimOcr, runSimOcr } from "../../lib/simOcr"
 import {
   LOW_EGRESS_MODE_ENABLED,
   LOW_EGRESS_NOTICE,
@@ -387,7 +392,7 @@ function MobileOnboardingHeader({ step, onBack, onLogout }) {
   )
 }
 
-function MobilePendingChecklist({ user, progress }) {
+function MobilePendingChecklist({ user, progress, competency }) {
   const { t } = usePreferences()
   const completedDocs = progress.completedDocumentCount || 0
   const hasSubmitted = user?.status === APPROVAL_STATUS.SUBMITTED
@@ -395,6 +400,7 @@ function MobilePendingChecklist({ user, progress }) {
   const hasCoreData =
     progress.totalFieldCount > 0 &&
     progress.completedFieldCount >= Math.ceil(progress.totalFieldCount * 0.6)
+  const { passedTest, scheduledTest } = getPendingCompetencyStage(competency)
 
   // LOGIKA STATUS: done, active, pending, locked
   const items = [
@@ -420,13 +426,23 @@ function MobilePendingChecklist({ user, progress }) {
       icon: hasDocuments || hasSubmitted ? "check" : "",
     },
     {
+      title: t("driver.onboarding.competency_test", "Competency Test"),
+      subtitle: passedTest
+        ? t("driver.onboarding.competency_passed", "Competency test completed successfully.")
+        : scheduledTest
+          ? t("driver.onboarding.competency_scheduled", "Check and attend the scheduled test above.")
+          : t("driver.onboarding.competency_waiting", "Admin will schedule this after SIM verification."),
+      state: passedTest ? "done" : scheduledTest ? "active" : "locked",
+      icon: passedTest ? "check" : scheduledTest ? "calendar" : "lock",
+    },
+    {
       title: t("driver.onboarding.admin_verification", "Admin Verification"),
       subtitle: t(
         "driver.onboarding.admin_verification_desc",
         "Wait for our team to verify your application."
       ),
-      state: hasSubmitted ? "active" : "locked",
-      icon: hasSubmitted ? "clock" : "lock", // Ikon gembok untuk status locked
+      state: hasSubmitted && passedTest ? "active" : "locked",
+      icon: hasSubmitted && passedTest ? "clock" : "lock", // Ikon gembok untuk status locked
     },
   ]
 
@@ -455,6 +471,7 @@ function MobilePendingChecklist({ user, progress }) {
 function MobilePendingOnboardingHome({
   user,
   progress,
+  competency,
   canEdit,
   onContinue,
   feedback,
@@ -527,7 +544,11 @@ function MobilePendingOnboardingHome({
         </button>
       </section>
 
-      <MobilePendingChecklist user={user} progress={progress} />
+      <MobileAdminReviewNote status={user?.status} note={user?.review_note} />
+
+      <PendingCompetencyScheduleCard competency={competency} compact />
+
+      <MobilePendingChecklist user={user} progress={progress} competency={competency} />
     </div>
   )
 }
@@ -568,6 +589,9 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
   const dobMaxDate = getTodayInJakartaDate()
   const dobDefaultView = getDefaultBirthdateView()
   const isDriverOnboardingWorkspace = isPendingWorkspace && workspace === "pending"
+  const { competency } = useDriverCompetency({
+    enabled: Boolean(user?.id) && isDriver && isDriverOnboardingWorkspace,
+  })
   const isDriverOutOfScope = isDriver && !canAccessEcoBaliRouteModule(user)
   const documents = useMemo(() => getPendingDocumentDefinitions(role), [role])
   const roleLabelLower = roleLabel.toLowerCase()
@@ -1209,6 +1233,20 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
       const documentPayload = Object.fromEntries(
         documentEntries.filter(Boolean)
       )
+
+      const uploadedSimPath = documentPayload.sim_url
+      if (files.simFile && uploadedSimPath && canRunSimOcr(files.simFile)) {
+        try {
+          const ocrResult = await runSimOcr(files.simFile)
+          await saveMySimOcr({
+            ...ocrResult,
+            document_url: uploadedSimPath,
+          })
+        } catch {
+          // OCR is advisory. The SIM remains available for administrator manual
+          // verification when a browser cannot process the image.
+        }
+      }
 
       const payload = {
         full_name: form.full_name.trim(),
@@ -2104,6 +2142,7 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
           <MobilePendingOnboardingHome
             user={user}
             progress={progress}
+            competency={competency}
             canEdit={canEditPendingProfile}
             feedback={feedback}
             onDismissFeedback={() => setFeedback({ tone: "", message: "" })}
@@ -2138,8 +2177,11 @@ export function DriverProfileWorkspace({ workspace = "pending" }) {
           />
         ) : null}
 
-        <div className={!isPendingWorkspace && isDriver ? "driver-profile-desktop-content" : isDriverOnboardingWorkspace ? "driver-pending-desktop-edit" : ""}>
-        <section className="overflow-hidden rounded-[32px] bg-[linear-gradient(135deg,#0f7b8a_0%,#0b5f73_100%)] px-6 py-7 text-white shadow-[0_22px_60px_rgba(15,118,135,0.24)] lg:px-8">
+        <div className={`space-y-6 ${!isPendingWorkspace && isDriver ? "driver-profile-desktop-content" : isDriverOnboardingWorkspace ? "driver-pending-desktop-edit" : ""}`}>
+          {isDriverOnboardingWorkspace ? (
+            <PendingCompetencyScheduleCard competency={competency} />
+          ) : null}
+          <section className="overflow-hidden rounded-[32px] bg-[linear-gradient(135deg,#0f7b8a_0%,#0b5f73_100%)] px-6 py-7 text-white shadow-[0_22px_60px_rgba(15,118,135,0.24)] lg:px-8">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
             <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
               <div className="relative h-32 w-32 shrink-0 overflow-hidden rounded-full border-4 border-white/70 bg-white/10 shadow-xl">

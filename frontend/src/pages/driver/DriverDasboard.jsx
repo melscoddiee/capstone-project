@@ -2023,6 +2023,31 @@ function buildDriverNotificationItem(item, index, language, t) {
         count: item.completed_count || 0,
       }),
     },
+    competency_test_scheduled: {
+      title: t("driver.competency_test_scheduled", "Competency test scheduled"),
+      body: t(
+        "driver.competency_test_scheduled_body",
+        "Your {vehicle} driving test is scheduled for {date} at {location}. Assessor: {assessor}. Contact: {contact}.",
+        {
+          vehicle: String(item.vehicle_type || "vehicle").replaceAll("_", " "),
+          date: item.scheduled_at ? new Date(item.scheduled_at).toLocaleString(language === "id" ? "id-ID" : "en-US") : "-",
+          location: item.test_location || "-",
+          assessor: item.assessor_name || "operations admin",
+          contact: item.contact_phone || "-",
+        }
+      ),
+    },
+    competency_action_required: {
+      title: t("driver.competency_action_required", "Competency follow-up required"),
+      body: t(
+        "driver.competency_action_required_body",
+        "Your {vehicle} competency status is {status}. Contact operations to arrange the next step before route assignment.",
+        {
+          vehicle: String(item.vehicle_type || "vehicle").replaceAll("_", " "),
+          status: String(item.competency_status || "review").replaceAll("_", " "),
+        }
+      ),
+    },
   }[type] || { title: fallbackTitle, body: fallbackBody }
 
   return {
@@ -2033,6 +2058,47 @@ function buildDriverNotificationItem(item, index, language, t) {
     body: localized.body,
     targetPath: item.target_path || item.actionPath || "/driver/route",
   }
+}
+
+function DriverCompetencySummary({ competency, t, language }) {
+  if (!competency) return null
+  const verification = competency.sim_verification || {}
+  const tests = competency.latest_tests || []
+  const statusClass = competency.approval_ready
+    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+    : "border-amber-200 bg-amber-50 text-amber-800"
+
+  return (
+    <section className="mb-6 rounded-[28px] border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-950">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-teal-600">{t("driver.competency_label", "Driver competency")}</p>
+          <h2 className="mt-2 text-2xl font-semibold text-slate-900 dark:text-white">{t("driver.competency_status_title", "Licence & vehicle eligibility")}</h2>
+          <p className="mt-2 text-sm text-slate-500">{t("driver.competency_status_help", "This status determines which company vehicle you may receive during route assignment.")}</p>
+        </div>
+        <span className={`inline-flex w-fit rounded-full border px-3 py-1 text-xs font-semibold ${statusClass}`}>
+          {competency.approval_ready ? t("driver.eligible", "Eligible") : t("driver.needs_action", "Needs action")}
+        </span>
+      </div>
+      <div className="mt-5 grid gap-4 md:grid-cols-3">
+        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-900">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">SIM</p>
+          <p className="mt-2 font-semibold text-slate-900 dark:text-white">{verification.sim_class || "-"} · {(verification.validation_status || "pending").replaceAll("_", " ")}</p>
+          <p className="mt-1 text-xs text-slate-500">{t("driver.valid_until", "Valid until")}: {verification.expiry_date || "-"}</p>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-900">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{t("driver.eligible_vehicles", "Eligible vehicles")}</p>
+          <p className="mt-2 font-semibold capitalize text-slate-900 dark:text-white">{(competency.eligible_vehicle_types || []).map((item) => item.replaceAll("_", " ")).join(", ") || "-"}</p>
+          <p className="mt-1 text-xs text-slate-500">{t("driver.company_vehicle_matching", "Matched against company fleet requirements")}</p>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-900">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{t("driver.next_test", "Test / follow-up")}</p>
+          {tests[0] ? <><p className="mt-2 font-semibold capitalize text-slate-900 dark:text-white">{tests[0].vehicle_type?.replaceAll("_", " ")} · {(tests[0].effective_status || tests[0].status).replaceAll("_", " ")}</p><p className="mt-1 text-xs text-slate-500">{tests[0].scheduled_at ? new Date(tests[0].scheduled_at).toLocaleString(language === "id" ? "id-ID" : "en-US") : `${t("driver.valid_until", "Valid until")}: ${tests[0].valid_until || "-"}`}</p></> : <p className="mt-2 font-semibold text-slate-900 dark:text-white">{t("driver.not_scheduled", "Not scheduled")}</p>}
+        </div>
+      </div>
+      {!competency.approval_ready && competency.blockers?.length ? <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">{competency.blockers.join(" · ")}</div> : null}
+    </section>
+  )
 }
 
 function MobileNotificationsPanel({ notifications = [], language, t, onOpen }) {
@@ -3126,7 +3192,12 @@ function DriverDashboardContent({ currentLocation }) {
     }
 
     if (activePanel === "profile") {
-      return <DriverProfileWorkspace key="driver-profile-active" workspace="active" />
+      return (
+        <>
+          <DriverCompetencySummary competency={dashboard?.competency} t={t} language={language} />
+          <DriverProfileWorkspace key="driver-profile-active" workspace="active" />
+        </>
+      )
     }
 
     if (activePanel === "route" && historicalRouteDetail && (!activeRoute || activeRoute.route_id !== historicalRouteDetail.route_id)) {

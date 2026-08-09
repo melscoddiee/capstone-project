@@ -116,8 +116,8 @@ export default function AccountDetail({
     return []
   }, [role, t])
 
-  const fetchProfile = useCallback(async () => {
-    setLoading(true)
+  const fetchProfile = useCallback(async ({ showLoading = false } = {}) => {
+    if (showLoading) setLoading(true)
     setError("")
 
     try {
@@ -155,12 +155,12 @@ export default function AccountDetail({
     } catch (err) {
       setError(err.message)
     } finally {
-      setLoading(false)
+      if (showLoading) setLoading(false)
     }
   }, [id])
 
   useEffect(() => {
-    void fetchProfile()
+    void fetchProfile({ showLoading: true })
   }, [fetchProfile])
 
   const handleChange = (field, value) => {
@@ -377,6 +377,7 @@ export default function AccountDetail({
               onChange={handleChange}
               onOpenDocument={handleOpenDocument}
               onAction={handleAccountAction}
+              onRefresh={fetchProfile}
             />
           </div>
         ) : (

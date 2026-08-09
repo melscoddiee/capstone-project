@@ -152,6 +152,10 @@
     gap: 1.2rem;
     padding-bottom: 2rem;
   }
+
+  .driver-mobile-onboarding-checkitem > div {
+    min-width: 0;
+  }
   .driver-mobile-onboarding-checkitem:last-child {
     padding-bottom: 0;
   }
@@ -237,6 +241,92 @@
     font-size: 0.85rem;
     font-weight: 500;
     line-height: 1.4;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .driver-mobile-admin-review-note {
+    display: grid;
+    grid-template-columns: 2.5rem minmax(0, 1fr);
+    gap: 0.85rem;
+    align-items: start;
+    border: 1px solid #fbbf24;
+    border-radius: 1.1rem;
+    background: #fffbeb;
+    padding: 1rem;
+    color: #78350f;
+    box-shadow: 0 12px 28px rgba(146, 64, 14, 0.1);
+  }
+
+  .driver-mobile-admin-review-note.rejected {
+    border-color: #fda4af;
+    background: #fff1f2;
+    color: #881337;
+  }
+
+  .driver-mobile-admin-review-note-icon {
+    display: inline-flex;
+    width: 2.5rem;
+    height: 2.5rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.8rem;
+    background: #fef3c7;
+    color: #b45309;
+  }
+
+  .driver-mobile-admin-review-note.rejected .driver-mobile-admin-review-note-icon {
+    background: #ffe4e6;
+    color: #be123c;
+  }
+
+  .driver-mobile-admin-review-note-icon svg {
+    width: 1.2rem;
+    height: 1.2rem;
+  }
+
+  .driver-mobile-admin-review-note-content {
+    min-width: 0;
+  }
+
+  .driver-mobile-admin-review-note-content > p {
+    color: inherit;
+    font-size: 0.72rem;
+    font-weight: 900;
+    letter-spacing: 0.1em;
+    line-height: 1.35;
+    text-transform: uppercase;
+  }
+
+  .driver-mobile-admin-review-note-content > strong {
+    display: block;
+    margin-top: 0.35rem;
+    color: inherit;
+    font-size: 0.94rem;
+    font-weight: 800;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  .driver-mobile-admin-review-note-content > small {
+    display: block;
+    margin-top: 0.45rem;
+    color: inherit;
+    font-size: 0.76rem;
+    line-height: 1.45;
+    opacity: 0.78;
+  }
+
+  html.dark .driver-mobile-admin-review-note {
+    border-color: rgba(251, 191, 36, 0.55);
+    background: rgba(120, 53, 15, 0.24);
+    color: #fde68a;
+  }
+
+  html.dark .driver-mobile-admin-review-note.rejected {
+    border-color: rgba(251, 113, 133, 0.55);
+    background: rgba(136, 19, 55, 0.24);
+    color: #fecdd3;
   }
 
   .vendor-mobile-pending-home {

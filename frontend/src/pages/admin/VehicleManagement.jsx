@@ -28,6 +28,16 @@ export default function VehicleManagementPage() {
     { value: "van", label: t("resource.vehicle_type_van") },
   ]
 
+  const simClassOptions = [
+    "SIM A",
+    "SIM A UMUM",
+    "SIM B1",
+    "SIM B1 UMUM",
+    "SIM B2",
+    "SIM B2 UMUM",
+    "SIM C",
+  ].map((value) => ({ value, label: value }))
+
   const loadContext = useCallback(async () => ({
     depotOptions: await getDepotOptions(),
     vendorProviderOptions: await getVendorProviderOptions(),
@@ -88,6 +98,7 @@ export default function VehicleManagementPage() {
         { label: "Vehicle Code", accessor: "vehicle_code" },
         { label: "Legacy ID", accessor: "legacy_vehicle_id", muted: true },
         { label: "Type", accessor: "vehicle_type" },
+        { label: "Required SIM", accessor: "required_sim_class" },
         { label: "Capacity Bag", accessor: (row) => row.capacity_bag ?? "-" },
         { label: "Plate Number", accessor: "plate_number" },
         { label: "Depot ID", accessor: "depot_id", muted: true },
@@ -110,6 +121,15 @@ export default function VehicleManagementPage() {
         { name: "vehicle_code", label: "Vehicle Code", required: true, placeholder: "TRK-01" },
         { name: "legacy_vehicle_id", label: "Legacy Vehicle ID", placeholder: "1" },
         { name: "vehicle_type", label: t("resource.vehicle_type"), type: "select", required: true, options: vehicleTypeOptions },
+        {
+          name: "required_sim_class",
+          label: "Required SIM",
+          type: "select",
+          required: true,
+          options: simClassOptions,
+          defaultValue: "SIM A",
+          helpText: "Minimum SIM class used by competency checks and route assignment.",
+        },
         { name: "capacity_bag", label: "Capacity Bag", type: "number", required: true, placeholder: "190" },
         { name: "plate_number", label: "Plate Number", placeholder: "B-1000" },
         { name: "depot_id", label: "Depot", type: "select", required: true, optionsKey: "depotOptions" },

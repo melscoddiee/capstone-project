@@ -82,6 +82,16 @@ export async function updateDriverProfile(payload) {
   return response.data.data || null
 }
 
+export async function getMyCompetency() {
+  const response = await api.get("/driver/me/competency")
+  return response.data.data || null
+}
+
+export async function saveMySimOcr(payload) {
+  const response = await api.post("/driver/me/sim-ocr", payload)
+  return response.data.data || null
+}
+
 export async function startAssignedRoute(routeId) {
   const response = await api.post(`/driver/me/routes/${routeId}/start`)
   return response.data.data || null

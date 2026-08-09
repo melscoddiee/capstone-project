@@ -49,6 +49,7 @@ function scoreCriterionLabel(item, t) {
     available: t("route_detail.score_available", "Available for assignment"),
     busy: t("route_detail.score_busy", "Currently executing another route"),
     unavailable: t("route_detail.score_unavailable", "On leave for this service date"),
+    competency_ineligible: t("route_detail.score_competency_ineligible", "SIM or vehicle competency requirement not met"),
     unfinished_previous_route: t(
       "route_detail.score_unfinished_previous_route",
       "Unfinished previous route ({count})"
@@ -442,7 +443,7 @@ export default function RouteDetailPage() {
   const selectedRanked = selectedDriverId ? rankedByDriverId.get(selectedDriverId) : null
   const selectedHardBlocked = Boolean(
     selectedRanked &&
-      ["unavailable", "busy"].includes(selectedRanked.availability)
+      ["unavailable", "busy", "ineligible"].includes(selectedRanked.availability)
   )
   const isRiskySelection = Boolean(
     selectedRanked &&
@@ -469,7 +470,9 @@ export default function RouteDetailPage() {
       setError(
         selectedRanked?.availability === "unavailable"
           ? t("route_detail.assignment_driver_on_leave")
-          : t("route_detail.assignment_driver_in_route")
+          : selectedRanked?.availability === "ineligible"
+            ? (selectedRanked?.competency_eligibility?.blockers || []).join("; ") || "Driver SIM or vehicle competency is not eligible."
+            : t("route_detail.assignment_driver_in_route")
       )
       return
     }
@@ -792,6 +795,7 @@ export default function RouteDetailPage() {
                       const isSelected = selectedDriverId === driver.driver_id
                       const locked = driver.availability !== "available"
                       const isBusy = driver.availability === "busy"
+                      const isCompetencyBlocked = driver.availability === "ineligible"
                       const hasUnfinished = Boolean(driver.unfinished_previous_route_count)
                       const isBest = (driver.highlights || []).includes("best_match")
                       const scoreBreakdown = driver.score_breakdown || []
@@ -831,11 +835,18 @@ export default function RouteDetailPage() {
                               }`}>
                                 {isBusy
                                   ? t("route_detail.driver_busy", "Busy")
-                                  : t("route_detail.dropdown_on_leave", "on leave (locked)")}
+                                  : isCompetencyBlocked
+                                    ? t("route_detail.competency_locked", "competency locked")
+                                    : t("route_detail.dropdown_on_leave", "on leave (locked)")}
                               </span>
                               {isBusy && driver.active_route_code ? (
                                 <span className="text-xs font-medium text-rose-700 dark:text-rose-300">
                                   {t("route_detail.active_route", "Active route")}: {driver.active_route_code}
+                                </span>
+                              ) : null}
+                              {isCompetencyBlocked ? (
+                                <span className="max-w-md text-xs font-medium text-amber-700 dark:text-amber-300">
+                                  {(driver.competency_eligibility?.blockers || []).join("; ")}
                                 </span>
                               ) : null}
                             </span>
@@ -1003,7 +1014,9 @@ export default function RouteDetailPage() {
                   <p className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700 dark:border-rose-400/50 dark:bg-rose-500/10 dark:text-rose-200">
                     {selectedRanked?.availability === "unavailable"
                       ? t("route_detail.assignment_driver_on_leave")
-                      : t("route_detail.assignment_driver_in_route")}
+                      : selectedRanked?.availability === "ineligible"
+                        ? (selectedRanked?.competency_eligibility?.blockers || []).join("; ") || "Driver SIM or vehicle competency is not eligible."
+                        : t("route_detail.assignment_driver_in_route")}
                   </p>
                 ) : null}
 
