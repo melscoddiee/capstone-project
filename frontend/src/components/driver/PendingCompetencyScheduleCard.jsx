@@ -4,7 +4,11 @@ import { usePreferences } from "../../hooks/usePreferences"
 import { getPendingCompetencyStage } from "../../lib/driverCompetency"
 import DashboardIcon from "../layout/DashboardIcon"
 
-function formatVehicleType(value) {
+function formatVehicleType(value, language) {
+  const localizedTypes = language === "id"
+    ? { pickup: "Pickup", van: "Van", truck: "Truk", box_truck: "Truk Boks", dump_truck: "Truk Jungkit" }
+    : { pickup: "Pickup", van: "Van", truck: "Truck", box_truck: "Box Truck", dump_truck: "Dump Truck" }
+  if (localizedTypes[value]) return localizedTypes[value]
   return String(value || "-")
     .replaceAll("_", " ")
     .replace(/\b\w/g, (letter) => letter.toUpperCase())
@@ -67,7 +71,7 @@ export default function PendingCompetencyScheduleCard({ competency, compact = fa
     {
       icon: "truck",
       label: labels.vehicle,
-      value: formatVehicleType(scheduledTest.vehicle_type),
+      value: formatVehicleType(scheduledTest.vehicle_type, language),
     },
     {
       icon: "pin",

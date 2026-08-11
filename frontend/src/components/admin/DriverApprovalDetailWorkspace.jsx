@@ -86,6 +86,20 @@ function getStatusMessage(profile, t) {
   return t("driver_approval.status_draft", "This account is still being prepared and has not completed the full approval cycle yet.")
 }
 
+const COMPETENCY_BLOCKER_KEYS = {
+  "SIM document has not been uploaded": "driver_approval.competency_blocker_sim_missing",
+  "SIM has not received final valid verification": "driver_approval.competency_blocker_sim_unverified",
+  "SIM is expired or its expiry date is missing": "driver_approval.competency_blocker_sim_expired",
+  "SIM class is not compatible with an active company vehicle": "driver_approval.competency_blocker_sim_incompatible",
+  "No current vehicle competency test has been passed": "driver_approval.competency_blocker_test_missing",
+  "No eligible company vehicle type is available": "driver_approval.competency_blocker_vehicle_missing",
+}
+
+function localizeCompetencyBlocker(blocker, t) {
+  const key = COMPETENCY_BLOCKER_KEYS[blocker]
+  return key ? t(key, blocker) : blocker
+}
+
 function getDriverDisplayId(profile, t) {
   if (profile?.driver_code) return profile.driver_code
   if (profile?.status === "approved") return t("account.pending_setup", "Pending setup")
@@ -650,7 +664,7 @@ export default function DriverApprovalDetailWorkspace({
               role={role}
               disabled={actionLoading}
               acceptDisabled={!profile?.competency?.approval_ready}
-              acceptDisabledReason={(profile?.competency?.blockers || []).join("; ") || "Complete SIM verification and competency test first."}
+              acceptDisabledReason={(profile?.competency?.blockers || []).map((blocker) => localizeCompetencyBlocker(blocker, t)).join("; ") || t("driver_approval.complete_competency_first", "Complete SIM verification and competency test first.")}
               onAction={onAction}
             />
           </div>

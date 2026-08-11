@@ -2060,6 +2060,32 @@ function buildDriverNotificationItem(item, index, language, t) {
   }
 }
 
+const DRIVER_COMPETENCY_BLOCKER_KEYS = {
+  "SIM document has not been uploaded": "driver.competency_blocker_sim_missing",
+  "SIM has not received final valid verification": "driver.competency_blocker_sim_unverified",
+  "SIM is expired or its expiry date is missing": "driver.competency_blocker_sim_expired",
+  "SIM class is not compatible with an active company vehicle": "driver.competency_blocker_sim_incompatible",
+  "No current vehicle competency test has been passed": "driver.competency_blocker_test_missing",
+  "No eligible company vehicle type is available": "driver.competency_blocker_vehicle_missing",
+}
+
+function formatDriverCompetencyStatus(value, t) {
+  const status = String(value || "pending")
+  return t(`driver.competency_status_${status}`, status.replaceAll("_", " "))
+}
+
+function localizeDriverCompetencyBlocker(value, t) {
+  const key = DRIVER_COMPETENCY_BLOCKER_KEYS[value]
+  return key ? t(key, value) : value
+}
+
+function formatDriverCompetencyVehicle(value, language) {
+  const localizedTypes = language === "id"
+    ? { pickup: "Pickup", van: "Van", truck: "Truk", box_truck: "Truk Boks", dump_truck: "Truk Jungkit" }
+    : { pickup: "Pickup", van: "Van", truck: "Truck", box_truck: "Box Truck", dump_truck: "Dump Truck" }
+  return localizedTypes[value] || String(value || "-").replaceAll("_", " ")
+}
+
 function DriverCompetencySummary({ competency, t, language }) {
   if (!competency) return null
   const verification = competency.sim_verification || {}
@@ -2083,20 +2109,20 @@ function DriverCompetencySummary({ competency, t, language }) {
       <div className="mt-5 grid gap-4 md:grid-cols-3">
         <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-900">
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">SIM</p>
-          <p className="mt-2 font-semibold text-slate-900 dark:text-white">{verification.sim_class || "-"} · {(verification.validation_status || "pending").replaceAll("_", " ")}</p>
+          <p className="mt-2 font-semibold text-slate-900 dark:text-white">{verification.sim_class || "-"} · {formatDriverCompetencyStatus(verification.validation_status, t)}</p>
           <p className="mt-1 text-xs text-slate-500">{t("driver.valid_until", "Valid until")}: {verification.expiry_date || "-"}</p>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-900">
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{t("driver.eligible_vehicles", "Eligible vehicles")}</p>
-          <p className="mt-2 font-semibold capitalize text-slate-900 dark:text-white">{(competency.eligible_vehicle_types || []).map((item) => item.replaceAll("_", " ")).join(", ") || "-"}</p>
+          <p className="mt-2 font-semibold capitalize text-slate-900 dark:text-white">{(competency.eligible_vehicle_types || []).map((item) => formatDriverCompetencyVehicle(item, language)).join(", ") || "-"}</p>
           <p className="mt-1 text-xs text-slate-500">{t("driver.company_vehicle_matching", "Matched against company fleet requirements")}</p>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-900">
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{t("driver.next_test", "Test / follow-up")}</p>
-          {tests[0] ? <><p className="mt-2 font-semibold capitalize text-slate-900 dark:text-white">{tests[0].vehicle_type?.replaceAll("_", " ")} · {(tests[0].effective_status || tests[0].status).replaceAll("_", " ")}</p><p className="mt-1 text-xs text-slate-500">{tests[0].scheduled_at ? new Date(tests[0].scheduled_at).toLocaleString(language === "id" ? "id-ID" : "en-US") : `${t("driver.valid_until", "Valid until")}: ${tests[0].valid_until || "-"}`}</p></> : <p className="mt-2 font-semibold text-slate-900 dark:text-white">{t("driver.not_scheduled", "Not scheduled")}</p>}
+          {tests[0] ? <><p className="mt-2 font-semibold capitalize text-slate-900 dark:text-white">{formatDriverCompetencyVehicle(tests[0].vehicle_type, language)} · {formatDriverCompetencyStatus(tests[0].effective_status || tests[0].status, t)}</p><p className="mt-1 text-xs text-slate-500">{tests[0].scheduled_at ? new Date(tests[0].scheduled_at).toLocaleString(language === "id" ? "id-ID" : "en-US") : `${t("driver.valid_until", "Valid until")}: ${tests[0].valid_until || "-"}`}</p></> : <p className="mt-2 font-semibold text-slate-900 dark:text-white">{t("driver.not_scheduled", "Not scheduled")}</p>}
         </div>
       </div>
-      {!competency.approval_ready && competency.blockers?.length ? <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">{competency.blockers.join(" · ")}</div> : null}
+      {!competency.approval_ready && competency.blockers?.length ? <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">{competency.blockers.map((blocker) => localizeDriverCompetencyBlocker(blocker, t)).join(" · ")}</div> : null}
     </section>
   )
 }
